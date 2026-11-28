@@ -361,7 +361,7 @@
   height: calc(62px + env(safe-area-inset-bottom, 0px));
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
-  padding: 3px 5px max(5px, env(safe-area-inset-bottom, 0px));
+  padding: 3px 4px max(5px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid #e5e7eb;
   background: #fff;
 }
@@ -379,14 +379,14 @@
 }
 
 .stories-phone .community-nav.nav button .navic {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
 }
 
 .stories-phone .community-nav.nav .nav-label {
   display: block;
   color: inherit;
-  font: 600 10px/1.1 var(--font);
+  font: 600 9.5px/1.1 var(--font);
 }
 
 .stories-phone .community-nav.nav button.on {
@@ -397,18 +397,20 @@
 .stories-phone .community-nav.nav button.nav-create-button {
   width: 100%;
   height: 54px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
-  color: #687181;
+  color: #111318;
   box-shadow: none;
 }
 
 .stories-phone .community-nav.nav .nav-create-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 0;
-  background: transparent;
-  color: #fff;
+  width: 32px;
+  height: 24px;
+  border-radius: 8px;
+  background: #f2f3f5;
+  color: #111318;
+  display: inline-grid;
+  place-items: center;
   box-shadow: none;
 }
 

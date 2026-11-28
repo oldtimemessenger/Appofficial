@@ -279,12 +279,39 @@ function drawingLayer(ctx, layer) {
   ctx.drawImage(cached.surface,-layer.width/2,-layer.height/2,layer.width,layer.height);
   return { width: layer.width, height: layer.height };
 }
+function paintBackgroundFill(ctx, value, width, height) {
+  const raw = String(value || "#111318").trim();
+  const gradMatch = /^linear-gradient\(\s*([-\d.]+)deg\s*,\s*(.+)\)$/i.exec(raw);
+  if (gradMatch) {
+    const angleDeg = Number(gradMatch[1]);
+    const stopsRaw = gradMatch[2].split(/,(?![^(]*\))/).map(s => s.trim()).filter(Boolean);
+    if (stopsRaw.length >= 2 && Number.isFinite(angleDeg)) {
+      const rad = (angleDeg - 90) * Math.PI / 180;
+      const cx = width / 2, cy = height / 2;
+      const half = Math.abs(Math.cos(rad)) * width / 2 + Math.abs(Math.sin(rad)) * height / 2;
+      const dx = Math.cos(rad) * half, dy = Math.sin(rad) * half;
+      const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+      stopsRaw.forEach((part, idx) => {
+        const stopMatch = /^(.*?)\s+([\d.]+)%$/.exec(part);
+        const color = stopMatch ? stopMatch[1].trim() : part;
+        const offset = stopMatch ? Math.max(0, Math.min(1, Number(stopMatch[2]) / 100)) : idx / Math.max(1, stopsRaw.length - 1);
+        try { grad.addColorStop(offset, color); } catch {}
+      });
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+      return;
+    }
+  }
+  ctx.fillStyle = raw || "#111318";
+  ctx.fillRect(0, 0, width, height);
+}
+
 export function drawProject(canvas, project, assets, resolveComment, time = 0, selectedId = null, options = {}) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.save();
   ctx.scale(canvas.width / project.width, canvas.height / project.height);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  ctx.fillStyle = project.background.color || "#f2f3f5"; ctx.fillRect(0, 0, project.width, project.height);
+  paintBackgroundFill(ctx, project.background.color || "#111318", project.width, project.height);
   const background = assets.get(project.background.media, time);
   const look=readLook(project.background),graded=lookActive(look)&&!options.bypassLook;
   if(background){
@@ -302,7 +329,7 @@ export function drawProject(canvas, project, assets, resolveComment, time = 0, s
       // Shared pipeline: geometry -> look stage -> composite, before any text/overlay.
       const name=options.preview?"preview":"export",size=lookWorkSize(project.width,project.height,options.maxLookPixels);
       const work=lookWork(assets,name,size.width,size.height),wctx=work.getContext("2d");
-      wctx.clearRect(0,0,size.width,size.height);wctx.fillStyle=project.background.color||"#000";wctx.fillRect(0,0,size.width,size.height);
+      wctx.clearRect(0,0,size.width,size.height);paintBackgroundFill(wctx,project.background.color||"#000",size.width,size.height);
       drawBackgroundSource(wctx,background,size.width,size.height,project.background);
       ctx.drawImage(lookStage(assets,name).apply(work,look),0,0,project.width,project.height);
     }else drawBackgroundSource(ctx,background,project.width,project.height,project.background);

@@ -20,16 +20,14 @@ export function openChatSettings(ctx, { onBack, onSaved, onNewMessage, onNewGrou
     if (!root.isConnected) return;
     const position = content.scrollTop || scrollTop;
     content.innerHTML = `
-      ${onNewMessage || onNewGroup ? `<section class="chat-settings-section"><h2>Start a conversation</h2>
-        ${onNewMessage ? `<button type="button" class="chat-settings-row" data-chat-new="message"><span>New message</span><span aria-hidden="true">›</span></button>` : ""}
-        ${onNewGroup ? `<button type="button" class="chat-settings-row" data-chat-new="group"><span>New group</span><span aria-hidden="true">›</span></button>` : ""}</section>` : ""}
       <section class="chat-settings-section"><h2>Allow direct messages from</h2>${description}${choices("directMessages", audiences, preferences.directMessages)}</section>
       <section class="chat-settings-section"><h2>Allow group chat invites from</h2>${description}${choices("groupInvites", audiences, preferences.groupInvites)}</section>
-      <section class="chat-settings-section"><h2>Saved messages</h2>
-        <button type="button" class="chat-settings-row" data-chat-saved><span>Open saved messages</span><span aria-hidden="true">›</span></button></section>
-      <section class="chat-settings-section"><div class="chat-settings-row"><span>Read receipts</span>
+      <section class="chat-settings-section"><h2>Messages &amp; privacy</h2>
+        <button type="button" class="chat-settings-row" data-chat-saved><span class="chat-settings-row-lead"><span class="chat-settings-icon">${icons.bookmark}</span><span>Saved messages</span></span><span class="chat-settings-chevron" aria-hidden="true">${icons.chevronRight}</span></button>
+        <div class="chat-settings-divider" aria-hidden="true"></div>
+        <div class="chat-settings-row chat-settings-row-switch"><span class="chat-settings-row-lead"><span class="chat-settings-icon">${icons.chatPrivacy}</span><span class="chat-settings-row-copy"><b>Read receipts</b><small>Show when you have read messages</small></span></span>
         <button type="button" class="chat-settings-toggle" role="switch" aria-label="Read receipts" aria-checked="${preferences.readReceipts}" ${saving ? "disabled" : ""}><i></i></button></div>
-        <p class="chat-settings-description">Let people see when you have read their messages. Marking a chat as unread is private.</p></section>
+      </section>
       <p class="chat-settings-status" role="status">${message}</p>`;
     content.scrollTop = position;
     content.querySelectorAll("[data-chat-choice]").forEach(button => button.onclick = () => {
@@ -38,8 +36,6 @@ export function openChatSettings(ctx, { onBack, onSaved, onNewMessage, onNewGrou
     });
     content.querySelector(".chat-settings-toggle").onclick = () => void save({ ...preferences, readReceipts: !preferences.readReceipts });
     content.querySelector("[data-chat-saved]").onclick = onSaved;
-    content.querySelector('[data-chat-new="message"]')?.addEventListener("click", () => onNewMessage());
-    content.querySelector('[data-chat-new="group"]')?.addEventListener("click", () => onNewGroup());
   }
   async function save(next) {
     if (saving) return;

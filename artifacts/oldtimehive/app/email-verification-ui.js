@@ -3,6 +3,7 @@
 import { api, requestCloudApi } from "./store.js";
 import { readHelpState } from "./help-prompts.js";
 import { shouldShowEmailReminder, applyEmailReminderEvent, EMAIL_STATUS_PATH, EMAIL_REQUEST_PATH, EMAIL_REMINDER_ID } from "./email-verification-reminder.js";
+import { icons } from "./icons.js";
 
 let sessionShownFor = "";
 let verifiedFor = "";
@@ -115,7 +116,7 @@ export function mountEmailVerificationReminder(screen, { isBusy = () => false, s
   card.setAttribute("aria-label", "Email confirmation reminder");
   card.innerHTML = `<div class="ev-card-copy"><b>Confirm your email</b><span>Helps you recover your account. Optional.</span></div>
     <button type="button" class="ev-card-cta" data-ev-open>Verify</button>
-    <button type="button" class="ev-card-close" data-ev-snooze aria-label="Not now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`;
+    <button type="button" class="ev-card-close" data-ev-snooze aria-label="Not now">${icons.close}</button>`;
   slot.replaceChildren(card);
   if (!card.isConnected) return why("detached");
   why("shown");

@@ -218,8 +218,8 @@
 }
 #app .home-reference-post-header {
   position: absolute;
-  bottom: calc(166px + env(safe-area-inset-bottom, 0px));
-  left: 14px;
+  bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  left: 16px;
   right: 72px;
   z-index: 4;
   display: block;
@@ -233,19 +233,19 @@
 #app .home-reference-header-content {
   display: grid;
   min-width: 0;
-  gap: 6px;
+  gap: 8px;
 }
 #app .home-reference-identity-row {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 #app .home-reference-header-identity {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   color: inherit;
   text-align: left;
 }
@@ -275,7 +275,7 @@
 #app .home-reference-header-copy {
   display: grid;
   min-width: 0;
-  gap: 1px;
+  gap: 2px;
 }
 #app .home-reference-header-copy b {
   overflow: hidden;
@@ -298,9 +298,9 @@
 #app .home-reference-follow {
   flex: 0 0 auto;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #ffe21a;
   color: #111;
   font-size: 12px;
@@ -310,13 +310,13 @@
 #app .home-reference-rail {
   position: absolute;
   right: 8px;
-  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   z-index: 5;
   display: flex;
   width: 52px;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
   color: #fff;
 }
 #app .home-reference-options {

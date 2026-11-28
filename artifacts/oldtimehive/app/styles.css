@@ -29,12 +29,12 @@
   --shadow: 0 20px 50px rgba(20,24,30,.12);
   --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
   --font-emoji-flags: "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji";
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", var(--font-emoji), sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-emoji), sans-serif;
   --serif: var(--font);
-  --font-heading: var(--font);
-  --fw-heading: 700; --fw-body: 400; --fw-control: 700; --fw-caption: 600; --fw-strong: 800;
-  --fs-page: 20px; --fs-section: 17px; --fs-body: 14px; --fs-control: 14px; --fs-caption: 12px;
-  --lh-heading: 1.15; --lh-body: 1.5; --lh-caption: 1.35;
+  --font-heading: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-emoji), sans-serif;
+  --fw-heading: 700; --fw-body: 400; --fw-control: 600; --fw-caption: 500; --fw-strong: 700;
+  --fs-page: 20px; --fs-section: 17px; --fs-body: 14.5px; --fs-control: 14px; --fs-caption: 12px;
+  --lh-heading: 1.18; --lh-body: 1.5; --lh-caption: 1.35;
   --motion-fast: 140ms;
   --motion-base: 200ms;
   --motion-screen: 220ms;
@@ -45,7 +45,7 @@
   --ui-radius-sheet: 24px;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body, #app { font-weight: var(--fw-body); height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size:var(--fs-body); line-height:var(--lh-body); }
+html, body, #app { font-weight: var(--fw-body); height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: -0.011em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-optical-sizing: auto; }
 button, input, textarea, select { font-family: var(--font); }
 button, input, textarea { font: inherit; color: inherit; }
 input, textarea, select { font-size: 16px; }

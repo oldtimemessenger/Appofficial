@@ -1,5 +1,7 @@
 // Review queue for authorised reviewers. Decisions are additive (stored in a decision table);
 // nothing here deletes or hides user content. Styles: ./moderation-queue.css (import from the host app).
+import { icons } from "./icons.js";
+
 export const MODERATION_FILTERS = [["open", "Open"], ["reviewed", "Reviewed"], ["dismissed", "Dismissed"], ["all", "All"]];
 export const MODERATION_NOTE_MAX = 500;
 const STATUS_LABEL = { open: "Open", reviewed: "Reviewed", dismissed: "Dismissed" };
@@ -46,7 +48,7 @@ export function mountModerationQueue({ host, request, esc = defaultEsc, back, op
   root.className = "mq";
   root.setAttribute("aria-labelledby", "mq-title");
   root.innerHTML = `<header class="mq-header">
-      <button type="button" class="mq-back" data-mq-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg></button>
+      <button type="button" class="mq-back" data-mq-back aria-label="Back">${icons.back}</button>
       <h1 id="mq-title">Review queue</h1>
       <label class="mq-filter"><span class="mq-sr">Filter reports</span><select data-mq-filter data-testid="select-report-filter">${MODERATION_FILTERS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
     </header>

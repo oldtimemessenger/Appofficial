@@ -1,16 +1,49 @@
-export interface DiscoveryTopic { id:string; label:string; confidence:number; evidence?:string[] }
-export interface DiscoveryInput { text?:string; caption?:string; sound?:string; location?:string; place?:{label?:string;name?:string}|null; tags?:string[] }
-export interface DiscoveryRecord { id:string; authorId:string; text:string; createdAt:number; topics?:DiscoveryTopic[]; likes?:number; reposts?:number; comments?:number; searchRank?:number }
-export const DISCOVERY_VERSION:string;
-export const TOPICS:{id:string;label:string;terms:string[]}[];
-export function normalizeDiscovery(value:unknown):string;
-export function discoveryText(post:DiscoveryInput):string;
-export function classifyDiscovery(post:DiscoveryInput,excluded?:string[]):DiscoveryTopic[];
-export function extractDiscoveryTags(text:string):string[];
-export function makeDiscoveryDocument(post:DiscoveryInput,excluded?:string[]):{body:string;topics:DiscoveryTopic[];tags:string[];topicText:string;version:string};
-export function discoveryQueryTokens(query:string):string[];
-export function discoveryFtsQuery(query:string):string;
-export function discoveryPhrases(text:string):string[];
-export function emergingDiscoveryTopics(records:{id:string;authorId:string;text:string}[]):{label:string;postCount:number;creatorCount:number}[];
-export function correctDiscoveryQuery(query:string,visibleCorpus:{text:string}[]):string|null;
-export function rankDiscovery<T extends DiscoveryRecord>(records:T[],options?:{query?:string;interests?:string[];now?:number}):T[];
+export interface DiscoveryTopic {
+  id: string;
+  label: string;
+  confidence: number;
+  terms?: string[];
+  sensitive?: boolean;
+}
+
+export interface TopicDefinition {
+  id: string;
+  label: string;
+  terms: string[];
+  sensitive?: boolean;
+}
+
+export declare const TOPICS: TopicDefinition[];
+export declare function normalizeDiscovery(value: unknown): string;
+export declare function classifyDiscovery(
+  post: { caption?: string; text?: string; sound?: string; location?: string; place?: { label?: string; name?: string } | null; tags?: string[] },
+  excluded?: readonly string[],
+): DiscoveryTopic[];
+export declare function discoveryQueryTokens(query: string): string[];
+export declare function discoveryFtsQuery(query: string): string;
+export declare function makeDiscoveryDocument(
+  input: { text?: string; place?: Record<string, unknown> | null },
+  excluded?: readonly string[],
+): { body: string; topicText: string; tags: string[]; topics: DiscoveryTopic[] };
+export declare function emergingDiscoveryTopics(
+  posts: Array<{ id: string; authorId: string; text: string }>,
+): Array<{ label: string; postCount: number; creatorCount: number }>;
+export declare function correctDiscoveryQuery(
+  query: string,
+  corpus: Array<{ body?: string; text?: string }>,
+): string | null;
+export interface RankCandidate {
+  id: string;
+  authorId: string;
+  text: string;
+  createdAt: number;
+  topics: DiscoveryTopic[];
+  searchRank: number;
+  likes: number;
+  reposts: number;
+  comments: number;
+}
+export declare function rankDiscovery<T extends RankCandidate>(
+  items: T[],
+  options?: { query?: string; interests?: string[]; now?: number },
+): T[];

@@ -10,27 +10,78 @@ export const ANSWER_PROMPT_MAX = 300; // original question text is preserved ver
 const promptMax = kind => kind === "answer" ? ANSWER_PROMPT_MAX : PROMPT_MAX;
 export const MIN_WIDTH = .28;
 export const MAX_WIDTH = .96;
-export const STICKER_LABELS = { questions: "Question", trendsetters: "Let's chat", "hey-world": "Let's chat", answer: "Answer" };
-export const DEFAULT_PROMPTS = { questions: "Let's chat", trendsetters: "Let's chat", "hey-world": "Let's chat", answer: "" };
-export const STICKER_CTA = "Add yours";
-const LEGACY_PROMPTS = /^(write a prompt|ask me anything|join the trend(?:\s+.*)?|say hello to the world)$/i;
-const LEGACY_TITLES = /^(questions?|ask me anything|trendsetters|hey[- ]world|prompt|add your own|add yours)$/i;
 
-export function displayStickerPrompt(value) {
+export const STICKER_LABELS = {
+  questions: "Ask me anything",
+  trendsetters: "Add your own",
+  "hey-world": "Add your own",
+  answer: "Ask me anything",
+};
+export const DEFAULT_PROMPTS = {
+  questions: "Ask me anything",
+  trendsetters: "Drop a photo of your day",
+  "hey-world": "Drop a photo of your day",
+  answer: "",
+};
+export const STICKER_CTA = "Add your own";
+
+export const STICKER_THEMES = [
+  { id: "sunset", label: "Sunset", swatch: "linear-gradient(135deg,#ff5f6d,#d946ef,#6366f1)" },
+  { id: "obsidian", label: "Obsidian", swatch: "linear-gradient(135deg,#181b24,#2b3142)" },
+  { id: "studio", label: "Studio", swatch: "#ffffff" },
+  { id: "cobalt", label: "Cobalt", swatch: "linear-gradient(135deg,#06b6d4,#2563eb,#4f46e5)" },
+  { id: "emerald", label: "Emerald", swatch: "linear-gradient(135deg,#22c55e,#0d9488)" },
+];
+export const STICKER_THEME_IDS = STICKER_THEMES.map(t => t.id);
+
+export const STICKER_STARTERS = {
+  questions: [
+    "Ask me anything",
+    "Unpopular opinion?",
+    "Drop a song recommendation",
+    "What should I do this weekend?",
+  ],
+  trendsetters: [
+    "Drop a photo of your day",
+    "Last picture in your camera roll",
+    "Show your current view",
+    "Today's vibe in one shot",
+  ],
+};
+
+const LEGACY_PROMPTS = /^(write a prompt|join the trend(?:\s+.*)?|say hello to the world|let's chat)$/i;
+const LEGACY_TITLES = /^(questions?|trendsetters|hey[- ]world|prompt|let's chat|ask a question|add yours)$/i;
+
+export function displayStickerPrompt(value, kind = "questions") {
   const prompt = String(value ?? "").trim();
-  return !prompt || LEGACY_PROMPTS.test(prompt) ? "Let's chat" : prompt;
+  if (!prompt || LEGACY_PROMPTS.test(prompt)) {
+    return DEFAULT_PROMPTS[kind] || "Ask me anything";
+  }
+  return prompt;
 }
 
 export function displayStickerLabel(kind, title) {
   const label = String(title ?? "").trim();
   if (label && !LEGACY_TITLES.test(label)) return label;
-  return kind === "questions" ? "Ask a question" : STICKER_LABELS[kind] || "Story addition";
+  return STICKER_LABELS[kind] || "Story feature";
 }
-// Natural pixel size of the original transparent art (assets/status-stickers/*.png).
-export const ART_SIZE = { questions: [631, 578], trendsetters: [900, 529], "hey-world": [601, 648], answer: [631, 850] };
-// Default height (fraction of H) at width .7 in the 9:16 frame: the full art aspect-fits the hitbox exactly.
-const artAspect = k => .7 * (ART_SIZE[k][1] / ART_SIZE[k][0]) * (9 / 16);
-const ASPECT = { questions: artAspect("questions"), trendsetters: artAspect("trendsetters"), "hey-world": artAspect("hey-world"), answer: .24 };
+
+// Natural pixel aspect of our vector-rendered modern interactive Story cards.
+export const ART_SIZE = {
+  questions: [640, 520],
+  trendsetters: [680, 440],
+  "hey-world": [680, 440],
+  answer: [640, 680],
+};
+
+// Default height (fraction of H) at width .74 in the 9:16 frame: the full card aspect-fits the hitbox.
+const artAspect = k => .74 * (ART_SIZE[k][1] / ART_SIZE[k][0]) * (9 / 16);
+const ASPECT = {
+  questions: artAspect("questions"),
+  trendsetters: artAspect("trendsetters"),
+  "hey-world": artAspect("hey-world"),
+  answer: .32,
+};
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -46,22 +97,30 @@ export function stickerId() {
 
 /** Clamp geometry so the sticker center stays inside the frame and size is sane. Height follows width. */
 export function clampSticker(s) {
-  const ratio = (s.height > 0 && s.width > 0) ? s.height / s.width : (ASPECT[s.kind] || .24) / .7;
-  s.width = clamp(num(s.width, .7), MIN_WIDTH, MAX_WIDTH);
+  const ratio = (s.height > 0 && s.width > 0) ? s.height / s.width : (ASPECT[s.kind] || .28) / .74;
+  s.width = clamp(num(s.width, .74), MIN_WIDTH, MAX_WIDTH);
   s.height = clamp(s.width * ratio, .06, s.kind === "answer" ? .78 : .7);
   s.x = clamp(num(s.x, .5), .05, .95);
-  s.y = clamp(num(s.y, .55), .05, .95);
+  s.y = clamp(num(s.y, .52), .05, .95);
   s.rotation = ((num(s.rotation, 0) % 360) + 540) % 360 - 180;
   return s;
 }
 
 export function createSticker(kind, values = {}) {
   if (!STICKER_KINDS.includes(kind)) throw new Error(`Unknown sticker kind: ${kind}`);
+  const defaultTheme = kind === "questions" ? "sunset" : kind === "answer" ? "obsidian" : "obsidian";
+  const theme = STICKER_THEME_IDS.includes(values.theme) ? values.theme : defaultTheme;
   const s = {
-    id: isUuid(values.id) ? values.id : stickerId(), kind,
-    title: text(values.title, TITLE_MAX),
+    id: isUuid(values.id) ? values.id : stickerId(),
+    kind,
+    title: text(values.title || STICKER_LABELS[kind] || "", TITLE_MAX),
     prompt: text(values.prompt ?? (kind === "answer" ? "" : DEFAULT_PROMPTS[kind]), promptMax(kind)),
-    x: num(values.x, .5), y: num(values.y, .55), width: num(values.width, .7), height: num(values.height, ASPECT[kind]), rotation: num(values.rotation, 0),
+    theme,
+    x: num(values.x, .5),
+    y: num(values.y, .52),
+    width: num(values.width, .76),
+    height: num(values.height, ASPECT[kind]),
+    rotation: num(values.rotation, 0),
   };
   if (kind === "answer") {
     s.answer = text(values.answer, ANSWER_MAX);
@@ -91,7 +150,7 @@ export function canAddSticker(list, kind) {
 /** Adds a sticker in place (staggered so it never fully covers another). Returns the new sticker or null. */
 export function addSticker(list, kind) {
   if (!canAddSticker(list, kind)) return null;
-  const s = createSticker(kind, { y: clamp(.42 + list.length * .08, .2, .8) });
+  const s = createSticker(kind, { y: clamp(.46 + list.length * .08, .22, .76) });
   list.push(s);
   return s;
 }
@@ -102,24 +161,25 @@ export function removeSticker(list, id) {
   return i >= 0;
 }
 
-export function updateStickerText(s, { title, prompt, answer } = {}) {
+export function updateStickerText(s, { title, prompt, answer, theme } = {}) {
   const previousHeight = s.kind === "answer" ? answerStickerHeight(s) : 0;
   if (title !== undefined) s.title = text(title, TITLE_MAX);
   if (prompt !== undefined && s.kind !== "answer") s.prompt = text(prompt, PROMPT_MAX); // answer prompt is read-only
   if (answer !== undefined && s.kind === "answer") s.answer = text(answer, ANSWER_MAX);
-  if (s.kind === "answer" && answer !== undefined) s.height = clamp(s.height * answerStickerHeight(s) / previousHeight, .2, .78);
+  if (theme !== undefined && STICKER_THEME_IDS.includes(theme)) s.theme = theme;
+  if (s.kind === "answer" && answer !== undefined) s.height = clamp(s.height * answerStickerHeight(s) / previousHeight, .22, .78);
   return s;
 }
 
 export function answerStickerHeight(sticker) {
-  const lines = Math.ceil(String(sticker.prompt || "").length / 45) + Math.ceil(String(sticker.answer || "").length / 45);
-  return clamp((sticker.width || .75) * (9 / 16) * (780 + Math.min(400, lines * 26)) / 631, .38, .78);
+  const lines = Math.ceil(String(sticker.prompt || "").length / 38) + Math.ceil(String(sticker.answer || "").length / 36);
+  return clamp((sticker.width || .78) * (9 / 16) * (620 + Math.min(340, lines * 32)) / 640, .34, .78);
 }
 
 export function questionAnswerSeed(question, title = "") {
   if (!isUuid(question?.id)) throw new Error("Choose a question from your private inbox.");
   return {
-    initialStickers: [createSticker("answer", { questionId: question.id, title, prompt: question.body, answer: "", x: .5, y: .5, width: .78 })],
+    initialStickers: [createSticker("answer", { questionId: question.id, title: title || "Ask me anything", prompt: question.body, answer: "", x: .5, y: .5, width: .8 })],
     answerQuestionId: question.id,
   };
 }
@@ -166,7 +226,7 @@ export function clampMediaTransform(t = {}) {
   return { x: clamp(num(t.x, 0), -1, 1), y: clamp(num(t.y, 0), -1, 1), scale: clamp(num(t.scale, 1), .5, 4) };
 }
 
-/** Publish-safe copy (no editor-only fields). */
+/** Publish-safe copy (strips editor-only fields like theme so strict backend schema always accepts it). */
 export function publishStickers(list = []) {
   return normalizeStickers(list).map(s => {
     const o = { id: s.id, kind: s.kind, title: s.title, prompt: s.prompt, x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation };

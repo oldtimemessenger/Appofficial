@@ -9,6 +9,6 @@
     "./signup-age": "./src/signup-age.ts"
   },
   "dependencies": {
-    "zod": "catalog:"
+    "zod": "^4.0.0"
   }
 }

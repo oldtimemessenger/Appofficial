@@ -13,7 +13,37 @@ const groups = [
 ];
 const codes = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW EU UN";
 const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
-const entries = groups.flatMap(([category, label, list]) => list.split(" ").map(emoji => ({ emoji, category, name: `${label} ${emoji}` })));
+const emojiKeywords = {
+  "😀": "grin smile happy", "😃": "smile happy grin", "😄": "laugh smile happy", "😁": "grin teeth smile",
+  "😆": "laugh haha lol", "😅": "sweat laugh nervous", "😂": "laugh joy cry tears lol haha", "🤣": "rofl laugh floor lol",
+  "🥲": "smile tear proud", "😊": "blush smile warm happy", "😇": "angel halo innocent", "🙂": "slight smile",
+  "😉": "wink flirt", "😍": "heart eyes love crush", "🥰": "love hearts adore", "😘": "kiss love",
+  "😎": "cool sunglasses", "🤩": "star struck excited", "🥳": "party celebrate birthday", "😏": "smirk",
+  "🥺": "pleading puppy eyes cute", "😢": "cry sad tear", "😭": "sob cry loud tears", "😤": "triumph mad huff",
+  "😠": "angry mad", "😡": "rage angry red", "🤯": "mind blown shocked", "😳": "flushed embarrassed",
+  "🥵": "hot heat", "🥶": "cold freeze", "😱": "scream shock scared", "🤗": "hug warm",
+  "🤔": "think hmm wonder", "🤭": "giggle oops", "🤫": "shh quiet secret", "🙄": "eye roll",
+  "😮": "wow surprised open mouth", "😲": "astonished shock", "😴": "sleep tired zzz", "🤤": "drool yummy",
+  "😈": "devil mischievous", "👻": "ghost boo", "💀": "skull dead rip", "🤡": "clown", "💩": "poop",
+  "👋": "wave hi hello bye", "🫶": "heart hands love", "👌": "ok nice", "✌️": "peace victory",
+  "🤞": "fingers crossed luck", "🤙": "call me shaka", "👍": "thumbs up like yes good", "👎": "thumbs down dislike no",
+  "👏": "clap applause bravo", "🙌": "raised hands hooray praise", "🙏": "pray please thank you", "💪": "muscle strong flex",
+  "🔥": "fire lit hot flame", "✨": "sparkles magic shine", "⭐": "star", "🌟": "glowing star",
+  "💥": "boom explosion", "⚡": "lightning zap", "🌈": "rainbow", "☀️": "sun sunny", "🌙": "moon night",
+  "❤️": "red heart love", "🧡": "orange heart", "💛": "yellow heart", "💚": "green heart",
+  "💙": "blue heart", "💜": "purple heart", "🖤": "black heart", "🤍": "white heart", "🩷": "pink heart",
+  "💔": "broken heart sad", "❤️‍🔥": "heart on fire", "💕": "two hearts love", "💖": "sparkling heart",
+  "💯": "100 hundred perfect", "🎉": "party popper confetti celebrate", "🎊": "confetti", "🎁": "gift present",
+  "🎈": "balloon", "🏆": "trophy win", "🥇": "first gold medal", "🎵": "music note", "🎶": "music notes",
+  "📷": "camera photo", "📸": "camera flash selfie", "🍕": "pizza food", "🍔": "burger", "☕": "coffee",
+  "🐶": "dog puppy", "🐱": "cat kitty", "🦋": "butterfly", "🌹": "rose flower", "🌸": "cherry blossom flower",
+  "✅": "check yes done", "❌": "cross no cancel", "👀": "eyes look",
+};
+const entries = groups.flatMap(([category, label, list]) => list.split(" ").map(emoji => ({
+  emoji,
+  category,
+  name: `${label} ${emojiKeywords[emoji] || ""} ${emoji}`,
+})));
 const flagCodes = [...new Set([...codes.split(" "), "AC", "CP", "CQ", "DG", "EA", "IC", "TA"])].sort();
 entries.push(...flagCodes.map(code => ({ emoji: [...code].map(c => String.fromCodePoint(c.charCodeAt(0) + 127397)).join(""), category: "Flags", name: `${names?.of(code) || code} flag ${code}` })));
 entries.push(...["🏳️", "🏴", "🏁", "🚩", "🏳️‍🌈", "🏳️‍⚧️", "🏴‍☠️"].map(emoji => ({ emoji, category: "Flags", name: `Special flag ${emoji}` })));
@@ -31,6 +61,16 @@ export const RECENT_DEFAULT_MIN = 16;
 export function defaultEmoji(emoji) { return emoji.replace(/\p{Emoji_Modifier}/gu, ""); }
 export function defaultEmojiList(items, limit) {
   return [...new Set(items.filter(item => typeof item === "string").map(defaultEmoji))].slice(0, limit);
+}
+
+export function rememberRecentEmoji(emoji) {
+  const clean = defaultEmoji(String(emoji || ""));
+  if (!clean) return;
+  const savedPreferences = api.cloudAccountState()?.emojiPreferences || {};
+  const existingRecent = defaultEmojiList(Array.isArray(savedPreferences.recent) ? savedPreferences.recent : [], 32);
+  const existingFavorites = defaultEmojiList(Array.isArray(savedPreferences.favorites) ? savedPreferences.favorites : [], 128);
+  const nextRecent = [clean, ...existingRecent.filter(item => item !== clean)].slice(0, 32);
+  void api.updateCloudAccountState({ emojiPreferences: { recent: nextRecent, favorites: existingFavorites } }).catch(() => {});
 }
 
 export function closeEmojiPicker() { closePicker?.(); }
@@ -92,8 +132,10 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
   viewport?.addEventListener("scroll", fitViewport);
   fitViewport();
   const previous = document.activeElement;
-  const start = target?.selectionStart ?? target?.value?.length ?? 0;
-  const end = target?.selectionEnd ?? start;
+  const targetFocused = Boolean(target && document.activeElement === target);
+  const valueLen = target?.value?.length ?? 0;
+  const start = targetFocused && typeof target?.selectionStart === "number" ? target.selectionStart : valueLen;
+  const end = targetFocused && typeof target?.selectionEnd === "number" ? target.selectionEnd : start;
   let cursor = start;
   let replaceEnd = end;
   let favoriteHold = null;
@@ -123,11 +165,25 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     emoji = defaultEmoji(emoji);
     remember(emoji);
     if (selectOnly) { close(); onChange(emoji); return; }
-    if (target?.setRangeText) {
-      target.setRangeText(emoji, cursor, replaceEnd, "end");
-      cursor = target.selectionEnd;
+    if (target && "value" in target) {
+      const currentVal = String(target.value || "");
+      const safeStart = Math.max(0, Math.min(cursor, currentVal.length));
+      const safeEnd = Math.max(safeStart, Math.min(replaceEnd, currentVal.length));
+      try {
+        if (typeof target.setRangeText === "function") {
+          target.setRangeText(emoji, safeStart, safeEnd, "end");
+          cursor = typeof target.selectionEnd === "number" ? target.selectionEnd : safeStart + emoji.length;
+        } else {
+          target.value = currentVal.slice(0, safeStart) + emoji + currentVal.slice(safeEnd);
+          cursor = safeStart + emoji.length;
+        }
+      } catch {
+        target.value = currentVal.slice(0, safeStart) + emoji + currentVal.slice(safeEnd);
+        cursor = safeStart + emoji.length;
+      }
       replaceEnd = cursor;
       target.dispatchEvent(new Event("input", { bubbles: true }));
+      target.dispatchEvent(new Event("change", { bubbles: true }));
       onChange(target.value);
       return;
     }

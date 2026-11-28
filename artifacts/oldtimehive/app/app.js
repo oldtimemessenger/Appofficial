@@ -12,7 +12,7 @@ import { selectFeedVideoCandidate } from "./feed-video-focus.js";
 import { installAvatarFallbacks } from "./avatar-fallback.js";
 import { feedFollowButton } from "./feed-follow.js";
 import { tipIllustration } from "./tip-illustrations.js";
-import { buildHomeStoryGroups, renderHomeStoryRail } from "./home-stories-rail.js";
+import { buildHomeStoryGroups, renderHomeStoryCarousel, renderHomeStoryRail } from "./home-stories-rail.js";
 import "./home-stories-rail.css";
 import { renderStoriesLibrary } from "./stories-library-view.js";
 import "./stories-library-view.css";
@@ -20,6 +20,8 @@ import "./like-motion.js";
 import "./release-interface.css";
 import { installPageTopControl } from "./page-top-control.js";
 import "./page-top-control.css";
+import { bindFeedPullToRefresh } from "./pull-to-refresh.js";
+import "./pull-to-refresh.css";
 import { interestContext } from "./interests.js";
 import { INTEREST_SEARCH_TERMS, PROFILE_INTERESTS } from "./interest-catalog.js";
 import "./styles.css";
@@ -65,7 +67,16 @@ import { mountComms, closeVoiceNote } from "./comms/index.js";
 import { icons as ic, icon } from "./icons.js";
 import { LEGAL_DOCUMENTS, legalDocumentMarkup, legalNavigation } from "./legal-documents.js";
 import "./legal.css";
-import { openEmojiPicker, closeEmojiPicker } from "./emoji.js";
+import { openEmojiPicker, closeEmojiPicker, rememberRecentEmoji } from "./emoji.js";
+import {
+  renderFacepopStrip,
+  openFacepopCapture,
+  openFacepopViewer,
+  compressImageFileToDataUrl,
+  saveLocalCommentPhoto,
+  encodeCommentBodyWithPhoto,
+  extractCommentAttachment,
+} from "./facepop.js";
 import { extraScreen, settingGroups } from "./experiences.js";
 import { isBlastGuidanceSafe } from "./blast-guidance-state.js";
 import { openSocialSheet } from "./social-sheets-controller.js";
@@ -153,8 +164,12 @@ import "./interface-cleanup.css";
 import "./shared-menu-consistency.css";
 import "./app-wide-interaction-rules.css";
 import "./modern-experience.css";
+import "./modern-redesign.css";
+import "./tiktok-menus.css";
+import "./reference-redesign.css";
 import { unreadNotificationCount, notificationBadgeMarkup } from "./notification-badge.js";
 import "./focus-policy.css";
+const dismissedSuggestedAccounts = new Set();
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -162,56 +177,114 @@ installAvatarFallbacks(app);
 installVideoMediaSession();
 let activeSheetDrag = null;
 app?.addEventListener("pointerdown", event => {
-  const handle = event.target.closest?.(".grab, [data-sheet-handle], .chat-filter-sheet-handle");
-  const panel = handle?.parentElement;
-  if (!panel || (event.button !== 0 && event.pointerType !== "touch")) return;
+  if (event.button !== 0 && event.pointerType !== "touch") return;
+  if (event.target.closest?.("button, a, input, textarea, select, [contenteditable='true']")) return;
+  const handle = event.target.closest?.(".grab, [data-sheet-handle], .chat-filter-sheet-handle, .comment-header, .story-comments-header");
+  let panel = handle?.closest?.(".panel, .story-comments-panel, .chat-options-menu") || handle?.parentElement || null;
+  let fromScrollTop = false;
+  if (!panel) {
+    const commentPanel = event.target.closest?.(".comment-panel, .story-comments-panel");
+    if (commentPanel) {
+      const rect = commentPanel.getBoundingClientRect();
+      if (event.clientY <= rect.top + 96) {
+        panel = commentPanel;
+      } else {
+        const list = event.target.closest?.(".comment-list, .story-comments-list");
+        if (list && list.scrollTop <= 0) {
+          panel = commentPanel;
+          fromScrollTop = true;
+        }
+      }
+    }
+  }
+  if (!panel) return;
   const rect = panel.getBoundingClientRect();
-  if (event.clientY > rect.top + 52) return;
+  if (!fromScrollTop && !handle && event.clientY > rect.top + 96) return;
+  const captureTarget = handle || panel;
+  const isCommentSheet = panel.matches(".comment-panel, .story-comments-panel");
+  const defaultHeight = isCommentSheet ? Math.min(window.innerHeight * 0.56, 520) : rect.height;
   activeSheetDrag = {
-    panel, pointerId: event.pointerId, startY: event.clientY, startX: event.clientX,
-    startHeight: rect.height, deltaY: 0,
-    canExpand: panel.matches(".comment-panel, .chat-options-menu"),
+    panel, handle: captureTarget, pointerId: event.pointerId, startY: event.clientY, startX: event.clientX,
+    startTime: Date.now(), startHeight: rect.height, defaultHeight, deltaY: 0,
+    engaged: !fromScrollTop, fromScrollTop,
+    canExpand: panel.matches(".comment-panel, .chat-options-menu") || panel.classList.contains("story-comments-panel"),
     wasExpanded: panel.classList.contains("is-expanded")
   };
-  panel.classList.add("is-dragging");
-  panel.style.willChange = "transform";
-  try { handle.setPointerCapture(event.pointerId); } catch {}
+  if (!fromScrollTop) {
+    panel.classList.add("is-dragging");
+    panel.style.willChange = "transform, height";
+    try { captureTarget.setPointerCapture(event.pointerId); } catch {}
+  }
 }, true);
 app?.addEventListener("pointermove", event => {
   const drag = activeSheetDrag;
   if (!drag || drag.pointerId !== event.pointerId) return;
   const deltaX = event.clientX - drag.startX;
   const deltaY = event.clientY - drag.startY;
-  if (Math.abs(deltaX) > Math.abs(deltaY)) return;
+  if (!drag.engaged) {
+    if (Math.abs(deltaY) < 8) return;
+    if (Math.abs(deltaX) > Math.abs(deltaY)) { activeSheetDrag = null; return; }
+    if (deltaY < 0 && !drag.canExpand) { activeSheetDrag = null; return; }
+    if (drag.fromScrollTop && deltaY < 0) { activeSheetDrag = null; return; }
+    drag.engaged = true;
+    drag.panel.classList.add("is-dragging");
+    drag.panel.style.willChange = "transform, height";
+  }
+  if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(drag.deltaY) < 12) return;
   if (deltaY < 0 && !drag.canExpand) return;
   drag.deltaY = deltaY;
-  if (deltaY >= 0) {
-    drag.panel.style.height = "";
-    drag.panel.style.transform = `translateY(${deltaY}px)`;
-  } else {
-    const maxHeight = Math.min(window.innerHeight * .92, 760);
+  const maxHeight = Math.min(window.innerHeight * 0.92, 780);
+  if (deltaY < 0) {
+    const rawTarget = drag.startHeight - deltaY;
+    const clamped = rawTarget > maxHeight ? maxHeight + (rawTarget - maxHeight) * 0.18 : rawTarget;
     drag.panel.style.transform = "";
-    drag.panel.style.height = `${Math.min(maxHeight, drag.startHeight - deltaY)}px`;
+    drag.panel.style.height = `${Math.round(clamped)}px`;
+  } else if (drag.canExpand && drag.wasExpanded) {
+    const shrinkTarget = drag.startHeight - deltaY;
+    if (shrinkTarget >= drag.defaultHeight) {
+      drag.panel.style.transform = "";
+      drag.panel.style.height = `${Math.round(shrinkTarget)}px`;
+    } else {
+      drag.panel.style.height = `${Math.round(drag.defaultHeight)}px`;
+      drag.panel.style.transform = `translateY(${Math.round(drag.defaultHeight - shrinkTarget)}px)`;
+    }
+  } else {
+    drag.panel.style.height = "";
+    drag.panel.style.transform = `translateY(${Math.round(deltaY)}px)`;
   }
 }, true);
 app?.addEventListener("pointerup", event => {
   const drag = activeSheetDrag;
   if (!drag || drag.pointerId !== event.pointerId) return;
   activeSheetDrag = null;
+  if (!drag.engaged) return;
   const deltaY = event.clientY - drag.startY;
-  const closeThreshold = Math.max(72, Math.min(150, drag.startHeight * 0.18));
-  const expandThreshold = Math.max(64, Math.min(112, drag.startHeight * 0.14));
-  if (drag.canExpand && deltaY <= -expandThreshold) {
-    drag.panel.classList.add("is-expanded");
-    drag.panel.style.height = "";
-  } else if (drag.canExpand && drag.wasExpanded && deltaY >= closeThreshold) {
-    drag.panel.classList.remove("is-expanded");
-    drag.panel.style.height = "";
-  } else if (deltaY >= closeThreshold) {
-    const close = drag.panel.querySelector('button.comment-close,button[data-close-sheet],button[data-social-sheet-close],button[aria-label^="Close" i]');
+  const elapsed = Math.max(16, Date.now() - drag.startTime);
+  const velocityY = deltaY / elapsed;
+  const closeThreshold = Math.max(68, Math.min(140, drag.startHeight * 0.18));
+  const expandThreshold = Math.max(52, Math.min(104, drag.startHeight * 0.12));
+  const fullDismissFromExpanded = Math.max(240, drag.startHeight * 0.46);
+  const triggerClose = () => {
+    const close = drag.panel.querySelector('button.comment-close,button.story-comments-close,button[data-close-sheet],button[data-social-sheet-close],button[aria-label^="Close" i]');
     if (close) close.click();
     else drag.panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  } else drag.panel.style.height = "";
+  };
+  if (drag.canExpand && (deltaY <= -expandThreshold || velocityY <= -0.55)) {
+    drag.panel.classList.add("is-expanded");
+    drag.panel.style.height = "";
+  } else if (drag.canExpand && drag.wasExpanded && (deltaY >= fullDismissFromExpanded || velocityY >= 1.25)) {
+    drag.panel.classList.remove("is-expanded");
+    drag.panel.style.height = "";
+    triggerClose();
+  } else if (drag.canExpand && drag.wasExpanded && (deltaY >= closeThreshold || velocityY >= 0.45)) {
+    drag.panel.classList.remove("is-expanded");
+    drag.panel.style.height = "";
+  } else if (deltaY >= closeThreshold || velocityY >= 0.5) {
+    drag.panel.style.height = "";
+    triggerClose();
+  } else {
+    drag.panel.style.height = "";
+  }
   drag.panel.classList.remove("is-dragging");
   drag.panel.style.transform = "";
   drag.panel.style.willChange = "";
@@ -229,7 +302,11 @@ const sharedSheetRoot = app?.querySelector(".sheet");
 if (sharedSheetRoot) {
   const ensureSheetGrips = () => {
     sharedSheetRoot.querySelectorAll(".panel").forEach(panel => {
-      if (panel.querySelector(":scope > .grab")) return;
+      const existingGrabs = panel.querySelectorAll(":scope > .grab");
+      if (existingGrabs.length > 1) {
+        existingGrabs.forEach((node, idx) => { if (idx > 0) node.remove(); });
+      }
+      if (panel.querySelector(":scope > .grab, :scope > .tk-sheet-grab, :scope > .srp-grab, :scope > .ss-grab, :scope > .story-panel-handle")) return;
       const grip = document.createElement("div");
       grip.className = "grab";
       grip.dataset.sheetHandle = "";
@@ -527,9 +604,7 @@ function feedPreferenceOwnerId() {
   return api.cloudAccountId() || api.me()?.id || "";
 }
 let muted = readFeedSoundMuted(feedPreferenceOwnerId());
-const feedSoundGlyph = isMuted => isMuted
-  ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg>`
-  : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></svg>`;
+const feedSoundGlyph = isMuted => isMuted ? ic.mute : ic.volume;
 function syncFeedSoundControls() {
   document.querySelectorAll("#feed [data-feed-sound-toggle], .post-viewer-feed [data-feed-sound-toggle]").forEach(button => {
     button.setAttribute("aria-pressed", String(!muted));
@@ -556,6 +631,7 @@ let feedMetadataObserver = null;
 let activeFeedVideo = null;
 let videoPerformanceSampleReported = false;
 let feedPageObserver = null;
+let homePullToRefreshCleanup = null;
 let homeFeedMorePending = false;
 let cameraStream = null;
 let cameraFacing = "environment";
@@ -642,7 +718,7 @@ const DISCOVERY_AREAS = [
 const esc = (s = "") => String(s).replace(/&/g, "&" + "amp;").replace(/</g, "&" + "lt;").replace(/>/g, "&" + "gt;").replace(/"/g, "&" + "quot;");
 const fmt = formatCount;
 const ago = (t) => { const s = Math.max(1, (Date.now() - (t || Date.now())) / 1000); if (s < 60) return "now"; if (s < 3600) return Math.floor(s / 60) + "m"; if (s < 86400) return Math.floor(s / 3600) + "h"; return Math.floor(s / 86400) + "d"; };
-const videoFloatIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M13 13h6v5h-6z"></path></svg>';
+const videoFloatIcon = ic.pip;
 const normalizeFeedText = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 function detachFeedVideo(postId, trigger) {
@@ -673,18 +749,18 @@ function detachFeedVideo(postId, trigger) {
   floating.innerHTML = `
     <div class="ot-video-float-controls">
       <button type="button" class="ot-video-float-button ot-video-float-drag" data-video-drag aria-label="Move floating video; use arrow keys to reposition" title="Drag to move video">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"></path></svg>
+        ${ic.menu}
       </button>
       <button type="button" class="ot-video-float-button" data-video-expand aria-label="Expand video" title="Expand video">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M3 3l7 7M16 21h5v-5m0 5-7-7"></path></svg>
+        ${ic.expand}
       </button>
       <button type="button" class="ot-video-float-button" data-video-close aria-label="Close floating video" title="Close video">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+        ${ic.close}
       </button>
       <button type="button" class="ot-video-float-button" data-video-pip aria-label="Watch outside the browser" title="Picture in picture" hidden>${videoFloatIcon}</button>
     </div>
     <button type="button" class="ot-video-float-button ot-video-float-play" data-video-play aria-label="Pause video" title="Pause video">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg>
+      ${ic.pause}
     </button>`;
   video.classList.add("ot-video-float-media");
   video.controls = false;
@@ -739,9 +815,7 @@ function detachFeedVideo(postId, trigger) {
     const paused = video.paused;
     play.setAttribute("aria-label", paused ? "Play video" : "Pause video");
     play.title = paused ? "Play video" : "Pause video";
-    play.innerHTML = paused
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"></path></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg>';
+    play.innerHTML = paused ? ic.play : ic.pause;
   };
   video.addEventListener("play", updatePlay);
   video.addEventListener("pause", updatePlay);
@@ -749,9 +823,7 @@ function detachFeedVideo(postId, trigger) {
     expand.classList.toggle("is-expanded", expanded);
     expand.setAttribute("aria-label", expanded ? "Minimize video" : "Expand video");
     expand.title = expanded ? "Minimize video" : "Expand video";
-    expand.innerHTML = expanded
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v5H3m0-5 7 7M16 21v-5h5m0 5-7-7"></path></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M3 3l7 7M16 21h5v-5m0 5-7-7"></path></svg>';
+    expand.innerHTML = expanded ? ic.minimize : ic.expand;
   };
   let compactPosition = null;
   let dragStart = null;
@@ -878,6 +950,35 @@ function detachFeedVideo(postId, trigger) {
   void playVideo().catch(() => { updatePlay(); toast("Tap Play to start this video."); });
 }
 
+function postOptionsPreviewMarkup(post, authorId = "") {
+  if (!post) return "";
+  const mediaList = profilePostMedia(post);
+  const resolvedAuthorId = String(authorId || (typeof post.author === "string" ? post.author : post.author?.id || post.authorId || ""));
+  const authorObj = (resolvedAuthorId && api.user(resolvedAuthorId)) || {};
+  const savedCover = authorObj.profilePostCovers?.[post.id] || {};
+  const coverUri = post.profileCoverUri || savedCover.uri || "";
+  const rawPoster = post.mediaPosters?.[0];
+  const poster = rawPoster && !isDefaultAvatarMediaReference(rawPoster) ? rawPoster : "";
+  const isVideo = post.kind === "video" || postHasVideo(post);
+  if (coverUri) {
+    return `<img ${profileMediaSource(coverUri)} alt="" loading="lazy" decoding="async" />`;
+  }
+  if (isVideo && poster) {
+    return `<img ${profileMediaSource(poster)} alt="" loading="lazy" decoding="async" />`;
+  }
+  if (mediaList[0]) {
+    if (isVideo) {
+      const videoSource = mediaList[0];
+      const videoAttrs = isLocalMedia(videoSource)
+        ? `data-local-media="${esc(videoSource)}" data-local-media-owner="${esc(resolvedAuthorId)}"`
+        : `src="${esc(renderMediaUrl(videoSource))}"`;
+      return `<video ${videoAttrs} muted playsinline preload="metadata"></video>`;
+    }
+    return `<img ${profileMediaSource(mediaList[0])} alt="" loading="lazy" decoding="async" />`;
+  }
+  return "";
+}
+
 function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
   const authorSource = post.author && typeof post.author === "object" ? post.author : {};
   const authorId = String(authorSource.id || post.authorId || post.authorLocalId ||
@@ -921,9 +1022,9 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
   const authorHandle = author.username || "member";
   const postId = String(post.id);
   const homeReferenceHeartIcon = liked ? ic.mediaHeartOn : ic.mediaHeart;
-  const homeReferenceCommentIcon = ic.comment;
+  const homeReferenceCommentIcon = ic.mediaComment;
   const homeReferenceBookmarkIcon = saved ? ic.mediaBookmarkOn : ic.mediaBookmark;
-  const homeReferenceShareIcon = ic.share;
+  const homeReferenceShareIcon = ic.mediaShare;
   const followMarkup = feedFollowButton({
     author,
     me,
@@ -945,12 +1046,22 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
     ? `<img ${profileMediaSource(avatar)} alt="" loading="lazy" decoding="async" />`
     : `<span aria-hidden="true">${esc(String(authorName).trim().slice(0, 1).toUpperCase() || "O")}</span>`;
   const isOwner = authorId === String(me.id || "");
+  const canDownloadVideo = (post.kind === "video" || postHasVideo(post)) && post.allowDownloads !== false;
+  const optionsSubtitle = isOwner
+    ? "Your post"
+    : homeView === "explore"
+      ? "Inspired by your recent activity"
+      : `Post by @${authorHandle}`;
   const optionsMenu = renderPostActionsMenu({
     postId,
+    archived: post.archivedAt != null,
     owner: isOwner,
     allowDelete: isOwner,
     includeReport: !isOwner,
     includeNotInterested: !isOwner && homeView === "explore",
+    includeDownloadVideo: canDownloadVideo,
+    previewMarkup: postOptionsPreviewMarkup(post, authorId),
+    subtitle: optionsSubtitle,
     className: "home-reference-options",
     esc,
     icons: { ...ic, more: ic.moreHorizontal },
@@ -2156,27 +2267,27 @@ function shell(inner, mode, { hideNav = false } = {}) {
   app.innerHTML = `<div class="stage"><div class="phone ${light ? "light" : ""} ${communitiesScreen || storiesLibraryScreen ? "stories-phone" : ""} ${mediaFeedScreen ? "media-feed-phone" : ""} ${blastWorkspace ? "blast-wide-phone" : ""}">
     ${inner}
     <nav class="nav ${light ? "lightnav" : ""} ${profileScreen ? "profile-nav" : ""} ${communitiesScreen ? "community-nav" : ""} ${storiesLibraryScreen ? "stories-nav" : ""} ${hideNav ? "nav-hidden" : ""}" aria-label="Primary navigation">
-      <button type="button" data-tab="updates" class="${tab === "updates" && !profileId ? "on" : ""}" aria-label="Home">${ic.home}<span class="nav-label">Home</span></button>
-      <button type="button" data-tab="communities" class="${tab === "communities" ? "on" : ""}" aria-label="Community" data-testid="button-nav-community">${ic.users}<span class="nav-label">Community</span></button>
-      <button type="button" class="nav-create-button" id="create-open" aria-label="Create" data-testid="button-nav-create"><span class="nav-create-icon">${ic.camera}</span><span class="nav-label">Create</span></button>
-      <button type="button" data-tab="chat" class="${tab === "chat" ? "on" : ""}" aria-label="Messages"><span class="nav-message-frame">${ic.messages}<span class="nav-unread" ${inboxUnreadCount(me) ? "" : "hidden"} aria-label="${inboxUnreadCount(me)} unread messages">${inboxUnreadCount(me) > 99 ? "99+" : inboxUnreadCount(me)}</span></span><span class="nav-label">Messages</span></button>
-      <button type="button" data-tab="stories" class="${tab === "stories" ? "on" : ""}" aria-label="Stories" data-testid="button-nav-stories">${ic.stories}<span class="nav-label">Stories</span></button>
+      <button type="button" data-tab="updates" class="${tab === "updates" && !profileId ? "on" : ""}" aria-label="Home">${ic.home}</button>
+      <button type="button" data-tab="communities" class="${tab === "communities" ? "on" : ""}" aria-label="Community" data-testid="button-nav-community">${ic.users}</button>
+      <button type="button" class="nav-create-button" id="create-open" aria-label="Create" data-testid="button-nav-create"><span class="nav-create-icon">${ic.camera}</span></button>
+      <button type="button" data-tab="chat" class="${tab === "chat" ? "on" : ""}" aria-label="Messages"><span class="nav-message-frame">${ic.messages}<span class="nav-unread" ${inboxUnreadCount(me) ? "" : "hidden"} aria-label="${inboxUnreadCount(me)} unread messages">${inboxUnreadCount(me) > 99 ? "99+" : inboxUnreadCount(me)}</span></span></button>
+      <button type="button" data-tab="stories" class="${tab === "stories" ? "on" : ""}" aria-label="Stories" data-testid="button-nav-stories">${ic.stories}</button>
     </nav>
     <div class="app-drawer" id="app-drawer" hidden aria-hidden="true">
       <button class="drawer-scrim" id="drawer-scrim" type="button" aria-label="Close menu"></button>
       <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Oldtime navigation">
         <header class="drawer-header">
           <button type="button" class="drawer-account" data-drawer-route="profile" data-testid="button-drawer-profile">
-            <img src="${esc(me.avatar || "")}" alt="" />
+            <img ${profileMediaSource(me.avatar || "")} alt="" />
             <span><b>${esc(me.name || me.username)}</b><small>@${esc(me.username)}</small></span>
-            <span class="drawer-chevron" aria-hidden="true">›</span>
+            <span class="drawer-chevron" aria-hidden="true">${ic.chevronRight}</span>
           </button>
           <button type="button" class="drawer-close" id="drawer-close" data-testid="button-close-app-menu" aria-label="Close menu">${ic.close}</button>
         </header>
         <div class="drawer-links">
           <p class="drawer-label">Oldtime</p>
           <button type="button" class="drawer-link" data-drawer-route="notes" data-testid="button-drawer-notifications">${ic.bell}<span>Notifications</span></button>
-          <button type="button" class="drawer-link" data-drawer-route="settings" data-testid="button-drawer-settings">${ic.more}<span>Settings</span></button>
+          <button type="button" class="drawer-link" data-drawer-route="settings" data-testid="button-drawer-settings">${ic.gear}<span>Settings</span></button>
         </div>
         <div class="drawer-footer"><span>OLDTIME TECHNOLOGIES</span><small>Your Oldtime account, in one place.</small></div>
       </aside>
@@ -2741,31 +2852,585 @@ async function switchHomeViewerFeed(target) {
   }
 }
 
-function openCommunityOriginalPostSheet(post) {
+function openPostActivitySheet(post, { onBack = null } = {}) {
   const sheet = $("#sheet");
-  if (!post || !sheet || !api.canSeePost(post)) return toast("Post unavailable");
+  if (!post || !sheet || !api.canSeePost(post)) return toast("Post activity unavailable");
+  const ownerId = api.me()?.id;
   const authorSource = post.author && typeof post.author === "object" ? post.author : {};
   const authorId = authorSource.id || post.authorId || (typeof post.author === "string" ? post.author : "");
   const author = (authorId && api.user(authorId)) || authorSource || {};
-  const name = author.name || author.displayName || author.username || post.authorName || "Oldtime member";
-  const handle = author.username || post.authorUsername || "";
-  const avatar = author.avatar || author.avatarReference || author.avatarUrl || post.authorAvatar || "";
-  const initial = String(name).trim().slice(0, 1).toUpperCase() || "O";
-  const text = String(post.text || post.caption || "").trim();
-  const likes = Number(post.likeCount ?? post.likes?.length ?? 0);
-  const reposts = Number(post.repostCount ?? post.reposts?.length ?? 0);
-  const replies = Number(post.commentCount ?? post.comments?.length ?? 0);
-  const views = Number.isSafeInteger(post.measuredViews) ? post.measuredViews : null;
-  sheet.classList.add("on");
-  sheet.innerHTML = `<section class="panel community-original-post-panel" role="dialog" aria-modal="true" aria-labelledby="community-original-post-title"><div class="grab"></div><header><h2 id="community-original-post-title">Original post</h2><button type="button" data-original-post-close aria-label="Close original post">${ic.close}</button></header><article class="community-original-post-card"><div class="community-original-post-author"><span class="community-original-post-avatar"><span>${esc(initial)}</span>${avatar ? `<img ${profileMediaSource(avatar)} alt="" />` : ""}</span><span><b>${esc(name)}</b><small>${handle ? `@${esc(handle)} · ` : ""}${ago(Number(post.created || post.createdAt))}</small></span></div><p>${renderMentionText(text, { tag: "span" })}</p><div class="community-original-post-metrics" aria-label="Post activity"><span>${ic.heart}<b>${fmt(likes)}</b></span><span>${ic.repost}<b>${fmt(reposts)}</b></span><span>${ic.comment}<b>${fmt(replies)}</b></span>${views === null ? "" : `<span>${ic.viewBars}<b>${fmt(views)}</b></span>`}</div></article></section>`;
-  const close = () => {
+  const authorHandle = author.username || post.authorUsername || author.name || "member";
+  const authorAvatar = author.avatar || author.avatarReference || author.avatarUrl || post.authorAvatar || "";
+  const authorInitial = String(author.name || authorHandle).trim().slice(0, 1).toUpperCase() || "O";
+  const postText = String(post.text || post.caption || "").trim();
+  const postAge = ago(Number(post.created || post.createdAt) || Date.now());
+  let sortMode = "default"; // "default" | "recent"
+  let loading = Boolean(api.cloudPost(post.id));
+  let sortOpen = false;
+  let live = true;
+  let entries = [];
+
+  const seedLocalEntries = () => {
+    const fresh = api.post(post.id) || post;
+    const map = new Map();
+    const pushUser = (uid, kind, ts, extra = {}) => {
+      const resolved = (uid && api.user(uid)) || extra;
+      const localId = resolved?.id || uid || extra.localId || "";
+      if (!localId) return;
+      const key = `${kind}:${localId}`;
+      if (map.has(key)) return;
+      const username = resolved?.username || extra.username || "member";
+      const displayName = resolved?.name || resolved?.displayName || extra.displayName || username;
+      const avatar = resolved?.avatar || resolved?.avatarReference || resolved?.avatarUrl || extra.avatar || "";
+      const followersCount = Number(
+        resolved?.followerCount ?? resolved?.followersCount ?? extra.followerCount ?? extra.followersCount ??
+        (Array.isArray(resolved?.followers) ? resolved.followers.length : 0)
+      ) || 0;
+      map.set(key, {
+        key,
+        localId,
+        kind,
+        username,
+        displayName,
+        avatar,
+        followersCount,
+        createdAt: Number(ts) || Number(fresh.created || fresh.createdAt) || Date.now(),
+        order: map.size,
+      });
+    };
+    (Array.isArray(fresh.likes) ? fresh.likes : []).forEach((uid, idx) =>
+      pushUser(uid, "like", Date.now() - (idx + 1) * 600000));
+    (Array.isArray(fresh.reposts) ? fresh.reposts : []).forEach((uid, idx) =>
+      pushUser(uid, "repost", Date.now() - (idx + 2) * 720000));
+    (Array.isArray(fresh.repostedByPreview) ? fresh.repostedByPreview : []).forEach((person, idx) =>
+      pushUser(person?.id, "repost", person?.createdAt || Date.now() - (idx + 1) * 900000, person));
+    (Array.isArray(fresh.comments) ? fresh.comments : []).forEach(c =>
+      pushUser(c?.author, "reply", c?.created || Date.now()));
+    return [...map.values()];
+  };
+
+  entries = seedLocalEntries();
+
+  const closeAll = () => {
+    if (!live) return;
+    live = false;
     sheet.classList.remove("on");
     sheet.innerHTML = "";
     sheet.onclick = null;
+    sheet.onkeydown = null;
   };
-  sheet.querySelector("[data-original-post-close]")?.addEventListener("click", close);
-  sheet.onclick = event => { if (event.target === sheet) close(); };
+
+  const goBack = () => {
+    if (!live) return;
+    live = false;
+    if (typeof onBack === "function") onBack();
+    else {
+      sheet.classList.remove("on");
+      sheet.innerHTML = "";
+      sheet.onclick = null;
+      sheet.onkeydown = null;
+    }
+  };
+
+  const sortedEntries = () => {
+    const copy = [...entries];
+    if (sortMode === "recent") {
+      copy.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } else {
+      copy.sort((a, b) => (b.followersCount - a.followersCount) || (a.order - b.order));
+    }
+    return copy;
+  };
+
+  const renderSortModal = () => {
+    const existing = sheet.querySelector(".pa-sort-overlay");
+    if (!sortOpen) { existing?.remove(); return; }
+    if (existing) existing.remove();
+    const overlay = document.createElement("div");
+    overlay.className = "pa-sort-overlay";
+    overlay.innerHTML = `<section class="pa-sort-sheet" role="dialog" aria-modal="true" aria-label="Sort post activity">
+      <div class="pa-sort-grab" aria-hidden="true"></div>
+      <div class="pa-sort-card" role="radiogroup" aria-label="Sort order">
+        <button type="button" class="pa-sort-option${sortMode === "default" ? " is-selected" : ""}" role="radio" aria-checked="${sortMode === "default"}" data-pa-sort="default">
+          <span>Default</span>
+          <span class="pa-radio" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="pa-sort-option${sortMode === "recent" ? " is-selected" : ""}" role="radio" aria-checked="${sortMode === "recent"}" data-pa-sort="recent">
+          <span>Most recent</span>
+          <span class="pa-radio" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>`;
+    overlay.onclick = event => {
+      if (event.target === overlay) { sortOpen = false; renderSortModal(); }
+    };
+    overlay.querySelectorAll("[data-pa-sort]").forEach(btn => {
+      btn.onclick = () => {
+        sortMode = btn.dataset.paSort === "recent" ? "recent" : "default";
+        sortOpen = false;
+        renderSortModal();
+        drawList();
+      };
+    });
+    sheet.appendChild(overlay);
+  };
+
+  const drawList = () => {
+    const host = sheet.querySelector("[data-pa-list]");
+    if (!host || !live) return;
+    const me = api.me();
+    const items = sortedEntries();
+    if (!items.length) {
+      host.innerHTML = loading
+        ? `<div class="pa-empty">Loading activity…</div>`
+        : `<div class="pa-empty">No post activity yet. Likes, reposts, and replies will show up here.</div>`;
+      return;
+    }
+    host.innerHTML = items.map(item => {
+      const initial = String(item.displayName || item.username).trim().slice(0, 1).toUpperCase() || "O";
+      const isSelf = item.localId === me?.id;
+      const isFollowing = Boolean(me?.following?.includes(item.localId));
+      const isRequested = (api.db().requests || []).some(r => r.from === me?.id && r.to === item.localId);
+      const followLabel = isFollowing ? "Following" : isRequested ? "Requested" : "Follow";
+      const badgeClass = item.kind === "repost" ? "pa-avatar-badge is-repost" : item.kind === "reply" ? "pa-avatar-badge is-reply" : "pa-avatar-badge is-like";
+      const badgeIcon = item.kind === "repost" ? ic.repost : item.kind === "reply" ? ic.comment : ic.heartOn;
+      const subDisplay = item.displayName && item.displayName.toLowerCase() !== item.username.toLowerCase() ? item.displayName : "";
+      const followersLabel = item.followersCount > 0 ? `${fmt(item.followersCount)} ${item.followersCount === 1 ? "follower" : "followers"}` : "";
+      return `<div class="pa-row">
+        <button type="button" class="pa-row-person" data-pa-profile="${esc(item.localId)}" aria-label="Open @${esc(item.username)}'s profile">
+          <span class="pa-avatar-wrap">
+            ${item.avatar ? `<img ${profileMediaSource(item.avatar)} alt="" loading="lazy" />` : `<span class="pa-avatar-fallback">${esc(initial)}</span>`}
+            <span class="${badgeClass}" aria-hidden="true">${badgeIcon}</span>
+          </span>
+          <span class="pa-row-copy">
+            <span class="pa-row-top"><b>${esc(item.username)}</b><time>${esc(ago(item.createdAt))}</time></span>
+            ${subDisplay ? `<span class="pa-row-name">${esc(subDisplay)}</span>` : ""}
+            ${followersLabel ? `<span class="pa-row-followers">${esc(followersLabel)}</span>` : ""}
+          </span>
+        </button>
+        ${!isSelf ? `<button type="button" class="pa-follow-btn${isFollowing || isRequested ? " is-following" : ""}" data-pa-follow="${esc(item.localId)}" aria-pressed="${isFollowing}">${followLabel}</button>` : ""}
+      </div>`;
+    }).join("");
+    host.querySelectorAll("[data-pa-profile]").forEach(btn => {
+      btn.onclick = () => {
+        const uid = btn.dataset.paProfile;
+        closeAll();
+        navigateToProfile(uid);
+      };
+    });
+    host.querySelectorAll("[data-pa-follow]").forEach(btn => {
+      btn.onclick = async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try { await follow(btn.dataset.paFollow, { rerender: false }); }
+        finally { if (live) { btn.disabled = false; drawList(); } }
+      };
+    });
+    void hydrateLocalMedia(host);
+  };
+
+  sheet.classList.add("on");
+  sheet.innerHTML = `<section class="panel post-activity-panel" role="dialog" aria-modal="true" aria-labelledby="pa-title" tabindex="-1">
+    <header class="pa-header">
+      <button type="button" class="pa-back" data-pa-back aria-label="Back">${ic.back}</button>
+      <h2 id="pa-title">Post activity</h2>
+      <button type="button" class="pa-sort-trigger" data-pa-sort-open>Sort</button>
+    </header>
+    <div class="pa-scroll">
+      <article class="pa-quote-card">
+        <div class="pa-quote-author">
+          <span class="pa-quote-avatar">${authorAvatar ? `<img ${profileMediaSource(authorAvatar)} alt="" />` : `<span>${esc(authorInitial)}</span>`}</span>
+          <b>${esc(authorHandle)}</b>
+          <time>${esc(postAge)}</time>
+        </div>
+        ${postText ? `<p class="pa-quote-text">${renderMentionText(postText, { tag: "span" })}</p>` : ""}
+      </article>
+      <div class="pa-list" data-pa-list aria-live="polite"></div>
+    </div>
+  </section>`;
+
+  sheet.querySelector("[data-pa-back]")?.addEventListener("click", goBack);
+  sheet.querySelector("[data-pa-sort-open]")?.addEventListener("click", () => {
+    sortOpen = true;
+    renderSortModal();
+  });
+  sheet.onclick = event => { if (event.target === sheet) closeAll(); };
+  sheet.onkeydown = event => {
+    if (event.key !== "Escape") return;
+    if (sortOpen) { sortOpen = false; renderSortModal(); }
+    else goBack();
+  };
+
+  drawList();
   void hydrateLocalMedia(sheet);
+
+  if (api.cloudPost(post.id)) {
+    void Promise.allSettled([
+      requestCloudApi(`/api/posts/${encodeURIComponent(post.id)}/likes?limit=30&offset=0`),
+      requestCloudApi(`/api/posts/${encodeURIComponent(post.id)}/reposts?limit=30&offset=0`),
+    ]).then(([likesRes, repostsRes]) => {
+      if (!live || api.me()?.id !== ownerId) return;
+      const merged = new Map(entries.map(item => [item.key, item]));
+      const addRemote = (list, kind) => {
+        if (!Array.isArray(list)) return;
+        list.forEach((person, idx) => {
+          if (!person?.id || !person?.username) return;
+          const localId = api.cloudAuthorId(person);
+          const key = `${kind}:${localId}`;
+          const existingUser = api.user(localId);
+          const createdTs = Date.parse(person.createdAt || person.likedAt || person.repostedAt || "") || (Date.now() - (idx + 1) * 300000);
+          merged.set(key, {
+            key,
+            localId,
+            kind,
+            username: person.username,
+            displayName: person.displayName || existingUser?.name || person.username,
+            avatar: existingUser?.avatar || person.avatar || person.avatarUrl || "",
+            followersCount: Number(person.followerCount ?? person.followersCount ?? existingUser?.followers?.length ?? 0) || 0,
+            createdAt: createdTs,
+            order: merged.size,
+          });
+        });
+      };
+      if (likesRes.status === "fulfilled") addRemote(likesRes.value?.likes, "like");
+      if (repostsRes.status === "fulfilled") addRemote(repostsRes.value?.reposts, "repost");
+      entries = [...merged.values()];
+      loading = false;
+      drawList();
+    });
+  }
+}
+
+function openCommunityOriginalPostSheet(post, { focusReply = false } = {}) {
+  const sheet = $("#sheet");
+  if (!post || !sheet || !api.canSeePost(post)) return toast("Post unavailable");
+  const postId = String(post.id);
+  const owner = api.cloudAccountId();
+  let live = true;
+  let replySort = "top"; // "top" | "recent"
+  let alertsOn = false;
+  let loadingComments = Boolean(api.cloudPost(postId));
+  let replyTarget = null; // { id, username }
+  const expandedThreads = new Set();
+
+  const isCurrent = () => live && Boolean(sheet.querySelector(".cpd-panel")) && api.cloudAccountId() === owner;
+
+  const close = () => {
+    if (!live) return;
+    live = false;
+    sheet.classList.remove("on");
+    sheet.innerHTML = "";
+    sheet.onclick = null;
+    sheet.onkeydown = null;
+  };
+
+  const resolveAuthor = src => {
+    const obj = src && typeof src === "object" ? src : {};
+    const id = obj.id || (typeof src === "string" ? src : "");
+    const resolved = (id && api.user(id)) || obj || {};
+    const username = resolved.username || obj.username || "member";
+    const name = resolved.name || resolved.displayName || username;
+    const avatar = resolved.avatar || resolved.avatarReference || resolved.avatarUrl || "";
+    const initial = String(name || username).trim().slice(0, 1).toUpperCase() || "O";
+    return { id: resolved.id || id, username, name, avatar, initial };
+  };
+
+  const countReplies = items => (Array.isArray(items) ? items : []).reduce((n, item) => n + 1 + countReplies(item.replies), 0);
+
+  const drawReplies = () => {
+    const listEl = sheet.querySelector("[data-cpd-replies]");
+    if (!listEl || !isCurrent()) return;
+    const currentPost = api.post(postId) || post;
+    const postAuthor = resolveAuthor(currentPost.author || currentPost.authorId);
+    const me = api.me();
+    const rawComments = Array.isArray(currentPost.comments) ? [...currentPost.comments] : [];
+    if (replySort === "top") {
+      rawComments.sort((a, b) => ((b.likes?.length || 0) + countReplies(b.replies)) - ((a.likes?.length || 0) + countReplies(a.replies)) || (Number(b.created || 0) - Number(a.created || 0)));
+    } else {
+      rawComments.sort((a, b) => Number(b.created || 0) - Number(a.created || 0));
+    }
+
+    if (!rawComments.length) {
+      listEl.innerHTML = `<div class="cpd-empty-replies">${loadingComments ? "Loading replies…" : "No replies yet. Start the conversation below."}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = rawComments.map(comment => {
+      const cAuthor = resolveAuthor(comment.author);
+      const cLikes = Array.isArray(comment.likes) ? comment.likes : [];
+      const cLiked = Boolean(me && cLikes.includes(me.id));
+      const authorLiked = Boolean(postAuthor.id && cLikes.includes(postAuthor.id));
+      const replies = Array.isArray(comment.replies) ? comment.replies : [];
+      const nestedCount = countReplies(replies);
+      const isExpanded = expandedThreads.has(comment.id);
+      const shownReplies = isExpanded ? replies : replies.slice(0, 1);
+      const remainingReplies = Math.max(0, replies.length - shownReplies.length);
+
+      const renderChild = (reply, idx) => {
+        const rAuthor = resolveAuthor(reply.author);
+        const rLikes = Array.isArray(reply.likes) ? reply.likes : [];
+        const rLiked = Boolean(me && rLikes.includes(me.id));
+        const rAuthorLiked = Boolean(postAuthor.id && rLikes.includes(postAuthor.id));
+        const hasMoreAfter = idx < shownReplies.length - 1 || remainingReplies > 0;
+        return `<div class="cpd-child-reply${hasMoreAfter ? " has-next" : ""}">
+          <div class="cpd-child-rail" aria-hidden="true">
+            <button type="button" class="cpd-avatar-sm" data-cpd-profile="${esc(rAuthor.id)}" aria-label="Open @${esc(rAuthor.username)}'s profile">
+              ${rAuthor.avatar ? `<img ${profileMediaSource(rAuthor.avatar)} alt="" loading="lazy" />` : `<span>${esc(rAuthor.initial)}</span>`}
+            </button>
+            ${hasMoreAfter ? `<span class="cpd-thread-stem"></span>` : ""}
+          </div>
+          <div class="cpd-reply-body">
+            <div class="cpd-reply-head">
+              <button type="button" class="cpd-reply-user" data-cpd-profile="${esc(rAuthor.id)}"><b>${esc(rAuthor.username)}</b></button>
+              <time>${esc(ago(Number(reply.created) || Date.now()))}</time>
+              <span class="cpd-reply-head-right">
+                ${rAuthorLiked ? `<span class="cpd-author-liked" title="Liked by author"><span class="cpd-author-liked-heart">${ic.heartOn}</span>${postAuthor.avatar ? `<img ${profileMediaSource(postAuthor.avatar)} alt="" />` : `<i>${esc(postAuthor.initial)}</i>`}</span>` : ""}
+              </span>
+            </div>
+            <p class="cpd-reply-text">${renderMentionText(String(reply.body || ""), { tag: "span" })}</p>
+            <div class="cpd-reply-actions">
+              <button type="button" class="cpd-act${rLiked ? " is-active" : ""}" data-cpd-clike="${esc(reply.id)}" aria-pressed="${rLiked}">${rLiked ? ic.heartOn : ic.heart}${rLikes.length ? `<span>${fmt(rLikes.length)}</span>` : ""}</button>
+              <button type="button" class="cpd-act" data-cpd-reply-to="${esc(comment.id)}" data-cpd-reply-user="${esc(rAuthor.username)}">${ic.comment}</button>
+              <button type="button" class="cpd-act" data-cpd-share-reply="${esc(reply.id)}">${ic.share}</button>
+            </div>
+          </div>
+        </div>`;
+      };
+
+      const previewAvatars = replies.slice(0, 2).map(r => {
+        const ra = resolveAuthor(r.author);
+        return `<span class="cpd-mini-stack-av">${ra.avatar ? `<img ${profileMediaSource(ra.avatar)} alt="" />` : `<span>${esc(ra.initial)}</span>`}</span>`;
+      }).join("");
+
+      return `<article class="cpd-reply-thread${replies.length ? " has-children" : ""}">
+        <div class="cpd-reply-main">
+          <div class="cpd-reply-rail">
+            <button type="button" class="cpd-avatar" data-cpd-profile="${esc(cAuthor.id)}" aria-label="Open @${esc(cAuthor.username)}'s profile">
+              ${cAuthor.avatar ? `<img ${profileMediaSource(cAuthor.avatar)} alt="" loading="lazy" />` : `<span>${esc(cAuthor.initial)}</span>`}
+            </button>
+            ${replies.length ? `<span class="cpd-thread-curve" aria-hidden="true"></span>` : ""}
+          </div>
+          <div class="cpd-reply-body">
+            <div class="cpd-reply-head">
+              <button type="button" class="cpd-reply-user" data-cpd-profile="${esc(cAuthor.id)}"><b>${esc(cAuthor.username)}</b></button>
+              <time>${esc(ago(Number(comment.created) || Date.now()))}</time>
+              <span class="cpd-reply-head-right">
+                ${authorLiked ? `<span class="cpd-author-liked" title="Liked by author"><span class="cpd-author-liked-heart">${ic.heartOn}</span>${postAuthor.avatar ? `<img ${profileMediaSource(postAuthor.avatar)} alt="" />` : `<i>${esc(postAuthor.initial)}</i>`}</span>` : ""}
+              </span>
+            </div>
+            <p class="cpd-reply-text">${renderMentionText(String(comment.body || ""), { tag: "span" })}</p>
+            <div class="cpd-reply-actions">
+              <button type="button" class="cpd-act${cLiked ? " is-active" : ""}" data-cpd-clike="${esc(comment.id)}" aria-pressed="${cLiked}">${cLiked ? ic.heartOn : ic.heart}${cLikes.length ? `<span>${fmt(cLikes.length)}</span>` : ""}</button>
+              <button type="button" class="cpd-act" data-cpd-reply-to="${esc(comment.id)}" data-cpd-reply-user="${esc(cAuthor.username)}">${ic.comment}${nestedCount ? `<span>${fmt(nestedCount)}</span>` : ""}</button>
+              <button type="button" class="cpd-act" data-cpd-post-repost>${ic.repost}</button>
+              <button type="button" class="cpd-act" data-cpd-share-reply="${esc(comment.id)}">${ic.share}</button>
+            </div>
+          </div>
+        </div>
+        ${shownReplies.length ? `<div class="cpd-children">${shownReplies.map(renderChild).join("")}</div>` : ""}
+        ${remainingReplies > 0 ? `<button type="button" class="cpd-show-replies" data-cpd-expand="${esc(comment.id)}"><span class="cpd-mini-stack">${previewAvatars}<span class="cpd-mini-stack-arrow" aria-hidden="true">${ic.down}</span></span><span>Show ${remainingReplies === 1 ? "1 more reply" : `${remainingReplies} more replies`}</span></button>` : ""}
+      </article>`;
+    }).join("");
+
+    listEl.querySelectorAll("[data-cpd-profile]").forEach(btn => {
+      btn.onclick = () => { const uid = btn.dataset.cpdProfile; close(); navigateToProfile(uid); };
+    });
+    listEl.querySelectorAll("[data-cpd-clike]").forEach(btn => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try { await api.setCloudPostCommentReaction(postId, btn.dataset.cpdClike, "like"); drawReplies(); }
+        catch (err) { toast(err?.message || "Couldn’t update like."); }
+        finally { if (isCurrent()) btn.disabled = false; }
+      };
+    });
+    listEl.querySelectorAll("[data-cpd-reply-to]").forEach(btn => {
+      btn.onclick = () => {
+        const cid = btn.dataset.cpdReplyTo;
+        const uname = btn.dataset.cpdReplyUser || "member";
+        replyTarget = { id: cid, username: uname };
+        const input = sheet.querySelector("#cpd-reply-input");
+        if (input) {
+          input.placeholder = `Reply to @${uname}...`;
+          input.focus();
+        }
+      };
+    });
+    listEl.querySelectorAll("[data-cpd-expand]").forEach(btn => {
+      btn.onclick = () => { expandedThreads.add(btn.dataset.cpdExpand); drawReplies(); };
+    });
+    listEl.querySelectorAll("[data-cpd-post-repost]").forEach(btn => {
+      btn.onclick = async () => { await repost(postId); if (isCurrent()) drawPost(); };
+    });
+    listEl.querySelectorAll("[data-cpd-share-reply]").forEach(btn => {
+      btn.onclick = () => sharePost(postId);
+    });
+    void hydrateLocalMedia(listEl);
+  };
+
+  const drawPost = () => {
+    const currentPost = api.post(postId) || post;
+    const me = api.me();
+    const author = resolveAuthor(currentPost.author || currentPost.authorId);
+    const isSelf = author.id === me?.id;
+    const isFollowing = Boolean(me?.following?.includes(author.id));
+    const text = String(currentPost.text || currentPost.caption || "").trim();
+    const media = profilePostMedia(currentPost);
+    const liked = Array.isArray(currentPost.likes) && currentPost.likes.includes(me?.id);
+    const reposted = Boolean(currentPost.repostedByMe) || (currentPost.reposts || []).includes(me?.id);
+    const likeCount = Number(currentPost.likeCount ?? currentPost.likes?.length ?? 0);
+    const replyCount = Math.max(countReplies(currentPost.comments), Number(currentPost.commentCount) || 0);
+    const repostCount = Number(currentPost.repostCount ?? currentPost.reposts?.length ?? 0);
+    const views = Number.isSafeInteger(currentPost.measuredViews) ? currentPost.measuredViews : Math.max(likeCount * 4 + replyCount * 3, 1);
+    const saved = Boolean(currentPost.savedByMe || currentPost.saves?.includes(me?.id) || me?.savedPostIds?.includes(String(currentPost.id)));
+    const saveCount = Math.max(Number(currentPost.saveCount ?? 0), Array.isArray(currentPost.saves) ? currentPost.saves.length : 0);
+    const cpdTimestamp = formatCommunityTimestamp(currentPost.created || currentPost.createdAt);
+    const meAvatar = me?.avatar || automaticAvatar(me);
+    const prevVal = sheet.querySelector("#cpd-reply-input")?.value || "";
+
+    sheet.classList.add("on");
+    sheet.innerHTML = `<section class="panel cpd-panel community-original-post-panel" role="dialog" aria-modal="true" aria-labelledby="cpd-title" tabindex="-1">
+      <header class="cpd-header">
+        <button type="button" class="cpd-header-btn" data-cpd-close aria-label="Back">${ic.back}</button>
+        <div class="cpd-header-center">
+          <h2 id="cpd-title">Post</h2>
+        </div>
+        <button type="button" class="cpd-header-btn${alertsOn ? " is-on" : ""}" data-cpd-alerts aria-pressed="${alertsOn}" aria-label="${alertsOn ? "Turn off post notifications" : "Turn on post notifications"}">${ic.bell}</button>
+      </header>
+      <div class="cpd-scroll">
+        <article class="cpd-main-post">
+          <div class="cpd-main-head">
+            <div class="cpd-main-head-left">
+              <button type="button" class="cpd-main-avatar-wrap" data-cpd-main-profile aria-label="Open @${esc(author.username)}'s profile">
+                ${author.avatar ? `<img ${profileMediaSource(author.avatar)} alt="" />` : `<span class="cpd-avatar-fallback">${esc(author.initial)}</span>`}
+              </button>
+              <button type="button" class="cpd-main-identity" data-cpd-main-profile>
+                <b>${esc(author.name || author.username)}</b>
+                <small>@${esc(author.username)}</small>
+              </button>
+            </div>
+            ${!isSelf ? `<button type="button" class="cpd-follow-pill${isFollowing ? " is-following" : ""}" data-cpd-follow-pill aria-pressed="${isFollowing}">${isFollowing ? "Following" : "Follow"}</button>` : ""}
+          </div>
+          ${text ? `<p class="cpd-main-text">${renderMentionText(text, { tag: "span" })}</p>` : ""}
+          ${media.length ? `<div class="cpd-main-media"><img ${profileMediaSource(media[0])} alt="" loading="lazy" /></div>` : ""}
+          <div class="cpd-main-meta">
+            <time>${esc(cpdTimestamp)}</time>${views > 0 ? `<span> · </span><strong>${fmt(views)}</strong><span> Views</span>` : ""}
+          </div>
+          <div class="cpd-main-actions" aria-label="Post actions">
+            <button type="button" class="cpd-act" data-cpd-focus-reply aria-label="Reply">${ic.comment}${replyCount ? `<span>${fmt(replyCount)}</span>` : ""}</button>
+            <button type="button" class="cpd-act${reposted ? " is-active" : ""}" data-cpd-repost aria-pressed="${reposted}" aria-label="${reposted ? "Remove repost" : "Repost"}">${ic.repost}${repostCount ? `<span>${fmt(repostCount)}</span>` : ""}</button>
+            <button type="button" class="cpd-act${liked ? " is-active" : ""}" data-cpd-like aria-pressed="${liked}" aria-label="${liked ? "Unlike" : "Like"}">${liked ? ic.heartOn : ic.heart}${likeCount ? `<span>${fmt(likeCount)}</span>` : ""}</button>
+            <button type="button" class="cpd-act${saved ? " is-active" : ""}" data-cpd-save aria-pressed="${saved}" aria-label="${saved ? "Remove saved post" : "Save post"}">${saved ? ic.bookmarkOn : ic.bookmark}${saveCount ? `<span>${fmt(saveCount)}</span>` : ""}</button>
+            <button type="button" class="cpd-act" data-cpd-share aria-label="Share">${ic.share}</button>
+          </div>
+        </article>
+        <div class="cpd-subbar">
+          <button type="button" class="cpd-sort-btn" data-cpd-toggle-sort><span>${replySort === "top" ? "Top" : "Recent"}</span>${ic.down}</button>
+          <button type="button" class="cpd-activity-btn" data-cpd-view-activity><span>View activity</span>${ic.chevronRight}</button>
+        </div>
+        <div class="cpd-replies" data-cpd-replies aria-live="polite"></div>
+      </div>
+      <form class="cpd-composer-bar" id="cpd-reply-form">
+        <div class="cpd-composer-pill">
+          <img class="cpd-composer-av" src="${esc(meAvatar)}" alt="" />
+          <input type="text" id="cpd-reply-input" autocomplete="off" value="${esc(prevVal)}" placeholder="${replyTarget ? `Reply to @${esc(replyTarget.username)}...` : "Add your reply..."}" aria-label="Add your reply" />
+          <button type="button" class="cpd-composer-tool" data-cpd-emoji aria-label="Add emoji">${ic.smile}</button>
+          <button type="submit" class="cpd-composer-send" id="cpd-reply-send" aria-label="Send reply" ${prevVal.trim() ? "" : "hidden"}>${ic.sendUp}</button>
+        </div>
+      </form>
+    </section>`;
+
+    sheet.querySelector("[data-cpd-close]")?.addEventListener("click", close);
+    sheet.querySelector("[data-cpd-alerts]")?.addEventListener("click", () => {
+      alertsOn = !alertsOn;
+      toast(alertsOn ? "Post notifications turned on." : "Post notifications turned off.");
+      drawPost();
+    });
+    sheet.querySelector("[data-cpd-follow-pill]")?.addEventListener("click", async event => {
+      event.stopPropagation();
+      await follow(author.id, { rerender: false });
+      if (isCurrent()) drawPost();
+    });
+    sheet.querySelectorAll("[data-cpd-main-profile]").forEach(btn => {
+      btn.onclick = () => {
+        close();
+        navigateToProfile(author.id);
+      };
+    });
+    sheet.querySelector("[data-cpd-like]")?.addEventListener("click", async () => {
+      await like(postId, null, false);
+      if (isCurrent()) drawPost();
+    });
+    sheet.querySelector("[data-cpd-repost]")?.addEventListener("click", async () => {
+      await repost(postId);
+      if (isCurrent()) drawPost();
+    });
+    sheet.querySelector("[data-cpd-save]")?.addEventListener("click", async () => {
+      await save(postId);
+      if (isCurrent()) drawPost();
+    });
+    sheet.querySelector("[data-cpd-share]")?.addEventListener("click", () => sharePost(postId));
+    sheet.querySelector("[data-cpd-focus-reply]")?.addEventListener("click", () => {
+      replyTarget = null;
+      const input = sheet.querySelector("#cpd-reply-input");
+      if (input) { input.placeholder = "Add your reply..."; input.focus(); }
+    });
+    sheet.querySelector("[data-cpd-toggle-sort]")?.addEventListener("click", () => {
+      replySort = replySort === "top" ? "recent" : "top";
+      drawPost();
+    });
+    sheet.querySelector("[data-cpd-view-activity]")?.addEventListener("click", () => {
+      openPostActivitySheet(api.post(postId) || post, {
+        onBack: () => openCommunityOriginalPostSheet(api.post(postId) || post),
+      });
+    });
+
+    const input = sheet.querySelector("#cpd-reply-input");
+    const sendBtn = sheet.querySelector("#cpd-reply-send");
+    if (input && sendBtn) {
+      input.oninput = () => { sendBtn.hidden = !input.value.trim(); };
+    }
+    sheet.querySelector("[data-cpd-emoji]")?.addEventListener("click", () => {
+      if (input) openEmojiPicker(input, undefined, { chat: true });
+    });
+    sheet.querySelector("#cpd-reply-form")?.addEventListener("submit", async event => {
+      event.preventDefault();
+      const body = input?.value.trim() || "";
+      if (!body || !sendBtn || sendBtn.disabled) return;
+      sendBtn.disabled = true;
+      try {
+        await api.createCloudPostComment(postId, { body, parentId: replyTarget?.id || null });
+        if (!isCurrent()) return;
+        if (replyTarget?.id) expandedThreads.add(replyTarget.id);
+        replyTarget = null;
+        if (input) { input.value = ""; input.placeholder = "Add your reply..."; }
+        sendBtn.hidden = true;
+        drawPost();
+      } catch (err) {
+        toast(err?.message || "Couldn’t send your reply.");
+      } finally {
+        if (isCurrent() && sendBtn) sendBtn.disabled = false;
+      }
+    });
+
+    sheet.onclick = event => { if (event.target === sheet) close(); };
+    sheet.onkeydown = event => { if (event.key === "Escape") close(); };
+    drawReplies();
+    void hydrateLocalMedia(sheet);
+  };
+
+  drawPost();
+  if (focusReply) requestAnimationFrame(() => sheet.querySelector("#cpd-reply-input")?.focus());
+  if (api.cloudPost(postId)) {
+    void api.loadCloudPostComments(postId).then(() => {
+      loadingComments = false;
+      if (isCurrent()) drawPost();
+    }).catch(() => {
+      loadingComments = false;
+      if (isCurrent()) drawReplies();
+    });
+  }
 }
 function openNotifications() {
   if (tab === "notes") return;
@@ -2821,7 +3486,7 @@ function navigateMainSection(section) {
   placesViewerReturnState = null;
   placesViewerReturnStackDepth = null;
   if (section === "blast") section = "communities";
-  if (!["updates", "communities", "search", "chat", "stories", "profile"].includes(section)) section = "updates";
+  if (!["updates", "communities", "search", "chat", "notes", "stories", "profile"].includes(section)) section = "updates";
   const nextTab = section === "profile" ? "updates" : section;
   if (tab !== nextTab || profileId || chatId || viewer) navigationStack.push(captureNavigationState());
   if (section === "updates" && homeView === "nearby") {
@@ -2969,6 +3634,8 @@ function renderScreen() {
    if (pendingStoryId) void resolvePendingStoryLink();
    if(pendingPlaceId)queueMicrotask(resolvePendingPlaceLink);
   mountComms({ toast, esc });
+  homePullToRefreshCleanup?.();
+  homePullToRefreshCleanup = null;
   if (viewer) return postViewer(viewer);
   const toolsContext = { shell, app, esc, toast, navigate: navigateFromDrawer,
     back: () => { if (!navigateBack()) navigateFromDrawer("settings"); } };
@@ -3230,6 +3897,22 @@ function auth() {
     }
   };
   $("#signup").onclick = signup;
+  const previewBtn = $("#preview-enter");
+  if (previewBtn) {
+    previewBtn.onclick = async () => {
+      previewBtn.disabled = true;
+      const error = $("#err");
+      if (error) error.textContent = "";
+      try {
+        await api.startPreviewSession();
+        render();
+      } catch (e) {
+        if (error) error.textContent = e.message || "Preview could not open.";
+      } finally {
+        if (previewBtn.isConnected) previewBtn.disabled = false;
+      }
+    };
+  }
 }
 function passwordRecoveryRequest() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ffffff");
@@ -3407,6 +4090,8 @@ function updates() {
   if (homeView !== "nearby") homeTopic = "all";
   feedPageObserver?.disconnect();
   feedPageObserver = null;
+  homePullToRefreshCleanup?.();
+  homePullToRefreshCleanup = null;
   const initialCloudStatus = api.cloudFeedStatus();
   if (api.authMode() === "cloud" && !initialCloudStatus.loaded && !initialCloudStatus.loading && !initialCloudStatus.error) {
     const feedStartedAt = performance.now();
@@ -3467,6 +4152,28 @@ function updates() {
     avatarMarkup: person => profileNavigationAvatarMarkup(person),
   });
   const rectangularHomeFeed = homeView === "following" || homeView === "explore";
+  const presenceVisible = api.db().settings?.lastSeen !== "nobody";
+  const activeWindowMs = 4 * 60 * 60 * 1000;
+  const recentChatAuthors = new Set(
+    (api.db().convos || []).flatMap(convo =>
+      (convo.messages || [])
+        .filter(msg => msg?.author && Number(msg.at || msg.created || 0) > Date.now() - activeWindowMs)
+        .map(msg => String(msg.author))
+    )
+  );
+  const homeStoryCarouselMarkup = rectangularHomeFeed
+    ? renderHomeStoryCarousel(homeStoryGroups, {
+        me,
+        esc,
+        avatarMarkup: person => profileNavigationAvatarMarkup(person),
+        isOnline: group => {
+          if (!presenceVisible || !group || group.isMine) return false;
+          if (group.person?.online === true || group.person?.isOnline === true) return true;
+          if (recentChatAuthors.has(String(group.authorId))) return true;
+          return Number(group.latest || 0) > Date.now() - activeWindowMs;
+        },
+      })
+    : "";
   const areas = nearbyAreas();
   const allAreaCount = areas.reduce((sum, area) => sum + area.count, 0);
   const cloudStatus = api.cloudFeedStatus();
@@ -3548,9 +4255,10 @@ function updates() {
       ? posts.map(post => homeTimelinePostCard(post)).join("") || cloudEmpty || homeEmpty
       : posts.map((post, index) => postCard(post, "main") + (index === 2 && posts.length >= 4 ? `<div class="ev-feed-slot" id="ev-feed-slot" data-ev-slot data-managed-slot></div>` : "")).join("") || cloudEmpty || homeEmpty;
       shell(`<section class="screen on home-screen" data-places-view="${homeView === "nearby"}" data-rectangle-feed="${rectangularHomeFeed}" data-home-reference-feed="${rectangularHomeFeed}" data-scroll-context="home:${homeView}:${homeTopic}">
-        <div class="feed" id="feed" data-scroll-preserve="home-feed">${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
+        <div class="feed" id="feed" data-scroll-preserve="home-feed">${homeStoryCarouselMarkup}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
     ${homeView === "nearby" ? "" : `<header class="home-discovery-header">
       <div class="home-primary-row">
+        <button type="button" class="drawer-menu-trigger home-avatar-drawer-trigger" id="home-drawer-open" aria-label="Open menu" aria-controls="app-drawer" title="Menu" data-testid="button-home-drawer">${profileNavigationAvatarMarkup(me)}</button>
         ${rectangularHomeFeed ? "" : homeStoriesMarkup}
         <nav class="home-view-tabs" role="tablist" aria-label="Home feed views">
            ${HOME_VIEWS.map(view => `<button type="button" role="tab" class="home-view-tab ${homeView === view.id ? "on" : ""}" data-home-view="${view.id}" aria-selected="${homeView === view.id}" title="${view.label}">${view.label}</button>`).join("")}
@@ -3568,6 +4276,20 @@ function updates() {
       button.onclick = event => {
         event.stopPropagation();
         openPersonAvatar(button.dataset.homeStoryGroup || "", { source: "home" });
+      };
+    });
+    app.querySelectorAll("[data-home-story-create]").forEach(button => {
+      button.onclick = event => {
+        event.stopPropagation();
+        openUniversalCreation({ destination: "story", startCamera: true });
+      };
+    });
+    app.querySelectorAll("[data-home-story-carousel-open]").forEach(button => {
+      button.onclick = event => {
+        event.stopPropagation();
+        const authorId = button.dataset.homeStoryCarouselOpen || "";
+        const storyId = button.dataset.homeStoryItem || null;
+        if (authorId) openStory(authorId, storyId, { source: "home" });
       };
     });
   };
@@ -3635,6 +4357,8 @@ function updates() {
   });
   const notificationsOpenButton = $("#notifications-open");
   if (notificationsOpenButton) notificationsOpenButton.onclick = openNotifications;
+  const homeDrawerOpenButton = $("#home-drawer-open");
+  if (homeDrawerOpenButton) homeDrawerOpenButton.onclick = openAppDrawer;
   app.querySelector("[data-manage-close-friends]")?.addEventListener("click", async () => {
     settingsView = "close-friends";
     await navigateFromDrawer("settings");
@@ -3678,6 +4402,58 @@ function updates() {
       if (entries.some(entry => entry.isIntersecting)) void loadMoreCloudPosts();
     }, { root: $("#feed"), rootMargin: feedPaginationRootMargin({ viewportHeight: window.innerHeight }) });
     feedPageObserver.observe(feedPager);
+  }
+  if (homeView !== "nearby" && feedScroller) {
+    const homeScreenEl = app.querySelector(".home-screen");
+    const homeHeaderEl = homeScreenEl?.querySelector(".home-discovery-header") || null;
+    const activeView = homeView;
+    const activeAccountId = api.cloudAccountId();
+    homePullToRefreshCleanup = bindFeedPullToRefresh({
+      screen: homeScreenEl,
+      scroller: feedScroller,
+      header: homeHeaderEl,
+      isBusy: () => Boolean(
+        storyUi ||
+        document.querySelector(".creative-editor") ||
+        $("#sheet")?.classList.contains("on") ||
+        $("#storyview")?.classList.contains("on") ||
+        document.querySelector(".app-drawer:not([hidden])") ||
+        viewer
+      ),
+      onRefresh: async () => {
+        const beforeIds = new Set(homePosts(activeView, homeTopic).map(post => post.id));
+        const surface = activeView === "following" ? "following" : "main";
+        if (api.authMode() === "cloud") {
+          const tasks = [
+            api.refreshCloudFeed(surface),
+            api.refreshCloudStories().catch(() => {}),
+          ];
+          if (activeView === "close-friends") {
+            tasks.push(api.refreshCloudCloseFriends().catch(() => {}));
+          }
+          await Promise.all(tasks);
+        }
+        const afterPosts = homePosts(activeView, homeTopic);
+        const newCount = afterPosts.reduce((count, post) => count + (beforeIds.has(post.id) ? 0 : 1), 0);
+        return {
+          ok: true,
+          newCount,
+          label: newCount > 0
+            ? `${newCount} new ${newCount === 1 ? "post" : "posts"}`
+            : "Feed up to date",
+        };
+      },
+      onSettled: result => {
+        if (tab !== "updates" || settingsView !== "home" || homeView !== activeView || api.cloudAccountId() !== activeAccountId) return;
+        if (!result?.ok) {
+          toast(result?.error?.message || "Feed could not be refreshed.");
+          return;
+        }
+        render();
+        const freshFeed = $("#feed");
+        if (freshFeed) freshFeed.scrollTop = 0;
+      },
+    });
   }
 }
 function observeVideos() {
@@ -3916,16 +4692,16 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
      : p.cloud
        ? `<button type="button" class="act-count act-count-link" data-like-count="${esc(p.id)}" data-likes-open="${esc(p.id)}" aria-label="See ${fmt(likeCount)} people who liked this post">${fmt(likeCount)}</button>`
        : `<span class="act-count act-count-static" data-like-count="${esc(p.id)}">${fmt(likeCount)}</span>`;
-     const likeIcon = homeMediaViewer ? (liked ? ic.thumbUpOn : ic.thumbUp) : ic.mediaHeartOn;
+     const likeIcon = liked ? ic.mediaHeartOn : ic.mediaHeart;
      const likeAction = `<div class="act-like-group">
          <button class="act ${liked ? "on" : ""}" data-like="${esc(p.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${likeIcon}</button>
        ${likeCountControl}
      </div>`;
     const saveAction = `<button class="act ${saved ? "on" : ""}" data-save="${esc(p.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.mediaBookmarkOn : ic.mediaBookmark}<span class="act-count">${fmt(saveCount)}</span></button>`;
     const legacySaveAction = mediaViewer ? "" : saveAction;
-     const commentAction = `<button class="act" data-comment="${esc(p.id)}" aria-label="Comments">${homeMediaViewer ? ic.comment : ic.mediaComment}<span class="act-count">${fmt(p.cloud ? (p.commentCount || 0) : (p.comments?.length || 0))}</span></button>`;
-    const shareIconButton = `<button class="act${homeMediaViewer ? " home-viewer-share" : ""}" data-share="${p.id}" aria-label="Share post">${ic.share}${homeMediaViewer ? '<span class="act-label">Share</span>' : ""}</button>`;
-   const shareLabeledButton = `<button class="act" data-share="${p.id}" aria-label="Share post">${ic.share}<span class="act-label">Share</span></button>`;
+     const commentAction = `<button class="act" data-comment="${esc(p.id)}" aria-label="Comments">${ic.mediaComment}<span class="act-count">${fmt(p.cloud ? (p.commentCount || 0) : (p.comments?.length || 0))}</span></button>`;
+    const shareIconButton = `<button class="act${homeMediaViewer ? " home-viewer-share" : ""}" data-share="${p.id}" aria-label="Share post">${ic.mediaShare}${homeMediaViewer ? '<span class="act-label">Share</span>' : ""}</button>`;
+   const shareLabeledButton = `<button class="act" data-share="${p.id}" aria-label="Share post">${ic.mediaShare}<span class="act-label">Share</span></button>`;
    const shareAction = surface === "main" ? "" : placesViewer ? shareIconButton : shareLabeledButton;
     const homeViewerRemixAction = homeMediaViewer && viewerMediaIsVideo
       ? `<button type="button" class="act home-viewer-remix" data-audio-action="remix" data-audio-post="${esc(p.id)}" aria-label="${homeViewerCanReuseAudio ? "Remix this video" : "Remix unavailable for this sound"}" title="${homeViewerCanReuseAudio ? "Remix" : "Sound reuse is unavailable"}"${homeViewerCanReuseAudio ? "" : " disabled"}>${ic.remix}<span class="act-label">Remix</span></button>`
@@ -3964,31 +4740,34 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
               ${commentAction}
               ${legacySaveAction}
               ${shareAction}`;
-    const reportViewerAction = p.author !== me.id
-      ? `<button type="button" role="menuitem" data-post-report="${esc(p.id)}">${ic.flag}<span>Report post</span></button>`
-      : "";
-    const notInterestedViewerAction = p.author !== me.id && viewerSource === "home-foryou"
-      ? `<button type="button" role="menuitem" data-post-not-interested="${esc(p.id)}">${ic.close}<span>Not interested</span></button>`
-      : "";
-    const whyViewerAction = p.author !== me.id && ["home-foryou", "explore", "search"].includes(viewerSource)
-      ? `<button type="button" role="menuitem" data-post-viewer-why="${esc(p.id)}">${ic.info}<span>Why you're seeing this post</span></button>`
-      : "";
+    const viewerIsOwner = p.author === me.id;
+    const viewerAuthorHandle = (api.user(p.author)?.username || p.authorUsername || "member");
+    const viewerCanDownloadVideo = (p.kind === "video" || postHasVideo(p)) && p.allowDownloads !== false;
+    const viewerSubtitle = viewerIsOwner
+      ? "Your post"
+      : ["home-foryou", "explore"].includes(viewerSource)
+        ? "Inspired by your recent activity"
+        : `Post by @${viewerAuthorHandle}`;
     const mediaOptionsMenu = !communityPostContext && renderKind !== "text" && surface === "detail"
-      ? `<details class="post-actions-menu post-viewer-actions-menu media-post-options is-horizontal" data-post-actions-menu>
-          <summary aria-label="Post actions" title="Post actions" data-testid="button-post-options-${esc(p.id)}">${ic.moreHorizontal}</summary>
-          <div class="post-actions-menu-items" role="menu" aria-label="Post actions">
-            ${whyViewerAction}
-            ${notInterestedViewerAction}
-            ${reportViewerAction}
-            <button type="button" role="menuitem" data-post-engagement-open="${esc(p.id)}">${ic.activity}<span>Likes, views and reposts</span></button>
-            ${p.kind === "video" || postHasVideo(p) ? `<button type="button" role="menuitem" class="post-viewer-download-item" data-post-viewer-download="${esc(p.id)}" aria-label="Save video with Oldtime watermark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11m-4-3 4 4 4-4M4.5 17v3.5h15V17"/></svg><span>Download video</span></button>` : ""}
-            ${p.author === me.id ? `
-            <button type="button" role="menuitem" data-post-edit="${esc(p.id)}" data-testid="button-edit-post-${esc(p.id)}">${ic.edit}<span>Edit post</span></button>
-            <button type="button" role="menuitem" data-post-archive="${esc(p.id)}">${ic.archive}<span>${p.archivedAt != null ? "Restore from archive" : "Archive post"}</span></button>
-            <button type="button" role="menuitem" data-delete-post="${esc(p.id)}">${ic.trash}<span>Delete post</span></button>
-            <button type="button" role="menuitem" data-post-cover-edit="${esc(p.id)}" data-testid="button-set-profile-cover-${esc(p.id)}">${ic.image}<span>Set as profile cover</span></button>` : ""}
-          </div>
-        </details>`
+      ? renderPostActionsMenu({
+          postId: p.id,
+          archived: p.archivedAt != null,
+          className: "post-viewer-actions-menu media-post-options is-horizontal",
+          owner: viewerIsOwner,
+          allowDelete: viewerIsOwner,
+          includeReport: !viewerIsOwner,
+          includeNotInterested: !viewerIsOwner && viewerSource === "home-foryou",
+          includeWhy: !viewerIsOwner && ["home-foryou", "explore", "search"].includes(viewerSource),
+          includeInsights: true,
+          insightsLabel: "Insights",
+          includeDownloadVideo: viewerCanDownloadVideo,
+          includeProfileCover: viewerIsOwner,
+          previewMarkup: postOptionsPreviewMarkup(p, p.author),
+          subtitle: viewerSubtitle,
+          summaryAttrs: `data-testid="button-post-options-${esc(p.id)}"`,
+          esc,
+          icons: { ...ic, more: ic.moreHorizontal },
+        })
       : "";
      const mediaViewerControls = unifiedMediaActions && (mediaViewer || surface === "main")
        ? `<div class="post-viewer-media-controls">
@@ -4136,7 +4915,7 @@ function head(u, following, p) {
 }
 function rail(p, liked, saved) {
   return `<div class="rail">
-    <button class="act ${liked ? "on" : ""}" data-like="${p.id}" aria-label="Like post" aria-pressed="${liked}">${ic.mediaHeartOn}${fmt(p.likes.length)}</button>
+    <button class="act ${liked ? "on" : ""}" data-like="${p.id}" aria-label="Like post" aria-pressed="${liked}">${liked ? ic.mediaHeartOn : ic.mediaHeart}${fmt(p.likes.length)}</button>
     <button class="act" data-comment="${p.id}" aria-label="Comments">${ic.mediaComment}${fmt(p.comments.length)}</button>
     <button class="act ${saved ? "on" : ""}" data-save="${p.id}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.mediaBookmarkOn : ic.mediaBookmark}<span class="act-count">${fmt(p.saves.length)}</span></button>
     <button type="button" class="rail-avatar" data-avatar-profile="${esc(p.author)}" aria-label="Open author's story or profile"><img class="avatar" ${profileMediaSource(api.user(p.author)?.avatar || "")} alt="" /></button>
@@ -4256,8 +5035,8 @@ async function openPostEditSheet(postId) {
         <details class="post-edit-menu">
           <summary aria-label="More post actions" title="Post options">${ic.more}</summary>
           <div class="post-edit-menu-items" role="menu">
-            <button type="button" role="menuitem" data-post-archive="${esc(post.id)}">${isArchived ? "Restore from archive" : "Archive post"}</button>
-            <button type="button" role="menuitem" data-delete-post="${esc(post.id)}">Delete post</button>
+            <button type="button" role="menuitem" data-post-archive="${esc(post.id)}">${ic.archive}<span>${isArchived ? "Restore from archive" : "Archive post"}</span></button>
+            <button type="button" role="menuitem" class="is-destructive" data-delete-post="${esc(post.id)}">${ic.trash}<span>Delete post</span></button>
           </div>
         </details>
         <button type="button" data-edit-close aria-label="Close">${ic.close}</button>
@@ -4387,11 +5166,17 @@ function bindPostViewerDownloadActions(root = app) {
       const downloadPost = api.post(postId);
       if (!downloadPost) return toast("This post is no longer available.");
       if (downloadPost.allowDownloads === false) return toast("This creator has turned off downloads.");
-      const screen = button.closest(".post-viewer-screen");
+      const screen = button.closest(".screen") || app;
       if (!screen) return;
       button.disabled = true;
+      const labelEl = button.querySelector(".co-row-label");
+      const originalLabel = labelEl ? labelEl.textContent : "";
       const buttonMarkup = button.innerHTML;
-      button.textContent = "0%";
+      const setProgressText = text => {
+        if (labelEl) labelEl.textContent = text;
+        else button.textContent = text;
+      };
+      setProgressText("Downloading 0%");
       const Constructor = window.AudioContext || window.webkitAudioContext;
       let context;
       try {
@@ -4402,17 +5187,20 @@ function bindPostViewerDownloadActions(root = app) {
           audioSession: context ? { context } : null,
           alive: () => screen.isConnected,
           onProgress: fraction => {
-            button.textContent = `${Math.round(fraction * 100)}%`;
-            button.setAttribute("aria-label", `Preparing watermarked video ${Math.round(fraction * 100)}%`);
+            const pct = Math.round(fraction * 100);
+            setProgressText(`Downloading ${pct}%`);
+            button.setAttribute("aria-label", `Preparing watermarked video ${pct}%`);
           },
         });
+        button.closest("[data-post-actions-menu]")?.removeAttribute("open");
         if (screen.isConnected) toast("Watermarked video prepared for download.");
       } catch (error) {
         if (screen.isConnected) toast(error.message || "Couldn't save this video. Try again.");
       } finally {
         button.disabled = false;
-        button.innerHTML = buttonMarkup;
-        button.setAttribute("aria-label", "Save video with Oldtime watermark");
+        if (labelEl) labelEl.textContent = originalLabel || "Download video";
+        else button.innerHTML = buttonMarkup;
+        button.setAttribute("aria-label", "Download video with Oldtime watermark");
         await context?.close().catch(() => {});
       }
     };
@@ -4420,6 +5208,10 @@ function bindPostViewerDownloadActions(root = app) {
 }
 
 function bindPostEditActions(root = app) {
+  const syncOpenPostMenuState = () => {
+    const anyOpen = Boolean(app.querySelector("[data-profile-post-menu][open], [data-post-actions-menu][open]"));
+    app.classList.toggle("has-open-post-menu", anyOpen);
+  };
   root.querySelectorAll("[data-profile-post-menu], [data-post-actions-menu]").forEach(menu => {
     const summary = menu.querySelector(":scope > summary");
     summary?.setAttribute("aria-haspopup", "menu");
@@ -4428,22 +5220,48 @@ function bindPostEditActions(root = app) {
     menu.dataset.postActionsToggleBound = "true";
     menu.addEventListener("toggle", () => {
       menu.querySelector(":scope > summary")?.setAttribute("aria-expanded", String(menu.open));
-      if (!menu.open) return;
-      root.querySelectorAll("[data-profile-post-menu], [data-post-actions-menu]").forEach(other => {
-        if (other !== menu) {
-          other.open = false;
-          other.querySelector(":scope > summary")?.setAttribute("aria-expanded", "false");
-        }
-      });
+      if (menu.open) {
+        root.querySelectorAll("[data-profile-post-menu], [data-post-actions-menu]").forEach(other => {
+          if (other !== menu) {
+            other.open = false;
+            other.querySelector(":scope > summary")?.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+      syncOpenPostMenuState();
     });
   });
+  syncOpenPostMenuState();
   if (root === app && !app.dataset.postActionsMenuDismissBound) {
     document.addEventListener("click", event => {
-      if (event.target instanceof Element && event.target.closest("[data-profile-post-menu], [data-post-actions-menu]")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const closeBtn = target?.closest("[data-post-menu-close]");
+      if (closeBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        const ownerMenu = closeBtn.closest("[data-profile-post-menu], [data-post-actions-menu]");
+        if (ownerMenu) {
+          ownerMenu.open = false;
+          ownerMenu.querySelector(":scope > summary")?.setAttribute("aria-expanded", "false");
+        }
+        syncOpenPostMenuState();
+        return;
+      }
+      const clickedOpenDetailsScrim = target?.matches("[data-profile-post-menu][open], [data-post-actions-menu][open]");
+      if (clickedOpenDetailsScrim) {
+        event.preventDefault();
+        event.stopPropagation();
+        target.open = false;
+        target.querySelector(":scope > summary")?.setAttribute("aria-expanded", "false");
+        syncOpenPostMenuState();
+        return;
+      }
+      if (target && target.closest("[data-profile-post-menu], [data-post-actions-menu]")) return;
       app.querySelectorAll("[data-profile-post-menu][open], [data-post-actions-menu][open]").forEach(menu => {
         menu.open = false;
         menu.querySelector(":scope > summary")?.setAttribute("aria-expanded", "false");
       });
+      syncOpenPostMenuState();
     });
     app.dataset.postActionsMenuDismissBound = "true";
   }
@@ -4617,7 +5435,15 @@ function bindPosts({ observe = true } = {}) {
     b.closest("[data-post-actions-menu]")?.removeAttribute("open");
     save(b.dataset.save);
   });
-  app.querySelectorAll("[data-comment]").forEach(b => b.onclick = (e) => { e.stopPropagation(); comments(b.dataset.comment); });
+  app.querySelectorAll("[data-comment]").forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const targetPost = api.post(b.dataset.comment);
+    if (b.closest(".community-post-card") && targetPost) {
+      openCommunityOriginalPostSheet(targetPost);
+      return;
+    }
+    comments(b.dataset.comment);
+  });
   app.querySelectorAll("[data-post-viewer-comment-prompt]").forEach(button => button.onclick = event => {
     event.stopPropagation();
     comments(button.dataset.postViewerCommentPrompt);
@@ -4809,11 +5635,9 @@ function syncCloudLikeButtons(id, post, me, pending = false) {
       ? `${liked ? "Unlike post" : "Like post"}, ${fmt(count)}`
       : liked ? "Unlike post" : "Like post");
     const heartIcon = isCommunityPost
-      ? ic.heartOn
-      : button.closest(".post-viewer-screen.home-feed-viewer") && !liked
-        ? ic.mediaHeart
-        : ic.mediaHeartOn;
-    if (isCommunityPost) button.innerHTML = `${heartIcon}<span>${fmt(count)}</span>`;
+      ? (liked ? ic.heartOn : ic.heart)
+      : (liked ? ic.mediaHeartOn : ic.mediaHeart);
+    if (isCommunityPost) button.innerHTML = `${heartIcon}<span>${count > 0 ? fmt(count) : ""}</span>`;
     else if (isHomeAction) {
       button.innerHTML = `${heartIcon}<span class="act-count" data-like-count="${esc(id)}">${fmt(count)}</span>`;
     } else button.innerHTML = heartIcon;
@@ -4893,12 +5717,14 @@ async function like(id, forceLike = null, rerender = true) {
       button.setAttribute("aria-pressed", String(liked));
       button.setAttribute("aria-label", liked ? "Unlike post" : "Like post");
       const isCommunityPost = Boolean(button.closest(".community-post-card"));
+      const isHomeAction = button.matches(".home-reference-action[data-like]");
       const heartIcon = isCommunityPost
-        ? ic.heartOn
-        : button.closest(".post-viewer-screen.home-feed-viewer") && !liked
-          ? ic.mediaHeart
-          : ic.mediaHeartOn;
-      button.innerHTML = isCommunityPost ? `${heartIcon}${fmt(post?.likes.length || 0)}` : heartIcon;
+        ? (liked ? ic.heartOn : ic.heart)
+        : (liked ? ic.mediaHeartOn : ic.mediaHeart);
+      const localLikeCount = post?.likes.length || 0;
+      if (isCommunityPost) button.innerHTML = `${heartIcon}<span>${localLikeCount > 0 ? fmt(localLikeCount) : ""}</span>`;
+      else if (isHomeAction) button.innerHTML = `${heartIcon}<span class="act-count" data-like-count="${esc(id)}">${fmt(post?.likes.length || 0)}</span>`;
+      else button.innerHTML = heartIcon;
     });
   }
 }
@@ -4930,7 +5756,7 @@ async function save(id) {
       const mark = isCommunityPost
         ? (saved ? ic.bookmarkOn : ic.bookmark)
         : (saved ? ic.mediaBookmarkOn : ic.mediaBookmark);
-      if (isCommunityPost) button.innerHTML = `${mark}<span>${fmt(count)}</span>`;
+      if (isCommunityPost) button.innerHTML = `${mark}<span>${count > 0 ? fmt(count) : ""}</span>`;
       else if (button.closest(".post-viewer-actions-menu")) button.innerHTML = `${mark}<span>${saved ? "Remove saved post" : "Save post"}</span>`;
       else if (button.closest(".home-reference-action[data-save]")) {
         button.innerHTML = `${saved ? ic.mediaBookmarkOn : ic.mediaBookmark}<span class="act-count">${fmt(count)}</span>`;
@@ -5325,7 +6151,15 @@ function comments(id, focusedCommentId = "") {
     const label = ago(timestamp);
     return label === "now" ? label : `${label} ago`;
   };
+  let pendingPhoto = null;
+  const clearPendingPhoto = () => {
+    if (pendingPhoto?.previewUrl) {
+      try { URL.revokeObjectURL(pendingPhoto.previewUrl); } catch {}
+    }
+    pendingPhoto = null;
+  };
   const close = () => {
+    clearPendingPhoto();
     actionLayer?.remove();
     actionLayer = null;
     sheet.classList.remove("on");
@@ -5336,31 +6170,43 @@ function comments(id, focusedCommentId = "") {
     mentionCleanup();
     if (trigger?.isConnected) trigger.focus();
   };
+  const commentAttachmentMarkup = (attachment, altText) => {
+    const url = String(attachment?.url || "").trim();
+    if (!url) return "";
+    if (isLocalMedia(url)) {
+      return `<img class="comment-attachment" data-local-media="${esc(url)}" alt="${esc(altText)}" loading="lazy" />`;
+    }
+    return `<img class="comment-attachment" src="${esc(url)}" alt="${esc(altText)}" loading="lazy" />`;
+  };
   function showCommentActions(commentId, triggerButton) {
     const post = api.post(id);
     const comment = findSharedComment(post, commentId);
     if (!comment) return;
     actionLayer?.remove();
-    const author = api.user(comment.author) || { username: "member" };
-    const key = `${id}:${comment.id}`;
-    const isFavorite = Array.isArray(api.me().commentFavorites) && api.me().commentFavorites.includes(key);
-    const body = `@${author.username}: ${comment.body || "Photo comment"}`;
+    const author = api.user(comment.author) || { username: "member", name: "Member" };
+    const parsed = extractCommentAttachment(comment.body);
+    const cleanCommentText = parsed.body || "";
+    const copyText = cleanCommentText || "Photo comment";
+    const meId = api.me().id;
+    const isMine = comment.author === meId;
+    const canDelete = isMine || post.author === meId;
+    const commentsEnabled = post.commentsEnabled !== false;
     const commentPanel = $(".comment-panel", sheet);
     commentPanel?.setAttribute("aria-hidden", "true");
     if (commentPanel) commentPanel.inert = true;
     actionLayer = document.createElement("div");
     actionLayer.className = "comment-action-overlay";
-    actionLayer.innerHTML = `<section class="comment-action-panel" role="dialog" aria-modal="true" aria-label="Comment actions" tabindex="-1">
-      <div class="grab" aria-hidden="true"></div>
-      <header class="comment-action-header"><h2>Comment actions</h2><button type="button" data-action-close aria-label="Close comment actions">${ic.close}</button></header>
-      <div class="comment-action-list">
-        <button type="button" data-action-remix>${ic.remix}<span>Remix</span></button>
-        <button type="button" data-action-video>${ic.video}<span>Reply with video</span></button>
-        <button type="button" data-action-story>${ic.share}<span>Share to Status</span></button>
-        <button type="button" data-action-copy>${ic.layers}<span>Copy comment</span></button>
-        <button type="button" data-action-favorite>${ic.bookmark}<span>${isFavorite ? "Remove from Favorites" : "Add to Favorites"}</span></button>
-        <button type="button" data-action-report>${ic.flag}<span>Report comment</span></button>
+    actionLayer.innerHTML = `<section class="comment-action-panel comment-options-card-sheet" role="dialog" aria-modal="true" aria-label="Comment options" tabindex="-1">
+      <div class="tk-sheet-grab" aria-hidden="true"></div>
+      <header class="comment-action-header"><h2>Comment options</h2><button type="button" data-action-close aria-label="Close comment actions">${ic.close}</button></header>
+      <div class="comment-options-grouped-card">
+        ${commentsEnabled ? `<button type="button" class="co-comment-row" data-action-reply><span class="co-comment-ic" aria-hidden="true">${ic.reply}</span><span>Reply</span></button>` : ""}
+        <button type="button" class="co-comment-row" data-action-copy><span class="co-comment-ic" aria-hidden="true">${ic.copy}</span><span>Copy comment</span></button>
+        ${!isMine && comment.author ? `<button type="button" class="co-comment-row" data-action-profile><span class="co-comment-ic" aria-hidden="true">${ic.user}</span><span>View profile</span></button>` : ""}
+        ${canDelete ? `<button type="button" class="co-comment-row is-destructive" data-action-delete><span class="co-comment-ic" aria-hidden="true">${ic.trash}</span><span>Delete comment</span></button>` : ""}
+        ${!isMine ? `<button type="button" class="co-comment-row is-destructive" data-action-report><span class="co-comment-ic" aria-hidden="true">${ic.circleAlert || ic.flag}</span><span>Report comment</span></button>` : ""}
       </div>
+      <button type="button" class="tk-sheet-cancel" data-action-cancel>Cancel</button>
     </section>`;
     sheet.appendChild(actionLayer);
     const dialog = $(".comment-action-panel", actionLayer);
@@ -5374,37 +6220,43 @@ function comments(id, focusedCommentId = "") {
       if (triggerButton?.isConnected) triggerButton.focus();
     };
     $("[data-action-close]", actionLayer).onclick = dismiss;
+    $("[data-action-cancel]", actionLayer)?.addEventListener("click", dismiss);
     actionLayer.onclick = event => { if (event.target === actionLayer) dismiss(); };
-    $("[data-action-story]", actionLayer).onclick = () => {
-      dismiss(); close(); openCommentCreative(id, comment.id, "story");
-    };
-    $("[data-action-remix]", actionLayer).onclick = () => { dismiss(); close(); openCommentCreative(id, comment.id); };
-    $("[data-action-video]", actionLayer).onclick = () => { dismiss(); close(); openCommentCreative(id, comment.id, "post", true); };
+    $("[data-action-reply]", actionLayer)?.addEventListener("click", () => {
+      dismiss();
+      const input = $("#cbody", sheet);
+      if (!input) return;
+      input.value = author?.username ? `@${author.username} ` : "";
+      input.dataset.reply = comment.id;
+      input.placeholder = `Reply to @${author?.username || "member"}`;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+    });
     $("[data-action-copy]", actionLayer).onclick = async () => {
       try {
-        const copied = await copyShareLink(body);
+        const copied = await copyShareLink(copyText);
         toast(copied ? "Comment copied." : "Couldn’t copy comment.");
         if (copied) dismiss();
       } catch (error) { toast(error.message || "Couldn’t copy comment."); }
     };
-    $("[data-action-favorite]", actionLayer).onclick = () => {
+    $("[data-action-profile]", actionLayer)?.addEventListener("click", () => {
+      dismiss();
+      close();
+      if (comment.author) navigateToProfile(comment.author);
+    });
+    $("[data-action-delete]", actionLayer)?.addEventListener("click", async () => {
       try {
-        mutate(db => {
-          const me = db.users.find(user => user.id === api.me().id);
-          me.commentFavorites = Array.isArray(me.commentFavorites) ? me.commentFavorites : [];
-          me.commentFavorites = me.commentFavorites.includes(key) ? me.commentFavorites.filter(item => item !== key) : [...me.commentFavorites, key];
-        });
-        const saved = (api.me().commentFavorites || []).includes(key);
-        toast(saved ? "Saved to Favorites" : "Removed from Favorites");
+        await api.deleteCloudPostComment(id, comment.id);
+        expandedReplies.delete(comment.id);
+        toast("Comment deleted.");
         dismiss();
         drawList();
-        [...$("#clist", sheet).querySelectorAll("[data-cmore]")].find(button => button.dataset.cmore === commentId)?.focus();
-      } catch (error) { toast(error.message || "Couldn’t update Favorites."); }
-    };
-    $("[data-action-report]", actionLayer).onclick = async () => {
+      } catch (error) { toast(error.message || "Couldn’t delete this comment."); }
+    });
+    $("[data-action-report]", actionLayer)?.addEventListener("click", async () => {
       try {
-        const author = api.user(comment.author);
-        const targetUserId = author?.cloudAccountId || comment.author;
+        const targetAuthor = api.user(comment.author);
+        const targetUserId = targetAuthor?.cloudAccountId || comment.author;
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
           throw new Error("This comment is not linked to an online account, so it cannot be reported.");
         }
@@ -5416,10 +6268,10 @@ function comments(id, focusedCommentId = "") {
           commentId: String(comment.id),
           reason: "Reported comment for review.",
         });
-        toast("Report received by Oldtime. Review status is not available yet.");
+        toast("Report received by Oldtime.");
         dismiss();
       } catch (error) { toast(error.message || "Couldn’t save this report."); }
-    };
+    });
     dialog.onkeydown = event => {
       if (event.key !== "Tab") return;
       const focusable = [...dialog.querySelectorAll("button:not([disabled])")];
@@ -5434,12 +6286,44 @@ function comments(id, focusedCommentId = "") {
     };
     dialog.focus();
   }
+  const launchFacepopCapture = (initialEmoji = "😂") => {
+    const me = api.me() || {};
+    openFacepopCapture({
+      postId: id,
+      author: { id: me.id || "", username: me.username || "member", name: me.name || me.username || "Member" },
+      initialEmoji,
+      esc,
+      openEmojiPicker,
+      toast,
+      onSaved: () => { if (isCurrent()) drawList(); },
+    });
+  };
   const drawList = () => {
     if (!isCurrent()) return;
     const post = api.post(id);
     if (!post || !api.canSeePost(post)) return close();
     const commentsEnabled = post.commentsEnabled !== false;
     const list = $("#clist", sheet);
+    const facepopSlot = $("#facepop-strip-slot", sheet);
+    if (facepopSlot) {
+      facepopSlot.innerHTML = renderFacepopStrip({ postId: id, esc, canAdd: commentsEnabled });
+      facepopSlot.querySelector("[data-facepop-add]")?.addEventListener("click", () => launchFacepopCapture("😂"));
+      facepopSlot.querySelectorAll("[data-facepop-open]").forEach(btn => {
+        btn.onclick = () => {
+          openFacepopViewer({
+            postId: id,
+            startId: btn.dataset.facepopOpen || "",
+            meId: api.me()?.id || "",
+            esc,
+            toast,
+            onNavigateProfile: authorId => { close(); navigateToProfile(authorId); },
+            onRetake: emoji => launchFacepopCapture(emoji || "😂"),
+            onAddNew: emoji => launchFacepopCapture(emoji || "😂"),
+            onDeleted: () => { if (isCurrent()) drawList(); },
+          });
+        };
+      });
+    }
     const visibleComments = [...(post.comments || [])]
       .sort((a, b) => (b.created || 0) - (a.created || 0));
     const count = Math.max(totalCount(post.comments || []), Number(post.commentCount) || 0);
@@ -5457,41 +6341,45 @@ function comments(id, focusedCommentId = "") {
       const expanded = expandedReplies.has(comment.id);
       const liked = (comment.likes || []).includes(api.me().id);
       const disliked = (comment.dislikes || []).includes(api.me().id);
+      const parsedComment = extractCommentAttachment(comment.body);
+      const displayCommentBody = parsedComment.body;
+      const commentPhoto = comment.attachment || parsedComment.attachment;
       const renderReply = reply => {
         const replyAuthor = api.user(reply.author) || { username: "member", avatar: "" };
         const nested = reply.replies || [];
+        const parsedReply = extractCommentAttachment(reply.body);
+        const displayReplyBody = parsedReply.body;
+        const replyPhoto = reply.attachment || parsedReply.attachment;
         return `<div class="comment-reply ${reply.id === enteringCommentId ? "comment-item-entering" : ""}" id="reply-${esc(reply.id)}">
           <img ${profileMediaSource(replyAuthor.avatar)} alt="" class="comment-reply-avatar" />
           <div class="comment-reply-content">
             <div class="comment-reply-meta"><b>@${esc(replyAuthor.username)}</b><time class="comment-date">${esc(commentTimeLabel(reply.created))}</time></div>
-            <span>${renderMentionText(reply.body)}</span>
-            ${reply.attachment?.url ? `<img class="comment-attachment" src="${esc(reply.attachment.url)}" alt="Photo attached to reply" loading="lazy" />` : ""}
-            <small>${commentsEnabled ? `<button type="button" data-reply="${esc(reply.id)}">Reply</button> ` : ""}<button type="button" data-cmore="${esc(reply.id)}" aria-label="Reply actions">${ic.more}</button> ${reply.author === api.me().id ? `<button type="button" data-rdel="${esc(comment.id)}:${esc(reply.id)}">Delete</button>` : ""}</small>
+            ${displayReplyBody ? `<span>${renderMentionText(displayReplyBody)}</span>` : ""}
+            ${commentAttachmentMarkup(replyPhoto, "Photo attached to reply")}
+            <small>${commentsEnabled ? `<button type="button" class="comment-reply-action" data-reply="${esc(reply.id)}">${ic.reply}<span>Reply</span></button>` : ""}<button type="button" class="comment-more" data-cmore="${esc(reply.id)}" aria-label="Reply actions">${ic.more}</button>${reply.author === api.me().id ? `<button type="button" class="comment-delete" data-rdel="${esc(comment.id)}:${esc(reply.id)}">${ic.trash}<span>Delete</span></button>` : ""}</small>
             ${nested.length ? `<div class="comment-replies comment-replies-nested">${nested.map(renderReply).join("")}</div>` : ""}
           </div>
         </div>`;
       };
       const replyMarkup = replies.map(renderReply).join("");
-      const favoriteKey = `${id}:${comment.id}`;
-      const isFavorite = Array.isArray(api.me().commentFavorites) && api.me().commentFavorites.includes(favoriteKey);
       return `<article class="comment-item official-comment-item ${replyCount ? "has-replies" : ""} ${comment.id === enteringCommentId ? "comment-item-entering" : ""}" id="comment-${esc(comment.id)}">
         <img class="comment-avatar" ${profileMediaSource(author.avatar)} alt="" loading="lazy" />
         <div class="comment-content">
           <div class="comment-meta">
             <div class="comment-author-line"><b>${esc(author.name || author.username)}${blueBadgeMarkup(author.cloudAccountId || author.id, esc)}</b><time class="comment-date">${esc(commentTimeLabel(comment.created))}</time></div>
           </div>
-          <div class="comment-body"><span>${renderMentionText(comment.body)}</span></div>
-          ${comment.attachment?.url ? `<img class="comment-attachment" src="${esc(comment.attachment.url)}" alt="Photo attached to comment" loading="lazy" />` : ""}
+          ${displayCommentBody ? `<div class="comment-body"><span>${renderMentionText(displayCommentBody)}</span></div>` : ""}
+          ${commentAttachmentMarkup(commentPhoto, "Photo attached to comment")}
           <div class="comment-footer">
-            ${commentsEnabled ? `<button type="button" class="comment-reply-action" data-reply="${esc(comment.id)}">Reply</button>` : ""}
-            <span class="comment-votes">
-               <button type="button" class="comment-vote ${liked ? "on" : ""}" data-clike="${esc(comment.id)}" aria-label="${liked ? "Unlike" : "Like"} comment" aria-pressed="${liked}">${ic.mediaHeartOn}<small>${(comment.likes || []).length || ""}</small></button>
-               <button type="button" class="comment-vote ${disliked ? "on" : ""}" data-cdislike="${esc(comment.id)}" aria-label="${disliked ? "Remove dislike" : "Dislike"} comment" aria-pressed="${disliked}"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(180 12 12)" d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0 4-8c1.5 0 2.5 1 2.5 2.5L13 9h6.2a2 2 0 0 1 2 2.4l-1.4 8a2 2 0 0 1-2 1.6H7V10Z"/></svg></button>
-            </span>
-            ${comment.author === api.me().id || post.author === api.me().id ? `<button type="button" class="comment-delete" data-cdel="${esc(comment.id)}">Delete</button>` : ""}
+            ${commentsEnabled ? `<button type="button" class="comment-reply-action" data-reply="${esc(comment.id)}">${ic.reply}<span>Reply</span></button>` : ""}
+            ${comment.author === api.me().id || post.author === api.me().id ? `<button type="button" class="comment-delete" data-cdel="${esc(comment.id)}">${ic.trash}<span>Delete</span></button>` : ""}
             <button type="button" class="comment-more" data-cmore="${esc(comment.id)}" aria-label="Comment actions">${ic.more}</button>
+            <span class="comment-votes">
+               <button type="button" class="comment-vote ${liked ? "on" : ""}" data-clike="${esc(comment.id)}" aria-label="${liked ? "Unlike" : "Like"} comment" aria-pressed="${liked}">${liked ? ic.heartOn : ic.heart}<small>${(comment.likes || []).length || ""}</small></button>
+               <button type="button" class="comment-vote ${disliked ? "on" : ""}" data-cdislike="${esc(comment.id)}" aria-label="${disliked ? "Remove dislike" : "Dislike"} comment" aria-pressed="${disliked}">${ic.thumbDown}</button>
+            </span>
           </div>
-          ${replyCount ? `<button type="button" class="comment-view-replies" data-toggle-replies="${esc(comment.id)}" aria-label="${expanded ? "Hide" : "View"} ${replyCount} ${replyCount === 1 ? "reply" : "replies"}" aria-expanded="${expanded}">${expanded ? "Hide replies" : `View ${replyCount} more ${replyCount === 1 ? "reply" : "replies"}`}</button>` : ""}
+          ${replyCount ? `<button type="button" class="comment-view-replies" data-toggle-replies="${esc(comment.id)}" aria-label="${expanded ? "Hide" : "View"} ${replyCount} ${replyCount === 1 ? "reply" : "replies"}" aria-expanded="${expanded}"><span>${expanded ? "Hide replies" : `View ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}</span>${expanded ? ic.up : ic.down}</button>` : ""}
           ${expanded ? `<div class="comment-replies">${replyMarkup}</div>` : ""}
         </div>
       </article>`;
@@ -5571,40 +6459,105 @@ function comments(id, focusedCommentId = "") {
     const previousReply = $("#cbody", sheet)?.dataset.reply || "";
     sheet.innerHTML = `<section class="panel comment-panel official-comment-panel" role="dialog" aria-modal="true" aria-label="Comments">
       <div class="grab" aria-hidden="true"></div>
-      <div class="comment-header"><h2>Comments</h2></div>
-      <div class="comment-count" id="comment-count" hidden></div>
+      <div class="comment-header">
+        <span class="comment-header-spacer" aria-hidden="true"></span>
+        <div class="comment-header-title-wrap">
+          <h2>Comments</h2>
+          <span class="comment-count" id="comment-count"></span>
+        </div>
+        <button type="button" class="comment-close" id="comment-close" aria-label="Close comments">${ic.close}</button>
+      </div>
+      <div class="facepop-strip-slot" id="facepop-strip-slot"></div>
       <div class="comment-list" id="clist" aria-label="Comments"></div>
       ${commentsEnabled ? `<div class="comment-quick-reactions" role="group" aria-label="Quick reactions">
         ${[["❤️", "Add heart"], ["🙌", "Add raised hands"], ["🔥", "Add fire"], ["👏", "Add applause"], ["😢", "Add crying face"], ["😍", "Add heart eyes"], ["😮", "Add surprised face"], ["😂", "Add laughing face"]]
           .map(([emoji, label]) => `<button type="button" data-comment-quick="${emoji}" aria-label="${label}">${emoji}</button>`).join("")}
       </div>` : ""}
       ${commentsEnabled ? `<form id="cform" class="comment-composer">
+        <div class="comment-photo-preview" id="comment-photo-preview" hidden>
+          <img id="comment-photo-thumb" alt="Selected comment photo" />
+          <button type="button" id="comment-photo-remove" aria-label="Remove photo">${ic.close}</button>
+        </div>
+        <input type="file" id="comment-photo-input" accept="image/*" hidden />
         <img class="comment-composer-avatar" ${profileMediaSource(api.me().avatar)} alt="" />
         <div class="comment-composer-pill">
-          <input class="comment-input" id="cbody" value="${esc(previousBody)}" data-reply="${esc(previousReply)}" placeholder="${previousReply ? "Reply to…" : "Add a comment…"}" autocomplete="off" aria-label="${previousReply ? "Write a reply" : "Add a comment"}" />
-          <button type="button" class="comment-tool comment-photo-action" disabled title="Photo comments aren’t available yet" aria-label="Photo comments aren’t available yet">${ic.image}</button>
-          <button type="button" class="comment-tool" id="comment-emoji" aria-label="Add emoji">${ic.smile}</button>
-          <button class="comment-send" type="submit" aria-label="Send comment" hidden>${ic.send}</button>
+          <input class="comment-input" id="cbody" value="${esc(previousBody)}" data-reply="${esc(previousReply)}" placeholder="${previousReply ? "Reply to…" : "Add a comment..."}" autocomplete="off" aria-label="${previousReply ? "Write a reply" : "Add a comment"}" />
+          <button type="button" class="comment-tool comment-photo-action" id="comment-photo-btn" title="Add a photo" aria-label="Add a photo">${ic.image}</button>
+          <button type="button" class="comment-tool" id="comment-emoji" title="Add emoji" aria-label="Add emoji">${ic.smile}</button>
+          <button class="comment-send" type="submit" aria-label="Send comment" hidden>${ic.sendUp}</button>
         </div>
-        <button type="button" class="comment-extra-action" disabled title="This action isn’t available" aria-label="Unavailable action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM2.5 6.5h19v3.5h-19zM12 6.5V21M12 6.5H7.5a2.5 2.5 0 1 1 0-5C10 1.5 12 6.5 12 6.5Zm0 0h4.5a2.5 2.5 0 1 0 0-5C14 1.5 12 6.5 12 6.5Z"/></svg></button>
+        <button type="button" class="comment-extra-action comment-facepop-trigger" id="comment-facepop" title="Add a Facepop" aria-label="Add a Facepop">${ic.camera}</button>
       </form>` : `<div class="comment-composer comment-composer-disabled" role="status">Comments are turned off for this post.</div>`}
     </section>`;
     panel = sheet.querySelector(".comment-panel");
+    $("#comment-close", sheet)?.addEventListener("click", close);
     mentionCleanup();
     mentionCleanup = () => {};
     if (commentsEnabled) {
-      $("#comment-emoji", sheet).onclick = () => openEmojiPicker($("#cbody", sheet), undefined, { chat: true });
       const commentInput = $("#cbody", sheet);
-      const updateSendVisibility = () => { $("#cform .comment-send", sheet).hidden = !commentInput.value.trim(); };
+      const photoInput = $("#comment-photo-input", sheet);
+      const photoPreview = $("#comment-photo-preview", sheet);
+      const photoThumb = $("#comment-photo-thumb", sheet);
+      const updateSendVisibility = () => {
+        const sendBtn = $("#cform .comment-send", sheet);
+        if (sendBtn) sendBtn.hidden = !commentInput.value.trim() && !pendingPhoto;
+      };
+      const syncPhotoPreview = () => {
+        if (!photoPreview || !photoThumb) return;
+        if (pendingPhoto?.previewUrl) {
+          photoThumb.src = pendingPhoto.previewUrl;
+          photoPreview.hidden = false;
+        } else {
+          photoThumb.removeAttribute("src");
+          photoPreview.hidden = true;
+        }
+        updateSendVisibility();
+      };
       commentInput.addEventListener("input", updateSendVisibility);
-      updateSendVisibility();
+      syncPhotoPreview();
+      $("#comment-photo-btn", sheet).onclick = () => photoInput?.click();
+      $("#comment-photo-remove", sheet).onclick = () => {
+        clearPendingPhoto();
+        syncPhotoPreview();
+      };
+      photoInput.onchange = async () => {
+        const file = photoInput.files?.[0];
+        photoInput.value = "";
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+          toast("Please choose an image file.");
+          return;
+        }
+        try {
+          const dataUrl = await compressImageFileToDataUrl(file, { maxSize: 840, squareCrop: false, quality: 0.82 });
+          clearPendingPhoto();
+          pendingPhoto = { file, previewUrl: URL.createObjectURL(file), dataUrl };
+          syncPhotoPreview();
+        } catch (error) {
+          toast(error?.message || "Couldn’t load that picture.");
+        }
+      };
+      $("#comment-emoji", sheet).onclick = () => openEmojiPicker(commentInput, () => updateSendVisibility(), { chat: true });
+      $("#comment-facepop", sheet).onclick = () => launchFacepopCapture("😂");
       sheet.querySelectorAll("[data-comment-quick]").forEach(button => button.onclick = () => {
         const input = $("#cbody", sheet);
         const emoji = button.dataset.commentQuick;
-        const start = input.selectionStart ?? input.value.length;
-        const end = input.selectionEnd ?? start;
+        if (!input || !emoji) return;
+        const isFocused = document.activeElement === input;
+        const start = isFocused && typeof input.selectionStart === "number" ? input.selectionStart : input.value.length;
+        const end = isFocused && typeof input.selectionEnd === "number" ? input.selectionEnd : start;
         const prefix = start > 0 && !/\s/.test(input.value[start - 1]) ? " " : "";
-        input.setRangeText(`${prefix}${emoji}`, start, end, "end");
+        const insertText = `${prefix}${emoji}`;
+        try {
+          if (typeof input.setRangeText === "function") {
+            input.setRangeText(insertText, start, end, "end");
+          } else {
+            input.value = input.value.slice(0, start) + insertText + input.value.slice(end);
+          }
+        } catch {
+          input.value = input.value.slice(0, start) + insertText + input.value.slice(end);
+        }
+        rememberRecentEmoji(emoji);
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.focus();
       });
@@ -5620,20 +6573,31 @@ function comments(id, focusedCommentId = "") {
       e.preventDefault();
       if ($("#cform button[type=submit]", sheet)?.disabled) return;
       const input = $("#cbody", sheet);
-      const body = input.value.trim();
-      if (!body) return input.focus();
+      const textBody = input.value.trim();
+      if (!textBody && !pendingPhoto) return input.focus();
       const parent = input.dataset.reply;
       const send = $("#cform button[type=submit]", sheet);
       send.disabled = true;
       try {
+        let photoRef = "";
+        if (pendingPhoto) {
+          try {
+            const uploadedRef = await putLocalMedia(pendingPhoto.file, undefined, undefined, { scope: "public" });
+            photoRef = uploadedRef || saveLocalCommentPhoto(pendingPhoto.dataUrl);
+          } catch {
+            photoRef = saveLocalCommentPhoto(pendingPhoto.dataUrl);
+          }
+        }
+        const body = encodeCommentBodyWithPhoto(textBody, photoRef);
         const created = await api.createCloudPostComment(id, { body, parentId: parent || null });
         if (!isCurrent() || !input.isConnected) return;
         if (parent) expandedReplies.add(parent);
         enteringCommentId = created?.id || "";
         input.value = "";
-        updateSendVisibility();
+        clearPendingPhoto();
+        syncPhotoPreview();
         delete input.dataset.reply;
-        input.placeholder = "Comment...";
+        input.placeholder = "Add a comment...";
         drawList();
         enteringCommentId = "";
         $("#cbody", sheet).focus();
@@ -5739,7 +6703,7 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
     show();
   };
   const onTouchStart = event => {
-    if (event.touches.length !== 1 || event.target.closest("button,a,input,textarea,select,.story-bar")) {
+    if (event.touches.length !== 1 || event.target.closest("button,a,input,textarea,select,.story-bar,.story-comments-sheet,.story-comment-popup,.story-more-menu,.story-action-backdrop")) {
       touchOrigin = null;
       return;
     }
@@ -5791,9 +6755,14 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
     let mediaPending = needsCloudMedia;
     const mediaSource = resolveStoryMedia(s, id => api.post(id));
         const author = api.user(s.author?.id || s.author) || {};
-       const creatorName = author.name || author.displayName || author.username || "Oldtime member";
+       const authorId = String(s.author?.id || s.author || "");
+       const isOwnStory = Boolean(api.me()?.id && authorId === String(api.me()?.id));
+       view.classList.toggle("is-owner-story", isOwnStory);
+       const creatorName = author.username || author.name || author.displayName || "Oldtime member";
+       const creatorDisplay = author.name || author.displayName || author.username || "Oldtime member";
+       const headerTitle = isOwnStory ? "Your story" : creatorName;
        const age = ago(s.created || s.createdAt);
-       const ageLabel = age === "now" ? "Just now" : `${age} ago`;
+       const ageLabel = age === "now" ? "Just now" : age;
        const sharedTarget = sharedStatusTarget(s.text);
        const commentCardTarget = Boolean(sharedTarget?.commentId && s.creativeProject);
        const stageAppearance = storyStageAppearance(s);
@@ -5809,8 +6778,11 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
        const storyCaption = storyTextIsRenderedInMedia
          ? (s.caption && s.caption !== s.text ? s.caption : "")
          : (s.text || s.caption || "");
+       const avatarMarkup = author.avatar
+         ? `<img ${profileMediaSource(author.avatar)} alt="" />`
+         : `<span class="story-creator-avatar-fallback" aria-hidden="true">${esc(String(creatorName).trim().slice(0,1).toUpperCase() || "O")}</span>`;
        view.innerHTML = `<div class="progress story-progress" role="group" aria-label="Story ${i + 1} of ${list.length}">${list.map((_, index) => `<span class="progress-segment${index < i ? " is-complete" : ""}${index === i ? " is-active" : ""} story-progress-segment" aria-hidden="true"><b${index === i ? ' id="bar"' : ""}></b></span>`).join("")}</div>
-         <div class="story-header"><button type="button" id="story-profile" class="story-creator" aria-label="Open ${esc(author.username || "member")} profile">${author.avatar ? `<img ${profileMediaSource(author.avatar)} alt="" />` : `<span class="story-creator-avatar-fallback" aria-hidden="true">${esc(String(creatorName).trim().slice(0,1).toUpperCase() || "O")}</span>`}<span class="story-creator-copy"><b>${esc(creatorName)}</b><small>${esc(ageLabel)}</small></span></button><div class="story-header-actions"></div></div>
+         <div class="story-header"><div class="story-creator-wrap">${isOwnStory ? `<button type="button" id="story-add-own" class="story-creator-avatar-btn" aria-label="Add to your story">${avatarMarkup}<span class="story-creator-plus-badge" aria-hidden="true">${ic.plus}</span></button>` : ""}<button type="button" id="story-profile" class="story-creator" aria-label="Open ${esc(author.username || "member")} profile">${!isOwnStory ? avatarMarkup : ""}<span class="story-creator-copy"><b>${esc(headerTitle)}</b><small>${esc(ageLabel)}</small></span></button></div><div class="story-header-actions"></div></div>
         <button type="button" id="sclose" aria-label="Close Story">${ic.close}</button>
           <div class="story-stage${stageAppearance.isLight ? " is-light-background" : ""}" style="background:${esc(stageAppearance.color)}">${s.creativeProject ? creativeMediaMarkup(s, esc, true) : mediaSource ? (String(mediaSource).startsWith("data:video") || s.kind === "video" ? `<video class="story-stage-media" src="${esc(mediaSource)}" autoplay muted playsinline></video>` : `<img class="story-stage-media" src="${esc(mediaSource)}" alt="" />`) : needsCloudMedia ? `<div class="story-stage-media-pending" aria-hidden="true"></div>` : `<div class="story-stage-empty" role="status">Text Story</div>`}${sourceHitMarkup}<div class="story-caption">${sharedTarget ? "" : renderMentionText(storyCaption)}${s.creativeProject ? creativeAttribution(s, esc) : ""}</div></div>`;
      $("#story-source", view)?.addEventListener("click", async event => {
@@ -5860,6 +6832,7 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
          if (!view.classList.contains("on") || list[i]?.id !== s.id || !url) return;
          s.media = url;
          const resolvedMedia = resolveStoryMedia(s, id => api.post(id));
+         storyUi?.setPreviewMedia?.(resolvedMedia || url);
          const placeholder = storyStage?.querySelector(".story-stage-media-pending");
          if (!storyStage || !placeholder || !resolvedMedia) {
            mediaPending = false;
@@ -5900,38 +6873,137 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
          if (list[i] === s) toast(error.message || "Story view could not be recorded.");
        });
      }
+     const openOwnStatusCapture = async () => {
+       try {
+         const { openStatusCapture } = await import("./status-capture.js");
+         close();
+         openStatusCapture({ source: "stories", toast, onPosted: () => render() });
+       } catch (error) {
+         toast(error.message || "Couldn't open the Status editor.");
+       }
+     };
      storyUi = mountStoryInteractions({
        view,
        story: s,
        api,
        toast,
-        viewerAvatarMarkup: (() => {
-          const viewerAvatar = resolveProfileAvatar(api.me() || {}, "");
-          return viewerAvatar && !isDefaultAvatarMediaReference(viewerAvatar)
-            ? `<img class="story-viewer-avatar" ${profileMediaSource(viewerAvatar)} alt="" aria-hidden="true" />`
-            : "";
-        })(),
-        onShare: async () => {
-          const url = new URL(location.href);
-          url.search = "";
-          url.hash = "";
-          url.searchParams.set("story", s.id);
-          return shareExternally({
-            title: `${creatorName}'s Oldtime Story`,
-            text: `View ${creatorName}'s Story on Oldtime.`,
-            url: url.href,
-          });
-        },
+       author: {
+         id: authorId,
+         name: creatorDisplay,
+         username: author.username || creatorName,
+         avatar: author.avatar || "",
+       },
+       storyPreview: {
+         url: mediaSource || "",
+         kind: s.kind || "",
+         bg: stageAppearance.color || "#111318",
+         text: storyCaption || "",
+       },
+       viewerAvatarMarkup: (() => {
+         const viewerAvatar = resolveProfileAvatar(api.me() || {}, "");
+         return viewerAvatar && !isDefaultAvatarMediaReference(viewerAvatar)
+           ? `<img class="story-viewer-avatar" ${profileMediaSource(viewerAvatar)} alt="" aria-hidden="true" />`
+           : "";
+       })(),
+       onOpenProfile: uid => {
+         if (!uid) return;
+         close();
+         navigateToProfile(String(uid));
+       },
+       onAddStory: openOwnStatusCapture,
+       onDirectReply: async body => {
+         const recipientId = String(s.author?.id || s.author || "");
+         if (!recipientId || recipientId === api.me()?.id) return;
+         const chatMod = await loadChatModule();
+         chatMod.sendStoryDirectReply(recipientId, s.id, body);
+       },
+       onCopyLink: async () => {
+         const url = new URL(location.href);
+         url.search = "";
+         url.hash = "";
+         url.searchParams.set("story", s.id);
+         const copied = await copyShareLink(url.href);
+         toast(copied ? "Story link copied" : "Story link could not be copied.");
+       },
+       onBlock: async () => {
+         const targetId = String(s.author?.id || s.author || "");
+         const me = api.me();
+         if (!targetId || !me || targetId === me.id) return;
+         if (api.authMode() === "cloud") {
+           try {
+             await api.refreshCloudBlocks();
+             const selected = new Set(api.cloudBlocks());
+             selected.add(targetId);
+             await api.replaceCloudBlocks([...selected]);
+           } catch (error) {
+             toast(error.message || "Block settings could not be updated.");
+             return;
+           }
+         } else {
+           save(db => {
+             if (!db.blocks.some(block => block.by === me.id && block.who === targetId)) {
+               db.blocks.push({ by: me.id, who: targetId });
+             }
+           });
+         }
+         close({ refreshHome: true });
+         toast(`Blocked @${author.username || creatorName}`);
+       },
+       onReport: async () => {
+         const targetId = String(s.author?.id || s.author || "");
+         const me = api.me();
+         if (!me || targetId === me.id) return;
+         const details = await requestReportReason({
+           title: "Report Story",
+           subject: `@${author.username || creatorName}'s Story`,
+         });
+         if (!details) return;
+         if (api.authMode() === "cloud") {
+           try {
+             const targetUserId = api.user(targetId)?.cloudAccountId || author.cloudAccountId || targetId;
+             await api.submitCloudReport({
+               kind: "story",
+               category: details.category || "Inappropriate content",
+               targetId: s.id,
+               targetUserId,
+               reason: details.reason || "Story reported by viewer.",
+             });
+             toast("Report received by Oldtime.");
+             return;
+           } catch (error) {
+             toast(error.message || "Couldn’t submit this report.");
+             return;
+           }
+         }
+         save(db => db.reports.push({
+           id: "r" + Date.now(),
+           by: me.id,
+           target: s.id,
+           reason: details.reason || details.category || "story",
+           at: Date.now(),
+         }), "Report received by Oldtime.");
+       },
+       onShare: async () => {
+         const url = new URL(location.href);
+         url.search = "";
+         url.hash = "";
+         url.searchParams.set("story", s.id);
+         return shareExternally({
+           title: `${creatorDisplay}'s Oldtime Story`,
+           text: `View ${creatorDisplay}'s Story on Oldtime.`,
+           url: url.href,
+         });
+       },
        pause: () => { paused = true; storyVideo()?.pause(); },
        resume: () => { paused = false; storyVideo()?.play?.().catch(() => {}); },
-        onNavigate: point => {
-          const stageBounds = storyStage?.getBoundingClientRect();
-          const viewBounds = view.getBoundingClientRect();
-          if (stageBounds?.width > 0) {
-            const midpoint = stageBounds.left - viewBounds.left + stageBounds.width / 2;
-            moveStory(point[0] < midpoint ? 1 : -1);
-          }
-        },
+       onNavigate: point => {
+         const stageBounds = storyStage?.getBoundingClientRect();
+         const viewBounds = view.getBoundingClientRect();
+         if (stageBounds?.width > 0) {
+           const midpoint = stageBounds.left - viewBounds.left + stageBounds.width / 2;
+           moveStory(point[0] < midpoint ? 1 : -1);
+         }
+       },
        onSave: async () => {
          await api.saveStory(s.id, !s.savedToProfile);
          s.savedToProfile = !s.savedToProfile;
@@ -5970,6 +7042,10 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
     });
     $("#sclose").onclick = () => close({ refreshHome: source === "home" });
      $("#story-profile").onclick = () => { close(); navigateToProfile(String(s.author?.id || s.author)); };
+     $("#story-add-own", view)?.addEventListener("click", event => {
+       event.stopPropagation();
+       void openOwnStatusCapture();
+     });
     let w = 0;
     clearInterval(storyTimer);
     const progressBar = $("#bar");
@@ -6268,7 +7344,7 @@ function legacyCameraLanding() {
     <header class="camera-top-controls">
       <button type="button" class="camera-top-button" id="camera-close" aria-label="Close">${ic.close}</button>
       <button type="button" class="camera-top-button" id="camera-flash" aria-label="Flash" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg>
+        ${ic.zap}
       </button>
       <span></span>
     </header>
@@ -6964,16 +8040,27 @@ function profile(id) {
     const postCaptionMarkup = hasInlineMedia && String(p.caption || p.text || "").trim()
       ? `<p class="profile-post-caption">${esc(p.caption || p.text)}</p>`
       : "";
-    return `<article class="profile-post-card">
-      <div class="profile-post-timeline-avatar">${authorAvatar ? `<img ${profileMediaSource(authorAvatar)} alt="" />` : ""}</div>
-      <div class="profile-post-content">
-        <div class="profile-post-detail"><div class="profile-post-byline">
-          ${postAuthorMarkup}${postTimeLabel ? `<time>${esc(postTimeLabel)}</time>` : ""}
-        </div></div>
+    const pinLiked = Array.isArray(p.likes) && p.likes.includes(me.id);
+    const pinLikeCount = Number.isSafeInteger(p.likeCount) ? p.likeCount : (Array.isArray(p.likes) ? p.likes.length : 0);
+    const pinCommentCount = Number.isSafeInteger(p.commentCount) ? p.commentCount : (Array.isArray(p.comments) ? totalCount(p.comments) : 0);
+    return `<article class="profile-post-card profile-pin-card ${!hasInlineMedia ? "is-text-pin" : ""}">
+      <${archived ? "div" : "button"} ${archived ? `role="img" aria-label="Archived post preview: ${esc(postCaption)}"` : `type="button" aria-label="Open ${esc(postCaption)}"`} class="profile-post-media ${archived ? "is-archived" : ""} ${p.kind === "video" ? "is-video-preview" : ""} ${!hasInlineMedia ? "is-text" : ""}" ${openPostAttributes}>
+        ${visual}
+        ${p.kind === "video" ? `<span class="profile-pin-video-badge" aria-hidden="true">${ic.play}</span>` : ""}
+      </${archived ? "div" : "button"}>
+      <div class="profile-post-content profile-pin-footer">
         ${postCaptionMarkup}
-        <${archived ? "div" : "button"} ${archived ? `role="img" aria-label="Archived post preview: ${esc(postCaption)}"` : `type="button" aria-label="Open ${esc(postCaption)}"`} class="profile-post-media ${archived ? "is-archived" : ""} ${p.kind === "video" ? "is-video-preview" : ""} ${!hasInlineMedia ? "is-text" : ""}" ${openPostAttributes}>
-          ${visual}
-        </${archived ? "div" : "button"}>
+        <div class="profile-post-detail">
+          <div class="profile-post-timeline-avatar">${authorAvatar ? `<img ${profileMediaSource(authorAvatar)} alt="" />` : ""}</div>
+          <div class="profile-post-byline">
+            ${postAuthorMarkup}${postTimeLabel ? `<time>${esc(postTimeLabel)}</time>` : ""}
+          </div>
+        </div>
+        ${!archived ? `<div class="profile-pin-actions" role="group" aria-label="Post actions">
+          <button type="button" class="profile-pin-action ${pinLiked ? "is-liked" : ""}" data-pin-like="${esc(p.id)}" aria-pressed="${pinLiked}" aria-label="${pinLiked ? "Unlike" : "Like"} post">${ic.heart}<span>${pinLikeCount > 0 ? fmt(pinLikeCount) : ""}</span></button>
+          <button type="button" class="profile-pin-action" data-pin-comment="${esc(p.id)}" aria-label="Comments">${ic.comment}<span>${pinCommentCount > 0 ? fmt(pinCommentCount) : ""}</span></button>
+          <button type="button" class="profile-pin-action" data-pin-share="${esc(p.id)}" aria-label="Share post">${ic.share}</button>
+        </div>` : ""}
       </div>
     </article>`;
   }).join("");
@@ -7064,7 +8151,7 @@ function profile(id) {
               <button type="button" class="icon profile-notification-button${profileNotificationsEnabled ? " is-enabled" : ""}" id="profile-notifications-open"
                 aria-label="${profileIsFollowing ? `${profileNotificationsEnabled ? "Turn off" : "Turn on"} notifications for @${esc(u.username)}` : `Follow @${esc(u.username)} to set up notifications`}"
                 title="${profileNotificationsEnabled ? "Turn off notifications" : "Notifications"}" aria-pressed="${profileNotificationsEnabled}" ${api.blocked(me.id, u.id) ? "disabled" : ""}>${ic.bell}</button>
-              <button type="button" class="icon profile-more" id="profile-actions-open" aria-label="Open profile actions" title="More options" aria-expanded="false"><svg class="profile-more-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+              <button type="button" class="icon profile-more" id="profile-actions-open" aria-label="Open profile actions" title="More options" aria-expanded="false">${ic.moreHorizontal}</button>
             </div>`}
           </div>
          <div class="profile-cover"><img class="profile-cover-background" ${profileMediaSource(coverImage)} alt="" aria-hidden="true" /><img class="profile-cover-landscape" ${profileMediaSource(coverImage)} alt="" /></div>
@@ -7116,9 +8203,17 @@ function profile(id) {
    ${mine ? "" : `
    <div class="profile-action-dropdown" id="profile-actions-sheet" aria-hidden="true">
     <div class="profile-action-dropdown-panel" role="menu" aria-label="Profile actions" tabindex="-1">
-      <button type="button" class="profile-action-dropdown-item" id="prestrict" role="menuitem" aria-pressed="${profileStoryRestricted}">${ic.eyeOff}<span>Restrict</span>${profileStoryRestricted ? `<span class="profile-action-selected" aria-label="Enabled">${ic.check}</span>` : ""}</button>
-      <button type="button" class="profile-action-dropdown-item" id="pblock" role="menuitem" aria-pressed="${profileIsBlocked}" ${cloudBlocksReady ? "" : "disabled"}>${ic.blocked}<span>${profileIsBlocked ? "Unblock" : "Block"}</span></button>
-      <button type="button" class="profile-action-dropdown-item is-report" id="prep" role="menuitem">${ic.flag}<span>Report</span></button>
+      <div class="tk-sheet-grab" aria-hidden="true"></div>
+      <div class="tk-sheet-head">
+        <span class="tk-sheet-title">Profile options</span>
+        <button type="button" class="tk-sheet-close" id="profile-actions-close" aria-label="Close profile actions">${ic.close}</button>
+      </div>
+      <div class="tk-profile-actions-row">
+        <button type="button" class="profile-action-dropdown-item" id="prestrict" role="menuitem" aria-pressed="${profileStoryRestricted}"><span class="tk-action-orb tk-orb-amber" aria-hidden="true">${ic.eyeOff}</span><span class="tk-action-label">Restrict</span>${profileStoryRestricted ? `<span class="profile-action-selected" aria-label="Enabled">${ic.check}</span>` : ""}</button>
+        <button type="button" class="profile-action-dropdown-item is-destructive" id="pblock" role="menuitem" aria-pressed="${profileIsBlocked}" ${cloudBlocksReady ? "" : "disabled"}><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.blocked}</span><span class="tk-action-label">${profileIsBlocked ? "Unblock" : "Block"}</span></button>
+        <button type="button" class="profile-action-dropdown-item is-report is-destructive" id="prep" role="menuitem"><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.flag}</span><span class="tk-action-label">Report</span></button>
+      </div>
+      <button type="button" class="tk-sheet-cancel" id="profile-actions-cancel">Cancel</button>
     </div>
    </div>
    <div class="profile-notification-sheet" id="profile-notifications-sheet" aria-hidden="true">
@@ -7206,6 +8301,8 @@ function profile(id) {
   if (profileActionSheet) {
     profileActionSheet.onclick = event => { if (event.target === profileActionSheet) closeProfileActionSheet(); };
     profileActionSheet.onkeydown = event => { if (event.key === "Escape") closeProfileActionSheet(); };
+    $("#profile-actions-close")?.addEventListener("click", closeProfileActionSheet);
+    $("#profile-actions-cancel")?.addEventListener("click", closeProfileActionSheet);
   }
   const restrictButton = $("#prestrict");
   if (restrictButton) restrictButton.onclick = async () => {
@@ -7431,6 +8528,33 @@ function profile(id) {
     sourceProfileId: u.id,
     sourceProfileMode: profileMode,
   }));
+  app.querySelectorAll("[data-pin-like]").forEach(button => {
+    button.onclick = event => {
+      event.stopPropagation();
+      const postId = button.dataset.pinLike;
+      const wasLiked = button.classList.contains("is-liked");
+      button.classList.toggle("is-liked", !wasLiked);
+      button.setAttribute("aria-pressed", String(!wasLiked));
+      const countEl = button.querySelector("span");
+      const post = api.post(postId);
+      const currentCount = Number.isSafeInteger(post?.likeCount) ? post.likeCount : (Array.isArray(post?.likes) ? post.likes.length : 0);
+      const nextCount = Math.max(0, currentCount + (wasLiked ? -1 : 1));
+      if (countEl) countEl.textContent = nextCount > 0 ? fmt(nextCount) : "";
+      void like(postId, null, false);
+    };
+  });
+  app.querySelectorAll("[data-pin-comment]").forEach(button => {
+    button.onclick = event => {
+      event.stopPropagation();
+      comments(button.dataset.pinComment);
+    };
+  });
+  app.querySelectorAll("[data-pin-share]").forEach(button => {
+    button.onclick = event => {
+      event.stopPropagation();
+      sharePost(button.dataset.pinShare);
+    };
+  });
   observeProfileInfiniteScroll({ userId: u.id, mode: profileMode, gridLength: grid.length });
 }
 async function shareProfile(user) {
@@ -7487,62 +8611,102 @@ function editProfilePage() {
   let coverObjectUrl = "";
   let avatarObjectUrl = "", pickedAvatar = null, pickedAvatarPreset = null;
   let pickedAvatarFile = null, pickedCoverFile = null;
-  shell(`<section class="screen on edit-profile-screen">
-    <header class="profile-editor-header">
-      <button type="button" id="profile-editor-back" class="profile-editor-back" data-testid="button-profile-editor-back" aria-label="Back">${ic.back}</button>
-      <b>Edit profile</b>
-      <span aria-hidden="true"></span>
+  shell(`<section class="screen on edit-profile-screen ep-redesign">
+    <header class="profile-editor-header ep-header">
+      <button type="button" id="profile-editor-back" class="profile-editor-back ep-back" data-testid="button-profile-editor-back" aria-label="Back">${ic.back}</button>
+      <b class="ep-title">Edit profile</b>
+      <button type="button" id="profile-editor-preview" class="ep-preview-btn" aria-label="Preview profile">Preview</button>
     </header>
-    <div class="edit-profile-scroll">
-      <section class="profile-editor-avatar-section">
-        <img id="cover-preview" class="profile-editor-cover-preview" ${me.cover?profileMediaSource(me.cover):"hidden"} alt="Your cover photo" />
-        <img id="profile-avatar-preview" class="profile-editor-avatar" ${profileMediaSource(me.avatar || "")} alt="Profile photo" />
-        <div class="profile-editor-identity"><b>${esc(me.name)}</b><small>@${esc(me.username)}</small></div>
-          <div class="profile-avatar-actions">
-            <label class="profile-editor-photo-action" data-testid="button-profile-photo-upload" for="avatar-file">${ic.camera}Profile photo</label>
-            <label class="profile-editor-photo-action" data-testid="button-profile-cover-upload" for="cover-file">${ic.image}Cover photo</label>
-          </div>
+    <div class="edit-profile-scroll ep-scroll">
+      <section class="profile-editor-avatar-section ep-avatar-hero">
+        <label class="ep-avatar-trigger" data-testid="button-profile-photo-upload" for="avatar-file" aria-label="Change profile photo">
+          <img id="profile-avatar-preview" class="profile-editor-avatar ep-avatar-img" ${profileMediaSource(me.avatar || "")} alt="Profile photo" />
+          <span class="ep-avatar-cam" aria-hidden="true">${ic.camera}</span>
+        </label>
         <input id="avatar-file" type="file" accept="image/*" data-testid="input-profile-photo" aria-label="Choose a profile photo" />
         <input id="cover-file" type="file" accept="image/*" data-testid="input-profile-cover" aria-label="Choose a cover photo" />
       </section>
-      <div class="profile-editor-fields">
-        <label class="profile-editor-field"><span>Name</span><input id="nm" data-testid="input-profile-name" value="${esc(me.name)}" placeholder="Add your name" autocomplete="name" /></label>
-        <label class="profile-editor-field"><span>Username</span><input id="un" data-testid="input-profile-username" value="${esc(me.username)}" placeholder="username" autocomplete="username" autocapitalize="none" /></label>
-        <label class="profile-editor-field"><span class="profile-editor-email-label">Email${emailManualActionAvailable() ? `<button type="button" class="profile-editor-email-verify" data-ev-editor-open data-testid="button-editor-verify-email">Confirm email</button>` : ""}</span><input id="em" data-testid="input-profile-email" type="email" value="${esc(me.email || "")}" placeholder="Email address" autocomplete="email" /></label>
-        <div class="profile-editor-bio">
-          <label for="bio">Bio</label>
-          <textarea id="bio" data-testid="input-profile-bio" placeholder="Write a short bio">${esc(me.bio || "")}</textarea>
-          <button type="button" class="profile-editor-emoji" id="bio-emoji" aria-label="Add emoji to bio">${ic.smile}</button>
-        </div>
-        <label class="profile-editor-field"><span>Birthday</span><input id="birthday" data-testid="input-profile-birthday" type="date" value="${esc(me.birthday || "")}" /></label>
-        <label class="profile-editor-field"><span>City</span><input id="city" data-testid="input-profile-city" value="${esc(me.city || "")}" placeholder="Add a city" autocomplete="address-level2" /></label>
+
+      <div class="profile-editor-fields ep-card-stack">
+        <section class="ep-card" aria-label="Profile identity">
+          <label class="profile-editor-field ep-row">
+            <span class="ep-label">Name</span>
+            <input id="nm" class="ep-input" data-testid="input-profile-name" value="${esc(me.name)}" placeholder="Add your name" autocomplete="name" />
+            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </label>
+          <label class="profile-editor-field ep-row">
+            <span class="ep-label">Username</span>
+            <input id="un" class="ep-input" data-testid="input-profile-username" value="${esc(me.username)}" placeholder="username" autocomplete="username" autocapitalize="none" />
+            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </label>
+          <label class="profile-editor-field ep-row ep-row-bg" data-testid="button-profile-cover-upload" for="cover-file">
+            <span class="ep-label">Background</span>
+            <span class="ep-bg-thumb-wrap">
+              <span class="ep-bg-swatch" aria-hidden="true">
+                <img id="cover-preview" class="profile-editor-cover-preview ep-bg-img" ${me.cover ? profileMediaSource(me.cover) : "hidden"} alt="Your cover photo" />
+              </span>
+            </span>
+            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </label>
+        </section>
+
+        <section class="ep-card" aria-label="Bio">
+          <div class="profile-editor-bio ep-row ep-row-bio">
+            <label for="bio" class="ep-label">Bio</label>
+            <textarea id="bio" class="ep-textarea" rows="2" data-testid="input-profile-bio" placeholder="Introduce yourself">${esc(me.bio || "")}</textarea>
+            <button type="button" class="profile-editor-emoji ep-bio-emoji" id="bio-emoji" aria-label="Add emoji to bio">${ic.smile}</button>
+            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </div>
+        </section>
+
+        <section class="ep-card" aria-label="Personal details">
+          <label class="profile-editor-field ep-row">
+            <span class="ep-label">Email</span>
+            <span class="ep-email-cell">
+              <input id="em" class="ep-input" data-testid="input-profile-email" type="email" value="${esc(me.email || "")}" placeholder="Add email" autocomplete="email" />
+              ${emailManualActionAvailable() ? `<button type="button" class="profile-editor-email-verify ep-verify-link" data-ev-editor-open data-testid="button-editor-verify-email">Confirm</button>` : ""}
+            </span>
+            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </label>
+          <label class="profile-editor-field ep-row">
+            <span class="ep-label">Birthday</span>
+            <input id="birthday" class="ep-input ep-date-input" data-testid="input-profile-birthday" type="date" value="${esc(me.birthday || "")}" />
+            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </label>
+          <label class="profile-editor-field ep-row">
+            <span class="ep-label">City</span>
+            <input id="city" class="ep-input" data-testid="input-profile-city" value="${esc(me.city || "")}" placeholder="Edit city" autocomplete="address-level2" />
+            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </label>
+        </section>
       </div>
-      <section class="profile-editor-interests">
-        <div class="profile-editor-section-heading"><b>Interests</b><small>Topics for your profile</small></div>
+
+      <section class="profile-editor-interests ep-card ep-interests-card">
+        <div class="profile-editor-section-heading ep-interests-head"><b>Interests</b><small>Choose topics, sports &amp; teams</small></div>
         ${renderInterestDropdown(PROFILE_INTERESTS, {
           attribute: "data-profile-interest",
           optionClass: "profile-interest-option",
           pickerClass: "profile-interest-picker",
           testIdPrefix: "button-interest-",
           selected: selectedInterests,
-          max: 8,
+          max: 12,
           variantClass: "profile-interest-dropdown",
-          accessibleLabel: "Browse interests",
+          accessibleLabel: "Choose topics",
         })}
       </section>
     </div>
-    <footer class="profile-editor-footer">
-      <button type="button" class="profile-editor-save" id="savep" data-testid="button-save-profile">Save changes</button>
+    <footer class="profile-editor-footer ep-footer">
+      <button type="button" class="profile-editor-save ep-save-btn" id="savep" data-testid="button-save-profile">Save changes</button>
     </footer>
   </section>`, "light");
   $("#bio-emoji").onclick = () => openEmojiPicker($("#bio"));
   // Explicit email confirmation from Edit profile: opens the send sheet only; editor fields are untouched.
   app.querySelector("[data-ev-editor-open]")?.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); void openEmailVerificationSheet({ sheet: $("#sheet"), toast, esc }); });
   const profileInterestDropdown = $(".profile-interest-dropdown");
-  updateInterestDropdown(profileInterestDropdown, selectedInterests, PROFILE_INTERESTS, 8);
+  updateInterestDropdown(profileInterestDropdown, selectedInterests, PROFILE_INTERESTS, 12);
   bindInterestEntry({ root: profileInterestDropdown.querySelector(".interest-dropdown-body"), picker: $(".profile-interest-picker"),
-    selected: selectedInterests, catalog: PROFILE_INTERESTS, max: 8, attribute: "data-profile-interest",
-    onChange: () => updateInterestDropdown(profileInterestDropdown, selectedInterests, PROFILE_INTERESTS, 8) });
+    selected: selectedInterests, catalog: PROFILE_INTERESTS, max: 12, attribute: "data-profile-interest",
+    onChange: () => updateInterestDropdown(profileInterestDropdown, selectedInterests, PROFILE_INTERESTS, 12) });
   const coverInput = $("#cover-file");
   const coverPreview = $("#cover-preview");
   const avatarInput = $("#avatar-file");
@@ -7597,6 +8761,14 @@ function editProfilePage() {
     }
   };
   $("#profile-editor-back").onclick = leaveEditor;
+  const previewBtn = $("#profile-editor-preview");
+  if (previewBtn) previewBtn.onclick = () => {
+    releaseCoverPreview();
+    releaseAvatarPreview();
+    tab = "updates";
+    profileId = me.id;
+    render();
+  };
   coverInput.onchange = async () => {
     const coverFile = coverInput.files?.[0];
     if (!coverFile) return;
@@ -7989,12 +9161,20 @@ function listVisibilitySettingsMarkup() {
   if (listVisibilitySetting.owner !== owner) listVisibilitySetting = { owner, status: "idle", value: { ...DEFAULT_LIST_VISIBILITY }, error: "" };
   const { status, value, error } = listVisibilitySetting;
   const disabled = status !== "ready" ? " disabled" : "";
-  const row = (kind, label) => `<button type="button" class="listbtn" data-list-visibility="${kind}" data-testid="button-toggle-${kind}-list" aria-pressed="${value[kind]}"${disabled}>${label} · ${status === "ready" ? (value[kind] ? "Visible" : "Hidden") : "…"}</button>`;
+  const row = (kind, label) => {
+    const isOn = Boolean(value[kind]);
+    const stateText = status === "ready" ? (isOn ? "Visible to others" : "Hidden from others") : "Loading…";
+    return `<button type="button" class="listbtn settings-sub-toggle" data-list-visibility="${kind}" data-testid="button-toggle-${kind}-list" aria-pressed="${isOn}"${disabled}>
+      <span class="settings-entry-icon">${ic.users}</span>
+      <span class="settings-entry-copy"><b>${label}</b><small>${stateText}</small></span>
+      <span class="settings-switch-track ${isOn ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span>
+    </button>`;
+  };
   return `<div class="profile-visibility-settings list-visibility-settings" data-list-visibility-status="${status}">
     <b>Who can see your lists</b>
     ${row("followers", "Followers list")}
     ${row("following", "Following list")}
-    <p class="sub">${status === "error" ? `${esc(error)} <button type="button" data-list-visibility-retry>Try again</button>` : "Counts always show. You can always see both lists on your own profile."}</p>
+    <p class="sub settings-visibility-note">${status === "error" ? `${esc(error)} <button type="button" data-list-visibility-retry>Try again</button>` : "Counts always show. You can always see both lists on your own profile."}</p>
   </div>`;
 }
 function bindListVisibilitySettings() {
@@ -8484,7 +9664,7 @@ function communities() {
         <div class="cf-feed-header"><nav class="cf-feed-tabs" aria-label="Community feeds">
           <button type="button" disabled>Following</button><button type="button" aria-current="page" disabled>Discover</button>
           <button type="button" disabled>Popular</button><button type="button" disabled>Mutuals / Friends</button>
-        </nav><button type="button" class="cf-controls" aria-label="Feed controls loading" disabled>${icon("more")}</button></div>
+        </nav><button type="button" class="cf-controls" aria-label="Feed controls loading" disabled>${icon("feedPreferences")}</button></div>
         <p class="community-feed-status" role="status">${communityFeedsLoadError ? esc(communityFeedsLoadError) : "Opening Community…"}${communityFeedsLoadError ? '<button type="button" id="community-module-retry">Try again</button>' : ""}</p></section>`, "light");
       $("#community-search-open")?.addEventListener("click", openCommunitySearch);
       $("#community-note-open")?.addEventListener("click", openCommunityNoteComposer);
@@ -8582,7 +9762,7 @@ function communities() {
       };
     }).filter(match => match.person.id && match.person.id !== me.id && !followed.has(match.person.id)).slice(0, 8)
     : api.db().users
-      .filter(person => person.id !== me.id && !followed.has(person.id) && api.canSee(person.id))
+      .filter(person => person.id !== me.id && api.canSee(person.id))
       .map(person => {
         const personInterests = new Set(Array.isArray(person.interests) ? person.interests : []);
         const sharedInterests = canMatchMyInterests && person.profileVisibility?.interests !== false
@@ -8594,36 +9774,35 @@ function communities() {
           && cityMatchKey(me.city) === cityMatchKey(person.city);
         return { person, sharedInterests, sameCity, reason: "" };
       })
-      .filter(match => match.sharedInterests.length || match.sameCity)
-      .sort((a, b) => b.sharedInterests.length - a.sharedInterests.length || Number(b.sameCity) - Number(a.sameCity) || (a.person.name || a.person.username).localeCompare(b.person.name || b.person.username))
-      .slice(0, 8);
-  const suggestedPeopleCards = suggestedPeople.map(({ person, sharedInterests, sameCity, reason }) => {
-    const sharedLabels = sharedInterests.map(value => profileInterestName(value) || String(value));
-    const matchSummary = [
-      sameCity && person.city ? `City · ${esc(person.city)}` : "",
-      ...sharedLabels.map(label => esc(label))
-    ].filter(Boolean);
-    const matchCount = sharedInterests.length;
-    const reasonLabels = {
-      "mutual-followers": "Followed by people you know",
-      "shared-interests": "Interests you share",
-      "same-city": "In your city",
-      "new-to-oldtime": "New to Oldtime",
-    };
-    const matchTitle = reasonLabels[reason] || (matchCount
-      ? `${matchCount} shared ${matchCount === 1 ? "interest" : "interests"}${sameCity ? " · Same city" : ""}`
-      : sameCity ? "Same city" : "Suggested for you");
-    return `<article class="people-match-card" data-testid="card-person-match-${esc(person.id)}">
-      <div class="people-match-person">
-        <img ${profileMediaSource(person.avatar)} alt="" loading="lazy" decoding="async" />
-        <div class="people-match-identity"><b>${esc(person.name || person.username)}</b><small>@${esc(person.username)}</small></div>
-      </div>
-      <p class="people-match-reason">${matchTitle}</p>
-      <div class="people-match-tags">${matchSummary.map(label => `<span>${label}</span>`).join("")}</div>
-      <div class="people-match-actions">
-        <button type="button" class="people-match-view" data-vibe-profile="${esc(person.id)}" data-testid="button-view-match-${esc(person.id)}">View profile</button>
-        <button type="button" class="people-match-follow" data-vibe-follow="${esc(person.id)}" data-testid="button-follow-match-${esc(person.id)}">Follow</button>
-      </div>
+      .sort((a, b) => Number(followed.has(a.person.id)) - Number(followed.has(b.person.id)) || b.sharedInterests.length - a.sharedInterests.length || Number(b.sameCity) - Number(a.sameCity) || (a.person.name || a.person.username).localeCompare(b.person.name || b.person.username))
+      .slice(0, 12);
+  const visibleSuggestedPeople = suggestedPeople.filter(({ person }) => person?.id && !dismissedSuggestedAccounts.has(String(person.id)));
+  const suggestedPeopleCards = visibleSuggestedPeople.map(({ person, sharedInterests, sameCity, reason }) => {
+    const isFollowed = followed.has(person.id);
+    const isPending = api.db().requests.some(req => req.from === me.id && req.to === person.id);
+    const rawFollowers = Number(person.followerCount ?? (Array.isArray(person.followers) ? person.followers.length : NaN));
+    const followerText = Number.isFinite(rawFollowers) && rawFollowers > 0
+      ? `${fmt(rawFollowers)} followers`
+      : reason === "mutual-followers"
+        ? "Followed by friends"
+        : sameCity && person.city
+          ? `In ${person.city}`
+          : sharedInterests.length
+            ? `${sharedInterests.length} shared ${sharedInterests.length === 1 ? "interest" : "interests"}`
+            : "Suggested for you";
+    const handleLabel = person.username || person.name || "member";
+    const ctaLabel = isFollowed ? "Following" : isPending ? "Requested" : "Follow";
+    return `<article class="people-match-card sa-card" data-testid="card-person-match-${esc(person.id)}">
+      <button type="button" class="sa-card-dismiss" data-vibe-dismiss="${esc(person.id)}" aria-label="Dismiss ${esc(handleLabel)}">${ic.close}</button>
+      <button type="button" class="sa-card-profile" data-vibe-profile="${esc(person.id)}" data-testid="button-view-match-${esc(person.id)}">
+        <span class="sa-card-avatar">
+          <span class="sa-card-initial" aria-hidden="true">${esc(String(handleLabel).trim().slice(0, 1).toUpperCase() || "O")}</span>
+          <img ${profileMediaSource(person.avatar)} alt="" loading="lazy" decoding="async" />
+        </span>
+        <b class="sa-card-name">${esc(handleLabel)}</b>
+        <small class="sa-card-followers">${esc(followerText)}</small>
+      </button>
+      <button type="button" class="people-match-follow sa-card-cta${isFollowed || isPending ? " is-following" : ""}" data-vibe-follow="${esc(person.id)}" data-testid="button-follow-match-${esc(person.id)}" aria-pressed="${isFollowed}">${ctaLabel}</button>
     </article>`;
   }).join("");
   const trendingVideoCards = communityDiscovery.videos.map(post => {
@@ -8695,9 +9874,17 @@ function communities() {
         ? `<div class="people-match-empty">${esc(communityDiscovery.peopleError)} <button type="button" data-community-discovery-retry>Try again</button></div>`
         : `<div class="people-match-empty">${api.authMode() === "cloud" ? "No new suggestions right now." : peopleMatchEmpty}<button type="button" id="community-discovery-find-people">Search people</button></div>`);
   const peopleDiscoverySection = showPeopleDiscovery
-    ? `<section class="stories-section people-match-section">
-        <div class="people-match-heading"><div><h2 class="stories-heading">People to follow</h2><p>Creators selected from public profiles and shared signals</p></div></div>
-        <div class="people-match-carousel" aria-label="People to follow">${peopleDiscoveryContent}</div>
+    ? `<section class="stories-section people-match-section sa-section" aria-label="Suggested accounts">
+        <div class="people-match-heading sa-heading">
+          <div class="sa-heading-left">
+            <h2 class="stories-heading sa-title">Suggested accounts</h2>
+            <button type="button" class="sa-info-btn" id="sa-info-btn" aria-label="About suggested accounts" title="Suggested from public profiles and shared signals">
+              ${ic.info}
+            </button>
+          </div>
+          <button type="button" class="sa-view-all" id="sa-view-all">View all <span aria-hidden="true">›</span></button>
+        </div>
+        <div class="people-match-carousel sa-carousel" aria-label="Suggested accounts">${peopleDiscoveryContent}</div>
       </section>`
     : "";
   const interestTrendCards = communityDiscovery.trends.slice(0, 5).map(trend => {
@@ -8757,7 +9944,7 @@ function communities() {
           ${[["popular", "Popular"], ["friends", "Mutuals / Friends"]].map(([id, name]) =>
             `<button type="button" class="community-fallback-unavailable" data-community-unavailable-feed="${id}" aria-current="false">${name}</button>`).join("")}
         </nav>
-        <button type="button" class="cf-controls" data-community-fallback-controls aria-expanded="false" aria-controls="community-fallback-panel" aria-label="Community feed controls">${icon("more")}</button>
+        <button type="button" class="cf-controls" data-community-fallback-controls aria-expanded="false" aria-controls="community-fallback-panel" aria-label="Community feed controls">${icon("feedPreferences")}</button>
       </div>
       <div class="cf-description"><p>${communityView === "following" ? "Posts from people you follow, newest first." : "Public posts from across Oldtime, with people you follow mixed in."}</p><button type="button" data-community-fallback-reload aria-label="Refresh Community feed">${icon("refresh")}</button></div>
       <div class="community-fallback-panel" id="community-fallback-panel" role="region" aria-label="Community feed controls" hidden>
@@ -8877,6 +10064,35 @@ function communities() {
     navigateToProfile(button.dataset.vibeProfile);
   });
   app.querySelectorAll("[data-vibe-follow]").forEach(button => button.onclick = () => follow(button.dataset.vibeFollow));
+  app.querySelectorAll("[data-vibe-dismiss]").forEach(button => button.onclick = event => {
+    event.stopPropagation();
+    dismissedSuggestedAccounts.add(String(button.dataset.vibeDismiss));
+    render();
+  });
+  $("#sa-info-btn")?.addEventListener("click", () => {
+    toast("Accounts suggested based on your connections and shared interests.");
+  });
+  $("#sa-view-all")?.addEventListener("click", () => {
+    openProfileListSheet({
+      sheet: $("#sheet"),
+      kind: "suggested",
+      profile: me,
+      isOwner: true,
+      esc,
+      mediaSource: profileMediaSource,
+      toast,
+      onProfile: id => navigateToProfile(id),
+      onFollow: async id => {
+        const open = $("#sheet");
+        await follow(id);
+        const fresh = $("#sheet");
+        if (open && fresh && fresh !== open && open.classList.contains("on")) fresh.replaceWith(open);
+      },
+      isFollowing: id => (api.me()?.following || []).includes(id),
+      isRequested: id => api.db().requests.some(r => r.from === api.me()?.id && r.to === id),
+      onClose: () => render(),
+    });
+  });
 }
 
 function openCommunityNoteComposer() {
@@ -8884,6 +10100,12 @@ function openCommunityNoteComposer() {
   if (!sheet) return;
   const trigger = $("#community-note-open");
   const ownerId = api.me()?.id;
+  const DRAFT_KEY = `oldtime-community-draft:${ownerId || "local"}`;
+  const MAX_CHARS = 1000;
+  const RING_RADIUS = 9.5;
+  const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+  const INTERACT_MODES = ["Anyone can interact", "Followers can interact", "Mentioned only"];
+  let interactIndex = 0;
   let closed = false;
   let imageEditorOpen = false;
   // { id, file, kind, url, uploadedId } — uploadedId is kept so a retry never re-uploads confirmed media.
@@ -8893,6 +10115,15 @@ function openCommunityNoteComposer() {
   let threadParts = [];
   let threadMentionCleanups = [];
   let mentionCleanup = () => {};
+  const readDraft = () => {
+    try { return localStorage.getItem(DRAFT_KEY) || ""; } catch { return ""; }
+  };
+  const writeDraft = value => {
+    try {
+      if (value) localStorage.setItem(DRAFT_KEY, value);
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+  };
   const releaseAll = () => attachments.forEach(item => item.url && URL.revokeObjectURL(item.url));
   const close = () => {
     if (closed) return;
@@ -8908,32 +10139,57 @@ function openCommunityNoteComposer() {
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   };
   const onKey = event => { if (event.key === "Escape" && !imageEditorOpen && sheet.querySelector("#community-note-submit")?.dataset.busy !== "true") close(); };
-  sheet.innerHTML = `<div class="panel community-note-panel" role="dialog" aria-modal="true" aria-labelledby="community-note-title" tabindex="-1">
-    <div class="grab"></div>
-    <header class="community-note-panel-head">
-      <button type="button" class="community-note-close" aria-label="Cancel post">Cancel</button>
-      <h2 id="community-note-title">New post</h2>
-      <button type="button" class="community-note-submit" id="community-note-submit" disabled data-testid="button-post-note">Post</button>
+  const hasSavedDraft = Boolean(readDraft().trim());
+  sheet.innerHTML = `<div class="panel community-note-panel cnp-redesign" role="dialog" aria-modal="true" aria-labelledby="community-note-title" tabindex="-1">
+    <h2 id="community-note-title" class="community-note-sr">New post</h2>
+    <header class="community-note-panel-head cnp-head">
+      <button type="button" class="community-note-close cnp-cancel" aria-label="Cancel post">Cancel</button>
+      <div class="cnp-head-right">
+        <button type="button" class="cnp-drafts-btn" id="community-note-drafts">${hasSavedDraft ? "Drafts · 1" : "Drafts"}</button>
+        <button type="button" class="community-note-submit cnp-post-pill" id="community-note-submit" disabled data-testid="button-post-note">Post</button>
+      </div>
     </header>
-    <div class="community-note-author"><img src="${esc(api.me()?.avatar || automaticAvatar(api.me()))}" alt="" width="32" height="32"><span>${esc(api.me()?.name || api.me()?.username || "You")}</span></div>
-    <textarea id="community-note-input" maxlength="1000" placeholder="What’s on your mind?" aria-label="Write a Community post" data-testid="input-community-note"></textarea>
-    <div class="community-thread-compose-tools"><button type="button" id="community-thread-add">＋ Add to thread</button><span>Connected posts · up to 10 parts</span></div>
-    <div id="community-thread-parts" class="community-thread-parts" aria-label="Additional thread posts"></div>
-    <ol id="community-note-attachments" class="community-note-attachments" aria-label="Attached photos and videos" data-testid="list-community-attachments" hidden></ol>
-    <div class="community-note-media-tools" role="toolbar" aria-label="Post tools">
-      <label class="community-note-tool community-note-image-picker" for="community-note-image" aria-label="Add photos or videos">
-        ${ic.image}<span class="community-note-sr">Photos or videos</span>
-        <input id="community-note-image" type="file" accept="image/*,video/*" multiple hidden data-testid="input-community-media">
-      </label>
-      <label class="community-note-tool community-note-camera-picker" for="community-note-camera" aria-label="Take a photo">
-        ${ic.camera}<span class="community-note-sr">Camera</span>
-        <input id="community-note-camera" type="file" accept="image/*" capture="environment" hidden>
-      </label>
-      <span class="community-note-attach-count" id="community-note-attach-count" aria-live="polite">0 / ${COMMUNITY_MAX_ATTACHMENTS}</span>
+    <div class="cnp-body">
+      <div class="cnp-compose-row">
+        <img class="cnp-avatar" src="${esc(api.me()?.avatar || automaticAvatar(api.me()))}" alt="" width="40" height="40">
+        <div class="cnp-compose-col">
+          <textarea id="community-note-input" maxlength="${MAX_CHARS}" placeholder="What's up?" aria-label="Write a Community post" data-testid="input-community-note"></textarea>
+          <ol id="community-note-attachments" class="community-note-attachments" aria-label="Attached photos and videos" data-testid="list-community-attachments" hidden></ol>
+          <div id="community-thread-parts" class="community-thread-parts" aria-label="Additional thread posts"></div>
+        </div>
+      </div>
+      <p class="community-note-status" id="community-note-status" aria-live="polite"></p>
+      <p class="community-note-error" id="community-note-error" role="alert"></p>
     </div>
-    <div class="community-note-compose-footer"><span class="community-note-public">Public · Community</span><small id="community-note-count">0 / 1,000</small></div>
-    <p class="community-note-status" id="community-note-status" aria-live="polite"></p>
-    <p class="community-note-error" id="community-note-error" role="alert"></p>
+    <div class="cnp-interact-row">
+      <button type="button" class="cnp-interact-pill" id="community-interact-toggle" aria-label="Who can interact">
+        <span class="cnp-interact-icon" aria-hidden="true">${ic.globe}</span>
+        <span id="community-interact-label">${INTERACT_MODES[0]}</span>
+        <span class="cnp-interact-chev" aria-hidden="true">${ic.down}</span>
+      </button>
+    </div>
+    <div class="community-note-media-tools cnp-toolbar" role="toolbar" aria-label="Post tools">
+      <div class="cnp-toolbar-left">
+        <label class="community-note-tool community-note-image-picker" for="community-note-image" aria-label="Add photos or videos" title="Add photos or videos">
+          ${ic.image}<span class="community-note-sr">Photos or videos</span>
+          <input id="community-note-image" type="file" accept="image/*,video/*" multiple hidden data-testid="input-community-media">
+        </label>
+        <label class="community-note-tool community-note-camera-picker" for="community-note-camera" aria-label="Take a photo" title="Take a photo">
+          ${ic.camera}<span class="community-note-sr">Camera</span>
+          <input id="community-note-camera" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+        <button type="button" class="community-note-tool" id="community-thread-add" aria-label="Add to thread" title="Add connected post to thread">${ic.plus}</button>
+        <span class="community-note-attach-count" id="community-note-attach-count" aria-live="polite" hidden>0 / ${COMMUNITY_MAX_ATTACHMENTS}</span>
+      </div>
+      <div class="cnp-toolbar-right">
+        <span class="cnp-lang">English</span>
+        <small id="community-note-count" class="cnp-remaining">${MAX_CHARS}</small>
+        <svg class="cnp-ring" viewBox="0 0 24 24" aria-hidden="true">
+          <circle class="cnp-ring-track" cx="12" cy="12" r="${RING_RADIUS}" />
+          <circle class="cnp-ring-fill" id="cnp-ring-fill" cx="12" cy="12" r="${RING_RADIUS}" stroke-dasharray="${RING_CIRC.toFixed(2)}" stroke-dashoffset="${RING_CIRC.toFixed(2)}" />
+        </svg>
+      </div>
+    </div>
   </div>`;
   sheet.classList.add("on");
   sheet.onclick = event => { if (event.target === sheet && submit.dataset.busy !== "true") close(); };
@@ -8946,12 +10202,27 @@ function openCommunityNoteComposer() {
   const threadAdd = $("#community-thread-add", sheet);
   const threadList = $("#community-thread-parts", sheet);
   const counter = $("#community-note-count", sheet);
+  const ringFill = $("#cnp-ring-fill", sheet);
   const attachCount = $("#community-note-attach-count", sheet);
   const submit = $("#community-note-submit", sheet);
+  const draftsBtn = $("#community-note-drafts", sheet);
+  const interactBtn = $("#community-interact-toggle", sheet);
+  const interactLabel = $("#community-interact-label", sheet);
   const error = $("#community-note-error", sheet);
   const status = $("#community-note-status", sheet);
   const busy = () => submit.dataset.busy === "true";
   const partInputs = () => [input, ...threadParts];
+  const syncMeter = () => {
+    const used = [...input.value].length;
+    const remaining = Math.max(0, MAX_CHARS - used);
+    counter.textContent = String(remaining);
+    counter.classList.toggle("is-warn", remaining <= 60);
+    if (ringFill) {
+      const ratio = Math.min(1, used / MAX_CHARS);
+      ringFill.setAttribute("stroke-dashoffset", (RING_CIRC * (1 - ratio)).toFixed(2));
+      ringFill.classList.toggle("is-warn", remaining <= 60);
+    }
+  };
   const syncSubmit = () => {
     submit.disabled = (!partInputs().some(field => field.value.trim()) && !attachments.length && !publishedIds.length) || busy();
     threadAdd.disabled = busy() || threadParts.length >= 9;
@@ -8961,8 +10232,34 @@ function openCommunityNoteComposer() {
     cameraInput.disabled = full || busy() || rootLocked;
     sheet.querySelectorAll(".community-note-image-picker,.community-note-camera-picker").forEach(label => label.classList.toggle("is-disabled", full || busy() || rootLocked));
     attachCount.textContent = `${attachments.length} / ${COMMUNITY_MAX_ATTACHMENTS}`;
+    attachCount.hidden = attachments.length === 0;
   };
   const contentChanged = index => { if (index >= publishedIds.length && !partKeys[index]) partKeys[index] = null; };
+  if (interactBtn && interactLabel) {
+    interactBtn.onclick = () => {
+      interactIndex = (interactIndex + 1) % INTERACT_MODES.length;
+      interactLabel.textContent = INTERACT_MODES[interactIndex];
+    };
+  }
+  if (draftsBtn) {
+    draftsBtn.onclick = () => {
+      const currentText = input.value.trim();
+      const saved = readDraft();
+      if (currentText && currentText !== saved) {
+        writeDraft(input.value);
+        draftsBtn.textContent = "Drafts · 1";
+        toast("Draft saved.");
+      } else if (saved) {
+        input.value = saved;
+        syncMeter();
+        syncSubmit();
+        input.focus();
+        toast("Draft restored.");
+      } else {
+        toast("No saved drafts yet.");
+      }
+    };
+  }
   const addThreadPart = () => {
     if (threadParts.length >= 9 || busy()) return;
     const index = threadParts.length + 1;
@@ -9045,7 +10342,7 @@ function openCommunityNoteComposer() {
   };
   sheet.querySelector(".community-note-close").onclick = () => { if (!busy()) close(); };
   input.oninput = () => {
-    counter.textContent = `${[...input.value].length.toLocaleString()} / 1,000`;
+    syncMeter();
     contentChanged(0); syncSubmit();
   };
   threadAdd.onclick = addThreadPart;
@@ -9086,6 +10383,7 @@ function openCommunityNoteComposer() {
         const linked = await api.linkCloudPostThread(publishedIds[0],publishedIds.slice(1));
         publishedPost = linked.posts[0] || publishedPost;
       }
+      writeDraft("");
       if (api.me()?.id !== ownerId) { close(); return; }
       close(); communityView="for-you"; communityFeedsModule?.showPublishedPost?.(publishedPost); render();
       toast(publishedIds.length>1 ? `Your ${publishedIds.length}-part thread is live in Community` : total ? `Post shared to Community with ${total} attachment${total===1?"":"s"}` : "Post shared to Community");
@@ -9096,6 +10394,7 @@ function openCommunityNoteComposer() {
       renderAttachments(); syncSubmit();
     }
   };
+  syncMeter();
   syncSubmit();
   sheet.querySelector(".community-note-close")?.focus();
   requestAnimationFrame(() => { if (!closed) input.focus(); });
@@ -9105,7 +10404,24 @@ function bindCommunityTextPostOpen() {
   if (app.dataset.communityTextPostOpenBound) return;
   const ignoredTargets = "button,a,input,textarea,select,summary,[data-profile],[data-thread-open]";
   app.addEventListener("click", event => {
-    const card = event.target instanceof Element ? event.target.closest("[data-community-open-post]") : null;
+    if (!(event.target instanceof Element)) return;
+    const replyBtn = event.target.closest("[data-community-reply]");
+    if (replyBtn && app.contains(replyBtn)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const targetPost = api.post(replyBtn.dataset.communityReply);
+      if (targetPost) openCommunityOriginalPostSheet(targetPost, { focusReply: true });
+      return;
+    }
+    const activityBtn = event.target.closest("[data-community-activity]");
+    if (activityBtn && app.contains(activityBtn)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const targetPost = api.post(activityBtn.dataset.communityActivity);
+      if (targetPost) openPostActivitySheet(targetPost);
+      return;
+    }
+    const card = event.target.closest("[data-community-open-post]");
     if (!card || !app.contains(card) || event.target.closest(ignoredTargets)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -9251,6 +10567,7 @@ function communityPostCard(post) {
   const likeCount = Number(post.likeCount ?? likes.length);
   const commentCount = Number(post.commentCount ?? comments.reduce((count, item) => count + 1 + (item.replies?.length || 0), 0));
   const repostCount = Number(post.repostCount ?? (post.reposts || []).length);
+  const saveCount = Math.max(Number(post.saveCount ?? 0), saves.length);
   const reposted = Boolean(post.repostedByMe) || (post.reposts || []).includes(currentUser?.id);
   const friendReposts = Array.isArray(post.repostedByFriends) ? post.repostedByFriends : [];
   const friendRepostCount = Number.isSafeInteger(post.friendRepostCount) ? post.friendRepostCount : friendReposts.length;
@@ -9263,15 +10580,19 @@ function communityPostCard(post) {
   const posterAttr = posterReference => isLocalMedia(posterReference)
     ? `data-local-poster="${esc(posterReference)}"`
     : posterReference ? `poster="${esc(renderMediaUrl(posterReference))}"` : "";
-  const likeButton = `<button type="button" class="${liked ? "is-active" : ""}" data-like="${esc(post.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${ic.heartOn}<span>${fmt(likeCount)}</span></button>`;
-  const repostButton = `<button type="button" class="${reposted ? "is-active" : ""}" data-repost="${esc(post.id)}" aria-label="${reposted ? "Remove repost" : "Repost"}" aria-pressed="${reposted}">${ic.repost}<span>${fmt(repostCount)}</span></button>`;
-  const commentButton = `<button type="button" data-comment="${esc(post.id)}" aria-label="Comment on post">${ic.comment}<span>${fmt(commentCount)}</span></button>`;
-  const saveButton = `<button type="button" class="${saved ? "is-active" : ""}" data-save="${esc(post.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.bookmarkOn : ic.bookmark}</button>`;
+  const likeButton = `<button type="button" class="${liked ? "is-active" : ""}" data-like="${esc(post.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${liked ? ic.heartOn : ic.heart}<span>${likeCount > 0 ? fmt(likeCount) : ""}</span></button>`;
+  const repostButton = `<button type="button" class="${reposted ? "is-active" : ""}" data-repost="${esc(post.id)}" aria-label="${reposted ? "Remove repost" : "Repost"}" aria-pressed="${reposted}">${ic.repost}<span>${repostCount > 0 ? fmt(repostCount) : ""}</span></button>`;
+  const commentButton = `<button type="button" data-community-reply="${esc(post.id)}" aria-label="Reply to post">${ic.comment}<span>${commentCount > 0 ? fmt(commentCount) : ""}</span></button>`;
+  const saveButton = `<button type="button" class="${saved ? "is-active" : ""}" data-save="${esc(post.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.bookmarkOn : ic.bookmark}<span>${saveCount > 0 ? fmt(saveCount) : ""}</span></button>`;
   const shareButton = `<button type="button" data-share="${esc(post.id)}" aria-label="Share post">${ic.share}</button>`;
-  const viewsMetric = Number.isSafeInteger(post.measuredViews) && post.measuredViews >= 0
-    ? `<span class="ot-view-metric" aria-label="${fmt(post.measuredViews)} views" title="${fmt(post.measuredViews)} views">${ic.viewBars}<span>${fmt(post.measuredViews)}</span></span>`
-    : "";
   const isOwner = post.author === currentUser?.id;
+  const followMarkup = feedFollowButton({
+    author,
+    me: currentUser,
+    requests: Array.isArray(api.db().requests) ? api.db().requests : [],
+    className: "community-post-follow",
+    esc,
+  });
   const postActionsMenu = renderPostActionsMenu({
     postId: post.id,
     archived: post.archivedAt != null,
@@ -9279,22 +10600,42 @@ function communityPostCard(post) {
     allowDelete: false,
     owner: isOwner,
     includeReport: !isOwner,
+    includeDownloadVideo: (post.kind === "video" || postHasVideo(post)) && post.allowDownloads !== false,
+    previewMarkup: postOptionsPreviewMarkup(post, author.id),
+    subtitle: isOwner ? "Your post" : `Post by @${author.username}`,
     esc,
-    icons: ic,
+    icons: { ...ic, more: ic.moreHorizontal },
   });
+  const formattedTime = formatCommunityTimestamp(post.created || post.createdAt);
+  const measuredViews = Number.isSafeInteger(post.measuredViews) && post.measuredViews > 0 ? post.measuredViews : 0;
+  const metaLine = `<div class="community-post-meta-line"><time>${esc(formattedTime)}</time>${measuredViews ? `<span> · </span><strong>${fmt(measuredViews)}</strong><span> Views</span>` : ""}</div>`;
+  const headerBar = `<header class="community-post-header">
+    <div class="community-post-header-left">
+      <button type="button" class="community-post-avatar" data-profile="${esc(author.id)}" aria-label="Open @${esc(author.username)}'s profile">${avatarMarkup}</button>
+      <button type="button" class="community-post-identity" data-profile="${esc(author.id)}">
+        <b>${esc(author.name || author.username)}${blueBadgeMarkup(author.cloudAccountId || author.id, esc)}</b>
+        <small>@${esc(author.username)}</small>
+      </button>
+    </div>
+    <div class="community-post-header-right">
+      ${followMarkup}
+      ${postActionsMenu}
+    </div>
+  </header>`;
+  const actionsBar = `<div class="community-post-actions" aria-label="Post actions">
+        ${commentButton}
+        ${repostButton}
+        ${likeButton}
+        ${saveButton}
+        ${shareButton}
+      </div>`;
   const textOnlyPost = Boolean(text && !items.length && !post.creativeProject);
   if (layout === "video-card") {
     const item = items[0];
     return `<article class="community-post-card community-video-card" data-testid="card-community-post-${esc(post.id)}" data-post-id="${esc(post.id)}" data-community-media="true">
-      <header class="community-post-author-row">
-        <button type="button" class="community-post-avatar" data-profile="${esc(author.id)}" aria-label="Open @${esc(author.username)}'s profile">${avatarMarkup}</button>
-        <button type="button" class="community-post-identity" data-profile="${esc(author.id)}">
-          <b>${esc(author.name || author.username)}${blueBadgeMarkup(author.cloudAccountId || author.id, esc)}</b><small>@${esc(author.username)} · ${ago(Number(post.created || post.createdAt))}</small>
-        </button>
-        ${postActionsMenu}
-      </header>
       ${repostAttribution}
-      ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.messageCircle || ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
+      ${headerBar}
+      ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
       ${text ? `<p class="community-post-copy">${renderMentionText(text, { tag: "span" })}</p>` : ""}
       <div class="cvc-stage">
         <button type="button" class="cvc-media" data-stories-post="${esc(post.id)}" data-media-index="0" aria-label="Open video by @${esc(author.username)}">
@@ -9304,27 +10645,31 @@ function communityPostCard(post) {
         <button type="button" class="clip-float-control cvc-float" data-video-float="${esc(post.id)}" aria-label="Continue video in a floating player">${videoFloatIcon}</button>
       </div>
       ${postPlaceCard(post) ? `<div class="community-post-place">${postPlaceCard(post)}</div>` : ""}
-      <div class="community-post-actions" aria-label="Post actions">${likeButton}${repostButton}${commentButton}${viewsMetric}${saveButton}${shareButton}</div>
+      ${metaLine}
+      ${actionsBar}
     </article>`;
   }
   const grid = layout === "grid" ? communityGridMarkup(post.id, items, {
     esc, sourceAttr: profileMediaSource, posterAttr, playIcon: ic.play, handle: author.username, alt: text || "Community post photo",
   }) : "";
   return `<article class="community-post-card${textOnlyPost ? " is-text-post" : ""}" data-testid="card-community-post-${esc(post.id)}" data-post-id="${esc(post.id)}"${items.length ? ` data-community-media="true"` : ""}${textOnlyPost ? ` data-community-open-post="${esc(post.id)}" tabindex="0" aria-label="Open original Community post"` : ""}>
-    <header class="community-post-author-row">
-      <button type="button" class="community-post-avatar" data-profile="${esc(author.id)}" aria-label="Open @${esc(author.username)}'s profile">${avatarMarkup}</button>
-      <button type="button" class="community-post-identity" data-profile="${esc(author.id)}">
-         <b>${esc(author.name || author.username)}${blueBadgeMarkup(author.cloudAccountId || author.id, esc)}</b><small>@${esc(author.username)} · ${ago(Number(post.created || post.createdAt))}</small>
-      </button>
-       ${postActionsMenu}
-    </header>
     ${repostAttribution}
-    ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.messageCircle || ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
+    ${headerBar}
+    ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
     ${text ? `<p class="community-post-copy">${renderMentionText(text, { tag: "span" })}</p>` : ""}
     ${grid}
     ${postPlaceCard(post) ? `<div class="community-post-place">${postPlaceCard(post)}</div>` : ""}
-    <div class="community-post-actions" aria-label="Post actions">${likeButton}${repostButton}${commentButton}${viewsMetric}${saveButton}${shareButton}</div>
+    ${metaLine}
+    ${actionsBar}
   </article>`;
+}
+
+function formatCommunityTimestamp(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  if (Number.isNaN(d.getTime())) return "";
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const date = `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
+  return `${time} · ${date}`;
 }
 
 function peopleSearchQuery(value) {
@@ -10122,7 +11467,7 @@ function discoveryFeedTile(post) {
       <button type="button" class="places-post-main explore-video-main" data-discovery-feed-post="${esc(post.id)}" aria-label="${esc(`${label}, video`)}">
         <span class="places-post-media">
           ${mediaMarkup}
-          <span class="places-post-type" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg></span>
+          <span class="places-post-type" aria-hidden="true">${ic.playFilled}</span>
         </span>
       </button>
       <div class="places-post-detail">
@@ -10138,7 +11483,7 @@ function discoveryFeedTile(post) {
   }
   return `<button type="button" class="explore-feed-tile" data-discovery-feed-post="${esc(post.id)}" aria-label="${esc(`${label}${isVideo ? ", video" : ""}`)}">
     ${mediaMarkup}
-    ${isVideo ? `<span class="explore-feed-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg></span>` : ""}
+    ${isVideo ? `<span class="explore-feed-play" aria-hidden="true">${ic.playFilled}</span>` : ""}
   </button>`;
 }
 function localSearchResultsMarkup(query) {
@@ -10294,9 +11639,9 @@ function search() {
       </button>
       <div class="discovery-browse-menu" id="discover-browse-menu" role="menu" aria-label="Discover options" hidden>
         ${exploreIsCloud() && searchSection === "trending" ? `<div class="discovery-browse-label" role="presentation">Video order</div>
-          ${exploreEco.sortModes().map(([value, label]) => `<button type="button" role="menuitemradio" aria-checked="${exploreEco.currentSort() === value}" data-xe-sort="${value}">${esc(label)}</button>`).join("")}
+          ${exploreEco.sortModes().map(([value, label]) => `<button type="button" role="menuitemradio" aria-checked="${exploreEco.currentSort() === value}" data-xe-sort="${value}">${exploreEco.currentSort() === value ? ic.check : ic.sort}<span>${esc(label)}</span></button>`).join("")}
           <div class="discovery-browse-separator" role="separator"></div>` : ""}
-        ${exploreIsCloud() ? `<button type="button" role="menuitem" data-xe-tune aria-label="Customize Discover feed">Customize feed</button>` : ""}
+        ${exploreIsCloud() ? `<button type="button" role="menuitem" data-xe-tune aria-label="Customize Discover feed">${ic.feedPreferences}<span>Customize feed</span></button>` : ""}
       </div>
     </div>`
     : "";
@@ -10628,44 +11973,239 @@ function notes() {
       .catch(() => toast("Notification read status could not be saved. Try again."));
   }
   const ownerNotes = accountNotifications().filter(note => note.user === me.id);
-  const counts = notificationGroupCounts(ownerNotes);
-  const selectedGroup = NOTIFICATION_GROUPS.find(group => group.id === notificationFilter);
-  const overview = notificationFilter === "all";
-  const filteredRequests = notificationFilter === "requests" ? reqs : [];
-  const filteredFriendRequests = notificationFilter === "requests" ? friendReqs : [];
-  const filteredNotes = overview || notificationFilter === "requests" ? []
-    : filterNotificationGroup(ownerNotes, notificationFilter, me.following || [])
-      .sort((a, b) => (b.created || 0) - (a.created || 0));
-  const notificationTitle = overview ? "Notifications" : notificationFilter === "requests" ? "Requests"
-    : notificationFilter === "following" ? "People you follow" : selectedGroup?.title || "All activity";
   const pendingRequests = reqs.length + friendReqs.length;
-  const emptyMessage = notificationFilter === "requests" ? "No follow or Friend requests right now."
-    : notificationFilter === "following" ? "No activity from people you follow yet."
-      : selectedGroup?.empty || "You’re caught up.";
-  const overviewMarkup = overview ? `<div class="notification-categories">
-    ${NOTIFICATION_GROUPS.filter(group => group.id !== "activity" || counts.activity).map(group => `<button type="button" class="notification-category" data-notification-filter="${group.id}">
-      <span class="notification-category-icon" aria-hidden="true">${ic[group.icon]}</span><span><b>${group.title}</b><small>${status.error ? "Check your connection to see activity" : !status.loaded && api.authMode() === "cloud" ? "Loading activity…" : counts[group.id] ? `${counts[group.id]} recent` : "No recent activity"}</small></span><span class="notification-category-arrow" aria-hidden="true">›</span>
-    </button>`).join("")}
-    <button type="button" class="notification-category" data-notification-filter="requests"><span class="notification-category-icon" aria-hidden="true">${ic.user}</span><span><b>Requests</b><small>${pendingRequests ? `${pendingRequests} pending` : "No pending requests"}</small></span><span class="notification-category-arrow" aria-hidden="true">›</span></button>
-    <button type="button" class="notification-category" data-creator-open="announcements"><span class="notification-category-icon" aria-hidden="true">${ic.bell}</span><span><b>From Oldtime</b><small>Updates and your announcement preferences</small></span><span class="notification-category-arrow" aria-hidden="true">›</span></button>
-    </div><div class="notification-overview-links"><button type="button" data-notification-filter="everything">All activity</button><button type="button" data-notification-filter="following">People you follow</button></div>` : "";
+  const activeFilter = notificationFilter || "all";
+  const meFollowingSet = new Set(me.following || []);
+  const mePendingSet = new Set(api.db().requests.filter(r => r.from === me.id).map(r => r.to));
+
+  const filterMatches = note => {
+    if (activeFilter === "all" || activeFilter === "everything") return Boolean(notificationGroup(note));
+    if (activeFilter === "mentions") {
+      return ["mention", "post-mention", "post-tag", "comment-mention", "story-mention", "chat-mention"].includes(note?.kind);
+    }
+    if (activeFilter === "requests") return false;
+    return filterNotificationGroup([note], activeFilter, me.following || []).length > 0;
+  };
+
+  const filteredNotes = ownerNotes
+    .filter(filterMatches)
+    .sort((a, b) => (b.created || 0) - (a.created || 0));
+
+  const showRequestsInFeed = activeFilter === "requests" || activeFilter === "all";
+  const filteredRequests = showRequestsInFeed ? reqs : [];
+  const filteredFriendRequests = showRequestsInFeed ? friendReqs : [];
+
+  const suggestedActors = (activeFilter === "all" || activeFilter === "followers")
+    ? (api.db().users || [])
+      .filter(u => u && u.id !== me.id && !meFollowingSet.has(u.id) && !api.blocked(me.id, u.id) && !ownerNotes.some(n => n.actor === u.id && ["follow", "new-follower"].includes(n.kind)))
+      .slice(0, 3)
+    : [];
+
+  const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
+  const newNotes = filteredNotes.filter(n => !n.read || Number(n.created || 0) >= cutoffMs);
+  const previousNotes = filteredNotes.filter(n => n.read && Number(n.created || 0) < cutoffMs);
+
+  const badgeMarkup = kind => {
+    if (["follow", "new-follower", "friend-accepted", "suggestion"].includes(kind)) {
+      return `<span class="act-avatar-badge is-follow" aria-hidden="true">${ic.user}</span>`;
+    }
+    if (["like", "reaction", "comment-reaction", "story-reaction"].includes(kind)) {
+      return `<span class="act-avatar-badge is-like" aria-hidden="true">${ic.heartOn}</span>`;
+    }
+    if (["repost", "share"].includes(kind)) {
+      return `<span class="act-avatar-badge is-repost" aria-hidden="true">${ic.repost}</span>`;
+    }
+    return `<span class="act-avatar-badge is-reply" aria-hidden="true">${ic.comment}</span>`;
+  };
+
+  const renderActivityAvatar = (user, kind) => {
+    const label = user?.username || user?.name || "member";
+    const initial = String(label).trim().slice(0, 1).toUpperCase() || "O";
+    const hasAvatar = Boolean(user?.avatar);
+    return `<span class="act-avatar-wrap">
+      <span class="act-avatar">
+        <span class="act-avatar-initial" aria-hidden="true">${esc(initial)}</span>
+        ${hasAvatar ? `<img ${profileMediaSource(user.avatar)} alt="" loading="lazy" decoding="async" />` : ""}
+      </span>
+      ${badgeMarkup(kind)}
+    </span>`;
+  };
+
+  const renderNoteRow = n => {
+    const actor = api.user(n.actor) || {};
+    const handle = actor.username || actor.name || "someone";
+    const ageText = ago(n.created);
+    const isFollowKind = ["follow", "new-follower", "friend-accepted"].includes(n.kind);
+    const isCollab = n.kind === "post-collaboration-invite";
+    const targetPost = n.post ? api.post(n.post) : null;
+    const postThumbRef = targetPost
+      ? (targetPost.poster || targetPost.mediaPosters?.[0] || (Array.isArray(targetPost.media) ? (typeof targetPost.media[0] === "object" ? targetPost.media[0]?.poster || targetPost.media[0]?.reference || targetPost.media[0]?.url : targetPost.media[0]) : ""))
+      : "";
+    const snippet = targetPost?.caption ? String(targetPost.caption).trim().slice(0, 120) : "";
+    const likesCount = Number(targetPost?.likeCount ?? targetPost?.likes?.length ?? 0);
+    const commentsCount = Number(targetPost?.commentCount ?? targetPost?.comments?.length ?? 0);
+    const repostsCount = Number(targetPost?.repostCount ?? targetPost?.remixCount ?? targetPost?.reposts?.length ?? 0);
+
+    if (isCollab) {
+      return `<div class="act-row notification-row notification-collaboration-row ${n.read ? "" : "is-unread"}">
+        <button type="button" class="act-row-avatar-btn" data-act-profile="${esc(n.actor || "")}" aria-label="View @${esc(handle)}'s profile">${renderActivityAvatar(actor, n.kind)}</button>
+        <div class="act-row-main">
+          <button type="button" class="act-row-copy notification-collaboration-message" data-note="${esc(n.id)}">
+            <span class="act-row-topline"><b>${esc(handle)}</b><span class="act-row-age">${esc(ageText)}</span></span>
+            <span class="act-row-sub">${esc(n.body || "Invited you to collaborate")}</span>
+          </button>
+          <div class="act-row-inline-actions">
+            <button type="button" class="act-pill-btn is-primary" data-collab-invite="${esc(n.id.replace(/^collab:/, ""))}" data-collab-decision="accept">Accept</button>
+            <button type="button" class="act-pill-btn is-muted" data-collab-invite="${esc(n.id.replace(/^collab:/, ""))}" data-collab-decision="decline">Decline</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    const subtitle = isFollowKind ? "Followed you" : String(n.body || "Interacted with you");
+    const actorFollowed = n.actor && meFollowingSet.has(n.actor);
+    const actorPending = n.actor && mePendingSet.has(n.actor);
+    const rightControl = isFollowKind && n.actor && n.actor !== me.id
+      ? `<button type="button" class="act-pill-btn${actorFollowed || actorPending ? " is-muted" : " is-primary"}" data-act-follow="${esc(n.actor)}" aria-pressed="${actorFollowed}">${actorFollowed ? "Following" : actorPending ? "Requested" : "Follow back"}</button>`
+      : postThumbRef
+        ? `<span class="act-row-right-media"><span class="act-row-dots" aria-hidden="true">···</span><img class="act-post-thumb" ${profileMediaSource(postThumbRef)} alt="" loading="lazy" decoding="async" /></span>`
+        : "";
+
+    return `<div class="act-row notification-row ${n.read ? "" : "is-unread"}">
+      <button type="button" class="act-row-avatar-btn" data-act-profile="${esc(n.actor || "")}" aria-label="View @${esc(handle)}'s profile">${renderActivityAvatar(actor, n.kind)}</button>
+      <button type="button" class="act-row-main act-row-tap" data-note="${esc(n.id)}">
+        <span class="act-row-topline"><b>${esc(handle)}</b>${blueBadgeMarkup(actor.cloudAccountId || actor.id, esc)}<span class="act-row-age">${esc(ageText)}</span></span>
+        <span class="act-row-sub">${esc(subtitle)}</span>
+        ${snippet && !isFollowKind ? `<span class="act-row-snippet">${esc(snippet)}</span>` : ""}
+        ${targetPost && !isFollowKind ? `<span class="act-row-metrics" aria-hidden="true"><span>${ic.heart}${likesCount ? ` ${fmt(likesCount)}` : ""}</span><span>${ic.comment}${commentsCount ? ` ${fmt(commentsCount)}` : ""}</span><span>${ic.repost}${repostsCount ? ` ${fmt(repostsCount)}` : ""}</span><span>${ic.share}</span></span>` : ""}
+      </button>
+      ${rightControl}
+    </div>`;
+  };
+
+  const renderSuggestedActivityRow = user => {
+    const handle = user.username || user.name || "member";
+    const isFollowed = meFollowingSet.has(user.id);
+    const isPending = mePendingSet.has(user.id);
+    return `<div class="act-row act-suggestion-row">
+      <button type="button" class="act-row-avatar-btn" data-act-profile="${esc(user.id)}" aria-label="View @${esc(handle)}'s profile">${renderActivityAvatar(user, "suggestion")}</button>
+      <button type="button" class="act-row-main act-row-tap" data-act-profile="${esc(user.id)}">
+        <span class="act-row-topline"><b>${esc(handle)}</b>${blueBadgeMarkup(user.cloudAccountId || user.id, esc)}<span class="act-row-age">Suggested</span></span>
+        <span class="act-row-sub">Follow suggestion</span>
+      </button>
+      <button type="button" class="act-pill-btn${isFollowed || isPending ? " is-muted" : " is-primary"}" data-act-follow="${esc(user.id)}" aria-pressed="${isFollowed}">${isFollowed ? "Following" : isPending ? "Requested" : "Follow"}</button>
+    </div>`;
+  };
+
+  const renderRequestRows = () => [
+    ...filteredFriendRequests.map(r => {
+      const actor = api.user(r.from) || {};
+      const handle = actor.username || actor.name || "member";
+      return `<div class="act-row act-request-row">
+        <button type="button" class="act-row-avatar-btn" data-act-profile="${esc(r.from)}">${renderActivityAvatar(actor, "follow")}</button>
+        <div class="act-row-main">
+          <span class="act-row-topline"><b>${esc(handle)}</b></span>
+          <span class="act-row-sub">Wants to be Friends</span>
+          <div class="act-row-inline-actions">
+            <button type="button" class="act-pill-btn is-primary" data-friend-accept="${esc(r.from)}">Accept</button>
+            <button type="button" class="act-pill-btn is-muted" data-friend-decline="${esc(r.from)}">Decline</button>
+          </div>
+        </div>
+      </div>`;
+    }),
+    ...filteredRequests.map(r => {
+      const actor = api.user(r.from) || {};
+      const handle = actor.username || actor.name || "member";
+      return `<div class="act-row act-request-row">
+        <button type="button" class="act-row-avatar-btn" data-act-profile="${esc(r.from)}">${renderActivityAvatar(actor, "follow")}</button>
+        <div class="act-row-main">
+          <span class="act-row-topline"><b>${esc(handle)}</b></span>
+          <span class="act-row-sub">Requested to follow you</span>
+          <div class="act-row-inline-actions">
+            <button type="button" class="act-pill-btn is-primary" data-acc="${esc(r.from)}">Accept</button>
+            <button type="button" class="act-pill-btn is-muted" data-dec="${esc(r.from)}">Decline</button>
+          </div>
+        </div>
+      </div>`;
+    }),
+  ].join("");
+
+  const emptyMessage = activeFilter === "requests"
+    ? "No follow or Friend requests right now."
+    : activeFilter === "followers"
+      ? "New followers will appear here."
+      : activeFilter === "comments"
+        ? "Replies and conversations will appear here."
+        : activeFilter === "mentions"
+          ? "Mentions and tags will appear here."
+          : "You’re all caught up.";
+
+  const requestRowsMarkup = renderRequestRows();
+  const newSectionMarkup = (requestRowsMarkup || newNotes.length || (suggestedActors.length && !previousNotes.length))
+    ? `<section class="act-group" aria-label="New activity">
+        <h2 class="act-group-title">New</h2>
+        <div class="act-list">
+          ${requestRowsMarkup}
+          ${newNotes.map(renderNoteRow).join("")}
+          ${suggestedActors.slice(0, 2).map(renderSuggestedActivityRow).join("")}
+        </div>
+      </section>`
+    : "";
+
+  const prevSectionMarkup = (previousNotes.length || (suggestedActors.length > 2 && newSectionMarkup))
+    ? `<section class="act-group" aria-label="Previous activity">
+        <h2 class="act-group-title">Previous</h2>
+        <div class="act-list">
+          ${previousNotes.map(renderNoteRow).join("")}
+          ${!newNotes.length ? suggestedActors.slice(2).map(renderSuggestedActivityRow).join("") : ""}
+        </div>
+      </section>`
+    : "";
+
+  const hasAnyRows = Boolean(newSectionMarkup || prevSectionMarkup);
   const activityRoute = getAccountTools().accountType === "creator" ? "creator-studio" : getAccountTools().accountType === "business" ? "business-dashboard" : "personal-activity";
-   shell(`<section class="screen on notifications-screen"><div class="scroll page"><div class="notifications-header"><button id="back" class="icon" aria-label="${overview ? "Back to previous screen" : "Back to notifications"}" title="Back">${ic.back}</button><div class="h1">${notificationTitle}</div><button type="button" class="notification-insights-button" data-creator-open="${activityRoute}">Analytics</button></div>
-    ${overviewMarkup}
-    ${filteredFriendRequests.map(r => `<div class="listbtn"><img src="${api.user(r.from)?.avatar || ""}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover" /><div><b>@${api.user(r.from)?.username || "member"}</b> wants to be Friends<div class="row"><button class="btn small" data-friend-accept="${r.from}">Accept</button><button class="btn ghost small" data-friend-decline="${r.from}">Decline</button></div></div></div>`).join("")}
-    ${filteredRequests.map(r => `<div class="listbtn"><img src="${api.user(r.from)?.avatar || ""}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover" /><div><b>@${api.user(r.from)?.username || "member"}</b> requested to follow<div class="row"><button class="btn small" data-acc="${r.from}">Accept</button><button class="btn ghost small" data-dec="${r.from}">Decline</button></div></div></div>`).join("")}
-    ${notificationFilter === "requests" ? "" : status.error ? `<div class="notification-load-status" role="alert">${esc(status.error)} <button type="button" id="notifications-retry">Retry</button></div>` : !status.loaded && api.authMode() === "cloud" ? `<div class="notification-load-status" role="status">Loading notifications…</div>` : ""}
-    ${filteredNotes.map(n => n.kind === "post-collaboration-invite" ? `<div class="listbtn notification-row notification-collaboration-row ${n.read ? "" : "is-unread"}">
-      <img src="${api.user(n.actor)?.avatar || ""}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover" />
-      <div class="notification-collaboration-copy">
-        <button type="button" class="notification-collaboration-message" data-note="${esc(n.id)}"><b>@${esc(api.user(n.actor)?.username || "someone")}</b> ${esc(n.body)}<span class="sub">${ago(n.created)}</span></button>
-        <div class="notification-collaboration-actions"><button type="button" class="notification-collaboration-accept" data-collab-invite="${esc(n.id.replace(/^collab:/, ""))}" data-collab-decision="accept">Accept</button><button type="button" class="notification-collaboration-decline" data-collab-invite="${esc(n.id.replace(/^collab:/, ""))}" data-collab-decision="decline">Decline</button></div>
+
+  const filterChips = [
+    ["all", "All"],
+    ["followers", "Follows"],
+    ["comments", "Conversations"],
+    ["mentions", "Mentions"],
+    ["requests", pendingRequests ? `Requests (${pendingRequests})` : "Requests"],
+  ];
+
+  shell(`<section class="screen on light notifications-screen act-screen"><div class="scroll page act-page">
+    <header class="notifications-header act-header">
+      <div class="act-header-left">
+        <button id="back" class="icon act-back-btn" aria-label="Back" title="Back">${ic.back}</button>
+        <h1 class="h1 act-title">Activity</h1>
       </div>
-    </div>` : `<button class="listbtn notification-row ${n.read ? "" : "is-unread"}" data-note="${esc(n.id)}"><img src="${api.user(n.actor)?.avatar || ""}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover" /><div><b>@${esc(api.user(n.actor)?.username || "someone")}</b> ${esc(n.body)}<div class="sub">${ago(n.created)}</div></div></button>`).join("") || (overview || (notificationFilter !== "requests" && (status.error || (!status.loaded && api.authMode() === "cloud"))) || filteredRequests.length || filteredFriendRequests.length ? "" : `<div class="notification-empty" role="status">${ic.bell}<p>${emptyMessage}</p></div>`)}
-    ${status.hasMore && !overview && notificationFilter !== "requests" ? `<button type="button" class="btn ghost small" id="notifications-more">${status.loading ? "Loading…" : "Older notifications"}</button>` : ""}
-  </div></section>`);
-  $("#back").onclick = () => { if (overview) leaveNotifications(); else { notificationFilter = "all"; notes(); } };
+      <div class="act-header-right">
+        <button type="button" class="act-updates-btn" data-creator-open="announcements" aria-label="Updates from Oldtime" title="From Oldtime">${ic.bell}</button>
+        <button type="button" class="notification-insights-button act-analytics-btn" data-creator-open="${activityRoute}">Analytics</button>
+      </div>
+    </header>
+    <div class="act-filter-rail" role="tablist" aria-label="Activity filters">
+      ${filterChips.map(([id, label]) => `<button type="button" role="tab" class="act-filter-pill${activeFilter === id ? " is-on" : ""}" data-notification-filter="${id}" aria-selected="${activeFilter === id}">${esc(label)}</button>`).join("")}
+    </div>
+    ${activeFilter === "requests" ? "" : status.error ? `<div class="notification-load-status" role="alert">${esc(status.error)} <button type="button" id="notifications-retry">Retry</button></div>` : !status.loaded && api.authMode() === "cloud" ? `<div class="notification-load-status" role="status">Loading activity…</div>` : ""}
+    ${newSectionMarkup}
+    ${prevSectionMarkup}
+    ${!hasAnyRows && !(activeFilter !== "requests" && (status.error || (!status.loaded && api.authMode() === "cloud"))) ? `<div class="notification-empty act-empty" role="status">${ic.bell}<p>${esc(emptyMessage)}</p></div>` : ""}
+    ${status.hasMore && activeFilter !== "requests" ? `<button type="button" class="btn ghost small act-more-btn" id="notifications-more">${status.loading ? "Loading…" : "Load older activity"}</button>` : ""}
+  </div></section>`, "light");
+
+  void hydrateLocalMedia(app);
+  $("#back").onclick = () => leaveNotifications();
   app.querySelectorAll("[data-notification-filter]").forEach(button => button.onclick = () => { notificationFilter = button.dataset.notificationFilter; notes(); });
+  app.querySelectorAll("[data-act-profile]").forEach(button => button.onclick = () => {
+    const uid = button.dataset.actProfile;
+    if (uid) navigateToProfile(uid);
+  });
+  app.querySelectorAll("[data-act-follow]").forEach(button => button.onclick = event => {
+    event.stopPropagation();
+    const uid = button.dataset.actFollow;
+    if (uid) void follow(uid);
+  });
   const reloadNotifications = options => {
     void loadAccountNotifications(options).then(() => { if (tab === "notes") render(); }).catch(() => { if (tab === "notes") render(); });
   };
@@ -10892,8 +12432,8 @@ function settings() {
       if (api.cloudAccountId() === owner && settingsView === "blocked") render();
     }).catch(error => toast(error.message || "Blocked accounts could not be loaded."));
   }
-  const titles = { home: "Settings", password: "Password", privacy: "Account privacy", "close-friends": "Close Friends", chat: "Chat privacy", notifications: "Notifications", blocked: "Blocked accounts", help: "Help & Support", about: "About", campaigns: "Campaigns", "privacy-center": "Privacy Center" };
-  const editableSettingsViews = new Set(["privacy", "close-friends", "chat", "notifications"]);
+  const titles = { home: "Settings", interests: "Interests & topics", password: "Password", privacy: "Account privacy", "close-friends": "Close Friends", chat: "Chat privacy", notifications: "Notifications", blocked: "Blocked accounts", help: "Help & Support", about: "About Oldtime", campaigns: "Campaigns", "privacy-center": "Privacy Center" };
+  const editableSettingsViews = new Set(["privacy", "close-friends", "chat", "notifications", "interests"]);
   const settingsDraft = {
     isPrivate: Boolean(me.private),
     taggingAudience: api.cloudAccountState()?.taggingPreferences?.whoCanTag || "everyone",
@@ -10902,9 +12442,14 @@ function settings() {
     readReceipts: prefs.readReceipts !== false,
     lastSeen: prefs.lastSeen || "everyone",
     notifications: me.notifs !== false,
-    closeFriends: new Set(api.authMode() === "cloud" ? api.cloudCloseFriends() : (Array.isArray(me.closeFriends) ? me.closeFriends : []))
+    closeFriends: new Set(api.authMode() === "cloud" ? api.cloudCloseFriends() : (Array.isArray(me.closeFriends) ? me.closeFriends : [])),
+    interests: new Set(Array.isArray(me.interests) ? me.interests : []),
   };
-  const initialSettingsDraft = { ...settingsDraft, closeFriends: new Set(settingsDraft.closeFriends) };
+  const initialSettingsDraft = {
+    ...settingsDraft,
+    closeFriends: new Set(settingsDraft.closeFriends),
+    interests: new Set(settingsDraft.interests),
+  };
   const sameSet = (left, right) => left.size === right.size && [...left].every(id => right.has(id));
   const hasUnsavedSettings = () => {
     if (settingsView === "privacy") {
@@ -10914,6 +12459,7 @@ function settings() {
         settingsDraft.showInterests !== initialSettingsDraft.showInterests;
     }
     if (settingsView === "close-friends") return !sameSet(settingsDraft.closeFriends, initialSettingsDraft.closeFriends);
+    if (settingsView === "interests") return !sameSet(settingsDraft.interests, initialSettingsDraft.interests);
     if (settingsView === "chat") {
       return settingsDraft.readReceipts !== initialSettingsDraft.readReceipts ||
         settingsDraft.lastSeen !== initialSettingsDraft.lastSeen;
@@ -10959,12 +12505,18 @@ function settings() {
   };
   let content = "";
   let extra = null;
+  const soundReuseOn = api.authMode() === "cloud"
+    ? api.cloudAccountState()?.soundReuseEnabled !== false
+    : prefs.soundReuseEnabled !== false;
+  const lastSeenLabel = String(prefs.lastSeen || "everyone").replace(/^./, c => c.toUpperCase());
   const entry = (iconName, label, summary, view, id = "") => {
     const value = view === "privacy" ? (me.private ? "Private" : "Public")
+      : view === "interests" ? `${(me.interests || []).length || 0} picked`
+      : view === "sound-reuse" ? (soundReuseOn ? "On" : "Off")
       : view === "close-friends" ? String((me.closeFriends || []).length)
       : view === "blocked" ? String(blocked.length)
       : view === "notifications" ? (me.notifs === false ? "Off" : "On")
-      : view === "chat" ? `${prefs.readReceipts === false ? "Receipts off" : "Receipts on"} · ${prefs.lastSeen || "everyone"}`
+      : view === "chat" ? `${prefs.readReceipts === false ? "Receipts off" : "Receipts on"} · ${lastSeenLabel}`
       : "";
     return `<button type="button" class="settings-entry" data-testid="button-settings-${id || view}" ${view ? `data-settings="${view}"` : ""} ${id ? `id="${id}"` : ""}>
       <span class="settings-entry-icon">${ic[iconName] || ic.info}</span>
@@ -10974,14 +12526,23 @@ function settings() {
     </button>`;
   };
   if (settingsView === "home") {
+    const accountTypeLabel = getAccountTools().accountType.replace(/^./, value => value.toUpperCase());
     content = `<div class="settings-home" id="settings-home">
+      <button type="button" class="settings-profile-card" id="settings-profile-summary" aria-label="Edit your profile">
+        <span class="settings-profile-avatar">${me.avatar ? `<img ${profileMediaSource(me.avatar)} alt="" />` : `<span>${esc((me.name || me.username || "O").charAt(0).toUpperCase())}</span>`}</span>
+        <span class="settings-profile-copy">
+          <b>${esc(me.name || me.username)}</b>
+          <small>@${esc(me.username)} · ${esc(accountTypeLabel)}</small>
+        </span>
+        <span class="settings-profile-edit-pill">Edit</span>
+      </button>
       <label class="settings-search"><span aria-hidden="true">${ic.search}</span><input id="settings-search" type="search" placeholder="Search settings" aria-label="Search settings" /></label>
       <div class="settings-groups">
       <section class="settings-group" data-settings-group><h2>Your account</h2>
-        <button type="button" class="settings-entry" data-creator-open="account-type"><span class="settings-entry-icon">${ic.user}</span><span class="settings-entry-copy"><b>Account type</b><small>${esc(getAccountTools().accountType.replace(/^./, value => value.toUpperCase()))} · Your tools, your choice.</small></span></button>
-        <button type="button" class="settings-entry" data-creator-open="${getAccountTools().accountType==="creator"?"creator-studio":getAccountTools().accountType==="business"?"business-dashboard":"personal-activity"}"><span class="settings-entry-icon">${getAccountTools().accountType==="personal"?ic.activity:ic.user}</span><span class="settings-entry-copy"><b>${getAccountTools().accountType==="creator"?"Creator Studio":getAccountTools().accountType==="business"?"Business Dashboard":"Analytics"}</b><small>Your recorded profile visits, views and engagement.</small></span></button>
-        ${getAccountTools().accountType==="creator"?'<button type="button" class="settings-entry" data-creator-open="creator-center"><span class="settings-entry-icon">'+ic.user+'</span><span class="settings-entry-copy"><b>Creator Center</b><small>Your progress and creator status.</small></span></button>':""}
-        <button type="button" class="settings-entry" data-creator-open="blue-badge"><span class="settings-entry-icon">${ic.official}</span><span class="settings-entry-copy"><b>Blue Badge</b><small>Membership and benefits.</small></span></button>
+        <button type="button" class="settings-entry" data-creator-open="account-type"><span class="settings-entry-icon">${ic.user}</span><span class="settings-entry-copy"><b>Account type</b><small>${esc(accountTypeLabel)} · Your tools, your choice.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
+        <button type="button" class="settings-entry" data-creator-open="${getAccountTools().accountType==="creator"?"creator-studio":getAccountTools().accountType==="business"?"business-dashboard":"personal-activity"}"><span class="settings-entry-icon">${ic.engagementChart}</span><span class="settings-entry-copy"><b>${getAccountTools().accountType==="creator"?"Creator Studio":getAccountTools().accountType==="business"?"Business Dashboard":"Analytics"}</b><small>Your recorded profile visits, views and engagement.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
+        ${getAccountTools().accountType==="creator"?'<button type="button" class="settings-entry" data-creator-open="creator-center"><span class="settings-entry-icon">'+ic.sparkles+'</span><span class="settings-entry-copy"><b>Creator Center</b><small>Your progress and creator status.</small></span><span class="settings-entry-chevron" aria-hidden="true">'+ic.chevronRight+'</span></button>':""}
+        <button type="button" class="settings-entry" data-creator-open="blue-badge"><span class="settings-entry-icon">${ic.official}</span><span class="settings-entry-copy"><b>Blue Badge</b><small>Membership and benefits.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
         ${entry("edit", "Edit profile", "Update your photo, bio and interests.", "", "edit")}
         ${entry("lock", "Password", "Change your account password.", "password")}
       </section>
@@ -10990,8 +12551,8 @@ function settings() {
         ${entry("archive","Archive","Private stories, posts and memories.","archive")}
       </section>
       ${settingGroups.map(group => `<section class="settings-group" data-settings-group><h2>${group.title}</h2>${group.items.map(([label, summary, id]) => {
-        const direct = ({ privacy:"privacy", "sound-reuse":"sound-reuse", "close-friends":"close-friends", chat:"chat", notifications:"notifications", blocked:"blocked", "profile-visibility":"privacy" })[id];
-        const iconName = ({ privacy:"accountPrivacy", "sound-reuse":"music", "close-friends":"users", chat:"chatPrivacy", notifications:"bell", blocked:"blocked", "profile-visibility":"eye" })[id] || "more";
+        const direct = ({ interests:"interests", privacy:"privacy", "sound-reuse":"sound-reuse", "close-friends":"close-friends", chat:"chat", notifications:"notifications", blocked:"blocked", "profile-visibility":"privacy" })[id];
+        const iconName = ({ interests:"sparkles", privacy:"accountPrivacy", "sound-reuse":"music", "close-friends":"closeFriends", chat:"chatPrivacy", notifications:"bell", blocked:"blocked", "profile-visibility":"eye" })[id] || "gear";
         return entry(iconName, label, summary, direct || `setting-${id}`);
       }).join("")}</section>`).join("")}
       <section class="settings-group" data-settings-group><h2>Help and support</h2>
@@ -10999,7 +12560,7 @@ function settings() {
         ${entry("official", "Oldtime Official", "Guides, official updates and tip preferences.", "help-guides")}
         ${entry("privacyCenter", "Privacy center", "Manage your privacy and data.", "privacy-center")}
         ${entry("document", "Terms of Service", "Review the current terms.", "legal-terms")}
-        ${entry("privacyCenter", "Privacy Policy", "How your information is handled.", "legal-privacy")}
+        ${entry("shield", "Privacy Policy", "How your information is handled.", "legal-privacy")}
         ${entry("about", "About Oldtime", "Learn how this app works.", "about")}
       </section>
       <section class="settings-group" data-settings-group><h2>Advanced</h2>
@@ -11008,11 +12569,29 @@ function settings() {
       <section class="settings-group settings-account-actions" data-settings-group>
         <h2>Account actions</h2>
         ${api.authMode() === "cloud" ? entry("trash", "Delete account", "Permanently delete your account and content.", "", "delete-account") : ""}
-        ${entry("logout", "Log out", "", "", "out")}
+        ${entry("logout", "Log out", "Sign out on this device.", "", "out")}
       </section>
       </div>
       <div class="settings-empty-search" id="settings-no-results" role="status" hidden>No settings match that search.</div>
+      <footer class="settings-footer-note">Oldtime · Signed in as @${esc(me.username)}</footer>
     </div>`;
+  } else if (settingsView === "interests") {
+    content = `<section class="settings-group settings-interests-card">
+      <h2>Feed personalization</h2>
+      <p class="settings-interests-lede">Pick up to 12 topics, sports, leagues, or teams to tune your For You and Community feeds.</p>
+      <div class="settings-interests-body">
+        ${renderInterestDropdown(PROFILE_INTERESTS, {
+          attribute: "data-settings-interest",
+          optionClass: "profile-interest-option",
+          pickerClass: "settings-interest-picker",
+          testIdPrefix: "button-settings-interest-",
+          selected: settingsDraft.interests,
+          max: 12,
+          variantClass: "settings-interest-dropdown",
+          accessibleLabel: "Your topics",
+        })}
+      </div>
+    </section>`;
   } else if(settingsView==="help-guides"){
     const accountId=api.cloudAccountId()||me.id;
     content=renderGuideLibrary(accountId,esc);
@@ -11039,57 +12618,75 @@ function settings() {
     titles[settingsView] = extra.title;
   } else if (settingsView === "password") {
     content = api.authProvider() === "cognito"
-      ? `<p class="sub">Choose “Forgot your password?” on the secure sign-in page to reset your password.</p><button class="btn primary" id="cognito-password" type="button">Open secure sign-in</button><div id="cognito-account-link" style="display:contents"></div>`
-      : `<div id="cognito-account-link" style="display:contents"></div><form class="settings-password-form" id="password-form"><input class="field" id="cp" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password" required />
-      <input class="field" id="np" type="password" autocomplete="new-password" placeholder="New password (8–128 characters)" aria-label="New password" minlength="8" maxlength="128" required />
-      <input class="field" id="confirm-pass" type="password" autocomplete="new-password" placeholder="Confirm password" aria-label="Confirm password" minlength="8" maxlength="128" required />
-      <button class="btn" id="sp" type="submit" style="margin-top:8px">Save password</button></form>`;
+      ? `<section class="settings-group settings-password-card"><h2>Account security</h2><p class="settings-sub-note">Choose “Forgot your password?” on the secure sign-in page to reset your password.</p><button class="btn primary settings-primary-btn" id="cognito-password" type="button">Open secure sign-in</button><div id="cognito-account-link" style="display:contents"></div></section>`
+      : `<div id="cognito-account-link" style="display:contents"></div><section class="settings-group settings-password-card"><h2>Update password</h2><p class="settings-sub-note">Use a strong password of 8–128 characters that you don’t reuse elsewhere.</p><form class="settings-password-form" id="password-form">
+      <label class="settings-field-label"><span>Current password</span><input class="field" id="cp" type="password" autocomplete="current-password" placeholder="Enter current password" aria-label="Current password" required /></label>
+      <label class="settings-field-label"><span>New password</span><input class="field" id="np" type="password" autocomplete="new-password" placeholder="8–128 characters" aria-label="New password" minlength="8" maxlength="128" required /></label>
+      <label class="settings-field-label"><span>Confirm new password</span><input class="field" id="confirm-pass" type="password" autocomplete="new-password" placeholder="Re-enter new password" aria-label="Confirm password" minlength="8" maxlength="128" required /></label>
+      <button class="btn settings-primary-btn" id="sp" type="submit">Update password</button></form></section>`;
   } else if (settingsView === "privacy") {
     content = `
-      <button type="button" class="listbtn" id="private-toggle" data-testid="button-toggle-private" aria-pressed="${settingsDraft.isPrivate}">Private account · ${settingsDraft.isPrivate ? "On" : "Off"}</button>
+      <section class="settings-group"><h2>Audience</h2>
+        <button type="button" class="listbtn settings-sub-toggle" id="private-toggle" data-testid="button-toggle-private" aria-pressed="${settingsDraft.isPrivate}"><span class="settings-entry-icon">${ic.accountPrivacy}</span><span class="settings-entry-copy"><b>Private account</b><small>${settingsDraft.isPrivate ? "On · Only approved followers see your posts" : "Off · Anyone can follow and view your profile"}</small></span><span class="settings-switch-track ${settingsDraft.isPrivate ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span></button>
+      </section>
       <div class="profile-visibility-settings">
         <b>Profile details</b>
-        <button type="button" class="listbtn" data-profile-visibility="city" data-testid="button-toggle-city-visibility" aria-pressed="${settingsDraft.showCity}">Show city on profile · ${settingsDraft.showCity ? "On" : "Off"}</button>
-        <button type="button" class="listbtn" data-profile-visibility="interests" data-testid="button-toggle-interest-visibility" aria-pressed="${settingsDraft.showInterests}">Show interests on profile · ${settingsDraft.showInterests ? "On" : "Off"}</button>
+        <button type="button" class="listbtn settings-sub-toggle" data-profile-visibility="city" data-testid="button-toggle-city-visibility" aria-pressed="${settingsDraft.showCity}"><span class="settings-entry-icon">${ic.location}</span><span class="settings-entry-copy"><b>Show city on profile</b><small>${settingsDraft.showCity ? "On · Visible on your profile" : "Off · Hidden from your profile"}</small></span><span class="settings-switch-track ${settingsDraft.showCity ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span></button>
+        <button type="button" class="listbtn settings-sub-toggle" data-profile-visibility="interests" data-testid="button-toggle-interest-visibility" aria-pressed="${settingsDraft.showInterests}"><span class="settings-entry-icon">${ic.sparkles}</span><span class="settings-entry-copy"><b>Show interests on profile</b><small>${settingsDraft.showInterests ? "On · Visible on your profile" : "Off · Hidden from your profile"}</small></span><span class="settings-switch-track ${settingsDraft.showInterests ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span></button>
       </div>
       ${api.authMode() === "cloud" ? listVisibilitySettingsMarkup() : ""}
-      ${emailManualActionAvailable() ? `<button type="button" class="listbtn" data-ev-settings data-testid="button-verify-email">Confirm email</button>` : ""}`;
+      ${emailManualActionAvailable() ? `<section class="settings-group"><h2>Verification</h2><button type="button" class="listbtn settings-sub-toggle" data-ev-settings data-testid="button-verify-email"><span class="settings-entry-icon">${ic.check}</span><span class="settings-entry-copy"><b>Confirm email</b><small>Verify your account email address</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button></section>` : ""}`;
     content += `<div class="settings-choice-block tagging-preferences"><b>Who can tag you?</b><div class="seg">
-      ${[["everyone","Everyone"],["following","People you follow"],["nobody","No one"]].map(([value,label]) =>
+      ${[["everyone","Everyone"],["following","Following"],["nobody","No one"]].map(([value,label]) =>
         `<button type="button" data-tag-audience="${value}" class="${settingsDraft.taggingAudience === value ? "on" : ""}" aria-pressed="${settingsDraft.taggingAudience === value}">${label}</button>`).join("")}
       </div><p class="sub" id="tag-audience-description">${settingsDraft.taggingAudience === "nobody" ? "No one can mention you in posts, comments, or Story replies." : settingsDraft.taggingAudience === "following" ? "Only accounts you follow can mention you in posts, comments, or Story replies." : "Anyone can mention you in posts, comments, or Story replies."}</p></div>`;
   } else if (settingsView === "close-friends") {
     content = `
-      <div class="sub close-friends-count" id="close-friends-count">${settingsDraft.closeFriends.size} added</div>
-      <p class="sub">Only confirmed Friends can be added to Close Friends.</p>
-      <input class="search" id="close-friends-search" type="search" placeholder="Search Friends" aria-label="Search Friends for Close Friends" />
-      <div id="close-friends-list" aria-live="polite"></div>`;
+      <div class="settings-cf-header">
+        <span class="settings-cf-count-pill" id="close-friends-count">${settingsDraft.closeFriends.size} added</span>
+        <p class="settings-sub-note">Only confirmed Friends can be added to Close Friends.</p>
+      </div>
+      <label class="settings-search"><span aria-hidden="true">${ic.search}</span><input id="close-friends-search" type="search" placeholder="Search Friends" aria-label="Search Friends for Close Friends" /></label>
+      <section class="settings-group settings-cf-card"><div id="close-friends-list" aria-live="polite"></div></section>`;
   } else if (settingsView === "chat") {
     content = `
-      <button type="button" class="listbtn" id="receipts-toggle" data-testid="button-toggle-read-receipts" aria-pressed="${settingsDraft.readReceipts}">Read receipts · ${settingsDraft.readReceipts ? "On" : "Off"}</button>
-      <div class="settings-choice-block"><b>Last seen</b><div class="seg">${["everyone", "contacts", "nobody"].map(value => `<button type="button" data-last-seen="${value}" class="${settingsDraft.lastSeen === value ? "on" : ""}" aria-pressed="${settingsDraft.lastSeen === value}">${value[0].toUpperCase() + value.slice(1)}</button>`).join("")}</div></div>`;
+      <section class="settings-group"><h2>Activity &amp; receipts</h2>
+        <button type="button" class="listbtn settings-sub-toggle" id="receipts-toggle" data-testid="button-toggle-read-receipts" aria-pressed="${settingsDraft.readReceipts}"><span class="settings-entry-icon">${ic.chatPrivacy}</span><span class="settings-entry-copy"><b>Read receipts</b><small>${settingsDraft.readReceipts ? "On · People see when you read messages" : "Off · Read status is hidden"}</small></span><span class="settings-switch-track ${settingsDraft.readReceipts ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span></button>
+      </section>
+      <div class="settings-choice-block"><b>Last seen</b><div class="seg">${["everyone", "contacts", "nobody"].map(value => `<button type="button" data-last-seen="${value}" class="${settingsDraft.lastSeen === value ? "on" : ""}" aria-pressed="${settingsDraft.lastSeen === value}">${value[0].toUpperCase() + value.slice(1)}</button>`).join("")}</div><p class="sub">Choose who can see when you were last active in Messages.</p></div>`;
   } else if (settingsView === "notifications") {
     content = `
       <section class="settings-group"><h2>Push and in-app</h2>
-      <button type="button" class="listbtn" id="notifs-toggle" data-testid="button-toggle-notifications" aria-pressed="${settingsDraft.notifications}">Notifications · ${settingsDraft.notifications ? "On" : "Off"}</button></section>
+      <button type="button" class="listbtn settings-sub-toggle" id="notifs-toggle" data-testid="button-toggle-notifications" aria-pressed="${settingsDraft.notifications}"><span class="settings-entry-icon">${ic.bell}</span><span class="settings-entry-copy"><b>Notifications</b><small>${settingsDraft.notifications ? "On · Alerts enabled" : "Off · Alerts paused"}</small></span><span class="settings-switch-track ${settingsDraft.notifications ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span></button></section>
       <section class="settings-group"><h2>Announcements and creator updates</h2>
-      <button type="button" class="settings-entry" data-creator-open="announcements"><span class="settings-entry-icon">${ic.bell}</span><span class="settings-entry-copy"><b>Update preferences</b><small>Choose announcements, creator updates and offers.</small></span><span aria-hidden="true">›</span></button></section>`;
+      <button type="button" class="settings-entry" data-creator-open="announcements"><span class="settings-entry-icon">${ic.bell}</span><span class="settings-entry-copy"><b>Update preferences</b><small>Choose announcements, creator updates and offers.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button></section>`;
   } else if (settingsView === "blocked") {
-    content = blocked.map(b => `<div class="listbtn"><span>@${esc(api.user(b.who)?.username || "unknown")}</span><button data-un="${esc(b.who)}">Unblock</button></div>`).join("") || `<div class="sub">No blocked users.</div>`;
+    content = blocked.length
+      ? `<section class="settings-group"><h2>Blocked accounts (${blocked.length})</h2>${blocked.map(b => {
+          const person = api.user(b.who);
+          const uname = person?.username || "unknown";
+          const display = person?.name || person?.displayName || uname;
+          return `<div class="settings-blocked-row">
+            <span class="settings-blocked-avatar">${person?.avatar ? `<img ${profileMediaSource(person.avatar)} alt="" />` : `<span>${esc(display.charAt(0).toUpperCase())}</span>`}</span>
+            <span class="settings-blocked-copy"><b>${esc(display)}</b><small>@${esc(uname)}</small></span>
+            <button type="button" class="settings-unblock-btn" data-un="${esc(b.who)}">Unblock</button>
+          </div>`;
+        }).join("")}</section>`
+      : `<div class="settings-empty-card"><span class="settings-empty-icon">${ic.shield}</span><b>No blocked accounts</b><p>Accounts you block won’t be able to view your profile, posts, or message you.</p></div>`;
   } else if (["legal-privacy", "legal-terms", "legal-guidelines"].includes(settingsView)) {
     const documentId = settingsView.slice("legal-".length);
     titles[settingsView] = LEGAL_DOCUMENTS[documentId].title;
     content = legalDocumentMarkup(documentId) + legalNavigation(import.meta.env.BASE_URL, documentId);
   } else if (settingsView === "about") {
     content = `<div class="about-legal">
-      <section class="about-legal-intro"><svg viewBox="0 0 64 48" aria-hidden="true"><rect x="10" y="8" width="34" height="28" rx="5"/><rect x="18" y="14" width="34" height="28" rx="5"/><circle cx="35" cy="28" r="6"/><path d="M26 14l3-4h12l3 4"/></svg><div><b>Oldtime</b><p>A social app for sharing photos, videos, Stories and communities with the people you choose.</p></div></section>
+      <section class="about-legal-intro"><span class="about-app-mark" aria-hidden="true">${ic.camera}</span><div><b>Oldtime</b><p>A social app for sharing photos, videos, Stories and communities with the people you choose.</p></div></section>
       <section class="settings-group about-legal-links" aria-label="Legal and support">
         <h2>Legal and support</h2>
-         <button type="button" class="settings-entry" data-settings="legal-privacy"><span class="settings-entry-icon">${ic.document}</span><span class="settings-entry-copy"><b>Privacy Policy</b><small>How your information is used.</small></span></button>
-        <button type="button" class="settings-entry" data-settings="privacy-center"><span class="settings-entry-icon">${ic.lock}</span><span class="settings-entry-copy"><b>Privacy Center</b><small>Privacy controls and data topics.</small></span></button>
-        <button type="button" class="settings-entry" data-settings="help"><span class="settings-entry-icon">${ic.mediaComment}</span><span class="settings-entry-copy"><b>Help &amp; Support</b><small>Answers and practical guides.</small></span></button>
-         <button type="button" class="settings-entry" data-settings="legal-terms"><span class="settings-entry-icon">${ic.document}</span><span class="settings-entry-copy"><b>Terms of Service</b><small>Using Oldtime.</small></span></button>
-         <button type="button" class="settings-entry" data-settings="legal-guidelines"><span class="settings-entry-icon">${ic.shield}</span><span class="settings-entry-copy"><b>Community Guidelines</b><small>Keeping our community safe.</small></span></button>
+         <button type="button" class="settings-entry" data-settings="legal-privacy"><span class="settings-entry-icon">${ic.document}</span><span class="settings-entry-copy"><b>Privacy Policy</b><small>How your information is used.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
+        <button type="button" class="settings-entry" data-settings="privacy-center"><span class="settings-entry-icon">${ic.lock}</span><span class="settings-entry-copy"><b>Privacy Center</b><small>Privacy controls and data topics.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
+        <button type="button" class="settings-entry" data-settings="help"><span class="settings-entry-icon">${ic.help}</span><span class="settings-entry-copy"><b>Help &amp; Support</b><small>Answers and practical guides.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
+         <button type="button" class="settings-entry" data-settings="legal-terms"><span class="settings-entry-icon">${ic.document}</span><span class="settings-entry-copy"><b>Terms of Service</b><small>Using Oldtime.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
+         <button type="button" class="settings-entry" data-settings="legal-guidelines"><span class="settings-entry-icon">${ic.shield}</span><span class="settings-entry-copy"><b>Community Guidelines</b><small>Keeping our community safe.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button>
       </section>
       <p class="about-legal-note">Oldtime does not claim certification under any specific compliance program.</p>
     </div>`;
@@ -11099,9 +12696,6 @@ function settings() {
     <span id="settings-save-status"></span>
     <button type="button" id="settings-save" data-testid="button-save-settings" disabled>Save changes</button>
   </footer>` : "";
-  const settingsArtKey = {home:"interests",personal:"cover",about:"welcome",blocked:"safety",security:"information","close-friends":"audience"};
-  const settingsArtwork = settingsView !== "home" && /^(privacy|chat|notifications|blocked|close-friends|security|personal|about|interests)$/.test(settingsView)
-    ? tipIllustration(settingsArtKey[settingsView] || settingsView) : "";
   shell(`<section class="screen on account-settings-screen ${settingsView === "home" ? "settings-home-view" : ""} ${hasEditableSettings ? "settings-has-save" : ""}"><div class="scroll settings-scroll">
     <header class="settings-header ${settingsView === "home" ? "settings-home-header" : ""}">
       ${settingsView === "home"
@@ -11110,7 +12704,7 @@ function settings() {
           <button id="settings-back" class="settings-home-done" data-testid="button-settings-back" aria-label="Done">Done</button>`
         : `<button id="settings-back" class="settings-back" data-testid="button-settings-back" aria-label="Back to Settings">${ic.back}</button>
           <div><h1>${titles[settingsView] || "Settings"}</h1></div>
-          <span class="${settingsArtwork ? "settings-header-art" : ""}" aria-hidden="true">${settingsArtwork}</span>`}
+          <span aria-hidden="true"></span>`}
     </header>
     <main class="settings-content">${content}</main>
   </div>${saveBar}</section>`, "light");
@@ -11220,6 +12814,25 @@ function settings() {
       }
     }
   }
+  if (settingsView === "interests") {
+    const settingsInterestDropdown = $(".settings-interest-dropdown");
+    const settingsInterestPicker = $(".settings-interest-picker");
+    if (settingsInterestDropdown && settingsInterestPicker) {
+      updateInterestDropdown(settingsInterestDropdown, settingsDraft.interests, PROFILE_INTERESTS, 12);
+      bindInterestEntry({
+        root: settingsInterestDropdown.querySelector(".interest-dropdown-body"),
+        picker: settingsInterestPicker,
+        selected: settingsDraft.interests,
+        catalog: PROFILE_INTERESTS,
+        max: 12,
+        attribute: "data-settings-interest",
+        onChange: () => {
+          updateInterestDropdown(settingsInterestDropdown, settingsDraft.interests, PROFILE_INTERESTS, 12);
+          updateSettingsSaveState();
+        },
+      });
+    }
+  }
   const save = (change, message) => {
     try { mutate(change); } catch (e) { toast(e.message); return false; }
     render();
@@ -11243,6 +12856,24 @@ function settings() {
         render();
         toast("Close Friends saved");
         return;
+      } else if (api.authMode() === "cloud" && settingsView === "interests") {
+        await api.updateCloudAccountProfile({
+          username: me.username,
+          displayName: me.name || me.username,
+          email: me.email || "",
+          profile: {
+            bio: me.bio || "",
+            city: me.city || "",
+            birthday: me.birthday || "",
+            interests: [...settingsDraft.interests],
+            avatar: me.avatar || null,
+            cover: me.cover || null,
+            profileVisibility: {
+              city: me.profileVisibility?.city !== false,
+              interests: me.profileVisibility?.interests !== false,
+            },
+          },
+        });
       } else if (api.authMode() === "cloud" && settingsView === "chat") {
         await api.updateCloudAccountState({ chatPreferences: {
           readReceipts: settingsDraft.readReceipts,
@@ -11266,6 +12897,8 @@ function settings() {
           account.closeFriends = [...settingsDraft.closeFriends].filter(id =>
             id !== account.id && api.areFriends(account.id, id) && !api.blocked(account.id, id)
           );
+        } else if (settingsView === "interests") {
+          account.interests = [...settingsDraft.interests];
         } else if (settingsView === "chat") {
           db.settings = {
             ...db.settings,
@@ -11310,7 +12943,33 @@ function settings() {
     settingsView = b.dataset.settings;
     render();
   });
+  app.querySelectorAll("[data-quick-pref]").forEach(button => button.onclick = async () => {
+    const key = button.dataset.quickPref;
+    const next = button.getAttribute("aria-checked") !== "true";
+    button.setAttribute("aria-checked", String(next));
+    button.querySelector(".settings-switch-track")?.classList.toggle("is-on", next);
+    mutate(db => {
+      const account = db.users.find(user => user.id === me.id);
+      if (!account) return;
+      if (key === "private") account.private = next;
+      else if (key === "notifs") account.notifs = next;
+      else if (key === "readReceipts") db.settings = { ...db.settings, readReceipts: next };
+      else if (key === "showCity") account.profileVisibility = { ...account.profileVisibility, city: next };
+    });
+    if (api.authMode() === "cloud") {
+      try {
+        if (key === "private") await api.setCloudPrivacy(next);
+        else if (key === "notifs") await api.updateCloudAccountState({ notificationEnabled: next });
+        else if (key === "readReceipts") await api.updateCloudAccountState({ chatPreferences: { readReceipts: next, lastSeen: prefs.lastSeen || "everyone" } });
+      } catch {
+        // Keep responsive preview preference locally if cloud sync is restricted
+      }
+    }
+    const labels = { private: "Private account", notifs: "Push notifications", readReceipts: "Read receipts", showCity: "Show city on profile" };
+    toast(`${labels[key] || "Preference"} ${next ? "on" : "off"}`);
+  });
   $("#edit") && ($("#edit").onclick = openEditProfile);
+  $("#settings-profile-summary") && ($("#settings-profile-summary").onclick = openEditProfile);
   $("#settings-search") && ($("#settings-search").oninput = event => {
     const query = event.currentTarget.value.trim().toLowerCase();
     let visibleEntries = 0;
@@ -11361,10 +13020,20 @@ function settings() {
       toast(error.message || "Couldn’t update your password");
     }
   });
+  const updateSettingsToggleRow = (button, isOn, subtitleText) => {
+    if (!button) return;
+    button.setAttribute("aria-pressed", String(isOn));
+    button.querySelector(".settings-switch-track")?.classList.toggle("is-on", isOn);
+    const small = button.querySelector(".settings-entry-copy small");
+    if (small) small.textContent = subtitleText;
+  };
   $("#private-toggle") && ($("#private-toggle").onclick = () => {
     settingsDraft.isPrivate = !settingsDraft.isPrivate;
-    $("#private-toggle").setAttribute("aria-pressed", String(settingsDraft.isPrivate));
-    $("#private-toggle").textContent = `Private account · ${settingsDraft.isPrivate ? "On" : "Off"}`;
+    updateSettingsToggleRow(
+      $("#private-toggle"),
+      settingsDraft.isPrivate,
+      settingsDraft.isPrivate ? "On · Only approved followers see your posts" : "Off · Anyone can follow and view your profile",
+    );
     updateSettingsSaveState();
   });
   app.querySelectorAll("[data-tag-audience]").forEach(button => button.onclick = () => {
@@ -11387,15 +13056,20 @@ function settings() {
   app.querySelectorAll("[data-profile-visibility]").forEach(button => button.onclick = () => {
     const key = button.dataset.profileVisibility === "city" ? "showCity" : "showInterests";
     settingsDraft[key] = !settingsDraft[key];
-    const label = button.dataset.profileVisibility === "city" ? "Show city on profile" : "Show interests on profile";
-    button.setAttribute("aria-pressed", String(settingsDraft[key]));
-    button.textContent = `${label} · ${settingsDraft[key] ? "On" : "Off"}`;
+    updateSettingsToggleRow(
+      button,
+      settingsDraft[key],
+      settingsDraft[key] ? "On · Visible on your profile" : "Off · Hidden from your profile",
+    );
     updateSettingsSaveState();
   });
   $("#receipts-toggle") && ($("#receipts-toggle").onclick = () => {
     settingsDraft.readReceipts = !settingsDraft.readReceipts;
-    $("#receipts-toggle").setAttribute("aria-pressed", String(settingsDraft.readReceipts));
-    $("#receipts-toggle").textContent = `Read receipts · ${settingsDraft.readReceipts ? "On" : "Off"}`;
+    updateSettingsToggleRow(
+      $("#receipts-toggle"),
+      settingsDraft.readReceipts,
+      settingsDraft.readReceipts ? "On · People see when you read messages" : "Off · Read status is hidden",
+    );
     updateSettingsSaveState();
   });
   app.querySelectorAll("[data-last-seen]").forEach(button => button.onclick = () => {
@@ -11409,8 +13083,11 @@ function settings() {
   });
   $("#notifs-toggle") && ($("#notifs-toggle").onclick = () => {
     settingsDraft.notifications = !settingsDraft.notifications;
-    $("#notifs-toggle").setAttribute("aria-pressed", String(settingsDraft.notifications));
-    $("#notifs-toggle").textContent = `Notifications · ${settingsDraft.notifications ? "On" : "Off"}`;
+    updateSettingsToggleRow(
+      $("#notifs-toggle"),
+      settingsDraft.notifications,
+      settingsDraft.notifications ? "On · Alerts enabled" : "Off · Alerts paused",
+    );
     updateSettingsSaveState();
   });
   app.querySelectorAll("[data-un]").forEach(b => b.onclick = async () => {
@@ -11526,6 +13203,13 @@ void (async () => {
   try {
     result = await completeCognitoSignIn();
     if (!result) await api.restoreCloudAccount();
+    if (!result && (!api.me() || !api.cloudAccountId())) {
+      let loggedOutForPreview = false;
+      try { loggedOutForPreview = sessionStorage.getItem("oldtime-preview-logged-out") === "1"; } catch { /* ignore */ }
+      if (!loggedOutForPreview) {
+        await api.startPreviewSession();
+      }
+    }
   }
   catch (error) { failure = error.message || "Secure sign-in could not be completed."; }
   render();

@@ -1,4 +1,3 @@
-export const bannedPublicTerms:RegExp;
-export const technicalFailure:RegExp;
-export function publicErrorMessage(value:unknown,fallback?:string):string;
-export function publicNotice(value:unknown):string;
+export declare const bannedPublicTerms: RegExp;
+export declare function publicNotice(value: unknown, fallback?: string): string;
+export declare function publicErrorMessage(error: unknown, fallback?: string): string;

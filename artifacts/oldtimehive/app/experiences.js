@@ -1,5 +1,6 @@
 import { helpScreen } from "./help-center.js";
 import { tipIllustration } from "./tip-illustrations.js";
+import { icons as ic } from "./icons.js";
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const when = value => new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
@@ -24,14 +25,14 @@ export function extraScreen(view, env) {
   const { api, me, db, navigate, toast, mutate: saveLocal } = env;
   const delegated = helpScreen(view, env);
   if (delegated) return delegated;
-  const nav = (route, label, desc = "") => `<button type="button" class="listbtn exp-nav" data-exp-nav="${esc(route)}"><span><b>${label}</b>${desc ? `<small>${desc}</small>` : ""}</span><span aria-hidden="true">›</span></button>`;
+  const nav = (route, label, desc = "") => `<button type="button" class="listbtn exp-nav" data-exp-nav="${esc(route)}"><span><b>${label}</b>${desc ? `<small>${desc}</small>` : ""}</span><span class="exp-nav-chevron" aria-hidden="true">${ic.chevronRight}</span></button>`;
   const article = (title, body, actions = "", artwork = title) => `<article class="exp-article"><div class="exp-illo" aria-hidden="true">${tipIllustration(artwork)}</div><h2>${esc(title)}</h2><p>${esc(body)}</p>${actions}</article>`;
   let title = "", content = "", bind = () => {};
   if (view === "campaigns") {
     const items = [...(db.campaigns || [])].sort((a, b) => b.updated - a.updated);
     title = "Campaigns";
     content = `<div class="exp-hero campaign-hero"><h2>Community Campaigns</h2><button class="btn exp-primary" id="campaign-new">Start a Campaign</button><p class="local-note">Donations unavailable.</p></div>
-      <label class="exp-search"><span aria-hidden="true">⌕</span><input id="campaign-search" type="search" placeholder="Search campaigns" aria-label="Search campaigns"></label>
+      <label class="exp-search"><span aria-hidden="true">${ic.search}</span><input id="campaign-search" type="search" placeholder="Search campaigns" aria-label="Search campaigns"></label>
       <div id="campaign-list" class="campaign-list">${items.length ? items.map(c => campaignCard(c, me)).join("") : `<div class="exp-empty"><b>The first story starts here.</b><p>No campaigns yet. Share a cause and the kind of support that would make a difference.</p></div>`}</div>`;
     bind = () => {
       const list = $("#campaign-list");
@@ -102,7 +103,7 @@ export function extraScreen(view, env) {
     };
   } else if (view === "help") {
     title = "Help & Support";
-    content = `<div class="exp-hero help-hero"><div class="exp-illo" aria-hidden="true">${tipIllustration("welcome")}</div></div><label class="exp-search"><span aria-hidden="true">⌕</span><input type="search" id="help-search" placeholder="Search help articles" aria-label="Search help articles"></label><div id="help-results" class="help-results"></div><div class="exp-support-links">${nav("help-guide","Support guide","Find answers")}${nav("help-account-status","Account Status","Review your account")}${nav("help-report","Report a problem","Describe a problem")}${nav("help-reports","Saved reports","Review your reports")}${nav("privacy-center","Privacy Center","Manage your privacy and data.")}</div>`;
+    content = `<div class="exp-hero help-hero"><div class="exp-illo" aria-hidden="true">${tipIllustration("welcome")}</div></div><label class="exp-search"><span aria-hidden="true">${ic.search}</span><input type="search" id="help-search" placeholder="Search help articles" aria-label="Search help articles"></label><div id="help-results" class="help-results"></div><div class="exp-support-links">${nav("help-guide","Support guide","Find answers")}${nav("help-account-status","Account Status","Review your account")}${nav("help-report","Report a problem","Describe a problem")}${nav("help-reports","Saved reports","Review your reports")}${nav("privacy-center","Privacy Center","Manage your privacy and data.")}</div>`;
     bind = () => {
       const results = $("#help-results");
       results.addEventListener("click", event => {
@@ -122,42 +123,56 @@ export function extraScreen(view, env) {
     content = article(item.title, item.body, `<button class="btn exp-primary exp-nav" data-exp-nav="${esc(item.link)}">${esc(item.label)}</button>`);
   } else if (view === "privacy-center") {
     title = "Privacy Center";
-    content = `<div class="exp-hero privacy-hero"><div class="exp-illo">${tipIllustration("privacy")}</div><h2>Privacy Center</h2></div><section class="exp-section"><h3>Privacy controls</h3>${nav("privacy","Account privacy")}${nav("close-friends","Close Friends")}${nav("chat","Chat privacy")}</section><section class="exp-section"><h3>Privacy topics</h3>${privacyArticles.map(item => `<button class="privacy-topic exp-nav" data-exp-nav="privacy-topic-${item.id}"><span class="privacy-topic-illo">${tipIllustration(`${item.id} ${item.title}`)}</span><span><b>${item.title}</b></span><span aria-hidden="true">›</span></button>`).join("")}</section>`;
+    content = `<div class="exp-hero privacy-hero"><div class="exp-illo">${tipIllustration("privacy")}</div><h2>Privacy Center</h2></div><section class="exp-section"><h3>Privacy controls</h3>${nav("privacy","Account privacy")}${nav("close-friends","Close Friends")}${nav("chat","Chat privacy")}</section><section class="exp-section"><h3>Privacy topics</h3>${privacyArticles.map(item => `<button class="privacy-topic exp-nav" data-exp-nav="privacy-topic-${item.id}"><span class="privacy-topic-illo">${tipIllustration(`${item.id} ${item.title}`)}</span><span><b>${item.title}</b></span><span class="exp-nav-chevron" aria-hidden="true">${ic.chevronRight}</span></button>`).join("")}</section>`;
   } else if (view === "sound-reuse") {
     title = "Sound reuse";
-    let enabled = api.cloudAccountState()?.soundReuseEnabled !== false;
-    const canSave = api.authMode() === "cloud";
-    content = `<section class="exp-section sound-reuse-settings">
-      <h3>Reuse your sounds</h3>
-      <p>When on, people can reuse original audio and sounds you upload on eligible public video posts. Only share audio you own or have permission to share. Trending suggestions link to eligible creator posts and keep creator credit and permission settings; Oldtime does not offer a public music catalog.</p>
-      <button type="button" class="listbtn" id="sound-reuse-toggle" role="switch" aria-checked="${enabled}" ${canSave ? "" : "disabled"}>
-        <span><b>Allow reuse by default</b><small>Applies to eligible public video posts.</small></span>
-        <strong id="sound-reuse-value">${enabled ? "On" : "Off"}</strong>
+    const isCloud = api.authMode() === "cloud";
+    let enabled = isCloud
+      ? api.cloudAccountState()?.soundReuseEnabled !== false
+      : db.settings?.soundReuseEnabled !== false;
+    content = `<section class="settings-group sound-reuse-settings">
+      <h2>Audio permissions</h2>
+      <button type="button" class="listbtn settings-sub-toggle" id="sound-reuse-toggle" role="switch" aria-checked="${enabled}">
+        <span class="settings-entry-icon">${ic.music}</span>
+        <span class="settings-entry-copy"><b>Allow reuse by default</b><small id="sound-reuse-value">${enabled ? "On · Eligible public videos can credit your original audio" : "Off · People cannot reuse your original sounds"}</small></span>
+        <span class="settings-switch-track ${enabled ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span>
       </button>
-      <p class="sub" id="sound-reuse-status" role="status">${canSave ? "Eligible public videos can be suggested with your profile credited. We do not store separate sound copies." : "Sign in to manage sound reuse."}</p>
-    </section>`;
+    </section>
+    <p class="settings-sub-note" id="sound-reuse-status" role="status">When on, people can reuse original audio and sounds you upload on eligible public video posts with your profile credited. Only share audio you own or have permission to share.</p>`;
     bind = () => {
       const toggle = $("#sound-reuse-toggle");
       const value = $("#sound-reuse-value");
       const status = $("#sound-reuse-status");
-      if (!toggle || !canSave) return;
+      if (!toggle) return;
       toggle.onclick = async () => {
         if (toggle.disabled) return;
         const next = !enabled;
         toggle.disabled = true;
-        status.textContent = "Saving…";
         try {
-          await api.updateCloudAccountState({ soundReuseEnabled: next });
+          if (isCloud) {
+            await api.updateCloudAccountState({ soundReuseEnabled: next });
+          } else {
+            saveLocal(db2 => {
+              db2.settings = { ...(db2.settings || {}), soundReuseEnabled: next };
+            });
+          }
           enabled = next;
           toggle.setAttribute("aria-checked", String(enabled));
-          value.textContent = enabled ? "On" : "Off";
-          status.textContent = enabled
-            ? "Eligible public videos can be suggested with your profile credited. We do not store separate sound copies."
-            : "People can no longer reuse your original sounds.";
+          toggle.querySelector(".settings-switch-track")?.classList.toggle("is-on", enabled);
+          if (value) {
+            value.textContent = enabled
+              ? "On · Eligible public videos can credit your original audio"
+              : "Off · People cannot reuse your original sounds";
+          }
+          if (status) {
+            status.textContent = enabled
+              ? "Eligible public videos can be suggested with your profile credited. We do not store separate sound copies."
+              : "People can no longer reuse your original sounds.";
+          }
           toast("Sound reuse settings saved.");
         } catch (failure) {
-          status.textContent = failure.message || "Sound reuse settings could not be saved.";
-          toast(status.textContent);
+          if (status) status.textContent = failure.message || "Sound reuse settings could not be saved.";
+          toast(failure.message || "Sound reuse settings could not be saved.");
         } finally {
           toggle.disabled = false;
         }
@@ -174,12 +189,13 @@ export function extraScreen(view, env) {
 }
 
 function campaignCard(campaign, me) {
-  return `<button type="button" class="campaign-card" data-campaign-open="${esc(campaign.id)}"><span class="campaign-card-stamp">OT</span><span class="eyebrow">Community Campaign</span><b>${esc(campaign.title)}</b><span class="campaign-card-cause">${esc(campaign.cause)}</span><span class="campaign-card-footer"><span>${esc(apiName(campaign.owner, me))}</span><span>${(campaign.updates || []).length} ${(campaign.updates || []).length === 1 ? "update" : "updates"} · Details ›</span></span></button>`;
+  return `<button type="button" class="campaign-card" data-campaign-open="${esc(campaign.id)}"><span class="campaign-card-stamp">OT</span><span class="eyebrow">Community Campaign</span><b>${esc(campaign.title)}</b><span class="campaign-card-cause">${esc(campaign.cause)}</span><span class="campaign-card-footer"><span>${esc(apiName(campaign.owner, me))}</span><span>${(campaign.updates || []).length} ${(campaign.updates || []).length === 1 ? "update" : "updates"} · Details ${ic.chevronRight}</span></span></button>`;
 }
 function apiName(id, me) { return id === me.id ? "Started by you" : "An Oldtime neighbor"; }
 function $(selector) { return document.querySelector(selector); }
 export const settingGroups = [
   { title: "Your experience", items: [
+    ["Interests & topics", "Choose topics, sports and teams for your feed.", "interests"],
     ["Notifications", "Choose which updates reach you.", "notifications"]
   ]},
   { title: "Your audience", items: [

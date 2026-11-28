@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { oldtimePwa } from './pwa-build';
 
-const rawPort = process.env.PORT ?? '5173';
+const rawPort = process.env.PORT ?? '3000';
 const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
@@ -12,7 +12,7 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 const basePath = process.env.BASE_PATH ?? '/';
-const apiProxyTarget = 'http://127.0.0.1:8080';
+const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8080';
 
 export default defineConfig({
   base: basePath,
@@ -44,6 +44,8 @@ export default defineConfig({
     strictPort: true,
     host: '0.0.0.0',
     allowedHosts: true,
+    hmr: false,
+    ws: false,
     proxy: {
       '/api': {
         target: apiProxyTarget,
@@ -52,7 +54,7 @@ export default defineConfig({
       },
     },
     fs: {
-      strict: true,
+      strict: false,
     },
   },
   preview: {

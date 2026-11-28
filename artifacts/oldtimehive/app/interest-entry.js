@@ -26,7 +26,7 @@ export function bindInterestEntry({ root, picker, selected, catalog, max, attrib
   const add = doc.createElement("button");
   add.type = "button";
   add.setAttribute("aria-label", "Add interest");
-  add.innerHTML = `<svg class="navic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+  add.innerHTML = icons.plus;
   const status = doc.createElement("p");
   status.className = "interest-entry-status"; status.setAttribute("role", "status");
   label.append(input); row.append(label, add); entry.append(row, status); root.append(entry);
@@ -43,12 +43,15 @@ export function bindInterestEntry({ root, picker, selected, catalog, max, attrib
     if (buttons().some(button => button.getAttribute(attribute) === value)) return;
     const button = doc.createElement("button");
     button.type = "button";
-    button.className = attribute === "data-profile-interest" ? "profile-interest-option" : "signup-interest";
+    const baseClass = attribute === "data-profile-interest" ? "profile-interest-option" : "signup-interest";
+    button.className = `${baseClass} interest-option-button interest-topic-card`;
     button.setAttribute(attribute, value);
+    button.setAttribute("data-interest-category", "popular");
+    button.setAttribute("data-interest-search", value);
     const mark = doc.createElement("span");
     mark.className = "interest-option-mark";
     mark.setAttribute("aria-hidden", "true");
-    mark.innerHTML = icons.grid || "";
+    mark.innerHTML = icons.sparkles || icons.grid || "";
     const label = doc.createElement("span");
     label.className = "interest-option-label";
     label.textContent = value;

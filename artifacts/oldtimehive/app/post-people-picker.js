@@ -1,4 +1,5 @@
 import "./post-people-picker.css";
+import { icons } from "./icons.js";
 
 function profileRow(profile, esc, action, active = false) {
   const name = profile.displayName || profile.username || "Member";
@@ -43,7 +44,7 @@ function createOverlay(sheet, title, esc) {
 
 function iconsClose(esc) {
   void esc;
-  return `<svg class="navic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>`;
+  return icons.close;
 }
 
 export function openCollaboratorPicker({ sheet, post, selectedIds = [], api, esc, onChange = () => {} }) {

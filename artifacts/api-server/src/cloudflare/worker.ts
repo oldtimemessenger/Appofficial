@@ -837,7 +837,8 @@ async function handleRequest(
 }
 
 function isPublishFlowRequest(request: Request, path: string) {
-  return /\/media(?:\/|$)/.test(path) || (request.method === "POST" && /\/posts\/?$/.test(path));
+  const isMediaMutation = /\/media(?:\/|$)/.test(path) && !["GET", "HEAD", "OPTIONS"].includes(request.method);
+  return isMediaMutation || (request.method === "POST" && /\/posts\/?$/.test(path));
 }
 
 function safeDiagnosticPath(path: string) {

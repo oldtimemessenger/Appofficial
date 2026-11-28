@@ -22,8 +22,8 @@ import "./chat-inbox-console.css";
 import "./chat-conversation-refinement.css";
 import "./chat-reference-refinement.css";
 
-const REACTS = ["❤️", "😂", "😮", "😢", "🙏", "👍", "👎"];
-let ui = { reply: null, screen: "thread", q: "", call: null, filter: "all" };
+const REACTS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+let ui = { reply: null, screen: "thread", q: "", call: null, filter: "all", inboxTab: "inbox", inboxUnreadOnly: false, inboxQuery: "", inboxSearchOpen: false, dismissedSuggested: new Set(), pendingLocation: null };
 let pendingBottomChatId = null;
 let expiryTimer = null;
 let stopMentionAutocomplete = () => {};
@@ -254,6 +254,13 @@ function disappear(ctx, id) {
 export function logCall(id, label) {
   pushMsg(id, { kind: "call", body: label });
 }
+export function sendStoryDirectReply(recipientId, storyId, text) {
+  const body = String(text || "").trim();
+  if (!body) throw new Error("Write a reply first.");
+  const cid = ensureConvo([recipientId]);
+  pushMsg(cid, { kind: "text", body, storyReplyId: storyId });
+  return cid;
+}
 function pushMsg(id, msg, ownerId = api.me()?.id) {
   const me = api.me();
   const current = convo(id);
@@ -377,41 +384,179 @@ export function openChatList(ctx) {
   }
   const me = api.me();
   api.db().convos.filter(c => c.members.includes(me.id)).forEach(c => ready(c.id));
-  const rows = api.db().convos.filter(c => c.members.includes(me.id) && !c.locked &&
+  const allVisibleConvos = api.db().convos.filter(c => c.members.includes(me.id) && !c.locked &&
     (c.legacyArchive || !c.members.some(id => api.blocked(me.id, id))))
     .sort((a, b) => (b.messages.at(-1)?.created || 0) - (a.messages.at(-1)?.created || 0));
   const locked = api.db().convos.filter(c => c.members.includes(me.id) && c.locked && !c.members.some(id => api.blocked(me.id, id)));
-  ctx.shell(`<section class="screen on light chat-list-screen" data-chat-view="inbox"><div class="scroll page">
-    <div class="chat-list-heading">
+  const meFollowing = new Set(me.following || []);
+  const meFollowers = new Set(me.followers || []);
+  const isRequestConvo = c => {
+    if (c.group || c.legacyArchive) return false;
+    const otherId = c.members.find(id => id !== me.id);
+    if (!otherId) return false;
+    const iSent = (c.messages || []).some(m => m.author === me.id);
+    return !iSent && !meFollowing.has(otherId);
+  };
+  const getFilteredConvos = () => {
+    const q = (ui.inboxQuery || "").trim().toLowerCase();
+    return allVisibleConvos.filter(c => {
+      const req = isRequestConvo(c);
+      if (ui.inboxTab === "requests" && !req) return false;
+      if (ui.inboxTab === "inbox" && req) return false;
+      if (ui.inboxUnreadOnly && !unreadCount(c, me)) return false;
+      if (q) {
+        const title = nameOf(c, me).toLowerCase();
+        const other = c.members.filter(id => id !== me.id).map(api.user).filter(Boolean);
+        const handleMatch = other.some(u => String(u.username || "").toLowerCase().includes(q));
+        const msgMatch = (c.messages || []).some(m => String(m.body || "").toLowerCase().includes(q));
+        if (!title.includes(q) && !handleMatch && !msgMatch) return false;
+      }
+      return true;
+    });
+  };
+  const getSuggestedUsers = () => {
+    const q = (ui.inboxQuery || "").trim().toLowerCase();
+    const existingDmIds = new Set(
+      allVisibleConvos
+        .filter(c => !c.group && !c.legacyArchive && (c.messages || []).length > 0)
+        .map(c => c.members.find(id => id !== me.id))
+        .filter(Boolean)
+    );
+    return (api.db().users || [])
+      .filter(u => u && u.id !== me.id && !api.blocked(me.id, u.id) && !ui.dismissedSuggested.has(String(u.id)))
+      .filter(u => !q || String(u.name || "").toLowerCase().includes(q) || String(u.username || "").toLowerCase().includes(q))
+      .sort((a, b) => {
+        const aMutual = meFollowing.has(a.id) && meFollowers.has(a.id) ? 1 : 0;
+        const bMutual = meFollowing.has(b.id) && meFollowers.has(b.id) ? 1 : 0;
+        const aNew = existingDmIds.has(a.id) ? 0 : 1;
+        const bNew = existingDmIds.has(b.id) ? 0 : 1;
+        return bNew - aNew || bMutual - aMutual || String(a.username || a.name || "").localeCompare(String(b.username || b.name || ""));
+      })
+      .slice(0, 6);
+  };
+  const renderSuggestedMarkup = () => {
+    const people = getSuggestedUsers();
+    if (!people.length) return "";
+    return `<section class="chat-suggested-section" aria-label="Suggested people">
+      <h2 class="chat-suggested-title">Suggested</h2>
+      <ul class="chat-suggested-list">
+        ${people.map(person => {
+          const mutual = meFollowing.has(person.id) && meFollowers.has(person.id);
+          const followsMe = meFollowers.has(person.id);
+          const sub = mutual ? "You follow each other" : followsMe ? "Follows you" : person.name && person.username && person.name !== person.username ? person.name : "Suggested for you";
+          const label = person.username || person.name || "member";
+          const initial = String(label).trim().slice(0, 1).toUpperCase() || "O";
+          return `<li class="chat-suggested-row" data-suggested-row="${ctxEsc(person.id)}">
+            <button type="button" class="chat-suggested-person" data-inbox-profile="${ctxEsc(person.id)}">
+              <span class="chat-suggested-avatar">
+                <span class="chat-avatar-initial" aria-hidden="true">${ctxEsc(initial)}</span>
+                <img ${mediaSource({ media: person.avatar || person.avatarUrl || "", author: person.id })} alt="" loading="lazy" decoding="async" />
+              </span>
+              <span class="chat-suggested-copy">
+                <b>${ctxEsc(label)}</b>
+                <small>${ctxEsc(sub)}</small>
+              </span>
+            </button>
+            <button type="button" class="chat-suggested-msg-btn" data-suggested-message="${ctxEsc(person.id)}">Message</button>
+            <button type="button" class="chat-suggested-dismiss" data-suggested-dismiss="${ctxEsc(person.id)}" aria-label="Dismiss ${ctxEsc(label)}">${ic.close}</button>
+          </li>`;
+        }).join("")}
+      </ul>
+    </section>`;
+  };
+  ui.inboxUnreadOnly = false;
+  const requestCount = allVisibleConvos.filter(isRequestConvo).length;
+  const searchOpen = Boolean(ui.inboxSearchOpen || (ui.inboxQuery || "").trim());
+  const rows = getFilteredConvos();
+  ctx.shell(`<section class="screen on light chat-list-screen chat-threads-inbox" data-chat-view="inbox"><div class="scroll page">
+    <div class="chat-list-heading chat-threads-heading">
       <div class="chat-list-topline">
-        <span class="chat-list-leading-space" aria-hidden="true"></span>
         <h1 class="chat-title">Messages</h1>
-        <button type="button" class="chat-list-picker-trigger" id="chat-list-picker-toggle" aria-label="Message actions" aria-expanded="false">${ic.compose}</button>
+        <div class="chat-inbox-top-actions" role="toolbar" aria-label="Message controls">
+          <div class="chat-inbox-tab-icons" role="tablist" aria-label="Message folders">
+            <button type="button" role="tab" class="chat-top-icon-btn${ui.inboxTab === "inbox" ? " is-on" : ""}" data-inbox-tab="inbox" aria-selected="${ui.inboxTab === "inbox"}" aria-label="Inbox" title="Inbox">
+              ${ic.inbox}
+            </button>
+            <button type="button" role="tab" class="chat-top-icon-btn${ui.inboxTab === "requests" ? " is-on" : ""}" data-inbox-tab="requests" aria-selected="${ui.inboxTab === "requests"}" aria-label="Requests${requestCount ? ` (${requestCount})` : ""}" title="Requests">
+              ${ic.mail}
+              ${requestCount ? `<span class="chat-top-icon-badge" aria-hidden="true">${requestCount > 9 ? "9+" : requestCount}</span>` : ""}
+            </button>
+          </div>
+          <span class="chat-top-actions-sep" aria-hidden="true"></span>
+          <button type="button" class="chat-top-icon-btn${searchOpen ? " is-on" : ""}" id="chat-inbox-search-toggle" aria-label="Search messages" aria-expanded="${searchOpen}" aria-controls="chat-inbox-search-bar" title="Search">${ic.search}</button>
+          <button type="button" class="chat-list-picker-trigger chat-top-icon-btn" id="chat-list-picker-toggle" aria-label="New message" aria-expanded="false" title="New message">${ic.messagePlus}</button>
+        </div>
+      </div>
+      <div class="chat-inbox-search-bar" id="chat-inbox-search-bar"${searchOpen ? "" : " hidden"}>
+        <label class="chat-inbox-search-pill">
+          <span class="chat-inbox-search-icon" aria-hidden="true">${ic.search}</span>
+          <input type="search" id="chat-inbox-search" placeholder="Search messages" autocomplete="off" value="${ctxEsc(ui.inboxQuery || "")}" aria-label="Search messages" />
+          <button type="button" class="chat-inbox-search-close" id="chat-inbox-search-close" aria-label="Close search">${ic.close}</button>
+        </label>
       </div>
     </div>
     <div class="chat-list-body">
       <div class="chat-options">
         <button type="button" class="chat-options-backdrop" id="chat-options-backdrop" aria-label="Close message actions" hidden></button>
-        <div class="chat-options-menu" id="chat-more-menu" role="dialog" aria-modal="true" aria-label="Message actions" hidden>
-          <div class="chat-filter-sheet-handle" aria-hidden="true"></div>
-          <div class="chat-filter-sheet-heading"><h2>Message actions</h2><button type="button" class="chat-filter-close" id="close-chat-filter" aria-label="Close message actions">${ic.close}</button></div>
+        <div class="chat-options-menu chat-compose-menu-redesign" id="chat-more-menu" role="dialog" aria-modal="true" aria-label="Message actions" hidden>
+          <div class="chat-filter-sheet-heading"><h2>New message</h2><button type="button" class="chat-filter-close" id="close-chat-filter" aria-label="Close message actions">${ic.close}</button></div>
           <div class="chat-picker-actions" aria-label="Message actions">
-            <button type="button" class="chat-picker-action" id="newchat" aria-label="New message or group">${ic.messagePlus}<span>New message or group</span></button>
-            <button type="button" class="chat-picker-action" id="chat-add-story" aria-label="Add a story">${ic.plus}<span>Add a story</span></button>
-            <button type="button" class="chat-picker-action" id="chat-add-note" aria-label="Add a note">${ic.edit}<span>Add a note</span></button>
-            <button type="button" class="chat-picker-action" id="chat-more" aria-label="Message settings">${ic.gear}<span>Message settings</span></button>
+            <button type="button" class="chat-picker-action" id="newchat" aria-label="New message">
+              <span class="chat-picker-icon" aria-hidden="true">${ic.messages}</span>
+              <span class="chat-picker-copy"><b>Direct message</b><small>Message someone one-on-one</small></span>
+              <span class="chat-picker-chev" aria-hidden="true">${ic.chevronRight}</span>
+            </button>
+            <button type="button" class="chat-picker-action" id="newgroup" aria-label="New group">
+              <span class="chat-picker-icon" aria-hidden="true">${ic.groupPlus}</span>
+              <span class="chat-picker-copy"><b>New group</b><small>Start a chat with multiple people</small></span>
+              <span class="chat-picker-chev" aria-hidden="true">${ic.chevronRight}</span>
+            </button>
+            <button type="button" class="chat-picker-action" id="chat-more" aria-label="Message settings">
+              <span class="chat-picker-icon" aria-hidden="true">${ic.chatPrivacy}</span>
+              <span class="chat-picker-copy"><b>Message settings</b><small>Privacy, requests, and receipts</small></span>
+              <span class="chat-picker-chev" aria-hidden="true">${ic.chevronRight}</span>
+            </button>
           </div>
         </div>
       </div>
       ${locked.map(c => `<button class="listbtn" data-unlock="${c.id}">Show hidden chat · ${ctxEsc(nameOf(c, me))}</button>`).join("")}
       <div id="crows">${rows.map(c => row(c, me)).join("") || pendingInbox()}</div>
+      <div id="chat-suggested-host">${renderSuggestedMarkup()}</div>
     </div>
   </div></section>`, "light");
   void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(ctx.app)).catch(() => {});
   ctx.$("#newchat").onclick = () => { setMenu(false); pick(ctx, false); };
+  if (ctx.$("#newgroup")) ctx.$("#newgroup").onclick = () => { setMenu(false); pick(ctx, true); };
+  const bindSuggested = () => {
+    const host = ctx.$("#chat-suggested-host");
+    if (!host) return;
+    host.querySelectorAll("[data-suggested-message]").forEach(btn => {
+      btn.onclick = () => {
+        const uid = btn.dataset.suggestedMessage;
+        if (!uid) return;
+        const cid = ensureConvo([uid]);
+        ui.screen = "thread";
+        ctx.setChat(cid);
+      };
+    });
+    host.querySelectorAll("[data-suggested-dismiss]").forEach(btn => {
+      btn.onclick = () => {
+        ui.dismissedSuggested.add(String(btn.dataset.suggestedDismiss));
+        host.innerHTML = renderSuggestedMarkup();
+        bindSuggested();
+      };
+    });
+    host.querySelectorAll("[data-inbox-profile]").forEach(btn => {
+      btn.onclick = () => ctx.openProfile(btn.dataset.inboxProfile);
+    });
+  };
   const renderRows = () => {
-    const emptyMarkup = !rows.length ? pendingInbox() : emptyInboxState();
-    reconcileChildren(ctx.$("#crows"), rows.map(conversation => row(conversation, me)).join("") || emptyMarkup);
+    const filtered = getFilteredConvos();
+    const hasSearch = Boolean((ui.inboxQuery || "").trim() || ui.inboxUnreadOnly || ui.inboxTab === "requests");
+    const emptyMarkup = !allVisibleConvos.length && !hasSearch
+      ? pendingInbox()
+      : emptyInboxState(hasSearch, ui.inboxTab === "requests");
+    reconcileChildren(ctx.$("#crows"), filtered.map(conversation => row(conversation, me)).join("") || emptyMarkup);
     const emptyNewChat = ctx.$("#empty-newchat");
     const retry = ctx.$("#inbox-retry");
     if (retry) retry.onclick = () => {
@@ -426,7 +571,66 @@ export function openChatList(ctx) {
     };
     if (emptyNewChat) emptyNewChat.onclick = () => pick(ctx, false);
     bindRows(ctx);
+    const host = ctx.$("#chat-suggested-host");
+    if (host) {
+      host.innerHTML = renderSuggestedMarkup();
+      bindSuggested();
+      void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(host)).catch(() => {});
+    }
   };
+  const searchBar = ctx.$("#chat-inbox-search-bar");
+  const searchToggle = ctx.$("#chat-inbox-search-toggle");
+  const searchClose = ctx.$("#chat-inbox-search-close");
+  const searchInput = ctx.$("#chat-inbox-search");
+  const setSearchOpen = (open, focusBack = false) => {
+    ui.inboxSearchOpen = open;
+    if (searchBar) searchBar.hidden = !open;
+    if (searchToggle) {
+      searchToggle.classList.toggle("is-on", open);
+      searchToggle.setAttribute("aria-expanded", String(open));
+    }
+    if (open) {
+      searchInput?.focus();
+    } else {
+      if (ui.inboxQuery) {
+        ui.inboxQuery = "";
+        if (searchInput) searchInput.value = "";
+        renderRows();
+      }
+      if (focusBack) searchToggle?.focus();
+    }
+  };
+  if (searchToggle) {
+    searchToggle.onclick = () => setSearchOpen(Boolean(searchBar?.hidden));
+  }
+  if (searchClose) {
+    searchClose.onclick = () => setSearchOpen(false, true);
+  }
+  if (searchInput) {
+    searchInput.oninput = event => {
+      ui.inboxQuery = event.currentTarget.value;
+      renderRows();
+    };
+    searchInput.onkeydown = event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSearchOpen(false, true);
+      }
+    };
+  }
+  ctx.app.querySelectorAll("[data-inbox-tab]").forEach(btn => {
+    btn.onclick = () => {
+      const next = btn.dataset.inboxTab === "requests" ? "requests" : "inbox";
+      if (ui.inboxTab === next) return;
+      ui.inboxTab = next;
+      ctx.app.querySelectorAll("[data-inbox-tab]").forEach(item => {
+        const active = item.dataset.inboxTab === ui.inboxTab;
+        item.classList.toggle("is-on", active);
+        item.setAttribute("aria-selected", String(active));
+      });
+      renderRows();
+    };
+  });
   menuCleanup?.();
   const pickerButton = ctx.$("#chat-list-picker-toggle");
   const settingsButton = ctx.$("#chat-more"), closeFilter = ctx.$("#close-chat-filter");
@@ -435,21 +639,25 @@ export function openChatList(ctx) {
   const sheetHost = ctx.$(".sheet");
   let returnFocus = pickerButton;
   const setMenu = (open, focusButton = false) => {
-    if (open && menu.parentElement !== sheetHost) {
+    if (!sheetHost || !menu || !backdrop) return;
+    if (open) {
+      // Remove any previously open compose/picker panel so two sheets never render side-by-side.
+      sheetHost.querySelectorAll(":scope > .panel").forEach(panel => panel.remove());
+      sheetHost.onclick = null;
       sheetHost.classList.add("chat-compose-sheet");
-      sheetHost.append(backdrop, menu);
+      if (menu.parentElement !== sheetHost) sheetHost.append(backdrop, menu);
     }
     menu.hidden = !open;
     backdrop.hidden = !open;
     sheetHost.classList.toggle("on", open);
     ctx.app.classList.toggle("chat-actions-open", open);
-    ctx.$(".chat-list-screen").classList.toggle("actions-open", open);
+    ctx.$(".chat-list-screen")?.classList.toggle("actions-open", open);
     pickerButton.setAttribute("aria-expanded", String(open));
     if (open) menu.querySelector("#newchat")?.focus();
     else {
       sheetHost.classList.remove("chat-compose-sheet");
-      if (menu.parentElement === sheetHost) menuHome.append(backdrop, menu);
-      if (focusButton) returnFocus.focus();
+      if (menu.parentElement === sheetHost && menuHome?.isConnected) menuHome.append(backdrop, menu);
+      if (focusButton) returnFocus?.focus();
     }
   };
   const outside = e => {
@@ -467,16 +675,17 @@ export function openChatList(ctx) {
     document.removeEventListener("keydown", esc);
     menuCleanup = null;
   };
-  pickerButton.onclick = () => setMenu(menu.hidden);
-  ctx.$("#chat-add-story").onclick = () => {
-    setMenu(false);
-    if (typeof ctx.createStory !== "function") return ctx.toast("Story camera is unavailable.");
-    void Promise.resolve(ctx.createStory({ source: "camera" })).catch(error => ctx.toast(error?.message || "Story camera is unavailable."));
-  };
-  ctx.$("#chat-add-note").onclick = () => {
-    setMenu(false);
-    if (typeof ctx.editProfileNote !== "function") return ctx.toast("Note editor unavailable");
-    void Promise.resolve(ctx.editProfileNote()).catch(error => ctx.toast(error?.message || "Note editor unavailable"));
+  pickerButton.onclick = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const composeOpen = Boolean(sheetHost?.classList.contains("on") && sheetHost.querySelector(".chat-compose-panel"));
+    if (composeOpen) {
+      sheetHost.classList.remove("on", "chat-compose-sheet");
+      sheetHost.innerHTML = "";
+      sheetHost.onclick = null;
+      return;
+    }
+    setMenu(menu.hidden);
   };
   settingsButton.onclick = () => { setMenu(false); showInboxSettings(ctx, "list"); };
   closeFilter.onclick = () => setMenu(false, true);
@@ -499,12 +708,20 @@ export function openChatList(ctx) {
 function unreadCount(c, me) {
   return conversationUnreadCount(c, me);
 }
-function emptyInboxState(hasConversations = false) {
-  if(hasConversations)return `<p class="chat-inbox-empty">No conversations match your search.</p>`;
-  return `<div class="chat-inbox-empty">
-    <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.messagePlus}</span>
-    <p>Say hi to someone</p>
-    <button type="button" class="chat-inbox-empty-cta" id="empty-newchat"><span>New message</span></button>
+function emptyInboxState(hasConversations = false, isRequests = false) {
+  if (isRequests) {
+    return `<div class="chat-inbox-empty chat-threads-empty">
+      <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.mail}</span>
+      <h3>No message requests</h3>
+      <p>Messages from people you don’t follow yet will appear here.</p>
+    </div>`;
+  }
+  if (hasConversations) return `<p class="chat-inbox-empty">No conversations match your filter.</p>`;
+  return `<div class="chat-inbox-empty chat-threads-empty">
+    <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.messages}</span>
+    <h3>Keep it real in direct messages</h3>
+    <p>Start a side conversation, send posts and more. Your chats will show up here.</p>
+    <button type="button" class="chat-inbox-empty-cta" id="empty-newchat"><span>Send a message</span></button>
   </div>`;
 }
 
@@ -645,35 +862,85 @@ export function openThread(id, ctx) {
         ${emptyChatDate ? `<p class="chat-empty-date">${ctxEsc(emptyChatDate)}</p>` : ""}
       </section>`
     : "";
-  ctx.shell(`<section class="screen on conversation-screen" data-chat-view="thread" data-convo="${ctxEsc(id)}" style="background:#fff;color:#202326">
-    <div class="chat-header">
-      <button id="back" class="chat-back" aria-label="Back to chats">${ic.back}</button>
-       <button id="info" class="chat-identity" aria-label="${c.legacyArchive ? "Archived conversation" : "Open chat details"}"${c.legacyArchive ? " disabled" : ""}>
-        <span class="chat-avatar-wrap"><span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((c.group ? nameOf(c, me) : other.name || other.username || "O").trim().slice(0, 1).toUpperCase())}</span><img class="chat-avatar" ${mediaSource({media:c.group ? (api.user(c.members.find(x => x !== me.id))?.avatar || other.avatar) : other.avatar, author:other.id})} alt="${ctxEsc(other.name || other.username || "Profile photo")}" /></span>
-         <span class="chat-identity-copy"><b><span class="chat-identity-name">${ctxEsc(c.group ? nameOf(c, me) : other.name)}</span>${other.verified && !c.group ? `<span class="verified" aria-label="Verified">${ic.check}</span>` : ""}</b><span class="chat-subtitle">${c.legacyArchive ? "Private archive · only visible to you" : c.group ? presence : "@" + ctxEsc(other.username)}</span></span>
+  const totalOtherUnread = api.db().convos
+    .filter(item => item.id !== id && item.members.includes(me.id) && !item.locked)
+    .reduce((sum, item) => sum + unreadCount(item, me), 0);
+  const pendingLoc = ui.pendingLocation && ui.pendingLocation.convoId === id ? ui.pendingLocation : null;
+  const pendingLocationCard = pendingLoc
+    ? pendingLoc.kind === "request"
+      ? `<div class="chat-compose-loc-card is-request">
+          <button type="button" class="chat-compose-loc-close" id="chat-clear-loc" aria-label="Remove location request">${ic.close}</button>
+          <span class="chat-compose-loc-beacon" aria-hidden="true"><span></span></span>
+          <b>Request</b>
+          <small>Location</small>
+        </div>`
+      : `<div class="chat-compose-loc-card is-share">
+          <button type="button" class="chat-compose-loc-close" id="chat-clear-loc" aria-label="Remove shared location">${ic.close}</button>
+          ${pendingLoc.loading
+            ? `<div class="chat-compose-loc-loading"><span class="chat-compose-loc-beacon" aria-hidden="true"><span></span></span><b>Locating…</b></div>`
+            : `<div class="chat-location-map-canvas chat-compose-loc-map" data-chat-location-map data-latitude="${pendingLoc.latitude}" data-longitude="${pendingLoc.longitude}" role="img" aria-label="Preview of your location to share"><span>Loading map…</span></div>`}
+        </div>`
+    : "";
+  ctx.shell(`<section class="screen on conversation-screen chat-liquid-thread" data-chat-view="thread" data-convo="${ctxEsc(id)}">
+    <div class="chat-header chat-liquid-header">
+      <button id="back" class="chat-back chat-glass-pill" aria-label="Back to chats">
+        <span class="chat-back-chevron" aria-hidden="true">${ic.back}</span>
+        ${totalOtherUnread > 0 ? `<span class="chat-back-unread-pill">${totalOtherUnread > 999 ? "999+" : totalOtherUnread}</span>` : ""}
       </button>
-      ${!c.legacyArchive ? `<div class="chat-actions" aria-label="Chat actions">
-        ${!c.group && c.members.length === 2 ? `<button type="button" id="vcall" class="chat-action" aria-label="Start voice call" title="Voice call">${ic.phone}</button>` : ""}
-         <details class="post-actions-menu chat-thread-actions-menu" data-post-actions-menu>
-           <summary id="chat-more" class="chat-action" aria-label="More chat actions" title="More">${ic.more}</summary>
-           <div class="post-actions-menu-items" role="menu" aria-label="Chat actions">
-             <button type="button" role="menuitem" data-chat-thread-mute>${ic.mute}<span>Mute notifications</span></button>
-             ${!c.group ? `<button type="button" class="is-destructive" role="menuitem" data-chat-thread-block>${ic.blocked}<span>Block</span></button>` : ""}
-           </div>
-         </details>
-      </div>` : ""}
+      <button id="info" class="chat-identity chat-liquid-identity" aria-label="${c.legacyArchive ? "Archived conversation" : "Open chat details"}"${c.legacyArchive ? " disabled" : ""}>
+        <span class="chat-avatar-wrap"><span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((c.group ? nameOf(c, me) : other.name || other.username || "O").trim().slice(0, 1).toUpperCase())}</span><img class="chat-avatar" ${mediaSource({media:c.group ? (api.user(c.members.find(x => x !== me.id))?.avatar || other.avatar) : other.avatar, author:other.id})} alt="${ctxEsc(other.name || other.username || "Profile photo")}" /></span>
+        <span class="chat-identity-copy chat-glass-name-pill"><b><span class="chat-identity-name">${ctxEsc(c.group ? nameOf(c, me) : (other.name || other.username))}</span>${other.verified && !c.group ? `<span class="verified" aria-label="Verified">${ic.check}</span>` : ""}<span class="chat-name-chevron" aria-hidden="true">›</span></b><span class="chat-subtitle">${c.legacyArchive ? "Private archive" : c.group ? presence : "@" + ctxEsc(other.username)}</span></span>
+      </button>
+      ${!c.legacyArchive ? `<div class="chat-actions chat-liquid-actions" aria-label="Chat actions">
+        ${!c.group && c.members.length === 2 ? `<button type="button" id="fcall" class="chat-action chat-action--facetime chat-glass-circle" aria-label="Start FaceTime video call" title="Video call">${ic.videoCall}</button>` : ""}
+        <details class="post-actions-menu chat-thread-actions-menu" data-post-actions-menu>
+          <summary id="chat-more" class="chat-action chat-glass-circle chat-glass-more" aria-label="More chat actions" title="More">${ic.more}</summary>
+          <div class="post-actions-menu-items tk-sheet-tray" role="menu" aria-label="Chat actions">
+            <div class="tk-sheet-grab" aria-hidden="true"></div>
+            <div class="tk-sheet-head">
+              <span class="tk-sheet-title">Chat options</span>
+              <button type="button" class="tk-sheet-close" data-post-menu-close aria-label="Close menu">${ic.close}</button>
+            </div>
+            <div class="post-actions-menu-group tk-action-row" role="group" aria-label="Chat actions">
+              ${!c.group && c.members.length === 2 ? `<button type="button" id="vcall" role="menuitem" class="tk-action-tile"><span class="tk-action-orb tk-orb-neutral" aria-hidden="true">${ic.phone}</span><span class="tk-action-label">Voice call</span></button>` : ""}
+              <button type="button" role="menuitem" class="tk-action-tile" data-chat-thread-details><span class="tk-action-orb tk-orb-neutral" aria-hidden="true">${ic.info}</span><span class="tk-action-label">Details</span></button>
+              <button type="button" role="menuitem" class="tk-action-tile" data-chat-thread-mute><span class="tk-action-orb tk-orb-neutral" aria-hidden="true">${ic.mute}</span><span class="tk-action-label">${c.mutedUntil > Date.now() ? "Unmute" : "Mute"}</span></button>
+              ${!c.group ? `<button type="button" class="tk-action-tile is-destructive" role="menuitem" data-chat-thread-block><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.blocked}</span><span class="tk-action-label">Block</span></button>` : ""}
+            </div>
+            <button type="button" class="tk-sheet-cancel" data-post-menu-close>Cancel</button>
+          </div>
+        </details>
+      </div>` : `<span class="chat-liquid-spacer" aria-hidden="true"></span>`}
     </div>
-    ${pin ? `<button class="pinbar" id="pinjump">Pinned · ${ctxEsc(preview(pin))}</button>` : ""}
+    ${pin ? `<button class="pinbar" id="pinjump">${ic.pin}<span>Pinned · ${ctxEsc(preview(pin))}</span></button>` : ""}
      ${c.legacyArchive && c.draft ? `<aside class="chat-archive-draft"><b>Unsent draft</b><span>${ctxEsc(c.draft)}</span></aside>` : ""}
     <div class="scroll conversation-messages" id="msgs" data-convo="${id}" data-scroll-preserve="chat-thread">${threadMessageMarkup}${firstMessagePrompt}</div>
-    ${ui.reply ? `<div class="replybar">Reply · ${ctxEsc(preview(c.messages.find(m => m.id === ui.reply) || {}))}<button id="clearrep" aria-label="Cancel reply">${ic.close}</button></div>` : ""}
+    ${ui.reply ? `<div class="replybar">${ic.reply}<span>Reply · ${ctxEsc(preview(c.messages.find(m => m.id === ui.reply) || {}))}</span><button id="clearrep" aria-label="Cancel reply">${ic.close}</button></div>` : ""}
      ${c.legacyArchive
         ? `<aside class="chat-archive-notice" role="note"><b>Private archive</b><span>This old conversation is saved to your account and is visible only to you. It is read-only.</span><button type="button" class="chat-archive-new" id="new-chat-from-archive">Start a new chat</button></aside>`
-         : `<form id="send" class="composer chat-composer"><button type="button" id="chat-add" aria-label="Open message actions" aria-expanded="false" aria-controls="chat-compose-tools">${ic.plus}</button><div id="chat-compose-tools" class="chat-compose-tools" hidden><button type="button" id="attach">${ic.image}<span>Photos and attachments</span></button><button type="button" id="emoji">${ic.smile}<span>Emoji</span></button><button type="button" id="chat-compose-settings">${ic.gear}<span>Message settings</span></button></div><textarea id="msg" rows="1" aria-label="Message" placeholder="Message">${ctxEsc(c.draft || "")}</textarea><button type="button" id="mic" aria-label="Record voice note">${ic.mic}</button><button type="submit" aria-label="Send message">${ic.sendUp}</button></form>`}
+         : `<form id="send" class="composer chat-composer chat-liquid-composer${pendingLoc ? " has-pending-attachment" : ""}">
+            <button type="button" id="chat-add" aria-label="Open message actions" aria-expanded="false" aria-controls="chat-compose-tools">${ic.plus}</button>
+            <div id="chat-compose-tools" class="chat-compose-tools" hidden>
+              <button type="button" id="attach">${ic.image}<span>Photos and attachments</span></button>
+              <button type="button" id="chat-tool-share-location">${ic.location}<span>Share location</span></button>
+              <button type="button" id="chat-tool-request-location">${ic.location}<span>Request location</span></button>
+              <button type="button" id="emoji">${ic.smile}<span>Emoji</span></button>
+              <button type="button" id="chat-compose-settings">${ic.gear}<span>Message settings</span></button>
+            </div>
+            <div class="chat-compose-shell${pendingLoc ? " has-card" : ""}">
+              ${pendingLocationCard}
+              <div class="chat-compose-input-row">
+                <textarea id="msg" rows="1" aria-label="Message" placeholder="${pendingLoc ? "Add comment or Send" : "Message"}">${ctxEsc(c.draft || "")}</textarea>
+                <button type="button" id="mic" aria-label="Record voice note">${ic.mic}</button>
+                <button type="submit" aria-label="Send message">${ic.sendUp}</button>
+              </div>
+            </div>
+          </form>`}
   </section>`, "light", { hideNav: true });
   void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(ctx.app)).catch(() => {});
   mountChatLocationMaps(ctx.$("#msgs"));
-  ctx.$("#back").onclick = () => { ui.screen = "list"; ui.reply = null; ctx.setChat(null); };
+  if (pendingLoc && !pendingLoc.loading) mountChatLocationMaps(ctx.$("#send"));
+  ctx.$("#back").onclick = () => { ui.screen = "list"; ui.reply = null; ui.pendingLocation = null; ctx.setChat(null); };
   if (!c.legacyArchive && ctx.$("#send-hi-sticker")) ctx.$("#send-hi-sticker").onclick = () => {
     try { pushMsg(id, { kind: "sticker", body: "👋" }, ownerId); ctx.render(); }
     catch (error) { ctx.toast(error.message || "Sticker could not be sent. Try again."); }
@@ -682,8 +949,31 @@ export function openThread(id, ctx) {
   if (!c.legacyArchive) ctx.$("#info").onclick = () => { ui.screen = "info"; ctx.render(); };
    if (!c.legacyArchive) {
      const threadActions = ctx.$(".chat-thread-actions-menu");
+     const searchAction = threadActions?.querySelector("[data-chat-thread-search]");
+     const infoAction = threadActions?.querySelector("[data-chat-thread-details],[data-chat-thread-info]");
      const muteAction = threadActions?.querySelector("[data-chat-thread-mute]");
      const blockAction = threadActions?.querySelector("[data-chat-thread-block]");
+     threadActions?.querySelectorAll("[data-post-menu-close]").forEach(closeBtn => {
+       closeBtn.onclick = event => {
+         event.preventDefault();
+         event.stopPropagation();
+         threadActions.open = false;
+       };
+     });
+     if (searchAction) searchAction.onclick = event => {
+       event.preventDefault();
+       event.stopPropagation();
+       threadActions.open = false;
+       ui.screen = "search";
+       ctx.render();
+     };
+     if (infoAction) infoAction.onclick = event => {
+       event.preventDefault();
+       event.stopPropagation();
+       threadActions.open = false;
+       ui.screen = "info";
+       ctx.render();
+     };
      if (muteAction) muteAction.onclick = event => {
        event.preventDefault();
        event.stopPropagation();
@@ -698,10 +988,16 @@ export function openThread(id, ctx) {
      };
    }
   if (!c.legacyArchive && !c.group && c.members.length === 2) {
-    ctx.$("#vcall").onclick = () => placeCall(ctx, id, false);
+    if (ctx.$("#fcall")) ctx.$("#fcall").onclick = () => placeCall(ctx, id, true);
+    if (ctx.$("#vcall")) ctx.$("#vcall").onclick = () => {
+      const threadActions = ctx.$(".chat-thread-actions-menu");
+      if (threadActions) threadActions.open = false;
+      placeCall(ctx, id, false);
+    };
   }
   if (ctx.$("#pinjump")) ctx.$("#pinjump").onclick = () => jump(c.pinnedIds[0]);
   if (ctx.$("#clearrep")) ctx.$("#clearrep").onclick = () => { ui.reply = null; ctx.render(); };
+  if (ctx.$("#chat-clear-loc")) ctx.$("#chat-clear-loc").onclick = () => { ui.pendingLocation = null; ctx.render(); };
   if (c.legacyArchive) {
     ctx.$("#new-chat-from-archive").onclick = () => pick(ctx, false, {
       initialId: other?.cloudAccountId ? other.id : "",
@@ -719,6 +1015,47 @@ export function openThread(id, ctx) {
       if (event.key === "Escape") { tools.hidden = true; add.setAttribute("aria-expanded", "false"); add.focus({ preventScroll: true }); }
     };
     ctx.$("#attach").onclick = () => attach(ctx, id);
+    ctx.$("#chat-tool-request-location").onclick = () => {
+      ui.pendingLocation = { convoId: id, kind: "request" };
+      ctx.render();
+      requestAnimationFrame(() => ctx.$("#msg")?.focus({ preventScroll: true }));
+    };
+    ctx.$("#chat-tool-share-location").onclick = () => {
+      if (!navigator.geolocation) {
+        openLocationShareSheet(ctx, id);
+        return;
+      }
+      ui.pendingLocation = { convoId: id, kind: "share", loading: true };
+      ctx.render();
+      try {
+        navigator.geolocation.getCurrentPosition(
+          position => {
+            if (ui.pendingLocation?.convoId !== id || ui.pendingLocation?.kind !== "share") return;
+            try {
+              const coords = encodeSharedCoordinates(position.coords.latitude, position.coords.longitude);
+              const parsed = parseSharedCoordinates(coords);
+              ui.pendingLocation = { convoId: id, kind: "share", loading: false, coords, latitude: parsed.latitude, longitude: parsed.longitude };
+              ctx.render();
+              requestAnimationFrame(() => ctx.$("#msg")?.focus({ preventScroll: true }));
+            } catch {
+              ui.pendingLocation = null;
+              ctx.toast("Couldn’t read your location coordinates.");
+              ctx.render();
+            }
+          },
+          () => {
+            if (ui.pendingLocation?.convoId !== id) return;
+            ui.pendingLocation = null;
+            ctx.render();
+            openLocationShareSheet(ctx, id);
+          },
+          { enableHighAccuracy: true, maximumAge: 60000, timeout: 10000 }
+        );
+      } catch {
+        ui.pendingLocation = null;
+        openLocationShareSheet(ctx, id);
+      }
+    };
     ctx.$("#mic").onclick = () => openVoiceNote(ctx, id, pushMsg);
     ctx.$("#chat-compose-settings").onclick = event => {
       event.stopPropagation();
@@ -730,7 +1067,8 @@ export function openThread(id, ctx) {
   const messageInput = ctx.$("#msg");
   const resizeMessageInput = () => {
     if (!messageInput) return;
-    const hasText = Boolean(messageInput.value.trim());
+    const hasPendingReady = Boolean(pendingLoc && !pendingLoc.loading);
+    const hasText = Boolean(messageInput.value.trim()) || hasPendingReady;
     ctx.$("#mic").hidden = hasText;
     ctx.$("#send [type=submit]").hidden = !hasText;
     messageInput.style.height = "auto";
@@ -770,12 +1108,21 @@ export function openThread(id, ctx) {
   };
   if (!c.legacyArchive) ctx.$("#send").onsubmit = (e) => {
     e.preventDefault();
-    const body = ctx.$("#msg").value.trim();
-    if (!body) return;
+    const bodyText = ctx.$("#msg").value.trim();
+    const activeLoc = ui.pendingLocation && ui.pendingLocation.convoId === id && !ui.pendingLocation.loading ? ui.pendingLocation : null;
+    if (!bodyText && !activeLoc) return;
     try {
-      pushMsg(id, { kind: "text", body, replyTo: ui.reply }, ownerId);
+      if (activeLoc?.kind === "request") {
+        pushMsg(id, { kind: "location", body: LOCATION_REQUEST_BODY }, ownerId);
+      } else if (activeLoc?.kind === "share" && activeLoc.coords) {
+        pushMsg(id, { kind: "location", body: activeLoc.coords }, ownerId);
+      }
+      if (bodyText) {
+        pushMsg(id, { kind: "text", body: bodyText, replyTo: ui.reply }, ownerId);
+      }
       ctx.$("#msg").value = "";
       ui.reply = null;
+      ui.pendingLocation = null;
       ctx.render();
     } catch (error) {
       ctx.toast(error.message || "Message could not be sent. Try again.");
@@ -953,13 +1300,14 @@ function bubble(m, c, me, cluster = {}) {
    const locationRequest = m.kind === "location" && isLocationRequest(m.body);
    const locationCard = Boolean(shareableLocation || locationRequest);
    const messageOptions = c.legacyArchive ? `aria-label="Archived message"` : `data-msg="${ctxEsc(m.id)}" role="${locationCard ? "group" : "button"}"${locationCard ? "" : ` tabindex="0"`} aria-label="${locationCard ? (locationRequest ? "Location request message" : "Shared location message") : "Message options"}"`;
-   return `<div ${messageRow}><div class="bubble-msg ${mine ? "mine" : "theirs"} cluster-${clusterPosition}${isPlainEmojiMessage(m) ? " plain-emoji-message" : ""}" ${messageOptions}>${c.group && !mine ? `<div class="sub">${ctxEsc(api.user(m.author)?.name || "")}</div>` : ""}${reply ? `<div class="quote">${ctxEsc(preview(reply))}</div>` : ""}<div class="message-body">${body(m, c.legacyArchive, mine)}</div>${reacts ? `<div class="reacts">${reacts}</div>` : ""}${!c.legacyArchive && m.status === "failed" ? `<button type="button" class="sub message-retry" data-retry="${m.id}" aria-label="Retry sending message">Not sent · Retry</button>` : ""}</div>${metadata}</div>`;
+   const isFramelessMedia = !m.expired && !m.viewOnce && Boolean(m.media) && ["photo", "gif", "video"].includes(m.kind);
+   return `<div ${messageRow}><div class="bubble-msg ${mine ? "mine" : "theirs"} cluster-${clusterPosition}${isPlainEmojiMessage(m) ? " plain-emoji-message" : ""}${isFramelessMedia ? " is-media-bubble" : ""}" ${messageOptions}>${c.group && !mine ? `<div class="sub">${ctxEsc(api.user(m.author)?.name || "")}</div>` : ""}${reply ? `<div class="quote">${ctxEsc(preview(reply))}</div>` : ""}<div class="message-body">${body(m, c.legacyArchive, mine)}</div>${reacts ? `<div class="reacts">${reacts}</div>` : ""}${!c.legacyArchive && m.status === "failed" ? `<button type="button" class="sub message-retry" data-retry="${m.id}" aria-label="Retry sending message">Not sent · Retry</button>` : ""}</div>${metadata}</div>`;
 }
 function body(m, readOnly = false, mine = false) {
   const text = String(m.body || "").replace(/\r\n?/g, "\n").trim();
   if (m.expired) return "This photo has expired.";
   if (m.kind === "shared-post") return renderSharedMessage(m, ctxEsc);
-  if (m.kind === "photo" || m.kind === "gif") return m.viewOnce ? "Photo · View once" : m.media ? `<img class="message-media" ${mediaSource(m)} alt="${ctxEsc(m.caption || "Shared photo")}" />${m.caption ? `<div>${ctxEsc(m.caption)}</div>` : ""}` : "Photo unavailable";
+  if (m.kind === "photo" || m.kind === "gif") return m.viewOnce ? "Photo · View once" : m.media ? `<img class="message-media" ${mediaSource(m)} alt="${ctxEsc(m.caption || "Shared photo")}" />${m.caption ? `<div class="message-media-caption">${ctxEsc(m.caption)}</div>` : ""}` : "Photo unavailable";
   if (m.kind === "video") return m.media ? `<video class="message-media" ${mediaSource(m)} controls playsinline preload="none"></video>` : "Video unavailable";
   if (m.kind === "voice") return voiceBody(m);
   if (m.kind === "file") return m.media ? `<a class="message-file" ${mediaSource(m, "href")} download="${ctxEsc(m.fileName || "download")}">${ctxEsc(m.fileName || "File")}</a> · ${ctxEsc(m.fileSize || "")}` : "File unavailable";
@@ -1027,60 +1375,224 @@ function closeMessageQuickActions() {
   dismissMessageQuickActions();
   dismissMessageQuickActions = () => {};
 }
+const POP_ICONS = {
+  reply: ic.reply,
+  saveReply: ic.saveReply,
+  edit: ic.edit,
+  trash: ic.trash,
+  unsend: ic.unsend,
+  moreDots: ic.moreHorizontal,
+  chevronRight: ic.chevronRight,
+  chevronDown: ic.down,
+  forward: ic.forward,
+  copy: ic.copy,
+  translate: ic.translate,
+  pin: ic.pin,
+  sticker: ic.sticker,
+  plus: ic.plus,
+};
+
 function openMessageQuickActions(ctx, cid, id) {
-  const message = convo(cid)?.messages.find(item => item.id === id);
+  const c = convo(cid);
+  const m = c?.messages.find(item => item.id === id);
   const bubble = [...ctx.app.querySelectorAll("[data-msg]")].find(element => element.dataset.msg === id);
-  const row = bubble?.closest(".message-row");
-  if (!message || !bubble || !row || convo(cid)?.legacyArchive) return;
+  const rowEl = bubble?.closest(".message-row");
+  if (!m || !bubble || !rowEl || c?.legacyArchive) return;
   closeMessageQuickActions();
-  const toolbar = document.createElement("div");
-  toolbar.className = "chat-message-quick-actions";
-  toolbar.setAttribute("role", "toolbar");
-  toolbar.setAttribute("aria-label", "Reply or react to message");
-  toolbar.innerHTML = `${REACTS.slice(0, 4).map(emoji =>
-    `<button type="button" data-chat-quick-reaction="${ctxEsc(emoji)}" aria-label="React with ${ctxEsc(emoji)}">${ctxEsc(emoji)}</button>`
-  ).join("")}<button type="button" class="chat-quick-reply" data-chat-quick-reply>Reply</button><button type="button" class="chat-quick-more" data-chat-quick-more aria-label="Message actions">${ic.menu}</button>`;
-  const rect = bubble.getBoundingClientRect();
-  const estimatedWidth = 236;
-  toolbar.style.top = `${Math.max(8, rect.top - 48)}px`;
-  toolbar.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - estimatedWidth - 12))}px`;
-  document.body.append(toolbar);
-  const outside = event => {
-    if (!toolbar.contains(event.target) && !bubble.contains(event.target)) closeMessageQuickActions();
+
+  const me = api.me();
+  const mine = m.author === me.id;
+  const saved = messageIsSaved(m, me.id);
+  const pinned = (c.pinnedIds || []).includes(id);
+  const canSave = !m.viewOnce && !m.expired;
+  const canEdit = mine && m.kind === "text";
+  const canUnsend = mine;
+  const canReport = !mine && m.cloudSynced && api.authMode() === "cloud";
+  const timeText = new Date(m.created || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const previewText = preview(m) || "Message";
+  let showMoreSubmenu = false;
+
+  const overlay = document.createElement("div");
+  overlay.className = `chat-msg-focus-overlay${mine ? " is-mine" : " is-theirs"}`;
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", "Message options");
+
+  const renderOverlay = () => {
+    const primaryRows = `
+      <button type="button" class="chat-msg-pop-row" data-chat-quick-reply><span class="chat-msg-pop-ic">${POP_ICONS.reply}</span><span>Reply</span></button>
+      ${canSave ? `<button type="button" class="chat-msg-pop-row" data-pop-action="save"><span class="chat-msg-pop-ic">${POP_ICONS.saveReply}</span><span>${saved ? "Unsave reply" : "Save reply"}</span></button>` : ""}
+      ${canEdit ? `<button type="button" class="chat-msg-pop-row" data-pop-action="edit"><span class="chat-msg-pop-ic">${POP_ICONS.edit}</span><span>Edit</span></button>` : ""}
+      <button type="button" class="chat-msg-pop-row" data-pop-action="delete"><span class="chat-msg-pop-ic">${POP_ICONS.trash}</span><span>Delete for you</span></button>
+      ${canUnsend ? `<button type="button" class="chat-msg-pop-row is-danger" data-pop-action="unsend"><span class="chat-msg-pop-ic">${POP_ICONS.unsend}</span><span>Unsend</span></button>` : ""}
+      <button type="button" class="chat-msg-pop-row chat-msg-pop-more" data-chat-quick-more><span class="chat-msg-pop-ic">${POP_ICONS.moreDots}</span><span>More</span><span class="chat-msg-pop-chev">${POP_ICONS.chevronRight}</span></button>
+    `;
+
+    const moreRows = `
+      <div class="chat-msg-submenu-card">
+        <button type="button" class="chat-msg-submenu-head" data-pop-back><span>More</span><span class="chat-msg-pop-chev">${POP_ICONS.chevronDown}</span></button>
+        <button type="button" class="chat-msg-pop-row" data-pop-action="forward"><span class="chat-msg-pop-ic">${POP_ICONS.forward}</span><span>Forward</span></button>
+        <button type="button" class="chat-msg-pop-row" data-pop-action="copy"><span class="chat-msg-pop-ic">${POP_ICONS.copy}</span><span>Copy</span></button>
+        <button type="button" class="chat-msg-pop-row" data-pop-action="translate"><span class="chat-msg-pop-ic">${POP_ICONS.translate}</span><span>Translate</span></button>
+        <button type="button" class="chat-msg-pop-row" data-pop-action="pin"><span class="chat-msg-pop-ic">${POP_ICONS.pin}</span><span>${pinned ? "Unpin" : "Pin"}</span></button>
+        <button type="button" class="chat-msg-pop-row" data-pop-action="sticker"><span class="chat-msg-pop-ic">${POP_ICONS.sticker}</span><span>Add sticker</span></button>
+        ${canReport ? `<button type="button" class="chat-msg-pop-row is-danger" data-pop-action="report"><span class="chat-msg-pop-ic">${ic.flag || POP_ICONS.unsend}</span><span>Report</span></button>` : ""}
+      </div>
+    `;
+
+    overlay.innerHTML = `<div class="chat-msg-focus-stack">
+      <div class="chat-message-quick-actions chat-msg-reaction-pill" role="toolbar" aria-label="Quick reactions">
+        ${REACTS.map(emoji => `<button type="button" data-chat-quick-reaction="${ctxEsc(emoji)}" aria-label="React with ${ctxEsc(emoji)}">${ctxEsc(emoji)}</button>`).join("")}
+        <button type="button" class="chat-msg-react-plus" data-pop-action="sticker" aria-label="More reactions">${POP_ICONS.plus}</button>
+      </div>
+      <div class="chat-msg-spotlight-bubble ${mine ? "is-mine" : "is-theirs"}">${ctxEsc(previewText)}</div>
+      <div class="chat-msg-menu-card${showMoreSubmenu ? " is-submenu" : ""}">
+        <div class="chat-msg-menu-time">${ctxEsc(timeText)}${m.edited ? " · Edited" : ""}</div>
+        ${showMoreSubmenu ? moreRows : primaryRows}
+      </div>
+    </div>`;
+
+    overlay.querySelectorAll("[data-chat-quick-reaction]").forEach(button => {
+      button.onclick = event => {
+        event.stopPropagation();
+        const emoji = button.dataset.chatQuickReaction;
+        closeMessageQuickActions();
+        react(cid, id, emoji, ctx);
+        ctx.render();
+      };
+    });
+    overlay.querySelector("[data-chat-quick-reply]")?.addEventListener("click", event => {
+      event.stopPropagation();
+      closeMessageQuickActions();
+      beginMessageReply(ctx, cid, id);
+    });
+    overlay.querySelector("[data-chat-quick-more]")?.addEventListener("click", event => {
+      event.stopPropagation();
+      showMoreSubmenu = true;
+      renderOverlay();
+    });
+    overlay.querySelector("[data-pop-back]")?.addEventListener("click", event => {
+      event.stopPropagation();
+      showMoreSubmenu = false;
+      renderOverlay();
+    });
+    overlay.querySelectorAll("[data-pop-action]").forEach(button => {
+      button.onclick = event => {
+        event.stopPropagation();
+        const action = button.dataset.popAction;
+        closeMessageQuickActions();
+        if (action === "save") {
+          try { mutate(db => toggleMessageSaved(db, cid, id, me.id)); void syncCloudChatState(cid, ctx); ctx.toast(saved ? "Removed from Saved" : "Reply saved"); ctx.render(); }
+          catch (error) { ctx.toast(error.message); }
+          return;
+        }
+        if (action === "edit") {
+          const next = prompt("Edit message", m.body)?.trim();
+          if (!next) return;
+          if (api.authMode() === "cloud" && m.cloudSynced) {
+            void api.editCloudChatMessage(cid, id, next).then(() => {
+              mutate(db => { const msg = db.convos.find(x => x.id === cid).messages.find(x => x.id === id); msg.editHistory.push(msg.body); msg.body = next; msg.edited = true; });
+              ctx.render();
+            }).catch(error => ctx.toast(error.message || "Message could not be edited."));
+            return;
+          }
+          mutate(db => { const msg = db.convos.find(x => x.id === cid).messages.find(x => x.id === id); msg.editHistory.push(msg.body); msg.body = next; msg.edited = true; });
+          ctx.render();
+          return;
+        }
+        if (action === "delete") {
+          mutate(db => { const msg = db.convos.find(x => x.id === cid).messages.find(x => x.id === id); msg.hiddenFor = [...new Set([...(msg.hiddenFor || []), me.id])]; });
+          void syncCloudChatState(cid, ctx);
+          ctx.toast("Deleted for you");
+          ctx.render();
+          return;
+        }
+        if (action === "unsend") {
+          if (m.cloudSynced && api.authMode() === "cloud") {
+            menu(ctx, ["Unsend for everyone", "Cancel"], choice => {
+              if (choice !== "Unsend for everyone") return;
+              void api.deleteCloudChatMessage(cid, id).then(() => {
+                mutate(db => {
+                  const cv = db.convos.find(x => x.id === cid);
+                  if (cv) cv.messages = cv.messages.filter(x => x.id !== id);
+                });
+                void syncCloudChatState(cid, ctx);
+                ctx.toast("Message unsent"); ctx.render();
+              }).catch(error => ctx.toast(error.message || "Message could not be unsent."));
+            }, "This removes your message from the conversation for everyone.");
+          } else {
+            mutate(db => {
+              const cv = db.convos.find(x => x.id === cid);
+              if (cv) cv.messages = cv.messages.filter(x => x.id !== id);
+            });
+            ctx.toast("Message unsent");
+            ctx.render();
+          }
+          return;
+        }
+        if (action === "forward") return forward(ctx, cid, id);
+        if (action === "copy") {
+          navigator.clipboard?.writeText(m.body || preview(m)).then(() => ctx.toast("Copied")).catch(() => ctx.toast("Couldn't copy"));
+          if (!navigator.clipboard) ctx.toast("Clipboard unavailable");
+          return;
+        }
+        if (action === "translate") {
+          const text = String(m.body || preview(m)).trim();
+          if (!text) return ctx.toast("Nothing to translate");
+          navigator.clipboard?.writeText(text).catch(() => {});
+          ctx.toast(`Original (${navigator.language || "en"}): "${text.slice(0, 72)}"`);
+          return;
+        }
+        if (action === "pin") {
+          mutate(db => { const cv = db.convos.find(x => x.id === cid); cv.pinnedIds = cv.pinnedIds.includes(id) ? cv.pinnedIds.filter(x => x !== id) : [id, ...cv.pinnedIds].slice(0, 3); });
+          void syncCloudChatState(cid, ctx);
+          ctx.toast(pinned ? "Message unpinned" : "Message pinned");
+          ctx.render();
+          return;
+        }
+        if (action === "sticker") {
+          const proxyInput = document.createElement("input");
+          openEmojiPicker(proxyInput, () => {
+            const chosen = proxyInput.value.trim();
+            if (chosen) {
+              react(cid, id, chosen, ctx);
+              ctx.render();
+            }
+          }, { chat: true });
+          return;
+        }
+        if (action === "report") {
+          menu(ctx, ["Spam", "Harassment", "Threats or violence", "Other"], category => {
+            const reason = prompt("Describe what happened. Include at least 10 characters.")?.trim();
+            if (!reason) return;
+            if (reason.length < 10) return ctx.toast("Please add at least 10 characters.");
+            void api.submitCloudReport({ kind: "message", messageId: id, category, reason: reason.slice(0,1000) })
+              .then(() => ctx.toast("Report received."))
+              .catch(error => ctx.toast(error.message || "The report could not be sent. Try again."));
+          });
+        }
+      };
+    });
+  };
+
+  renderOverlay();
+  document.body.append(overlay);
+
+  const onBackdropClick = event => {
+    if (event.target === overlay) closeMessageQuickActions();
   };
   const escape = event => {
     if (event.key === "Escape") { event.preventDefault(); closeMessageQuickActions(); bubble.focus?.({ preventScroll: true }); }
   };
   const finish = () => {
-    document.removeEventListener("pointerdown", outside, true);
+    overlay.removeEventListener("click", onBackdropClick);
     document.removeEventListener("keydown", escape);
-    document.removeEventListener("scroll", closeMessageQuickActions, true);
-    toolbar.remove();
+    overlay.remove();
     if (dismissMessageQuickActions === finish) dismissMessageQuickActions = () => {};
   };
   dismissMessageQuickActions = finish;
-  document.addEventListener("pointerdown", outside, true);
+  overlay.addEventListener("click", onBackdropClick);
   document.addEventListener("keydown", escape);
-  document.addEventListener("scroll", closeMessageQuickActions, true);
-  toolbar.querySelectorAll("[data-chat-quick-reaction]").forEach(button => {
-    button.onclick = event => {
-      event.stopPropagation();
-      const emoji = button.dataset.chatQuickReaction;
-      closeMessageQuickActions();
-      react(cid, id, emoji, ctx);
-      ctx.render();
-    };
-  });
-  toolbar.querySelector("[data-chat-quick-reply]").onclick = event => {
-    event.stopPropagation();
-    closeMessageQuickActions();
-    beginMessageReply(ctx, cid, id);
-  };
-  toolbar.querySelector("[data-chat-quick-more]").onclick = event => {
-    event.stopPropagation();
-    closeMessageQuickActions();
-    onMessageMore(ctx, cid, id);
-  };
 }
 function onMessage(ctx, cid, id) {
   const c = convo(cid);
@@ -1380,17 +1892,17 @@ function info(ctx, id) {
       <h1>${ctxEsc(nameOf(c, me))}</h1><p>${members.length} people · Group conversation</p>
     </header>
     <section class="details-section">
-      <div class="section-heading"><b>Shared media</b><button id="media" class="section-link">See all ${ic.back}</button></div>
+      <div class="section-heading"><b>Shared media</b><button id="media" class="section-link">See all ${ic.arrowRight}</button></div>
       ${sharedPreview(c)}
     </section>
     <section class="details-section details-options">
       <h2>Conversation</h2>
       <button type="button" class="detail-row" id="group-mute"><span class="row-icon">${ic.mute}</span><span><b>Mute notifications</b><small>${c.mutedUntil > Date.now() ? "Muted" : "Off"}</small></span>${ic.chevronRight}</button>
-      <button class="detail-row" id="dis"><span class="row-icon">${ic.timeCircle}</span><span><b>Disappearing messages</b><small>${ctxEsc(c.disappear)}</small></span>${ic.chevronRight}</button>
+      <button class="detail-row" id="dis"><span class="row-icon">${ic.disappear}</span><span><b>Disappearing messages</b><small>${ctxEsc(c.disappear)}</small></span>${ic.chevronRight}</button>
       <button type="button" class="detail-row" id="location-share"><span class="row-icon">${ic.location}</span><span><b>Share location</b><small>Share once after you review</small></span>${ic.chevronRight}</button>
-      <button type="button" class="detail-row" id="location-request"><span class="row-icon">${ic.location}</span><span><b>Request location</b><small>Ask someone in this chat to share once</small></span>${ic.chevronRight}</button>
-      <button class="detail-row" id="hide"><span class="row-icon">${ic.archive}</span><span><b>Hide chat</b><small>Move this conversation to hidden chats</small></span>${ic.chevronRight}</button>
-      <button class="detail-row" id="group"><span class="row-icon">${ic.user}</span><span><b>Group settings</b><small>Members, name and permissions</small></span>${ic.back}</button>
+      <button type="button" class="detail-row" id="location-request"><span class="row-icon">${ic.locationRequest}</span><span><b>Request location</b><small>Ask someone in this chat to share once</small></span>${ic.chevronRight}</button>
+      <button class="detail-row" id="hide"><span class="row-icon">${ic.chatHide}</span><span><b>Hide chat</b><small>Move this conversation to hidden chats</small></span>${ic.chevronRight}</button>
+      <button class="detail-row" id="group"><span class="row-icon">${ic.user}</span><span><b>Group settings</b><small>Members, name and permissions</small></span>${ic.chevronRight}</button>
     </section>
     <section class="details-section safety-section">
       <h2>Safety</h2>
@@ -1425,22 +1937,22 @@ function contactInfo(ctx, id, c, me) {
       <h1>${ctxEsc(other.name)} ${other.verified ? `<span class="verified" aria-label="Verified">${ic.check}</span>` : ""}</h1>
       <p class="detail-handle">@${ctxEsc(other.username)}</p>
       <div class="details-shortcuts contact-shortcuts">
-        <button type="button" class="shortcut contact-shortcut" id="contact-create-group-shortcut"><span class="contact-shortcut-icon contact-group-icon"><span>${ic.users}</span><span>${ic.plus}</span></span><span>Create group</span></button>
+        <button type="button" class="shortcut contact-shortcut" id="contact-create-group-shortcut"><span class="contact-shortcut-icon">${ic.groupPlus}</span><span>Create group</span></button>
         <button type="button" class="shortcut contact-shortcut" id="contact-profile-shortcut"><span class="contact-shortcut-icon">${ic.user}</span><span>View profile</span></button>
         <button type="button" class="shortcut contact-shortcut" id="contact-search-shortcut"><span class="contact-shortcut-icon">${ic.search}</span><span>Search</span></button>
       </div>
     </header>
     <section class="details-section">
-      <div class="section-heading"><b>Shared media</b><button id="media" class="section-link">See all ${ic.back}</button></div>
+      <div class="section-heading"><b>Shared media</b><button id="media" class="section-link">See all ${ic.arrowRight}</button></div>
       ${sharedPreview(c)}
     </section>
     <section class="details-section details-options">
       <h2>Conversation</h2>
       <button type="button" class="detail-row" id="mute-shortcut" aria-haspopup="menu"><span class="row-icon">${ic.mute}</span><span><b>Mute notifications</b><small>${c.mutedUntil > Date.now() ? "Muted" : "Off"}</small></span>${ic.chevronRight}</button>
-      <button class="detail-row" id="details-dis"><span class="row-icon">${ic.timeCircle}</span><span><b>Disappearing messages</b><small>${ctxEsc(c.disappear)}</small></span>${ic.chevronRight}</button>
+      <button class="detail-row" id="details-dis"><span class="row-icon">${ic.disappear}</span><span><b>Disappearing messages</b><small>${ctxEsc(c.disappear)}</small></span>${ic.chevronRight}</button>
       <button type="button" class="detail-row" id="location-share"><span class="row-icon">${ic.location}</span><span><b>Share location</b><small>Share once after you review</small></span>${ic.chevronRight}</button>
-      <button type="button" class="detail-row" id="location-request"><span class="row-icon">${ic.location}</span><span><b>Request location</b><small>Ask them to share once</small></span>${ic.chevronRight}</button>
-      <button class="detail-row" id="details-hide"><span class="row-icon">${ic.archive}</span><span><b>Hide chat</b><small>Move this conversation to hidden chats</small></span>${ic.chevronRight}</button>
+      <button type="button" class="detail-row" id="location-request"><span class="row-icon">${ic.locationRequest}</span><span><b>Request location</b><small>Ask them to share once</small></span>${ic.chevronRight}</button>
+      <button class="detail-row" id="details-hide"><span class="row-icon">${ic.chatHide}</span><span><b>Hide chat</b><small>Move this conversation to hidden chats</small></span>${ic.chevronRight}</button>
     </section>
     <section class="details-section safety-section">
       <h2>Safety</h2>
@@ -1462,7 +1974,7 @@ function contactInfo(ctx, id, c, me) {
     ctx.setChat(null);
     ctx.toast("Chat hidden");
   };
-  ctx.$("#block").onclick = () => blockContact(ctx, id, other, me);
+  ctx.$("#block").onclick = () => blockContact(ctx, other, me);
   ctx.$("#report").onclick = () => reportContact(ctx, other, me);
   bindShared(ctx);
   ctx.$("#contact-create-group-shortcut").onclick = () => pick(ctx, true, { initialId: other.id });
@@ -1475,7 +1987,7 @@ function sharedPreview(c) {
   const visual = items.filter(m => ["photo","gif","video"].includes(m.kind));
   const other = items.filter(m => !["photo","gif","video"].includes(m.kind));
   return (visual.length ? `<div class="shared-preview">${visual.map(m => `<button type="button" class="shared-item" data-shared="${ctxEsc(m.id)}" aria-label="Open shared ${ctxEsc(m.kind)}"><span class="shared-thumb">${m.kind === "video" ? `<video ${mediaSource(m)} muted preload="metadata"></video>` : `<img ${mediaSource(m)} loading="lazy" decoding="async" alt="" />`}</span></button>`).join("")}</div>` : "") +
-    other.map(m => `<button type="button" class="shared-file-row" data-shared="${ctxEsc(m.id)}"><span>${ctxEsc(m.kind === "voice" ? "Voice message" : m.fileName || "File")}</span>${m.duration ? `<small>${ctxEsc(m.duration)}</small>` : ""}<span aria-hidden="true">›</span></button>`).join("");
+    other.map(m => `<button type="button" class="shared-file-row" data-shared="${ctxEsc(m.id)}"><span>${ctxEsc(m.kind === "voice" ? "Voice message" : m.fileName || "File")}</span>${m.duration ? `<small>${ctxEsc(m.duration)}</small>` : ""}<span aria-hidden="true">${ic.chevronRight}</span></button>`).join("");
 }
 function bindShared(ctx) {
   ctx.app.querySelectorAll("[data-shared]").forEach(b => b.onclick = () => { ui.screen = "media"; ctx.render(); });
@@ -1621,8 +2133,8 @@ function search(ctx, id) {
   const c = convo(id);
   const q = (ui.q || "").toLowerCase();
   const hits = c.messages.filter(m => !m.hiddenFor?.includes(api.me().id) && (!q || preview(m).toLowerCase().includes(q) || (m.body || "").toLowerCase().includes(q)));
-  ctx.shell(`<section class="screen on light" data-chat-view="search" style="background:#fff;color:#111"><div class="scroll page">
-    <div class="topbar"><button id="back">←</button><b>Search</b><span></span></div>
+  ctx.shell(`<section class="screen on light chat-subview-screen" data-chat-view="search"><div class="scroll page">
+    <div class="topbar"><button id="back" class="detail-back" aria-label="Back to conversation">${ic.back}</button><b>Search</b><span></span></div>
     <input class="chatsearch" id="sq" placeholder="Search this chat" value="${ctxEsc(ui.q)}" />
     ${hits.map(m => `<button class="listbtn" data-jump="${m.id}">${ctxEsc(preview(m))}</button>`).join("")}
   </div></section>`, "light");
@@ -1633,8 +2145,8 @@ function search(ctx, id) {
 function media(ctx, id) {
   const c = convo(id);
   const items = c.messages.filter(m => !m.hiddenFor?.includes(api.me().id) && !m.viewOnce && !m.expired && ["photo", "video", "file", "voice", "gif"].includes(m.kind));
-  ctx.shell(`<section class="screen on light" data-chat-view="media" style="background:#fff;color:#111"><div class="scroll page">
-    <div class="topbar"><button id="back" aria-label="Back to chat details">${ic.back}</button><b>Shared media</b><span></span></div>
+  ctx.shell(`<section class="screen on light chat-subview-screen" data-chat-view="media"><div class="scroll page">
+    <div class="topbar"><button id="back" class="detail-back" aria-label="Back to chat details">${ic.back}</button><b>Shared media</b><span></span></div>
     ${items.length ? `<p class="chat-shared-media-counts">Photos ${items.filter(m => m.kind === "photo").length} · Videos ${items.filter(m => m.kind === "video").length} · Files ${items.filter(m => m.kind === "file").length} · Voice ${items.filter(m => m.kind === "voice").length}</p>
       <div class="chat-shared-media-list">${items.map(m => `<div class="card">${body(m)}</div>`).join("")}</div>`
       : `<div class="chat-shared-media-empty" data-testid="chat-shared-media-empty">
@@ -1649,11 +2161,11 @@ function media(ctx, id) {
 function group(ctx, id) {
   const c = convo(id);
   const g = c.group;
-  ctx.shell(`<section class="screen on light" data-chat-view="group" style="background:#fff;color:#111"><div class="scroll page">
-    <div class="topbar"><button id="back">←</button><b>Group</b><span></span></div>
+  ctx.shell(`<section class="screen on light chat-subview-screen" data-chat-view="group"><div class="scroll page">
+    <div class="topbar"><button id="back" class="detail-back" aria-label="Back to chat details">${ic.back}</button><b>Group</b><span></span></div>
     <input class="field" id="gname" value="${ctxEsc(g.name)}" />
     ${c.members.map(uid => `<div class="listbtn">${ctxEsc(api.user(uid)?.name || uid)} ${g.admins.includes(uid) ? "· Admin" : ""}</div>`).join("")}
-    <button class="btn" id="gsave" style="margin-top:8px"${g.admins.includes(api.me().id) ? "" : " disabled"}>Save name</button>
+    <button class="btn chat-group-save" id="gsave"${g.admins.includes(api.me().id) ? "" : " disabled"}>Save name</button>
     ${g.admins.includes(api.me().id) ? `<button class="listbtn" id="group-add-people">Add people</button>` : ""}
     <button class="listbtn" id="from">New group from these people</button>
   </div></section>`, "light");
@@ -1674,8 +2186,8 @@ function group(ctx, id) {
 function saved(ctx) {
   const me = api.me(), items = [];
   api.db().convos.filter(c => c.members.includes(me.id) && !c.locked && !c.members.some(uid => api.blocked(me.id, uid))).forEach(c => c.messages.forEach(m => { if (!m.hiddenFor?.includes(me.id) && (messageIsSaved(m, me.id) || m.kept) && !(m.expiresAt <= Date.now())) items.push([c, m]); }));
-  ctx.shell(`<section class="screen on light" data-chat-view="saved" style="background:#fff;color:#111"><div class="scroll page">
-    <div class="topbar"><button id="back" aria-label="Back to messages">←</button><b>Saved messages</b><span></span></div>
+  ctx.shell(`<section class="screen on light chat-subview-screen" data-chat-view="saved"><div class="scroll page">
+    <div class="topbar"><button id="back" class="detail-back" aria-label="Back to messages">${ic.back}</button><b>Saved messages</b><span></span></div>
     ${items.map(([c, m]) => `<button class="listbtn" data-cv="${ctxEsc(c.id)}" data-cv-msg="${ctxEsc(m.id)}"><span class="chat-saved-ic">${ic.mediaBookmarkOn}</span>${ctxEsc(nameOf(c, me))} · ${ctxEsc(preview(m))}</button>`).join("") || `<div class="empty">No saved messages yet. Save a message from a chat to find it here.</div>`}
   </div></section>`, "light");
   ctx.$("#back").onclick = () => ctx.render();
@@ -1683,6 +2195,28 @@ function saved(ctx) {
 }
 function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" } = {}) {
   const sheet = ctx.$("#sheet");
+  if (!sheet) return;
+  // Safely return any hosted compose menu to .chat-options before rendering pick() so nodes are never destroyed or stacked.
+  const hostedMenu = sheet.querySelector("#chat-more-menu");
+  const hostedBackdrop = sheet.querySelector("#chat-options-backdrop");
+  const optionsHome = ctx.$(".chat-options");
+  if (hostedBackdrop) {
+    hostedBackdrop.hidden = true;
+    if (optionsHome) optionsHome.append(hostedBackdrop);
+  }
+  if (hostedMenu) {
+    hostedMenu.hidden = true;
+    if (optionsHome) optionsHome.append(hostedMenu);
+  }
+  sheet.classList.remove("chat-compose-sheet");
+  ctx.app.classList.remove("chat-actions-open");
+  ctx.$(".chat-list-screen")?.classList.remove("actions-open");
+  ctx.$("#chat-list-picker-toggle")?.setAttribute("aria-expanded", "false");
+  const closePick = () => {
+    sheet.classList.remove("on", "chat-compose-sheet");
+    sheet.innerHTML = "";
+    sheet.onclick = null;
+  };
   const me = api.me();
   const isOnlinePerson = person => {
     const accountId = String(person?.cloudAccountId || "");
@@ -1702,35 +2236,16 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
   const draw = () => {
     sheet.innerHTML = `<div class="panel chat-compose-panel ${group ? "is-group-mode" : "is-message-mode"}">
       <div class="chat-compose-header">
-        <button type="button" class="chat-compose-cancel" id="chat-compose-cancel">Cancel</button>
-        <h2>${existingId ? "Add people" : group ? "New group" : "New chat"}</h2>
-        ${group && !existingId ? `<button type="button" class="chat-compose-switch" id="chat-compose-switch">Message</button>` : `<span aria-hidden="true"></span>`}
+        <h2>${existingId ? "Add people" : group ? "New group" : "Direct message"}</h2>
+        <button type="button" class="chat-compose-cancel" id="chat-compose-cancel" aria-label="Cancel">${ic.close}</button>
       </div>
-      <label class="chat-compose-search">${ic.search}<input id="chat-contact-search" type="text" inputmode="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search people" value="${ctxEsc(query)}" /></label>
-      ${!group && !existingId ? `<button type="button" class="chat-compose-create-group" id="chat-compose-create-group">
-        <span class="chat-compose-group-icon">${ic.group}</span><b>Create group</b>${ic.chevronRight}
-      </button>` : ""}
+      <label class="chat-compose-search">${ic.search}<input id="chat-contact-search" type="text" inputmode="search" autocomplete="off" spellcheck="false" placeholder="Search people" aria-label="Search people" value="${ctxEsc(query)}" /></label>
       ${group && !existingId ? `<label class="chat-compose-group-name"><span>Group name</span><input class="field" id="gtitle" placeholder="Name this group" value="${ctxEsc(title)}" /></label>` : ""}
       <p class="chat-compose-status" id="chat-contact-status" role="status"></p>
       ${group ? `<div class="chat-compose-selected" id="chat-compose-selected" aria-label="Selected group members"></div>` : ""}
       <div class="chat-compose-people" id="chat-contact-results"></div>
       ${group ? `<div id="chat-compose-action"></div>` : ""}</div>`;
-    ctx.$("#chat-compose-cancel").onclick = () => sheet.classList.remove("on");
-    const createGroup = ctx.$("#chat-compose-create-group");
-    if (createGroup) createGroup.onclick = () => {
-      group = true;
-      draw();
-      renderPeople();
-      ctx.$("#chat-contact-search").focus();
-    };
-    const switchToMessage = ctx.$("#chat-compose-switch");
-    if (switchToMessage) switchToMessage.onclick = () => {
-      group = false;
-      picked.clear();
-      draw();
-      renderPeople();
-      ctx.$("#chat-contact-search").focus();
-    };
+    ctx.$("#chat-compose-cancel").onclick = closePick;
     if (group && !existingId) ctx.$("#gtitle").oninput = (e) => { title = e.target.value; };
     const input = ctx.$("#chat-contact-search");
     input.oninput = () => {
@@ -1801,7 +2316,7 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
         }
         try {
           const conversationId = ensureConvo([personId]);
-          sheet.classList.remove("on");
+          closePick();
           ui.screen = "thread";
           ctx.setChat(conversationId);
         } catch (error) {
@@ -1813,7 +2328,7 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
       const action = ctx.$("#chat-compose-action");
       if (action) {
         action.innerHTML = picked.size
-          ? `<button type="button" class="chat-compose-start" id="start">${ic.users}<span>Create group</span></button>`
+          ? `<button type="button" class="chat-compose-start" id="start">${ic.groupPlus}<span>Create group</span></button>`
           : "";
         const start = ctx.$("#start");
         if (start) {
@@ -1829,7 +2344,7 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
               start.disabled = true;
               await api.ensureCloudChat(convo(existingId));
               await api.updateCloudChatGroup(existingId, {addMemberIds:[...picked].map(id => api.user(id)?.cloudAccountId || id)});
-              sheet.classList.remove("on");
+              closePick();
               ctx.toast("People added");
               ctx.render();
               return;
@@ -1837,7 +2352,7 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
             const conversation = blankConvo([api.me().id, ...picked], title.trim() || "Group");
             conversation.group = groupMeta(conversation.title, api.me().id);
             mutate(db => db.convos.unshift(conversation));
-            sheet.classList.remove("on");
+            closePick();
             ui.screen = "thread";
             ctx.setChat(conversation.id);
           } catch (error) {
@@ -1854,13 +2369,66 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
     const input = ctx.$("#chat-contact-search");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  sheet.onclick = (e) => { if (e.target === sheet) sheet.classList.remove("on"); };
+  sheet.onclick = (e) => { if (e.target === sheet) closePick(); };
+}
+function chatMenuGlyph(label) {
+  const key = String(label || "").toLowerCase();
+  if (key.includes("forward")) return ic.forward;
+  if (key.includes("copy")) return ic.copy;
+  if (key.includes("keep")) return ic.keep;
+  if (key.includes("unsave") || key === "save") return ic.bookmark;
+  if (key.includes("pin")) return ic.pin;
+  if (key.includes("edit")) return ic.edit;
+  if (key.includes("unsend")) return ic.unsend;
+  if (key.includes("delete") || key.includes("remove")) return ic.trash;
+  if (key.includes("block")) return ic.blocked;
+  if (key.includes("report") || key.includes("spam") || key.includes("harassment") || key.includes("threats") || key.includes("inappropriate")) return ic.flag;
+  if (key.includes("shared media")) return ic.image;
+  if (key.includes("search")) return ic.search;
+  if (key.includes("mute") || key.includes("hour") || key.includes("week") || key.includes("always")) return ic.mute;
+  if (key.includes("disappear") || key.includes("after") || key.includes("24")) return ic.disappear;
+  if (key.includes("hide chat")) return ic.chatHide;
+  if (key.includes("group")) return ic.gear;
+  if (key.includes("cancel") || key === "off") return ic.close;
+  if (key.includes("location")) return ic.location;
+  return ic.info;
+}
+function chatMenuOrbTone(label) {
+  const key = String(label || "").toLowerCase();
+  if (isDestructiveMenuLabel(label)) return "tk-orb-danger";
+  if (key.includes("forward") || key.includes("search")) return "tk-orb-blue";
+  if (key.includes("copy") || key.includes("group")) return "tk-orb-indigo";
+  if (key.includes("keep") || key.includes("pin") || key.includes("save") || key.includes("unsave")) return "tk-orb-amber";
+  if (key.includes("edit") || key.includes("shared media")) return "tk-orb-violet";
+  if (key.includes("location")) return "tk-orb-emerald";
+  return "tk-orb-neutral";
+}
+function isDestructiveMenuLabel(label) {
+  return /\b(delete|unsend|block|report|remove)\b/i.test(String(label || ""));
 }
 function menu(ctx, labels, onPick, detail = "") {
   const sheet = ctx.$("#sheet");
+  const actionLabels = labels.filter(l => String(l || "").trim().toLowerCase() !== "cancel");
+  const hasExplicitCancel = actionLabels.length !== labels.length;
+  const compactClass = actionLabels.length <= 3 ? " is-compact-grid" : "";
   sheet.classList.add("on");
-  sheet.innerHTML = `<div class="panel"><div class="grab"></div>${detail ? `<div class="message-menu-detail">${ctxEsc(detail)}</div>` : ""}${labels.map(l => `<button class="listbtn" data-l="${ctxEsc(l)}">${ctxEsc(l)}</button>`).join("")}</div>`;
+  sheet.innerHTML = `<div class="panel chat-action-sheet-panel">
+    <div class="tk-sheet-grab" aria-hidden="true"></div>
+    <div class="tk-sheet-head">
+      <span class="tk-sheet-title">Message options</span>
+      <button type="button" class="tk-sheet-close" data-chat-sheet-close aria-label="Close menu">${ic.close}</button>
+    </div>
+    ${detail ? `<div class="message-menu-detail">${ctxEsc(detail)}</div>` : ""}
+    <div class="chat-action-sheet-list tk-action-grid${compactClass}">${actionLabels.map(l => `<button type="button" class="listbtn chat-action-sheet-item${isDestructiveMenuLabel(l) ? " is-destructive" : ""}" data-l="${ctxEsc(l)}"><span class="chat-action-sheet-icon tk-action-orb ${chatMenuOrbTone(l)}" aria-hidden="true">${chatMenuGlyph(l)}</span><span class="tk-action-label">${ctxEsc(l)}</span></button>`).join("")}</div>
+    <button type="button" class="tk-sheet-cancel" data-chat-sheet-cancel>Cancel</button>
+  </div>`;
+  const dismiss = (invokeCancel = false) => {
+    sheet.classList.remove("on");
+    if (invokeCancel && hasExplicitCancel) onPick("Cancel");
+  };
   sheet.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { sheet.classList.remove("on"); onPick(b.dataset.l); });
-  sheet.onclick = (e) => { if (e.target === sheet) sheet.classList.remove("on"); };
+  sheet.querySelector("[data-chat-sheet-close]")?.addEventListener("click", () => dismiss(true));
+  sheet.querySelector("[data-chat-sheet-cancel]")?.addEventListener("click", () => dismiss(true));
+  sheet.onclick = (e) => { if (e.target === sheet) dismiss(false); };
 }
 function jump(id) { document.querySelector(`[data-msg="${id}"]`)?.scrollIntoView({ block: "center" }); }

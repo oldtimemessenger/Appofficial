@@ -1,10 +1,34 @@
 const baseInterests = [
-  ["fitness", "Fitness"], ["running", "Running"], ["basketball", "Basketball"], ["yoga", "Yoga"],
-  ["college", "College life"], ["nursing", "Nursing"], ["cybersecurity", "Cybersecurity"], ["study-groups", "Study groups"],
-  ["gaming", "Gaming"], ["cars", "Cars"], ["music", "Music"], ["photography", "Photography"],
-  ["fashion", "Fashion"], ["food", "Food"], ["tech", "Tech"], ["travel", "Travel"],
-  ["art", "Art & design"], ["pets", "Pets"], ["beauty", "Beauty"],
+  ["sports", "Sports"], ["fitness", "Fitness"], ["music", "Music"], ["fashion", "Fashion"],
+  ["food", "Food"], ["travel", "Travel"], ["tech", "Tech"], ["gaming", "Gaming"],
+  ["art", "Art & design"], ["photography", "Photography"], ["beauty", "Beauty"], ["cars", "Cars"],
+  ["pets", "Pets"], ["college", "College life"], ["wellness", "Wellness"], ["entertainment", "Entertainment"],
+  ["running", "Running"], ["yoga", "Yoga"], ["basketball", "Basketball"],
+  ["nursing", "Nursing"], ["cybersecurity", "Cybersecurity"], ["study-groups", "Study groups"],
 ];
+
+export const MAIN_INTEREST_TOPICS = [
+  { id: "sports", label: "Sports", icon: "basketball" },
+  { id: "music", label: "Music", icon: "music" },
+  { id: "fashion", label: "Fashion", icon: "hanger" },
+  { id: "food", label: "Food", icon: "food" },
+  { id: "travel", label: "Travel", icon: "location" },
+  { id: "fitness", label: "Fitness", icon: "activity" },
+  { id: "gaming", label: "Gaming", icon: "video" },
+  { id: "tech", label: "Tech", icon: "grid" },
+  { id: "art", label: "Art & design", icon: "filters" },
+  { id: "photography", label: "Photography", icon: "camera" },
+  { id: "beauty", label: "Beauty", icon: "sparkles" },
+  { id: "cars", label: "Cars", icon: "car" },
+  { id: "pets", label: "Pets", icon: "pet" },
+  { id: "college", label: "College life", icon: "document" },
+  { id: "wellness", label: "Wellness", icon: "heart" },
+  { id: "entertainment", label: "Entertainment", icon: "play" },
+  { id: "running", label: "Running", icon: "runner" },
+  { id: "study-groups", label: "Study groups", icon: "users" },
+];
+
+export const MAIN_INTEREST_IDS = MAIN_INTEREST_TOPICS.map(topic => topic.id);
 
 export const NBA_TEAMS = [
   ["atlanta-hawks","Atlanta Hawks","ATL","#C8102E"], ["boston-celtics","Boston Celtics","BOS","#007A33"],
@@ -79,6 +103,9 @@ const teamMarkRows = [...NBA_TEAMS, ...NFL_TEAMS, ...SOCCER_CLUBS];
 export const INTEREST_TEAM_MARKS = Object.fromEntries(teamMarkRows.map(([id, , abbr, color]) => [id, { abbr, color }]));
 
 const terms = {
+  sports: ["sports", "basketball", "football", "soccer", "nba", "nfl", "baseball", "tennis", "f1", "athletics"],
+  entertainment: ["entertainment", "movies", "film", "tv", "shows", "comedy", "pop culture", "celebrity"],
+  wellness: ["wellness", "mindfulness", "self care", "yoga", "mental health", "meditation"],
   fitness: ["fitness", "workout", "gym", "exercise"], running: ["running", "run", "runner"],
   basketball: ["basketball", "hoops", "nba"], "american-football": ["american football", "football", "nfl"],
   nba: ["nba", "basketball", "hoops"], wnba: ["wnba", "women's basketball", "women basketball"],
@@ -107,32 +134,11 @@ for (const [id, label, abbr] of teamMarkRows) {
 }
 export const INTEREST_SEARCH_TERMS = terms;
 
-const ids = rows => rows.map(([id]) => id);
-const NBA_IDS = ids(NBA_TEAMS);
-const NFL_IDS = ids(NFL_TEAMS);
-const SOCCER_IDS = ids(SOCCER_CLUBS);
-
 export const INTEREST_GROUPS = [
   {
-    id: "movement", label: "Sports & activities", icon: "activity", subgroups: [
-      { id: "quick-picks", label: "Suggested topics", icon: "activity", defaultOpen: true,
-        items: ["nba", "los-angeles-lakers", "nfl", "soccer", "fc-barcelona", "premier-league"] },
-      { id: "basketball", label: "Basketball", icon: "basketball",
-        items: ["basketball", "nba", "wnba", "college-basketball", ...NBA_IDS] },
-      { id: "football", label: "American football", icon: "football",
-        items: ["american-football", "nfl", "ncaa-football", ...NFL_IDS] },
-      { id: "soccer", label: "Soccer", icon: "soccer",
-        items: ["soccer", "premier-league", "laliga", "champions-league", "mls", "nwsl", "fifa-world-cup", ...SOCCER_IDS] },
-      { id: "other-sports", label: "More sports & activities", icon: "activity",
-        items: ["fitness", "running", "yoga", "baseball", "mlb", "hockey", "nhl", "tennis", "formula-1", "golf", "ufc", "volleyball", "swimming", "cycling", "cricket", "rugby"] },
-    ],
-  },
-  {
-    id: "learning", label: "Learning & careers", icon: "document",
-    items: ["college", "nursing", "cybersecurity", "study-groups"],
-  },
-  {
-    id: "lifestyle", label: "Lifestyle & creative", icon: "camera",
-    items: ["gaming", "cars", "music", "photography", "fashion", "food", "tech", "travel", "art", "pets", "beauty"],
+    id: "main-topics",
+    label: "Main topics",
+    icon: "sparkles",
+    items: MAIN_INTEREST_IDS,
   },
 ];

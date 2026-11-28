@@ -69,14 +69,8 @@
 }
 
 .stories-library-sections button[aria-selected="true"]::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: #17191c;
-  content: "";
+  display: none;
+  content: none;
 }
 
 .stories-library-action {

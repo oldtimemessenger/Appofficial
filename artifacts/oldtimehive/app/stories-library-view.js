@@ -1,11 +1,6 @@
-const icon = (name) => {
-  const paths = {
-    camera: '<path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.5" r="3.5"/>',
-    search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-  };
-  return `<svg class="stories-library-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
-};
+import { renderIcon } from "./icons.js";
+
+const icon = (name) => renderIcon(name, { className: "stories-library-icon navic lucide" });
 
 function storyAge(created) {
   const timestamp = Number(created);
@@ -16,10 +11,11 @@ function storyAge(created) {
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
-  return "Active today";
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
 }
 
-function renderStoryCard(group, item, esc, avatarMarkup) {
+function renderStoryCard(group, item, esc) {
   const name = String(group.name || group.person?.name || "Member");
   const caption = String(item.text || "").trim();
   const photo = item.previewUrl
@@ -27,16 +23,11 @@ function renderStoryCard(group, item, esc, avatarMarkup) {
     : `<span class="stories-library-photo stories-library-photo--quiet" aria-hidden="true"></span>`;
   const mediaLabel = caption ? `Story: ${caption}` : "Story";
   const label = `${name}, ${storyAge(item.created)}. Open ${mediaLabel}`;
-  const itemCount = group.items.length > 1
-    ? `<span class="stories-library-count" aria-label="${group.items.length} stories">${group.items.length}</span>`
-    : "";
 
   return `<button type="button" class="stories-library-card" data-stories-open="${esc(group.authorId)}" data-stories-item="${esc(item.id)}" aria-label="${esc(label)}">
     ${photo}
     <span class="stories-library-shade" aria-hidden="true"></span>
-    ${itemCount}
     <span class="stories-library-card-copy">
-      <span class="stories-library-avatar-ring">${avatarMarkup(group.person)}</span>
       <span class="stories-library-name">${esc(name)}</span>
       <span class="stories-library-age">${esc(storyAge(item.created))}</span>
     </span>
@@ -46,8 +37,10 @@ function renderStoryCard(group, item, esc, avatarMarkup) {
 function renderAddTile() {
   return `<button type="button" class="stories-library-add" data-stories-create aria-label="Add to Story. Create a new Story">
     <span class="stories-library-add-mark">${icon("plus")}</span>
-    <span class="stories-library-add-title">Add to Story</span>
-    <span class="stories-library-add-subtitle">Share a moment</span>
+    <span class="stories-library-add-copy">
+      <span class="stories-library-add-title">Add to Story</span>
+      <span class="stories-library-add-subtitle">New story</span>
+    </span>
   </button>`;
 }
 
@@ -92,9 +85,9 @@ export function renderStoriesLibrary({
       <h1 id="stories-library-title">Stories</h1>
       <div class="stories-library-actions">
         <button type="button" class="stories-library-action" data-stories-create aria-label="New Story">${icon("camera")}</button>
-        ${activeSection === "stories" ? `<button type="button" class="stories-library-action" data-stories-search aria-label="Search friends’ active Stories">${icon("search")}</button>` : ""}
       </div>
     </header>
+    ${activeSection === "stories" ? `<button type="button" class="stories-library-search-pill" data-stories-search aria-label="Search friends’ active Stories"><span class="stories-library-search-pill-inner">${icon("search")}<span>Search friends...</span></span></button>` : ""}
     ${nav}
     <div class="stories-library-scroll">
       ${activeSection === "notes"

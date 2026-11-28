@@ -1,3 +1,5 @@
+import { renderIcon } from "./icons.js";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_INTERACTION_BOOST_MS = 30 * 60 * 1000;
 
@@ -110,3 +112,70 @@ export function renderHomeStoryRail(groups, {
     <div class="home-stories-track" role="group" aria-label="Swipe through Stories">${bubbles}</div>
   </div>`;
 }
+
+const DEFAULT_PLUS_ICON = renderIcon("plus", { className: "home-story-plus-icon navic lucide", strokeWidth: 2 });
+
+/** Render the horizontal circular avatar ring story carousel at the top of the main home feed. */
+export function renderHomeStoryCarousel(groups, {
+  me = null,
+  esc = value => String(value ?? ""),
+  avatarMarkup = () => "",
+  plusIcon = DEFAULT_PLUS_ICON,
+  isOnline = null,
+} = {}) {
+  const safeGroups = Array.isArray(groups) ? groups : [];
+  const ownGroup = safeGroups.find(group => group.isMine) || null;
+  const friendGroups = safeGroups.filter(group => !group.isMine);
+  const mePerson = ownGroup?.person || me;
+
+  const ownStoryId = ownGroup?.items?.[0]?.id || "";
+  const hasOwnStory = Boolean(ownGroup && ownGroup.items.length);
+  const ownRingClass = hasOwnStory ? "has-ring" : "is-add-only";
+  const ownAvatarAction = hasOwnStory
+    ? `data-home-story-carousel-open="${esc(ownGroup.authorId)}" data-home-story-item="${esc(ownStoryId)}" aria-label="View your story"`
+    : `data-home-story-create aria-label="Add to your story"`;
+
+  const yourStoryTile = mePerson ? `<div class="home-story-carousel-item is-self" role="listitem">
+    <div class="home-story-carousel-avatar-wrap">
+      <button type="button" class="home-story-carousel-trigger ${ownRingClass}" ${ownAvatarAction}>
+        <span class="home-story-carousel-ring">
+          <span class="home-story-carousel-photo">${avatarMarkup(mePerson)}</span>
+        </span>
+      </button>
+      <button type="button" class="home-story-carousel-plus" data-home-story-create aria-label="Create new story" title="Create new story">
+        ${plusIcon}
+      </button>
+    </div>
+    <span class="home-story-carousel-name">Your story</span>
+  </div>` : "";
+
+  const friendTiles = friendGroups.map(group => {
+    const newest = group.items[0];
+    const displayName = String(group.person?.name || group.name || group.person?.username || "Member").trim().split(/\s+/)[0] || "Member";
+    const activeNow = typeof isOnline === "function"
+      ? Boolean(isOnline(group))
+      : Boolean(group.isOnline ?? group.person?.online ?? group.person?.isOnline);
+    const ariaLabel = `${group.name}${activeNow ? ", active now" : ""}, ${group.items.length} ${group.items.length === 1 ? "story" : "stories"}${group.freshCount ? `, ${group.freshCount} new` : ""}. Open story`;
+    return `<div class="home-story-carousel-item${activeNow ? " is-active-now" : ""}" role="listitem">
+      <div class="home-story-carousel-avatar-wrap">
+        <button type="button" class="home-story-carousel-trigger has-ring${group.freshCount ? " is-fresh" : ""}" data-home-story-carousel-open="${esc(group.authorId)}" data-home-story-item="${esc(newest?.id || "")}" aria-label="${esc(ariaLabel)}">
+          <span class="home-story-carousel-ring">
+            <span class="home-story-carousel-photo">${avatarMarkup(group.person)}</span>
+          </span>
+        </button>
+        ${activeNow ? `<span class="home-story-carousel-status" aria-hidden="true" title="Active now"></span>` : ""}
+      </div>
+      <span class="home-story-carousel-name">${esc(displayName)}</span>
+    </div>`;
+  }).join("");
+
+  if (!yourStoryTile && !friendTiles) return "";
+
+  return `<section class="home-story-carousel" aria-label="Stories">
+    <div class="home-story-carousel-track" role="list">
+      ${yourStoryTile}
+      ${friendTiles}
+    </div>
+  </section>`;
+}
+

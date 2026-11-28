@@ -6,6 +6,7 @@ import { collectCompleteLegacyChatArchives, legacyChatArchiveHash, splitLegacyCh
 import { signupAgeError } from "./signup-age.js";
 import { isDefaultAvatarMediaReference } from "./story-media.js";
 import { normalizeInterestWord } from "./interest-entry.js";
+import { extractCommentAttachment } from "./facepop.js";
 
 const KEY = "oldtime-v1";
 const CLOUD_SESSION_KEY = "oldtime-cloud-session-v1";
@@ -494,6 +495,7 @@ function normalizeCloudStory(story) {
     created: Number(story.createdAt), expiresAt: Number(story.expiresAt),
     savedToProfile: story.savedToProfile === true, commentsEnabled: story.commentsEnabled !== false,
     comments: cloudStoryComments.get(story.id) || [], viewerReaction: story.viewerReaction || null,
+    reactionCount: Number(story.reactionCount) || 0,
     stickers: Array.isArray(story.stickers) ? story.stickers.map(item => ({ ...item })) : [],
     ...(story.creativeProject && typeof story.creativeProject === "object" ? { creativeProject:story.creativeProject } : {}),
     cloud: true, serverVisible: true, color: "#111922",
@@ -677,6 +679,7 @@ async function migrateLegacyCloudReposts(session) {
 
 function saveCloudAccount(auth) {
   clearCloudContent();
+  try { globalThis.sessionStorage?.removeItem("oldtime-preview-logged-out"); } catch { /* ignore */ }
   const account = auth.account;
   const email = String(account.email || "").trim().toLowerCase();
   const username = String(account.username || "").trim().toLowerCase();
@@ -1211,6 +1214,15 @@ export const api = {
   cloudAccountStateLoaded: () => !!getCloudSession()?.accessToken &&
     cloudAccountStateOwnerToken === getCloudSession()?.accessToken && cloudAccountStateValue !== null,
   cloudAccountStateLoading: () => !!cloudAccountStateLoadPromise,
+  async startPreviewSession() {
+    const version = ++authOperationVersion;
+    try { globalThis.sessionStorage?.removeItem("oldtime-preview-logged-out"); } catch { /* ignore */ }
+    const auth = await authRequest("preview-session", {});
+    ensureCurrentAuthOperation(version, auth);
+    saveCloudAccount(auth);
+    await this.loadCloudAccountState();
+    return "cloud";
+  },
   async restoreCloudAccount() {
     const session = getCloudSession();
     if (!session?.accessToken) return false;
@@ -1417,18 +1429,22 @@ export const api = {
     if (getCloudSession()?.account.id !== session.account.id) return [];
     if ((cloudPostCommentVersions.get(postId) || 0) !== version) return cloudPostComments.get(postId) || [];
     if (!Array.isArray(result?.comments)) throw new Error("Comments could not be loaded.");
-    const comments = result.comments.map(item => ({
-      id: String(item.id),
-      parentId: item.parentId ? String(item.parentId) : null,
-      author: item.author?.id ? cloudAuthorId(item.author) : "",
-      body: String(item.body || ""),
-      created: Number(item.createdAt) || 0,
-      likes: (Array.isArray(item.likes) ? item.likes : []).map(id =>
-        id === session.account.id ? this.me()?.id : String(id)),
-      dislikes: (Array.isArray(item.dislikes) ? item.dislikes : []).map(id =>
-        id === session.account.id ? this.me()?.id : String(id)),
-      replies: [],
-    }));
+    const comments = result.comments.map(item => {
+      const parsedComment = extractCommentAttachment(item.body);
+      return {
+        id: String(item.id),
+        parentId: item.parentId ? String(item.parentId) : null,
+        author: item.author?.id ? cloudAuthorId(item.author) : "",
+        body: parsedComment.body,
+        ...(parsedComment.attachment ? { attachment: parsedComment.attachment } : {}),
+        created: Number(item.createdAt) || 0,
+        likes: (Array.isArray(item.likes) ? item.likes : []).map(id =>
+          id === session.account.id ? this.me()?.id : String(id)),
+        dislikes: (Array.isArray(item.dislikes) ? item.dislikes : []).map(id =>
+          id === session.account.id ? this.me()?.id : String(id)),
+        replies: [],
+      };
+    });
     const byId = new Map(comments.map(comment => [comment.id, comment]));
     const roots = [];
     for (const comment of comments) {
@@ -1455,10 +1471,13 @@ export const api = {
     if (getCloudSession()?.account.id !== session.account.id) return result;
     cloudPostCommentVersions.set(postId, (cloudPostCommentVersions.get(postId) || 0) + 1);
     // A confirmed comment must survive a later refresh failure.
+    const parsedConfirmed = extractCommentAttachment(result.body || body);
     const confirmed = {
       id: String(result.id), parentId: result.parentId || parentId || null,
       author: result.author ? cloudAuthorId(result.author) : this.me()?.id,
-      body: String(result.body || body), created: Number(result.createdAt) || Date.now(),
+      body: parsedConfirmed.body,
+      ...(parsedConfirmed.attachment ? { attachment: parsedConfirmed.attachment } : {}),
+      created: Number(result.createdAt) || Date.now(),
       likes: [], dislikes: [], replies: [],
     };
     const roots = cloudPostComments.get(postId) || this.post(postId)?.comments || [];

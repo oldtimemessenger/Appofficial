@@ -97,7 +97,6 @@ export function renderStoryConsole(rail, { esc, icons, now = Date.now() }) {
     <button type="button" class="csc-open" data-story-author="${esc(c.authorId)}" data-story-id="${esc(c.storyId)}" aria-label="${esc(`View ${c.name}'s story${c.closeFriends ? ", close friends" : ""}`)}">
       ${c.thumb ? face(c.thumb, c.name, "csc-media") : face(c.avatar, c.name, "csc-media csc-media-avatar")}
       ${c.thumb && c.avatar ? `<img class="csc-chip" src="${esc(c.avatar)}" alt="" loading="lazy" />` : ""}
-      ${c.count > 1 ? `<span class="csc-count" aria-hidden="true">${c.count}</span>` : ""}
       <span class="csc-meta"><b>${esc(c.name)}</b><small>${esc(ago(c.created, now))}</small></span>
     </button></li>`;
   return `<section class="csc" aria-labelledby="csc-title">

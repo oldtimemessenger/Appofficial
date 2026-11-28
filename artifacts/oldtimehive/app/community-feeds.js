@@ -439,8 +439,8 @@ function languageSettings() {
 
 function communityModeTabs() {
   return `<nav class="cf-community-modes" aria-label="Community sections">
-    <button type="button" data-cf-mode="posts" aria-current="${clubsMode?"false":"page"}">Posts</button>
-    <button type="button" data-cf-mode="clubs" aria-current="${clubsMode?"page":"false"}">Clubs</button>
+    <button type="button" data-cf-mode="posts" aria-current="${clubsMode?"false":"page"}">${ic("layers")}<span>Posts</span></button>
+    <button type="button" data-cf-mode="clubs" aria-current="${clubsMode?"page":"false"}">${ic("club")}<span>Clubs</span></button>
   </nav>`;
 }
 
@@ -461,10 +461,10 @@ function clubCardMarkup(club) {
   const pendingMember=club.membershipStatus==="pending";
   const memberCount=Number(club.memberCount)||0;
   const action=activeMember
-    ? `<button type="button" class="cf-club-action" data-cf-club-open="${e(club.id)}">Open chat</button>`
+    ? `<button type="button" class="cf-club-action" data-cf-club-open="${e(club.id)}">${ic("messages")}<span>Open chat</span></button>`
     : pendingMember
-      ? `<button type="button" class="cf-club-action" disabled>Requested</button>`
-      : `<button type="button" class="cf-club-action" data-cf-club-join="${e(club.id)}">${club.privacy==="public"?"Join":"Request to join"}</button>`;
+      ? `<button type="button" class="cf-club-action" disabled>${ic("timeCircle")}<span>Requested</span></button>`
+      : `<button type="button" class="cf-club-action" data-cf-club-join="${e(club.id)}">${ic("userPlus")}<span>${club.privacy==="public"?"Join":"Request"}</span></button>`;
   const visibility=club.privacy==="public"?"Public":"Private";
   const mainAction=activeMember?"Open chat for":pendingMember?"View request for":club.privacy==="public"?"Join":"Request to join";
   return `<article class="cf-club-card ${activeMember?"is-joined":pendingMember?"is-pending":"is-discoverable"}">
@@ -872,10 +872,10 @@ function renderClubsView(deps) {
           <button type="button" class="community-new-post compose-trigger" data-cf-compose aria-label="New post">${ic("compose")}</button></div></header>
         ${modeTabs}
         <header class="cf-club-chat-header">
-          <button type="button" class="cf-club-back" data-cf-club-back><span aria-hidden="true">&larr;</span><span>Clubs</span></button>
-          <div><h2>${e(selectedClub.name)}</h2><p>${e(selectedClub.topic)} · ${Number(selectedClub.memberCount)||0} ${Number(selectedClub.memberCount)===1?"member":"members"}</p></div>
-          ${selectedClub.membershipRole==="owner"?`<button type="button" class="cf-club-requests-button" data-cf-club-manage>Manage</button>`:
-            canReview?`<button type="button" class="cf-club-requests-button" data-cf-club-requests>Requests</button>`:""}
+          <button type="button" class="cf-club-back" data-cf-club-back aria-label="Back to Clubs">${ic("back")}<span>Clubs</span></button>
+          <div class="cf-club-chat-identity"><h2>${e(selectedClub.name)}</h2><p>${e(selectedClub.topic)} · ${Number(selectedClub.memberCount)||0} ${Number(selectedClub.memberCount)===1?"member":"members"}</p></div>
+          ${selectedClub.membershipRole==="owner"?`<button type="button" class="cf-club-requests-button" data-cf-club-manage>${ic("gear")}<span>Manage</span></button>`:
+            canReview?`<button type="button" class="cf-club-requests-button" data-cf-club-requests>${ic("users")}<span>Requests</span></button>`:""}
         </header>
         <div class="cf-club-chat-cover">${clubCoverMarkup(selectedClub,"cf-club-cover-banner")}</div>
         ${clubMessagesError?`<div class="cf-error" role="alert">${e(clubMessagesError)} <button data-cf-club-retry>Try again</button></div>`:""}
@@ -886,7 +886,7 @@ function renderClubsView(deps) {
         <form class="cf-club-composer" data-cf-club-composer>
           <label class="sr-only" for="cf-club-message">Message ${e(selectedClub.name)}</label>
           <textarea id="cf-club-message" name="body" maxlength="2000" rows="1" placeholder="Message the Club" required>${e(clubDraft)}</textarea>
-          <button type="submit" aria-label="Send message" ${clubSending?"disabled":""}>Send</button>
+          <button type="submit" aria-label="Send message" ${clubSending?"disabled":""}>${ic("sendUp")}</button>
         </form>
       </div></section>`,"light");
     loadClubCoverMedia(deps.app);
@@ -969,7 +969,7 @@ function renderClubsView(deps) {
       ${modeTabs}
       <section class="cf-club-library">
         <header class="cf-club-library-heading"><div><h2>Clubs</h2><p>${clubs.length} ${clubs.length===1?"space":"spaces"} to talk</p></div>
-          <button type="button" class="cf-primary" data-cf-club-create>Create Club</button></header>
+          <button type="button" class="cf-primary cf-club-create-btn" data-cf-club-create>${ic("plus")}<span>Create Club</span></button></header>
         ${categories}
         <form class="cf-club-search" data-cf-club-search><input type="search" name="query" value="${e(clubSearch)}" placeholder="Search Clubs and categories" aria-label="Search Clubs and categories"><button type="submit">${ic("search")}</button></form>
         ${clubsError?`<div class="cf-error" role="alert">Clubs couldn’t load. <button data-cf-club-reload>Try again</button></div>`:""}
@@ -1043,14 +1043,14 @@ export function renderCommunityFeeds(deps) {
         <button type="button" class="community-new-post compose-trigger" data-cf-compose aria-label="New post">${ic("compose")}</button></div></header>
       ${communityModeTabs()}
       <div class="cf-feed-header"><nav class="cf-feed-tabs" aria-label="Pinned Community feeds">${preferences.pinned.map(id=>`<button type="button" data-cf-feed="${e(id)}" aria-current="${active===id?"page":"false"}">${e(label(id))}</button>`).join("")}</nav>
-      <button class="cf-controls" data-cf-controls aria-label="Community feed controls">${ic("more")}</button></div>
+      <button class="cf-controls" data-cf-controls aria-label="Community feed controls">${ic("feedPreferences")}</button></div>
       ${stamp?`<div class="cf-caught-up">${ic("check")}<span>${newer?`${newer} newer ${newer===1?"post":"posts"} on this page`:"You’re caught up on this page"}</span></div>`:""}
       ${suggestedPeopleMarkup(otherPeople.slice(0,6),"People you may like","people",dismissedSuggestions)}
       ${recommended&&suggestions.error?`<div class="cf-suggestion-error" role="status">People suggestions couldn’t load. <button data-cf-people-retry>Retry</button></div>`:""}
       ${feed.error?`<div class="cf-error" role="alert">${e(feed.error)} <button data-cf-reload>Try again</button></div>`:""}
        <div class="community-content-grid">${posts.map((post,index)=>`${feed.reason?`<details class="cf-why"><summary>Why am I seeing this?</summary><p>${e(feed.reasons?.[post.id]||feed.reason)}</p></details>`:""}${deps.renderPost(post)}${index===5?suggestedPeopleMarkup(otherPeople.slice(6),"More people to discover","more-people",dismissedSuggestions):""}`).join("")}</div>
       ${feed.loading&&!posts.length?`<div class="cf-skeletons" role="status" aria-label="Loading Community posts">${[1,2,3].map(()=>'<div><i></i><span></span><span></span></div>').join("")}</div>`:""}
-      ${!feed.loading&&!posts.length&&!feed.error?`<section class="cf-empty">${ic("users")}<h2>${active==="friends"?"No posts from mutuals yet":"No posts in this feed yet"}</h2><p>${active==="friends"?"Follow people who follow you back to see them here.":active==="discover"&&preferences.filters[active]?.onlyFollowing?"Discover excludes followed accounts. Turn off “Only people I follow” to see recommendations.":"Try another feed, follow more people, or adjust this feed’s preferences."}</p><button data-cf-controls>Adjust preferences</button><button data-cf-search>Find people and posts</button></section>`:""}
+      ${!feed.loading&&!posts.length&&!feed.error?`<section class="cf-empty">${ic("users")}<h2>${active==="friends"?"No posts from mutuals yet":"No posts in this feed yet"}</h2><p>${active==="friends"?"Follow people who follow you back to see them here.":active==="discover"&&preferences.filters[active]?.onlyFollowing?"Discover excludes followed accounts. Turn off “Only people I follow” to see recommendations.":"Try another feed, follow more people, or adjust this feed’s preferences."}</p><div class="cf-empty-actions"><button data-cf-controls>${ic("feedPreferences")}<span>Adjust preferences</span></button><button data-cf-search>${ic("search")}<span>Find people and posts</span></button></div></section>`:""}
       <div class="cf-footer">${feed.hasMore?`<button data-cf-more ${feed.loading?"disabled":""}>${feed.loading?"Loading…":"Load more"}</button>`:""}
       ${posts.length?`<button data-cf-catch-up>${ic("check")}Mark caught up</button>`:""}</div>
        ${suggestedPeopleMarkup(sharedInterestPeople,"People who share your interests","shared-interests",dismissedSuggestions)}

@@ -242,7 +242,7 @@ export function createExploreEcosystem(deps) {
     ).join("");
     return `<article class="xe-card" aria-label="${esc(label)}"><div class="xe-tile ${isVideo ? "is-video" : media ? "is-photo" : "is-text"}">
       <button type="button" class="xe-open" data-xe-post="${esc(post.id)}" aria-label="${esc(label + (isVideo ? ", video" : ""))}">${inner}
-        ${isVideo ? `<span class="xe-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg></span>` : ""}
+        ${isVideo ? `<span class="xe-play" aria-hidden="true">${ic.playFilled}</span>` : ""}
       </button>
       ${mine ? `<button type="button" class="xe-adjust" data-xe-adjust="${esc(post.id)}" aria-label="Adjust topics for this post">Topics</button>` : ""}
     </div>
@@ -278,7 +278,7 @@ export function createExploreEcosystem(deps) {
         <button type="button" class="places-post-main discovery-video-open" data-xe-post="${esc(post.id)}" aria-label="Open video by ${esc(authorName)}">
           <span class="places-post-media">
             ${preview}
-            <span class="places-post-type" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg></span>
+            <span class="places-post-type" aria-hidden="true">${ic.playFilled}</span>
           </span>
         </button>
         <div class="places-post-detail">

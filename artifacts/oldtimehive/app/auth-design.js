@@ -23,6 +23,7 @@ export function loginMarkup(brandArtUrl) {
       <p class="sub" id="err" role="alert"></p>
       <p class="sub auth-success" id="auth-status" role="status" aria-live="polite"></p>
       <button class="btn primary" id="login" type="submit">Sign in</button>
+      <button class="btn ghost preview-enter-btn" id="preview-enter" type="button">Continue as Krysti (@kiki)</button>
     </form>
     <div class="ot-switch">
       <span>New to Oldtime?</span>

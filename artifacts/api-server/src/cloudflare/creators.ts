@@ -82,8 +82,8 @@ export async function creatorRequest(request:Request,db:Database,userId:string,p
     }
     const parsed=RecordAnnouncementEventBody.strict().safeParse(await body(request));
     if(!parsed.success||!campaign.enabled)throw new ApiError(400,"Unsupported announcement event.");
-    await db.prepare(`INSERT INTO announcement_events(id,user_id,campaign_id,event,day) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING`)
-      .bind(crypto.randomUUID(),userId,campaign.id,parsed.data.event,new Date().toISOString().slice(0,10)).run();
+    await db.prepare(`INSERT INTO announcement_events(user_id,campaign_id,event,day) VALUES(?,?,?,?) ON CONFLICT(user_id,campaign_id,event,day) DO NOTHING`)
+      .bind(userId,campaign.id,parsed.data.event,new Date().toISOString().slice(0,10)).run();
     return json({recorded:true});
   }
   if(path.startsWith("/creator/admin/")){

@@ -2,8 +2,9 @@
 // decorations (text, emoji, draw) -> one explicit "Send to Status".
 // Heavy modules are imported lazily so this file stays cheap to load and testable.
 import { tipIllustration } from "./tip-illustrations.js";
+import { icons as lucideIcons } from "./icons.js";
 import { bindMentionAutocomplete } from "./mention-autocomplete.js";
-import { PICKER_KINDS, STICKER_LABELS, PROMPT_MAX, ANSWER_MAX, ANSWER_PROMPT_MAX, DEFAULT_PROMPTS, normalizeStickers, canAddSticker, addSticker, removeSticker,
+import { PICKER_KINDS, STICKER_LABELS, STICKER_THEMES, STICKER_STARTERS, PROMPT_MAX, ANSWER_MAX, ANSWER_PROMPT_MAX, DEFAULT_PROMPTS, normalizeStickers, canAddSticker, addSticker, removeSticker,
   updateStickerText, resizeSticker, moveSticker, hitSticker, pinchDelta, clampMediaTransform, publishStickers, clampSticker, isUuid } from "./status-sticker-editor.js";
 import { MAX_TEXT_LABELS, canAddLabel, emptyDraft, placementPoint, hitTextLabel, joinLabelText } from "./status-text-labels.js";
 import { OVERLAY_ACCEPT, isOverlayFile, overlaySlots, overlaySize, overlayPosition, hitOverlay, scaleOverlay, moveOverlay, overlayInsertIndex, MAX_OVERLAYS } from "./status-overlay.js";
@@ -11,25 +12,50 @@ import { drawStatusStickers, loadStickerArt } from "./status-sticker-art.js";
 const galleryGlyph = new URL("./assets/gallery-glyph.png", import.meta.url).href;
 
 export const STATUS_COLOR_NAMES = {
-  "#ffffff": "White",
-  "#17191c": "Black",
-  "#e5262f": "Red",
-  "#f27a2b": "Orange",
-  "#f2c94c": "Yellow",
-  "#2f855a": "Green",
-  "#1456d9": "Blue",
-  "#7351a6": "Purple",
-  "#d14984": "Pink",
+  "#ffffff": "Pure White",
+  "#111318": "Obsidian",
+  "#ff3b30": "Crimson",
+  "#ff7a2f": "Sunset Orange",
+  "#ffd60a": "Studio Gold",
+  "#22c55e": "Emerald",
+  "#06b6d4": "Cyan",
+  "#2563eb": "Cobalt",
+  "#7c3aed": "Violet",
+  "#ec4899": "Magenta",
 };
 export const STATUS_COLORS = Object.keys(STATUS_COLOR_NAMES);
-export const STATUS_QUICK_COLORS = ["#17191c", "#ffffff", "#e5262f", "#1456d9"];
+export const STATUS_QUICK_COLORS = ["#ffffff", "#111318", "#ff3b30", "#ff7a2f", "#ffd60a", "#22c55e", "#2563eb", "#7c3aed", "#ec4899"];
+export const STATUS_BACKDROPS = [
+  { id: "midnight", name: "Midnight Studio", value: "linear-gradient(155deg, #111420 0%, #1e253d 52%, #131622 100%)", hex: "#1e253d" },
+  { id: "sunset", name: "Sunset Prism", value: "linear-gradient(145deg, #ff5f6d 0%, #d946ef 52%, #6366f1 100%)", hex: "#d946ef" },
+  { id: "cobalt", name: "Ocean Cobalt", value: "linear-gradient(150deg, #0ea5e9 0%, #2563eb 52%, #312e81 100%)", hex: "#2563eb" },
+  { id: "emerald", name: "Emerald Aura", value: "linear-gradient(150deg, #10b981 0%, #0d9488 55%, #0f172a 100%)", hex: "#0d9488" },
+  { id: "ember", name: "Coral Ember", value: "linear-gradient(145deg, #f97316 0%, #ec4899 54%, #6b21a8 100%)", hex: "#ec4899" },
+  { id: "velvet", name: "Velvet Rose", value: "linear-gradient(145deg, #be185d 0%, #701a75 54%, #1e1b4b 100%)", hex: "#701a75" },
+  { id: "obsidian", name: "Obsidian Matte", value: "linear-gradient(160deg, #090b10 0%, #1a1f2c 100%)", hex: "#11141c" },
+];
+export const DEFAULT_TEXT_BACKDROP = STATUS_BACKDROPS[0].value;
+function hexFallback(value, fallback = "#1e253d") {
+  const s = String(value || "").trim();
+  if (/^#[0-9a-f]{6}$/i.test(s)) return s;
+  const match = STATUS_BACKDROPS.find(b => b.value === s);
+  if (match) return match.hex;
+  const m = s.match(/#[0-9a-f]{6}/i);
+  return m ? m[0] : fallback;
+}
 function statusColorSwatch(group, color) {
   const colorName = STATUS_COLOR_NAMES[color] || "custom";
   const target = group === "text-color" ? "Text" : group === "bg-color" ? "Canvas" : "Drawing";
-  return `<button type="button" class="sc-sw" style="--c:${color}" data-${group}="${color}" aria-label="${target} color ${colorName} (${color})" title="${colorName}" aria-pressed="false" data-testid="button-${group}-${color.slice(1)}"></button>`;
+  return `<button type="button" class="sc-sw" style="--c:${color}" data-${group}="${color}" aria-label="${target} color ${colorName}" title="${colorName}" aria-pressed="false" data-testid="button-${group}-${color.slice(1)}"></button>`;
 }
-function statusQuickColorMarkup(group) {
-  return STATUS_QUICK_COLORS.map(color => statusColorSwatch(group, color)).join("");
+function statusBackdropSwatch(backdrop) {
+  return `<button type="button" class="sc-sw sc-sw-grad" style="--c:${backdrop.value}" data-bg-color="${backdrop.value}" aria-label="Canvas theme ${backdrop.name}" title="${backdrop.name}" aria-pressed="false" data-testid="button-backdrop-${backdrop.id}"></button>`;
+}
+function statusScopeSwatchesMarkup(scope, isText) {
+  if (scope === "text") return STATUS_COLORS.map(c => statusColorSwatch("text-color", c)).join("");
+  const solids = STATUS_COLORS.map(c => statusColorSwatch("bg-color", c)).join("");
+  if (isText) return STATUS_BACKDROPS.map(statusBackdropSwatch).join("") + `<span class="sc-sw-sep" aria-hidden="true"></span>` + solids;
+  return solids;
 }
 export const STATUS_FONTS = ["Manrope", "Georgia", "system-ui", "monospace"];
 export const FONT_LABELS = { Manrope: "Classic", Georgia: "Serif", "system-ui": "Simple", monospace: "Type" };
@@ -62,6 +88,9 @@ export function friendlyError(error, fallback = "Something went wrong. Your Stat
   if (/add people to close friends before sharing privately/i.test(String(error?.message || ""))) {
     return "Add people to Close Friends in Story settings before sharing privately. Your Status is still here.";
   }
+  if (/not a valid JavaScript MIME type|Failed to fetch dynamically imported module|Importing a module script failed/i.test(String(error?.message || ""))) {
+    return "The app just updated. Refresh the page and try sending your Status again.";
+  }
   return fallback;
 }
 export function mediaKind(file) {
@@ -71,22 +100,21 @@ export function mediaKind(file) {
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ICON = {
-  overlay: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="12" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v9M3 16l4-4 4 4"/></svg>',
-  sticker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v7a5 5 0 0 1-5 5H5z"/><path d="M15 4v4h4M8.5 13.5c1.6 1.6 4.4 1.6 6 0"/></svg>',
-  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
-  bigger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>',
-  smaller: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
-  flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4"/></svg>',
-  emoji: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg>',
-  draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/></svg>',
-  undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>',
-  sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4zM16 9a4 4 0 0 1 0 6"/></svg>',
-  muted: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4zM17 10l4 4M21 10l-4 4"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg>',
-  audience: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M17 11a3 3 0 1 0-1-5.8M18 14a4 4 0 0 1 3 4v2"/></svg>',
+  overlay: lucideIcons.layers,
+  sticker: lucideIcons.sticker,
+  edit: lucideIcons.pencil,
+  bigger: lucideIcons.plus,
+  smaller: lucideIcons.minus,
+  trash: lucideIcons.trash,
+  close: lucideIcons.close,
+  back: lucideIcons.back,
+  flip: lucideIcons.flip,
+  media: lucideIcons.image,
+  draw: lucideIcons.draw,
+  undo: lucideIcons.undo,
+  sound: lucideIcons.volume,
+  muted: lucideIcons.mute,
+  audience: lucideIcons.users,
 };
 
 export const STATUS_TEXT_STYLES = ["classic", "plain", "box"];
@@ -213,6 +241,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
   let selectedOverlayId = null;
   let mentionCleanup = () => {};
   let selectedStickerId = null, stickerFormId = null, stickerFormSnapshot = null, stickerPickerOpen = false;
+  let preferredTextColor = "#ffffff";
   const seeded = !!(background?.media || initialProject);
   if (seeded) source = "seed";
   // Gallery must be opened synchronously to keep the user activation.
@@ -268,7 +297,6 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     stopStream(); for (const fn of cleanups.splice(0)) fn();
     try { assets?.dispose(); } catch {}
     for (const url of owned) URL.revokeObjectURL(url); owned.clear();
-    import("./emoji.js").then(m => m.closeEmojiPicker?.()).catch(() => {});
     mentionCleanup();
     document.body.style.overflow = prevOverflow; root.remove(); fileInput.remove(); overlayInput.remove();
   }
@@ -280,6 +308,8 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
   }
   listen(document, "keydown", event => {
     if (event.key !== "Escape") return;
+    const palette = root.querySelector("#sc-mixer-palette");
+    if (palette && !palette.hidden) { event.preventDefault(); closeColorMixer(); return; }
     if (editingId) { event.preventDefault(); finishText(); return; }
     event.preventDefault(); close();
   });
@@ -301,12 +331,12 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
         <div class="sc-choice-intro"><h2>Share a moment</h2><p>Choose how to create your Status.</p></div>
         <div class="sc-choice-options">
           ${[
-            ["camera", "Camera", "Take a photo or record a video", tipIllustration("studio")],
+            ["camera", "Camera", "Take a photo or record a video", `<span class="sc-choice-camera-glyph">${lucideIcons.camera}</span>`],
             ["gallery", "Photo or video", "Choose from your library", `<img src="${esc(galleryGlyph)}" alt="" draggable="false">`],
             ["text", "Text", "Write a text Status", tipIllustration("note")],
           ].map(([act, title, detail, art]) => `<button type="button" class="sc-choice-option" data-act="${act}" data-testid="status-choice-${act}">
             <span class="sc-choice-art" aria-hidden="true">${art}</span><span class="sc-choice-copy"><b>${title}</b><small>${detail}</small></span>
-            <span class="sc-choice-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></button>`).join("")}
+            <span class="sc-choice-arrow">${lucideIcons.chevronRight}</span></button>`).join("")}
         </div>
       </section>`);
   }
@@ -471,13 +501,13 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
         return;
       }
     } else if (kind === "text") {
-      project.background = { kind: "color", color: "#17191c", media: "" };
+      project.background = { kind: "color", color: DEFAULT_TEXT_BACKDROP, media: "" };
     } else {
       const url = own(blob);
       try {
         const media = await assets.load(url, kind === "video" ? "video" : "image");
         if (closed || seq !== openSeq) return;
-        project.background = { kind: kind === "video" ? "video" : "image", media: url, color: "#17191c", fit: "cover", statusTransform: { x: 0, y: 0, scale: 1 } };
+        project.background = { kind: kind === "video" ? "video" : "image", media: url, color: "#0b0d12", fit: "cover", statusTransform: { x: 0, y: 0, scale: 1 } };
         if (kind === "video") {
           video = media; video.loop = true; video.muted = true;
           if (knownFrameRate) video.dataset.sourceFrameRate = String(knownFrameRate);
@@ -507,11 +537,10 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
         <div class="sc-tools">
           <button type="button" class="sc-icon" data-ed="audience-settings" aria-label="Story audience and Close Friends" aria-expanded="false" aria-controls="story-audience-settings" data-testid="button-story-audience-settings">${ICON.audience}</button>
           ${kind === "video" ? `<button type="button" class="sc-icon" data-ed="sound" aria-label="Play sound" data-testid="button-sound">${ICON.muted}</button>` : ""}
-          <button type="button" class="sc-icon sc-aa-sm" data-ed="text" aria-label="Edit text" data-testid="button-add-text">Aa</button>
-          <button type="button" class="sc-icon" data-ed="emoji" aria-label="Add emoji" data-testid="button-add-emoji">${ICON.emoji}</button>
+          <button type="button" class="sc-icon sc-tool-media" data-ed="media" aria-label="Upload photo or video" title="Upload photo or video" data-testid="button-upload-media">${ICON.media}</button>
+          <button type="button" class="sc-icon sc-aa-sm" data-ed="text" aria-label="Add text" data-testid="button-add-text">Aa</button>
           ${isText ? "" : `<button type="button" class="sc-icon" data-ed="draw" aria-label="Draw" aria-pressed="false" data-testid="button-draw">${ICON.draw}</button>`}
-          <button type="button" class="sc-icon" data-ed="overlay" aria-label="Add picture overlay" data-testid="button-add-overlay">${ICON.overlay}</button>
-          <button type="button" class="sc-icon" data-ed="stickers" aria-label="Add to your story" aria-expanded="false" data-testid="button-stickers">${ICON.sticker}</button>
+          <button type="button" class="sc-icon" data-ed="stickers" aria-label="Story features" title="Ask me anything & Add your own" aria-expanded="false" data-testid="button-stickers">${ICON.sticker}</button>
           ${isText ? "" : `<button type="button" class="sc-icon sc-fit" data-ed="fit" aria-label="Show the full photo or video" data-testid="button-fit">Fit</button>`}
         </div>
       </header>
@@ -552,33 +581,46 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       <div class="sc-texted" hidden>
         <div class="sc-texted-top"><button type="button" class="sc-pill sc-pill-sm" data-ed="text-done" data-testid="button-text-done">Done</button></div>
         <div class="sc-texted-mid"><textarea class="sc-textarea" rows="1" maxlength="400" aria-label="Status text" placeholder="Type something" data-testid="input-status-text"></textarea></div>
-        <div class="sc-optrow" role="toolbar" aria-label="Text style and color" data-testid="row-text-options">
-          ${STATUS_TEXT_STYLES.map(s => `<button type="button" class="sc-chip" data-style="${s}" aria-pressed="false" data-testid="button-style-${s}">${STYLE_LABELS[s]}</button>`).join("")}
-        </div>
-        <div class="sc-color-controls">
-          <div class="sc-color-picker-row" role="toolbar" aria-label="Text and canvas colors">
-            <button type="button" class="sc-color-trigger" data-color-scope="text" aria-expanded="false" aria-controls="sc-color-popover">
-              <span class="sc-color-preview" data-color-preview="text" style="--c:#ffffff" aria-hidden="true"></span><span>Text</span>
+        <div class="sc-texted-dock">
+          <div class="sc-optrow" role="toolbar" aria-label="Text style and color mixer" data-testid="row-text-options">
+            ${STATUS_TEXT_STYLES.map(s => `<button type="button" class="sc-chip" data-style="${s}" aria-pressed="false" data-testid="button-style-${s}">${STYLE_LABELS[s]}</button>`).join("")}
+            <span class="sc-opt-sep" aria-hidden="true"></span>
+            <button type="button" class="sc-mixer-pill" data-mixer-open="text" aria-expanded="false" aria-controls="sc-mixer-palette" title="Text color">
+              <span class="sc-mixer-ring"><i data-color-preview="text" style="--c:#ffffff"></i></span><span>Text</span>
             </button>
-            <button type="button" class="sc-color-trigger" data-color-scope="background" aria-expanded="false" aria-controls="sc-color-popover">
-              <span class="sc-color-preview" data-color-preview="background" style="--c:#17191c" aria-hidden="true"></span><span>${isText ? "Canvas" : "Text box"}</span>
+            <button type="button" class="sc-mixer-pill" data-mixer-open="background" aria-expanded="false" aria-controls="sc-mixer-palette" title="${isText ? "Canvas color" : "Text box color"}">
+              <span class="sc-mixer-ring"><i data-color-preview="background" style="--c:${DEFAULT_TEXT_BACKDROP}"></i></span><span>${isText ? "Canvas" : "Box"}</span>
             </button>
-          </div>
-        <div class="sc-color-popover" id="sc-color-popover" data-color-popover hidden role="group" aria-label="Color choices">
-            <div class="sc-color-quick" role="group" aria-label="Quick colors" data-color-quick="text">
-              ${statusQuickColorMarkup("text-color")}
-            </div>
-            <label class="sc-color-custom" aria-label="Choose a custom color" title="Choose a custom color">
-              <input type="color" data-custom-color value="#ffffff" aria-label="Choose a custom color" />
-              <span class="sc-color-wheel" aria-hidden="true"></span>
-            </label>
           </div>
         </div>
       </div>
-      <div class="sc-stk-ctl" hidden role="toolbar" aria-label="Story item controls" data-testid="toolbar-sticker">
-        <button type="button" class="sc-icon" data-ed="stk-bigger" aria-label="Make story item larger" data-testid="button-sticker-bigger">${ICON.bigger}</button>
-        <button type="button" class="sc-icon" data-ed="stk-smaller" aria-label="Make story item smaller" data-testid="button-sticker-smaller">${ICON.smaller}</button>
-        <button type="button" class="sc-icon" data-ed="stk-remove" aria-label="Remove story item" data-testid="button-sticker-remove">${ICON.trash}</button>
+      <section class="sc-mixer-palette" id="sc-mixer-palette" data-color-bar data-active-scope="text" hidden role="dialog" aria-label="Color mixer palette">
+        <div class="sc-mixer-head">
+          <div class="sc-mixer-tabs" role="tablist" aria-label="Color target">
+            <button type="button" class="sc-mixer-tab" data-color-scope="text" aria-pressed="true">
+              <i data-color-preview="text" style="--c:#ffffff"></i><span>Text</span>
+            </button>
+            <button type="button" class="sc-mixer-tab" data-color-scope="background" aria-pressed="false">
+              <i data-color-preview="background" style="--c:${DEFAULT_TEXT_BACKDROP}"></i><span>${isText ? "Canvas" : "Text box"}</span>
+            </button>
+          </div>
+          <button type="button" class="sc-mixer-close" data-ed="mixer-close" aria-label="Close color mixer">${ICON.close}</button>
+        </div>
+        <div class="sc-mixer-grid">
+          <label class="sc-color-custom sc-mixer-wheel" aria-label="Mix custom color" title="Mix custom color">
+            <input type="color" data-custom-color value="#ffffff" aria-label="Mix custom color" />
+            <span class="sc-color-wheel" aria-hidden="true"></span>
+          </label>
+          <div class="sc-mixer-swatches" data-color-strip>
+            ${statusScopeSwatchesMarkup("text", isText)}
+          </div>
+        </div>
+      </section>
+      <div class="sc-stk-ctl" hidden role="toolbar" aria-label="Story feature controls" data-testid="toolbar-sticker">
+        <button type="button" class="sc-icon" data-ed="stk-edit" aria-label="Edit prompt and theme" title="Edit" data-testid="button-sticker-edit">${ICON.edit}</button>
+        <button type="button" class="sc-icon" data-ed="stk-bigger" aria-label="Make larger" data-testid="button-sticker-bigger">${ICON.bigger}</button>
+        <button type="button" class="sc-icon" data-ed="stk-smaller" aria-label="Make smaller" data-testid="button-sticker-smaller">${ICON.smaller}</button>
+        <button type="button" class="sc-icon" data-ed="stk-remove" aria-label="Remove feature" data-testid="button-sticker-remove">${ICON.trash}</button>
         <button type="button" class="sc-pill sc-pill-sm" data-ed="stk-done" data-testid="button-sticker-done">Done</button>
       </div>
       <div class="sc-ov-ctl" hidden role="toolbar" aria-label="Picture controls" data-testid="toolbar-overlay">
@@ -587,16 +629,43 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
         <button type="button" class="sc-icon" data-ed="ov-remove" aria-label="Remove picture" data-testid="button-overlay-remove">${ICON.trash}</button>
         <button type="button" class="sc-pill sc-pill-sm" data-ed="ov-done" data-testid="button-overlay-done">Done</button>
       </div>
-      <section class="sc-stk-picker" hidden aria-label="Story templates" data-testid="sticker-picker">
-        <header><b>Story templates</b><button type="button" class="sc-icon" data-ed="stickers-close" aria-label="Close Story templates" data-testid="button-close-stickers">${ICON.close}</button></header>
+      <section class="sc-stk-picker" hidden aria-label="Story features" data-testid="sticker-picker">
+        <div class="sc-stk-handle" aria-hidden="true"></div>
+        <header>
+          <div><span>INTERACTIVE FEATURES</span><b>Add to your Story</b></div>
+          <button type="button" class="sc-icon" data-ed="stickers-close" aria-label="Close Story features" data-testid="button-close-stickers">${ICON.close}</button>
+        </header>
         <div class="sc-stk-row" role="list"></div>
       </section>
-      <form class="sc-stk-form" hidden aria-label="Edit story item" data-testid="form-sticker">
-        <label><span class="sc-stk-prompt-label">Prompt</span><textarea name="prompt" rows="2" maxlength="${PROMPT_MAX}" data-testid="input-sticker-prompt"></textarea></label>
-        <small class="sc-stk-original-note" hidden>This prompt belongs to the original Story. Keep it unchanged when you add yours.</small>
-        <label class="sc-stk-answer"><span>Your answer</span><textarea name="answer" rows="3" maxlength="${ANSWER_MAX}" placeholder="Write an answer, or reply with your photo and canvas text" data-testid="input-sticker-answer"></textarea></label>
-        <div class="sc-stk-form-row"><button type="button" class="sc-pill sc-pill-ghost sc-pill-sm" data-ed="stk-form-cancel">Cancel</button><button type="submit" class="sc-pill sc-pill-sm" data-testid="button-sticker-save">Save</button></div>
+      <form class="sc-stk-form" hidden aria-label="Customize Story feature" data-testid="form-sticker">
+        <div class="sc-stk-handle" aria-hidden="true"></div>
+        <div class="sc-stk-form-head">
+          <div><span class="sc-stk-form-kicker">STORY FEATURE</span><h3 class="sc-stk-form-title">Ask me anything</h3></div>
+          <button type="button" class="sc-icon sc-stk-form-x" data-ed="stk-form-cancel" aria-label="Close">${ICON.close}</button>
+        </div>
+        <div class="sc-stk-themes" role="radiogroup" aria-label="Card theme" data-stk-themes>
+          ${STICKER_THEMES.map(theme => `<button type="button" class="sc-stk-theme-btn" data-stk-theme="${theme.id}" aria-pressed="false" aria-label="${theme.label} theme" title="${theme.label}"><span style="--sw:${theme.swatch}"></span></button>`).join("")}
+        </div>
+        <div class="sc-stk-starters" data-stk-starters aria-label="Prompt ideas"></div>
+        <label class="sc-stk-field"><span class="sc-stk-prompt-label">Prompt</span><textarea name="prompt" rows="2" maxlength="${PROMPT_MAX}" data-testid="input-sticker-prompt"></textarea></label>
+        <small class="sc-stk-original-note" hidden>This prompt belongs to the original Story chain. Pick a theme or place it anywhere on your canvas.</small>
+        <label class="sc-stk-field sc-stk-answer"><span>Your answer</span><textarea name="answer" rows="3" maxlength="${ANSWER_MAX}" placeholder="Write an answer, or reply with your photo and canvas text" data-testid="input-sticker-answer"></textarea></label>
+        <div class="sc-stk-form-row">
+          <button type="button" class="sc-pill sc-pill-ghost sc-pill-sm" data-ed="stk-form-cancel">Cancel</button>
+          <button type="submit" class="sc-pill sc-pill-sm" data-testid="button-sticker-save">Done</button>
+        </div>
       </form>
+      ${isText ? `<div class="sc-backdrop-bar" role="toolbar" aria-label="Text and canvas color mixer" data-testid="bar-text-backdrops">
+        <div class="sc-mixer-capsule">
+          <button type="button" class="sc-mixer-pill" data-mixer-open="text" aria-expanded="false" aria-controls="sc-mixer-palette">
+            <span class="sc-mixer-ring"><i data-color-preview="text" style="--c:#ffffff"></i></span><span>Text</span>
+          </button>
+          <span class="sc-mixer-div" aria-hidden="true"></span>
+          <button type="button" class="sc-mixer-pill" data-mixer-open="background" aria-expanded="false" aria-controls="sc-mixer-palette">
+            <span class="sc-mixer-ring"><i data-color-preview="background" style="--c:${DEFAULT_TEXT_BACKDROP}"></i></span><span>Canvas</span>
+          </button>
+        </div>
+      </div>` : ""}
       <footer class="sc-send">
         <div class="sc-audience" role="radiogroup" aria-label="Audience"></div>
         <p class="sc-disclosure" hidden data-testid="text-private-disclosure">Your account is private, so Status goes to Close friends.</p>
@@ -605,6 +674,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       </footer>`;
     editorKind = kind;
     renderAudience();
+    syncColorPicker();
     const canvas = root.querySelector(".sc-canvas");
     const fit = () => {
       const dpr = Math.min(2, devicePixelRatio || 1), r = canvas.getBoundingClientRect();
@@ -677,12 +747,26 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     row.innerHTML = PICKER_KINDS.map(kind => {
       const used = stickers.some(s => s.kind === kind), full = !canAddSticker(stickers, kind);
       const preview = kind === "questions"
-        ? `<span class="sc-stk-preview-art sc-preview-question" aria-hidden="true"><b>Ask me a question</b><i>Let's chat</i><small>Private replies</small></span>`
-        : `<span class="sc-stk-preview-art sc-preview-prompt" aria-hidden="true"><b>Let's chat</b><i>Add yours</i></span>`;
+        ? `<span class="sc-stk-preview-art sc-preview-question" aria-hidden="true">
+            <span class="sc-prev-medallion">?</span>
+            <b>Ask me anything</b>
+            <span class="sc-prev-input"><span>Type a question…</span><i>↗</i></span>
+          </span>`
+        : `<span class="sc-stk-preview-art sc-preview-prompt" aria-hidden="true">
+            <span class="sc-prev-kicker">STORY CHAIN</span>
+            <b>Drop a photo of your day</b>
+            <span class="sc-prev-foot"><span class="sc-prev-dots"><i></i><i></i><i></i></span><span class="sc-prev-cta">Add your own</span></span>
+          </span>`;
       return `<button type="button" role="listitem" class="sc-stk-card sc-stk-${kind}" data-add-sticker="${kind}" ${full ? "disabled" : ""} data-testid="button-add-sticker-${kind}">
         ${preview}
-        <span class="sc-stk-card-label">${esc(STICKER_LABELS[kind])}</span><small>${used ? "Added" : full ? "Limit reached" : kind === "questions" ? "Private question box" : "Invite Story replies"}</small></button>`;
+        <span class="sc-stk-card-label">${esc(STICKER_LABELS[kind])}</span><small>${used ? "Already on canvas" : full ? "Limit reached" : kind === "questions" ? "Private Q&A replies" : "Start a Story chain"}</small></button>`;
     }).join("");
+    syncBackdropBar();
+  }
+  function syncBackdropBar() {
+    const bar = root.querySelector(".sc-backdrop-bar");
+    if (!bar) return;
+    bar.hidden = drawMode || !!stickerFormId || stickerPickerOpen || !!selectedSticker() || !!selectedOverlay();
   }
   function syncStickerControls() {
     const bar = root.querySelector(".sc-stk-ctl"); if (!bar) return;
@@ -693,34 +777,44 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       bar.querySelector('[data-ed="stk-smaller"]').disabled = s.width <= .29;
     }
     root.querySelector(".sc-send").hidden = drawMode || !!stickerFormId;
+    syncBackdropBar();
   }
   function selectSticker(id) { selectedStickerId = id; if (id && selectedOverlayId) { selectedOverlayId = null; syncOverlayControls(); } if (id) { stickerPickerOpen = false; renderStickerPicker(); } syncStickerControls(); }
   function openStickerForm(s) {
     if (!s) return;
     const form = root.querySelector(".sc-stk-form");
-    stickerFormSnapshot = { prompt: s.prompt || "", answer: s.answer || "", dirty };
+    stickerFormSnapshot = { prompt: s.prompt || "", answer: s.answer || "", theme: s.theme || "sunset", dirty };
     stickerFormId = s.id; form.hidden = false;
     form.elements.prompt.value = s.prompt || "";
     form.elements.prompt.placeholder = DEFAULT_PROMPTS[s.kind] || "";
-    // Answers keep the original question verbatim (up to 300 chars): shown read-only, never re-sent edited.
     const answering = s.kind === "answer";
     const sharedPrompt = s.kind !== "answer" && !!s.sourceStickerId;
+    const kindTitle = answering ? "Answer question" : STICKER_LABELS[s.kind] || "Story feature";
+    form.querySelector(".sc-stk-form-kicker").textContent = answering ? "Q&A REPLY" : s.kind === "questions" ? "PRIVATE Q&A" : "STORY CHAIN";
+    form.querySelector(".sc-stk-form-title").textContent = kindTitle;
     form.elements.prompt.readOnly = answering || sharedPrompt;
     form.elements.prompt.maxLength = answering ? ANSWER_PROMPT_MAX : PROMPT_MAX;
-    form.querySelector(".sc-stk-prompt-label").textContent = answering ? "Question" : sharedPrompt ? "Original prompt" : s.kind === "questions" ? "Your question" : "Let's chat";
+    form.querySelector(".sc-stk-prompt-label").textContent = answering ? "Question" : sharedPrompt ? "Original prompt" : s.kind === "questions" ? "Prompt" : "Chain prompt";
     form.querySelector(".sc-stk-original-note").hidden = !sharedPrompt;
-    form.querySelector('[data-ed="stk-form-cancel"]').textContent = sharedPrompt ? "Done" : "Cancel";
-    form.querySelector('[data-testid="button-sticker-save"]').hidden = sharedPrompt;
-    form.setAttribute("aria-label", sharedPrompt ? "View original prompt" : "Edit story item");
+    form.querySelector('[data-ed="stk-form-cancel"]').textContent = sharedPrompt ? "Close" : "Cancel";
+    form.querySelector('[data-testid="button-sticker-save"]').hidden = false;
+    form.setAttribute("aria-label", sharedPrompt ? "Customize Story chain style" : `Edit ${kindTitle}`);
     form.querySelector(".sc-stk-answer").hidden = s.kind !== "answer";
     form.elements.answer.value = s.answer || "";
+    const startersEl = form.querySelector("[data-stk-starters]");
+    const starters = (!answering && !sharedPrompt) ? (STICKER_STARTERS[s.kind] || []) : [];
+    startersEl.hidden = !starters.length;
+    startersEl.innerHTML = starters.map(idea => `<button type="button" class="sc-stk-starter" data-stk-starter="${esc(idea)}">${esc(idea)}</button>`).join("");
+    for (const btn of form.querySelectorAll("[data-stk-theme]")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.stkTheme === (s.theme || "sunset")));
+    }
     root.classList.add("sc-stk-editing"); syncStickerControls();
-    requestAnimationFrame(() => (s.kind === "answer" ? form.elements.answer : form.elements.prompt).focus());
+    if (!sharedPrompt) requestAnimationFrame(() => (s.kind === "answer" ? form.elements.answer : form.elements.prompt).focus());
   }
   function closeStickerForm({ restore = false } = {}) {
     const sticker = stickers.find(item => item.id === stickerFormId);
     if (restore && sticker && stickerFormSnapshot) {
-      updateStickerText(sticker, { prompt: stickerFormSnapshot.prompt, answer: stickerFormSnapshot.answer });
+      updateStickerText(sticker, { prompt: stickerFormSnapshot.prompt, answer: stickerFormSnapshot.answer, theme: stickerFormSnapshot.theme });
       dirty = stickerFormSnapshot.dirty;
       paint();
     }
@@ -731,7 +825,11 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     const form = root.querySelector(".sc-stk-form");
     const s = stickers.find(x => x.id === stickerFormId);
     if (s && form) {
-      updateStickerText(s, { prompt: s.kind === "answer" ? undefined : form.elements.prompt.value.trim(), answer: form.elements.answer.value.trim() });
+      const sharedPrompt = s.kind !== "answer" && !!s.sourceStickerId;
+      updateStickerText(s, {
+        prompt: (s.kind === "answer" || sharedPrompt) ? undefined : (form.elements.prompt.value.trim() || DEFAULT_PROMPTS[s.kind]),
+        answer: form.elements.answer.value.trim(),
+      });
       dirty = true;
       paint();
     }
@@ -761,6 +859,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     }
     const add = root.querySelector('[data-ed="overlay"]');
     if (add) { const full = overlaySlots(project?.layers) === 0; add.disabled = busy || full; add.setAttribute("aria-label", full ? `Picture limit reached (${MAX_OVERLAYS})` : "Add picture overlay"); }
+    syncBackdropBar();
   }
   function selectOverlay(id) {
     selectedOverlayId = id;
@@ -836,7 +935,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       layer = M.createLayer("text", { text: "", endTime: 3600, statusLabel: true });
       project.layers.push(layer);
       applyStatusStyle(layer, prev?.statusStyle || "classic");
-      if (prev) layer.color = prev.color;
+      layer.color = prev?.color || preferredTextColor || "#ffffff";
     }
     const at = placementPoint(point || { x: .5, y: .5 });
     if (point || fresh || draft) { layer.x = at.x; layer.y = at.y; }
@@ -882,55 +981,86 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     syncColorPicker(layer, bg);
   }
   function syncColorPicker(layer = statusText(), currentBackground = "") {
-    const background = currentBackground || (editorKind === "text" ? project?.background?.color : layer?.backgroundOn ? layer.background : "#17191c") || "#17191c";
-    const text = layer?.color || "#ffffff";
+    const background = currentBackground || (editorKind === "text" ? project?.background?.color : layer?.backgroundOn ? layer.background : "#111318") || DEFAULT_TEXT_BACKDROP;
+    const text = layer?.color || preferredTextColor || "#ffffff";
     for (const preview of root.querySelectorAll("[data-color-preview]")) {
       preview.style.setProperty("--c", preview.dataset.colorPreview === "text" ? text : background);
     }
-    const picker = root.querySelector("[data-color-popover]");
-    const activeScope = picker?.dataset.activeScope || "text";
-    const customColor = picker?.querySelector("[data-custom-color]");
-    if (customColor) customColor.value = activeScope === "background" ? background : text;
+    const bar = root.querySelector("[data-color-bar]");
+    const activeScope = bar?.dataset.activeScope || "text";
+    const customColor = bar?.querySelector("[data-custom-color]");
+    if (customColor) customColor.value = hexFallback(activeScope === "background" ? background : text, activeScope === "background" ? "#1e253d" : "#ffffff");
     for (const button of root.querySelectorAll("[data-text-color]")) button.setAttribute("aria-pressed", String(button.dataset.textColor === text));
     for (const button of root.querySelectorAll("[data-bg-color]")) button.setAttribute("aria-pressed", String(button.dataset.bgColor === background));
   }
-  function closeColorPicker() {
-    const picker = root.querySelector("[data-color-popover]");
-    if (!picker) return;
-    picker.hidden = true;
+  function setColorScope(scope) {
+    const bar = root.querySelector("[data-color-bar]");
+    if (!bar) return;
+    bar.dataset.activeScope = scope;
+    const strip = bar.querySelector("[data-color-strip]");
+    if (strip) strip.innerHTML = statusScopeSwatchesMarkup(scope, editorKind === "text");
     for (const button of root.querySelectorAll("[data-color-scope]")) {
-      button.setAttribute("aria-expanded", "false");
-      button.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-pressed", String(button.dataset.colorScope === scope));
+    }
+    syncColorPicker();
+  }
+  function openColorMixer(scope = "text") {
+    const palette = root.querySelector("#sc-mixer-palette");
+    if (!palette) return;
+    const sameOpen = !palette.hidden && palette.dataset.activeScope === scope;
+    if (sameOpen) { closeColorMixer(); return; }
+    stickerPickerOpen = false; renderStickerPicker();
+    palette.hidden = false;
+    setColorScope(scope);
+    for (const trigger of root.querySelectorAll("[data-mixer-open]")) {
+      trigger.setAttribute("aria-expanded", String(trigger.dataset.mixerOpen === scope));
+    }
+  }
+  function closeColorMixer() {
+    const palette = root.querySelector("#sc-mixer-palette");
+    if (palette) palette.hidden = true;
+    for (const trigger of root.querySelectorAll("[data-mixer-open]")) {
+      trigger.setAttribute("aria-expanded", "false");
     }
   }
   function setEditorColor(scope, color) {
-    if (!/^#[0-9a-f]{6}$/i.test(String(color))) return;
-    const layer = statusText();
-    if (scope === "text" && layer) {
-      layer.color = color;
-      syncTextarea(layer);
+    const value = String(color || "").trim();
+    const isHex = /^#[0-9a-f]{6}$/i.test(value);
+    const isGrad = scope === "background" && editorKind === "text" && /^linear-gradient\(/i.test(value);
+    if (!isHex && !isGrad) return;
+    let layer = statusText();
+    if (scope === "text") {
+      preferredTextColor = value;
+      if (!layer) layer = project?.layers?.find(l => l.kind === "text") || null;
+      if (layer) {
+        layer.color = value;
+        if (editingId) syncTextarea(layer);
+        else paint();
+      }
+      syncColorPicker(layer);
     } else if (scope === "background") {
-      if (editorKind === "text") project.background.color = color;
-      else if (layer) {
-        layer.background = color;
+      if (editorKind === "text") {
+        project.background.color = value;
+        paint();
+      } else if (layer && isHex) {
+        layer.background = value;
         if (!layer.backgroundOn) applyStatusStyle(layer, "box");
         syncTextarea(layer);
       }
-      syncColorPicker(layer);
+      syncColorPicker(layer, value);
     }
     dirty = true;
   }
   function editorColorInput(event) {
     const input = event.target.closest("[data-custom-color]");
     if (!input) return;
-    const scope = root.querySelector("[data-color-popover]")?.dataset.activeScope || "text";
+    const scope = root.querySelector("[data-color-bar]")?.dataset.activeScope || "text";
     setEditorColor(scope, input.value);
   }
-  function editorColorChange(event) {
-    if (event.target.closest("[data-custom-color]")) closeColorPicker();
-  }
+  function editorColorChange() {}
   function openTextEditor({ layer: target = null, point = null, fresh = false } = {}) {
     if (drawMode) toggleDraw();
+    closeColorMixer();
     if (target) statusTextId = target.id;
     const layer = target || ensureStatusText({ point, fresh }); if (!layer) return;
     editingId = layer.id; layer.opacity = 0; // the textarea shows it while typing
@@ -940,6 +1070,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
   }
   function finishText() {
+    closeColorMixer();
     const layer = statusText();
     root.querySelector(".sc-texted").hidden = true; root.classList.remove("sc-typing");
     root.querySelector(".sc-textarea")?.blur();
@@ -951,40 +1082,56 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     editingId = null;
   }
   async function editorClick(event) {
-    const t = event.target.closest("[data-ed],[data-add-sticker],[data-draw-color],[data-bg-color],[data-text-color],[data-color-scope],[data-aud],[data-style],[data-close-friend-id]");
+    const t = event.target.closest("[data-ed],[data-mixer-open],[data-add-sticker],[data-stk-theme],[data-stk-starter],[data-draw-color],[data-bg-color],[data-text-color],[data-color-scope],[data-aud],[data-style],[data-close-friend-id]");
     if (!t || busy) return;
+    if (t.dataset.mixerOpen) { openColorMixer(t.dataset.mixerOpen); return; }
     if (t.dataset.drawColor) { drawColor = t.dataset.drawColor; for (const b of root.querySelectorAll("[data-draw-color]")) b.setAttribute("aria-pressed", String(b === t)); return; }
-    if (t.dataset.colorScope) {
-      const picker = root.querySelector("[data-color-popover]");
-      const wasOpen = !picker.hidden && picker.dataset.activeScope === t.dataset.colorScope;
-      closeColorPicker();
-      if (!wasOpen) {
-        picker.dataset.activeScope = t.dataset.colorScope;
-        picker.setAttribute("aria-label", t.dataset.colorScope === "text" ? "Text color choices" : "Canvas color choices");
-        picker.querySelector("[data-color-quick]").innerHTML = statusQuickColorMarkup(t.dataset.colorScope === "text" ? "text-color" : "bg-color");
-        picker.hidden = false;
-        t.setAttribute("aria-expanded", "true");
-        t.setAttribute("aria-pressed", "true");
-        syncColorPicker();
+    if (t.dataset.colorScope) { setColorScope(t.dataset.colorScope); return; }
+    if (t.dataset.style) { const l = statusText(); if (l) { applyStatusStyle(l, t.dataset.style); syncTextarea(l); dirty = true; } return; }
+    if (t.dataset.textColor) { setEditorColor("text", t.dataset.textColor); return; }
+    if (t.dataset.bgColor) { setEditorColor("background", t.dataset.bgColor); return; }
+    if (t.dataset.aud) { if (!t.disabled) { audience = t.dataset.aud; renderAudienceSelection(); } return; }
+    if (t.dataset.closeFriendId) { await toggleCloseFriend(t); return; }
+    if (t.dataset.stkTheme) {
+      const s = stickers.find(item => item.id === stickerFormId);
+      if (s) {
+        updateStickerText(s, { theme: t.dataset.stkTheme });
+        for (const btn of root.querySelectorAll("[data-stk-theme]")) btn.setAttribute("aria-pressed", String(btn === t));
+        dirty = true;
+        paint();
       }
       return;
     }
-    if (t.dataset.style) { const l = statusText(); if (l) { applyStatusStyle(l, t.dataset.style); syncTextarea(l); dirty = true; } return; }
-    if (t.dataset.textColor) { setEditorColor("text", t.dataset.textColor); closeColorPicker(); return; }
-    if (t.dataset.bgColor) { setEditorColor("background", t.dataset.bgColor); closeColorPicker(); return; }
-    if (t.dataset.aud) { if (!t.disabled) { audience = t.dataset.aud; renderAudienceSelection(); } return; }
-    if (t.dataset.closeFriendId) { await toggleCloseFriend(t); return; }
+    if (t.dataset.stkStarter) {
+      const s = stickers.find(item => item.id === stickerFormId);
+      const form = root.querySelector(".sc-stk-form");
+      if (s && form && !form.elements.prompt.readOnly) {
+        form.elements.prompt.value = t.dataset.stkStarter;
+        updateStickerText(s, { prompt: t.dataset.stkStarter });
+        dirty = true;
+        paint();
+      }
+      return;
+    }
     if (t.dataset.addSticker) {
       if (t.disabled) return;
       const s = addSticker(stickers, t.dataset.addSticker);
-      if (s) { dirty = true; stickerPickerOpen = false; renderStickerPicker(); selectSticker(s.id); }
+      if (s) { dirty = true; stickerPickerOpen = false; renderStickerPicker(); selectSticker(s.id); openStickerForm(s); }
       return;
     }
     const act = t.dataset.ed;
-    if (act === "audience-settings") { await openAudienceSettings(); return; }
+    if (act === "mixer-close") { closeColorMixer(); return; }
+    if (act === "audience-settings") { closeColorMixer(); await openAudienceSettings(); return; }
     if (act === "audience-save-list") { await saveCloseFriends(); return; }
     if (act === "audience-close" || act === "audience-done") { closeAudienceSettings(); return; }
+    if (act === "media") {
+      closeColorMixer();
+      if (drawMode) toggleDraw(); if (editingId) finishText();
+      stickerPickerOpen = false; renderStickerPicker();
+      fileInput.value = ""; fileInput.click(); return;
+    }
     if (act === "overlay") {
+      closeColorMixer();
       if (drawMode) toggleDraw(); if (editingId) finishText();
       stickerPickerOpen = false; renderStickerPicker();
       if (overlaySlots(project?.layers) === 0) { toast(`You can add up to ${MAX_OVERLAYS} pictures.`); return; }
@@ -998,7 +1145,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       else if (l && act === "ov-remove") removeOverlay(l);
       return;
     }
-    if (act === "stickers") { if (drawMode) toggleDraw(); if (editingId) finishText(); stickerPickerOpen = !stickerPickerOpen; if (stickerPickerOpen) selectedStickerId = null; renderStickerPicker(); syncStickerControls(); return; }
+    if (act === "stickers") { closeColorMixer(); if (drawMode) toggleDraw(); if (editingId) finishText(); stickerPickerOpen = !stickerPickerOpen; if (stickerPickerOpen) selectedStickerId = null; renderStickerPicker(); syncStickerControls(); return; }
     if (act === "stickers-close") { stickerPickerOpen = false; renderStickerPicker(); return; }
     if (act === "fit" && project?.background) {
       project.background.fit = project.background.fit === "contain" ? "cover" : "contain";
@@ -1008,6 +1155,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       const s = selectedSticker();
       if (act === "stk-form-cancel") closeStickerForm({ restore: true });
       else if (act === "stk-done") selectSticker(null);
+      else if (s && act === "stk-edit") openStickerForm(s);
       else if (s && act === "stk-bigger") { resizeSticker(s, 1.12); dirty = true; syncStickerControls(); }
       else if (s && act === "stk-smaller") { resizeSticker(s, 1 / 1.12); dirty = true; syncStickerControls(); }
       else if (s && act === "stk-remove") { removeSticker(stickers, s.id); selectSticker(null); renderStickerPicker(); dirty = true; }
@@ -1020,18 +1168,6 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       dirty = false; video?.pause(); try { assets?.dispose(); } catch {} assets = null; video = null;
       if (source === "camera") { showCapture(); startCamera(); } else showLanding();
     } else if (act === "text") openTextEditor({ fresh: true });
-    else if (act === "emoji") {
-      if (drawMode) toggleDraw();
-      const { openEmojiPicker } = await import("./emoji.js");
-      // Emoji join the centered status text; never free-placed or selected.
-      openEmojiPicker(t, emoji => {
-        if (!emoji || closed || !project) return;
-        const l = ensureStatusText(); if (!l) return;
-        l.text = `${l.text}${l.text && !/\s$/.test(l.text) ? " " : ""}${emoji}`; l.opacity = 1;
-        fitStatusText(l); dirty = true;
-        if (editingId) { const ta = root.querySelector(".sc-textarea"); ta.value = l.text; syncTextarea(l); l.opacity = 0; }
-      }, { selectOnly: true, container: root, category: "Smileys" });
-    }
     else if (act === "draw") toggleDraw();
     else if (act === "undo") { const d = project.layers.find(l => l.kind === "drawing"); if (d?.strokes.length) { d.strokes.pop(); d.revision++; } }
     else if (act === "text-done") finishText();
@@ -1151,6 +1287,8 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     canvas.addEventListener("click", e => {
       if (suppressClick) { suppressClick = false; return; }
       if (drawMode || busy || editingId || stickerFormId || !M) return;
+      const palette = root.querySelector("#sc-mixer-palette");
+      if (palette && !palette.hidden) { closeColorMixer(); return; }
       const p = norm(e);
       const s = hitSticker(stickers, p.x, p.y, 9 / 16);
       if (s) { selectSticker(s.id); openStickerForm(s); return; }
@@ -1166,8 +1304,9 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
   function renderAudience() {
     const box = root.querySelector(".sc-audience"); if (!box) return;
     if (isPrivate && audience === "public") audience = "close-friends";
+    const cfStar = `<svg class="sc-aud-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 5.7 6.3.9-4.55 4.4 1.1 6.3L12 17l-5.65 2.9 1.1-6.3L2.9 9.2l6.3-.9z" fill="currentColor" stroke="none"/></svg>`;
     const audienceButtons = (testPrefix) => statusAudiences(isPrivate).map(o =>
-      `<button type="button" role="radio" class="sc-aud${o.value === "close-friends" ? " sc-aud-cf" : ""}" data-aud="${o.value}" aria-checked="${audience === o.value}" ${o.allowed && privacyKnown ? "" : "disabled"} data-testid="${testPrefix}-${o.value}">${o.label}</button>`
+      `<button type="button" role="radio" class="sc-aud${o.value === "close-friends" ? " sc-aud-cf" : ""}" data-aud="${o.value}" aria-checked="${audience === o.value}" ${o.allowed && privacyKnown ? "" : "disabled"} data-testid="${testPrefix}-${o.value}">${o.value === "close-friends" ? cfStar : ""}<span>${o.label}</span></button>`
     ).join("");
     box.innerHTML = audienceButtons("button-audience");
     const settingsAudiences = root.querySelector(".sc-audience-settings");
@@ -1431,6 +1570,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
   }
   async function send() {
     if (busy || sent || !project) return;
+    closeColorMixer();
     if (editingId) finishText();
     if (stickerFormId) saveStickerForm();
     selectedStickerId = null; selectedOverlayId = null; stickerPickerOpen = false; renderStickerPicker(); syncStickerControls(); syncOverlayControls();

@@ -1,4 +1,5 @@
 import { I } from "./creative-view-icons.js";
+import { icon as lucideIcon } from "./icons.js";
 import { renderToolSheets, renderSoundPicker, renderExitDialog } from "./creative-view-parts.js";
 import { renderCreateStudio } from "./creative-create-view.js";
 
@@ -31,7 +32,7 @@ export function renderCreativeEditor({ destination = "post", hasSource = false, 
         <button type="button" data-ce-share-destination="close-friends" aria-pressed="false">Close Friends</button>
       </div>`;
   const v2Footer = isV2 ? `<section id="ce-details" class="ce-details" role="dialog" aria-modal="true" aria-labelledby="ce-details-title" data-ce-kind="${story ? "story" : "post"}" hidden>
-      <header class="ce-details-head"><button type="button" id="ce-details-back" class="ce-icon-btn" aria-label="Back to editor"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><b id="ce-details-title">${story ? "Share to Story" : "New post"}</b></header>
+      <header class="ce-details-head"><button type="button" id="ce-details-back" class="ce-icon-btn" aria-label="Back to editor">${lucideIcon("back")}</button><b id="ce-details-title">${story ? "Share to Story" : "New post"}</b></header>
       <div class="ce-details-body">
         <div id="ce-details-fields" class="ce-details-fields"></div>
         <div class="ce-audience" role="group" aria-label="Audience">
@@ -64,7 +65,7 @@ export function renderCreativeEditor({ destination = "post", hasSource = false, 
   const v2Caption = isV2 ? `<label class="ce-field ce-preview-caption" for="ce-caption"><textarea id="ce-caption" rows="1" maxlength="1000" placeholder="Add a caption..." aria-label="Add a caption"></textarea></label>` : "";
   return `<section class="creative-editor is-basic${isV2 ? " is-create-v2" : ""}${responseStudio ? " is-response-studio" : ""}${hasSource ? " has-source" : ""}" role="dialog" aria-modal="true" aria-labelledby="ce-title" data-destination="${e(destination)}">
   <header class="ce-head">
-    <button type="button" id="ce-back" class="ce-icon-btn" aria-label="Back to previous creation step"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button type="button" id="ce-back" class="ce-icon-btn" aria-label="Back to previous creation step">${lucideIcon("back")}</button>
     <button type="button" id="ce-close" class="ce-icon-btn" aria-label="Close editor">${icons.close || I.close}</button>
     <b id="ce-title">Create</b>
     <div class="ce-head-actions">

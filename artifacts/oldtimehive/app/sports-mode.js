@@ -13,18 +13,18 @@ import { iconPaths } from "./icons.js";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const label = t => ACTIVITIES.find(a => a.id === t)?.label || "Workout";
 const I = {
-  back: '<path d="M15 5l-7 7 7 7"/>', more: iconPaths.menu, menu: iconPaths.menu,
+  back: iconPaths.back, more: iconPaths.menu, menu: iconPaths.menu,
   run: '<circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2 1 4M11 15l-1-5 4-2 2 4 3 1M10 10L7 12"/>',
   walk: '<circle cx="12" cy="4.5" r="1.8"/><path d="M12 8v6l-3 7M12 14l3 3 1 4M9 10l3-2 3 2"/>',
   cycle: '<circle cx="6" cy="16" r="3.6"/><circle cx="18" cy="16" r="3.6"/><path d="M6 16l4-8h5l3 8M10 8l4 8"/>',
-  hike: '<path d="M2 20l7-12 4 6 3-4 6 10z"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 4l13 8-13 8z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
-  locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
-  share: '<path d="M12 16V3m0 0L7 8m5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  hike: '<path d="M2 20l7-12 4 6 3-4 6 10z"/>', close: iconPaths.close,
+  pause: iconPaths.pause, play: iconPaths.play, stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  locate: iconPaths.locate,
+  share: iconPaths.shareUp,
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
   moon: '<path d="M20.4 15.5A8.5 8.5 0 0 1 8.5 3.6 8.5 8.5 0 1 0 20.4 15.5Z"/>',
 };
-const svg = (p, c = "") => `<svg class="sp-i ${c}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const svg = (p, c = "") => `<svg class="sp-i lucide ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const actIcon = id => svg(I[id] || I.run);
 const colors = id => ACT[id] || ACT.run;
 const mobileVideoDevice = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
@@ -105,7 +105,7 @@ const focusFirst = () => requestAnimationFrame(() => (dlg?.querySelector("[data-
 function ensureMapTools(host) {
   if (!host?.isConnected || host.querySelector(".sp-map-tools")) return;
   const tools = document.createElement("div"); tools.className = "sp-map-tools";
-  tools.innerHTML = `<button type="button" data-act="maplayers" aria-label="Map layers" title="Layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg></button><button type="button" data-act="recenter" aria-label="Recenter map" title="Recenter"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg></button>`;
+  tools.innerHTML = `<button type="button" data-act="maplayers" aria-label="Map layers" title="Layers">${svg(iconPaths.layers)}</button><button type="button" data-act="recenter" aria-label="Recenter map" title="Recenter">${svg(iconPaths.locate)}</button>`;
   host.append(tools);
 }
 function ensureLiveMapTools(host) {

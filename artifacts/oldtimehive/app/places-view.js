@@ -2,6 +2,7 @@ import { renderMentionText } from "./mention-autocomplete.js";
 import "./places-view.css";
 import "./place-profile.css";
 import { isDefaultAvatarMediaReference } from "./story-media.js";
+import { renderIcon } from "./icons.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -27,20 +28,19 @@ function mediaSourceAttributes(value, ownerId = "") {
   return href ? `src="${esc(href)}"` : "";
 }
 
-const icon = name => {
-  const paths = {
-    pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
-    search: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
-    arrow: '<path d="M7 17 17 7M7 7h10v10"/>',
-    back: '<path d="M19 12H5m7 7-7-7 7-7"/>',
-    heart: '<path transform="matrix(.3 0 0 .3 -10.8 -.45)" vector-effect="non-scaling-stroke" d="M76 22C64 8 47 18 47 36c0 17 20 31 30 38 12-8 30-21 30-38 0-18-18-28-31-14L76 22Z"/>',
-    comment: '<path transform="matrix(.3 0 0 .3 -11.25 -46.8)" vector-effect="non-scaling-stroke" d="M77 164c-16 0-29 12-29 28 0 12 6 20 17 25l-3 12 16-12c17 0 29-12 29-27 0-15-13-26-30-26Z"/>',
-    share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12m-4-8 4-4 4 4"/>',
-    locate: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
-    video: '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
-  };
-  return `<svg class="places-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
+const PLACES_ICON_MAP = {
+  pin: "location",
+  search: "search",
+  arrow: "arrowUpRight",
+  back: "back",
+  heart: "heart",
+  comment: "comment",
+  share: "export",
+  locate: "locate",
+  video: "video",
 };
+
+const icon = name => renderIcon(PLACES_ICON_MAP[name] || "more", { className: "places-icon navic lucide" });
 
 const number = value => new Intl.NumberFormat().format(Number.isFinite(Number(value)) ? Number(value) : 0);
 function placeCoordinates(place) {

@@ -1,102 +1,511 @@
-const shortBarMenu = '<path d="M5 6h14M5 12h10M5 18h6"/>';
-const paths = {
-  chevronRight: '<path d="m9 18 6-6-6-6"/>',
-  up: '<path d="m6 14 6-6 6 6"/>',
-  down: '<path d="m6 10 6 6 6-6"/>',
-  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  heart: '<path d="M20.8 4.6a5.6 5.6 0 0 0-7.9 0L12 5.5l-.9-.9a5.6 5.6 0 0 0-7.9 7.9l.9.9L12 21l7.9-7.6.9-.9a5.6 5.6 0 0 0 0-7.9Z"/>',
-  thumbUp: '<path d="M3.5 10.5A1.5 1.5 0 0 1 5 9h2v12H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M7 10h2.7c.7 0 1.3-.4 1.7-1l2.1-3.4a1.8 1.8 0 0 1 3.2 1.5L15.8 10h3.4a2 2 0 0 1 1.9 2.6l-2.1 6.9a2 2 0 0 1-1.9 1.5H7z"/>',
-  comment: '<path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.5a8.5 8.5 0 1 1 15.6-5Z"/>',
-  messages: '<path class="conversation-front" d="M4 8.5h10a2 2 0 0 1 2 2v10l-3.5-2H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"/><path fill="none" d="M6 5.5h11a2 2 0 0 1 2 2v8M9 2.5h11a2 2 0 0 1 2 2v8"/>',
-  messagePlus: '<path d="M4 8.5h10a2 2 0 0 1 2 2v10l-3.5-2H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"/><path d="M6 5.5h11a2 2 0 0 1 2 2v8M9 2.5h11a2 2 0 0 1 2 2v8M9 11v5m-2.5-2.5h5"/>',
-  share: '<path d="m14 4.5 7 6.8-7 6.8v-4.2c-4.4 0-7.9 1.7-10.5 5.6C4.2 12.8 7.8 9 14 9V4.5Z"/>',
-  bookmark: '<path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4z"/>',
-  mediaHeart: '<path transform="matrix(.3 0 0 .3 -10.8 -.45)" vector-effect="non-scaling-stroke" d="M76 22C64 8 47 18 47 36c0 17 20 31 30 38 12-8 30-21 30-38 0-18-18-28-31-14L76 22Z"/>',
-  mediaComment: '<path transform="matrix(.3 0 0 .3 -11.25 -46.8)" vector-effect="non-scaling-stroke" d="M77 164c-16 0-29 12-29 28 0 12 6 20 17 25l-3 12 16-12c17 0 29-12 29-27 0-15-13-26-30-26Z"/>',
-  mediaBookmark: '<path transform="matrix(.35 0 0 .35 -14.6 -106.825)" vector-effect="non-scaling-stroke" d="M61 312h30c5 0 8 3 8 8v47l-23-15-23 15v-47c0-5 3-8 8-8Z"/>',
-  archive: '<rect x="5" y="4" width="14" height="12" rx="2"/><path d="M3 10v8a2 2 0 0 0 2 2h14M9 8h6M9 11.5h4"/>',
-  volume: '<path d="m11 5-6 4H2v6h3l6 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>',
-  mute: '<path d="m11 5-6 4H2v6h3l6 4zM16 9l5 6M21 9l-5 6"/>',
-  soundOff: '<path d="m11 5-6 4H2v6h3l6 4zM22 9l-6 6"/>',
-  search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
-  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
-  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
-  friends: '<circle cx="8" cy="7" r="4" fill="currentColor" stroke="none"/><circle cx="17.2" cy="6.3" r="3.4" fill="currentColor" stroke="none"/><path d="M1.8 20.8v-2.1a6.2 6.2 0 0 1 12.4 0v2.1z" fill="currentColor" stroke="none"/><path d="M13.2 12.5a5.3 5.3 0 0 1 8.7 4.1v1.4h-5.5" fill="currentColor" stroke="none"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  back: '<path d="m12 5-7 7 7 7M5 12h15"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  more: '<circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/>',
-  moreHorizontal: '<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
-  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3 5.2 2 2 0 0 1 5 3h3l2 5-2 2a16 16 0 0 0 6 6l2-2z"/>',
-  video: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="m10 8.5 6 3.5-6 3.5z"/>',
-  videoCall: '<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/>',
-  layers: '<rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M8 4h10a3 3 0 0 1 3 3v10"/>',
-  stories: '<path d="M8 4.5h10.2a2.8 2.8 0 0 1 2.8 2.8v10.1a2.8 2.8 0 0 1-2.8 2.8h-1.6"/><rect x="3" y="2.5" width="14" height="19" rx="3"/><path d="M6.2 6.5h2.1m1.7 0h2.1m1.7 0h.1"/>',
-  filters: '<circle cx="7.5" cy="8" r="3.5"/><circle cx="16.5" cy="8" r="3.5"/><circle cx="12" cy="16" r="3.5"/>',
-  crop: '<path d="M8 3v13a2 2 0 0 0 2 2h11M3 8h13a2 2 0 0 1 2 2v11"/>',
-  cutout: '<path d="M4 4h16v16H4z"/><circle cx="12" cy="10" r="3"/><path d="M7.5 18a4.5 4.5 0 0 1 9 0M3 3l18 18"/>',
-  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>',
-  pause: '<path d="M8 5v14M16 5v14"/>',
-  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1 3 4 3 4-3 4-3M8 8h.01M16 8h.01"/>',
-  send: '<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',
-  sendUp: '<path d="M12 19V5m-7 7 7-7 7 7"/>',
-  repost: '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
-  locationBadge: '<path d="M12 22s7-4.4 7-10.5a7 7 0 1 0-14 0C5 17.6 12 22 12 22Z"/><circle cx="12" cy="9" r="2.2"/><path d="M8 16c.7-2.2 2.1-3.2 4-3.2s3.3 1 4 3.2"/>',
-  remix: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/>',
-  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
-  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
-  timeCircle: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
-  edit: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
-  compose: '<path d="m5 17.8 2.7-.5L18.4 6.6a3 3 0 0 0-4.2-4.2L3.5 13.1 3 18.2z"/><path d="M4 22h16"/>',
-  settings: shortBarMenu,
-  tune: shortBarMenu,
-  pin: '<path d="M16 3 8 3 9 9 5 13v2h6v6h2v-6h6v-2l-4-4 1-6Z"/>',
-  feedPreferences: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
-  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.09a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.08a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.08a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-  menu: shortBarMenu,
-  sliders: shortBarMenu,
-  grid: '<rect x="3.5" y="3.5" width="7" height="6" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="8" rx="1.5"/><rect x="3.5" y="13" width="7" height="7.5" rx="1.5"/><rect x="14" y="15" width="6.5" height="5.5" rx="1.5"/>',
-  play: '<path d="m8 4 12 8-12 8z"/>',
-  camera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
-  template: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h3M8 16h8M14 12h2"/>',
-  quote: '<path d="M4 4h16v16H4z"/><path d="M7 9h3v4H7zM14 9h3v4h-3zM8 16h8"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
-  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m4 15 5-4 4 3 3-2 4 4"/><circle cx="15" cy="9" r="1.2"/>',
-  flip: '<path d="M3 10a9 9 0 0 1 16-5l2 2M21 3v4h-4M21 14a9 9 0 0 1-16 5l-2-2M3 21v-4h4"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  lock: '<rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
-  logout: '<path d="M14 4.5V4a1.5 1.5 0 0 0-1.5-1.5h-7A1.5 1.5 0 0 0 4 4v16a1.5 1.5 0 0 0 1.5 1.5h7A1.5 1.5 0 0 0 14 20v-.5"/><path d="M9.5 12H21m-3.5-3.5L21 12l-3.5 3.5"/>',
-  flag: '<path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0"/>',
-  location: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
-  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
-  eyeOff: '<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.3 15.3 0 0 1-3.1 3.9M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 2.4-.3"/>',
-  viewBars: '<path d="M4 19V13M9.3 19V8M14.7 19V4M20 19V10" stroke-width="2.4" stroke-linecap="round"/>',
-  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
-  refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 3v5h5M4 13a8 8 0 0 0 14.6 4.5L20 16M20 21v-5h-5"/>',
-  shield: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
-  document: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-  community: '<circle cx="12" cy="6.5" r="2.5"/><circle cx="5.5" cy="16" r="2.5"/><circle cx="18.5" cy="16" r="2.5"/><path d="M10 8.5 7 13.8M14 8.5l3 5.3M8.3 16.5h7.4"/>',
-  group: '<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="7.5" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M14 12.6a5 5 0 0 1 7.5 4.4"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 16.8v.01"/>',
-  official: '<path d="M12 2.8 14.3 4.6l2.9-.3.9 2.8 2.5 1.5-.9 2.8.9 2.8-2.5 1.5-.9 2.8-2.9-.3L12 21.2 9.7 19.4l-2.9.3-.9-2.8-2.5-1.5.9-2.8-.9-2.8 2.5-1.5.9-2.8 2.9.3Z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/>',
-  privacyCenter: '<path d="M12 2.8 4.5 5.8v5.6c0 4.7 3.1 8 7.5 9.8 4.4-1.8 7.5-5.1 7.5-9.8V5.8Z"/><circle cx="12" cy="10.5" r="2"/><path d="M12 12.5v3"/>',
-  accountPrivacy: '<circle cx="9.5" cy="8" r="3.5"/><path d="M3 20a6.5 6.5 0 0 1 9.5-5.8"/><rect x="14" y="15" width="7" height="5.5" rx="1.2"/><path d="M15.8 15v-1.5a1.7 1.7 0 0 1 3.4 0V15"/>',
-  blocked: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
-  chatPrivacy: '<path d="M5.5 4.5h13a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H11l-4.5 3v-3h-1a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2Z"/><rect x="9" y="10" width="6" height="4" rx="1"/><path d="M10.3 10V9a1.7 1.7 0 0 1 3.4 0v1"/>',
-  about: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M12 10.5v6M12 7.3v.01M8 18.5h8"/>',
-  campaigns: '<path d="M4 9.5v5h3l8 4.5V5L7 9.5Z"/><path d="M7 14.5 8.5 20h2.5l-1-5M18.5 9a4 4 0 0 1 0 6"/>',
-  closeFriends: '<circle cx="12" cy="12" r="9"/><path d="m12 7.2 1.4 2.9 3.2.4-2.3 2.2.6 3.1-2.9-1.5-2.9 1.5.6-3.1-2.3-2.2 3.2-.4Z"/>',
-  clearData: '<path d="M3.5 6.5h17M9 6.5V4.2h6v2.3M6 6.5l.9 13a1.5 1.5 0 0 0 1.5 1.3h7.2a1.5 1.5 0 0 0 1.5-1.3l.9-13"/><path d="M10 11v6M14 11v6"/>',
-  save: '<path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4z"/>',
-  smilePlus: '<circle cx="10" cy="12" r="8"/><path d="M6.5 13.5s1.2 2 3.5 2 3.5-2 3.5-2M7.5 9h.01M12.5 9h.01M19 4v6M16 7h6"/>'
+/* ============================================================================
+   OLDTIME UNIFIED LUCIDE ICON SYSTEM
+   Powered directly by lucide-react icon definitions for consistent, modern,
+   minimal geometry, uniform 24x24 optical grid, and 1.75px stroke weight
+   across navigation, post actions, messaging, studio, and settings.
+   ============================================================================ */
+
+import { __iconNode as activityNode } from "lucide-react/icons/activity";
+import { __iconNode as alignLeftNode } from "lucide-react/icons/align-left";
+import { __iconNode as archiveNode } from "lucide-react/icons/archive";
+import { __iconNode as arrowDownNode } from "lucide-react/icons/arrow-down";
+import { __iconNode as arrowLeftNode } from "lucide-react/icons/arrow-left";
+import { __iconNode as arrowRightNode } from "lucide-react/icons/arrow-right";
+import { __iconNode as arrowUpNode } from "lucide-react/icons/arrow-up";
+import { __iconNode as arrowUpDownNode } from "lucide-react/icons/arrow-up-down";
+import { __iconNode as arrowUpRightNode } from "lucide-react/icons/arrow-up-right";
+import { __iconNode as badgeCheckNode } from "lucide-react/icons/badge-check";
+import { __iconNode as banNode } from "lucide-react/icons/ban";
+import { __iconNode as barChart2Node } from "lucide-react/icons/chart-no-axes-column";
+import { __iconNode as bellNode } from "lucide-react/icons/bell";
+import { __iconNode as bookmarkNode } from "lucide-react/icons/bookmark";
+import { __iconNode as calendarNode } from "lucide-react/icons/calendar";
+import { __iconNode as cameraNode } from "lucide-react/icons/camera";
+import { __iconNode as captionsNode } from "lucide-react/icons/captions";
+import { __iconNode as carNode } from "lucide-react/icons/car";
+import { __iconNode as checkNode } from "lucide-react/icons/check";
+import { __iconNode as chevronDownNode } from "lucide-react/icons/chevron-down";
+import { __iconNode as chevronLeftNode } from "lucide-react/icons/chevron-left";
+import { __iconNode as chevronRightNode } from "lucide-react/icons/chevron-right";
+import { __iconNode as chevronUpNode } from "lucide-react/icons/chevron-up";
+import { __iconNode as circleAlertNode } from "lucide-react/icons/circle-alert";
+import { __iconNode as circleHelpNode } from "lucide-react/icons/circle-help";
+import { __iconNode as circlePlayNode } from "lucide-react/icons/circle-play";
+import { __iconNode as circlePlusNode } from "lucide-react/icons/circle-plus";
+import { __iconNode as clapperboardNode } from "lucide-react/icons/clapperboard";
+import { __iconNode as clockNode } from "lucide-react/icons/clock";
+import { __iconNode as columns2Node } from "lucide-react/icons/columns-2";
+import { __iconNode as compassNode } from "lucide-react/icons/compass";
+import { __iconNode as copyNode } from "lucide-react/icons/copy";
+import { __iconNode as cropNode } from "lucide-react/icons/crop";
+import { __iconNode as downloadNode } from "lucide-react/icons/download";
+import { __iconNode as dumbbellNode } from "lucide-react/icons/dumbbell";
+import { __iconNode as ellipsisNode } from "lucide-react/icons/ellipsis";
+import { __iconNode as ellipsisVerticalNode } from "lucide-react/icons/ellipsis-vertical";
+import { __iconNode as eraserNode } from "lucide-react/icons/eraser";
+import { __iconNode as eyeNode } from "lucide-react/icons/eye";
+import { __iconNode as eyeOffNode } from "lucide-react/icons/eye-off";
+import { __iconNode as fileTextNode } from "lucide-react/icons/file-text";
+import { __iconNode as filmNode } from "lucide-react/icons/film";
+import { __iconNode as flagNode } from "lucide-react/icons/flag";
+import { __iconNode as flameNode } from "lucide-react/icons/flame";
+import { __iconNode as footprintsNode } from "lucide-react/icons/footprints";
+import { __iconNode as forwardNode } from "lucide-react/icons/forward";
+import { __iconNode as gaugeNode } from "lucide-react/icons/gauge";
+import { __iconNode as giftNode } from "lucide-react/icons/gift";
+import { __iconNode as globeNode } from "lucide-react/icons/globe";
+import { __iconNode as heartNode } from "lucide-react/icons/heart";
+import { __iconNode as heartCrackNode } from "lucide-react/icons/heart-crack";
+import { __iconNode as heartOffNode } from "lucide-react/icons/heart-off";
+import { __iconNode as houseNode } from "lucide-react/icons/house";
+import { __iconNode as imageNode } from "lucide-react/icons/image";
+import { __iconNode as imagesNode } from "lucide-react/icons/images";
+import { __iconNode as inboxNode } from "lucide-react/icons/inbox";
+import { __iconNode as infoNode } from "lucide-react/icons/info";
+import { __iconNode as languagesNode } from "lucide-react/icons/languages";
+import { __iconNode as layersNode } from "lucide-react/icons/layers";
+import { __iconNode as layoutGridNode } from "lucide-react/icons/layout-grid";
+import { __iconNode as layoutTemplateNode } from "lucide-react/icons/layout-template";
+import { __iconNode as link2Node } from "lucide-react/icons/link-2";
+import { __iconNode as listFilterNode } from "lucide-react/icons/list-filter";
+import { __iconNode as locateFixedNode } from "lucide-react/icons/locate-fixed";
+import { __iconNode as lockNode } from "lucide-react/icons/lock";
+import { __iconNode as logOutNode } from "lucide-react/icons/log-out";
+import { __iconNode as mailNode } from "lucide-react/icons/mail";
+import { __iconNode as mapPinNode } from "lucide-react/icons/map-pin";
+import { __iconNode as maximize2Node } from "lucide-react/icons/maximize-2";
+import { __iconNode as megaphoneNode } from "lucide-react/icons/megaphone";
+import { __iconNode as menuNode } from "lucide-react/icons/menu";
+import { __iconNode as messageCircleNode } from "lucide-react/icons/message-circle";
+import { __iconNode as messageSquareLockNode } from "lucide-react/icons/message-square-lock";
+import { __iconNode as messageSquareMoreNode } from "lucide-react/icons/message-square-more";
+import { __iconNode as messageSquareOffNode } from "lucide-react/icons/message-square-off";
+import { __iconNode as messageSquarePlusNode } from "lucide-react/icons/message-square-plus";
+import { __iconNode as messagesSquareNode } from "lucide-react/icons/messages-square";
+import { __iconNode as micNode } from "lucide-react/icons/mic";
+import { __iconNode as minimize2Node } from "lucide-react/icons/minimize-2";
+import { __iconNode as minusNode } from "lucide-react/icons/minus";
+import { __iconNode as musicNode } from "lucide-react/icons/music";
+import { __iconNode as navigationNode } from "lucide-react/icons/navigation";
+import { __iconNode as paletteNode } from "lucide-react/icons/palette";
+import { __iconNode as pauseNode } from "lucide-react/icons/pause";
+import { __iconNode as pawPrintNode } from "lucide-react/icons/paw-print";
+import { __iconNode as penToolNode } from "lucide-react/icons/pen-tool";
+import { __iconNode as pencilNode } from "lucide-react/icons/pencil";
+import { __iconNode as phoneNode } from "lucide-react/icons/phone";
+import { __iconNode as pictureInPicture2Node } from "lucide-react/icons/picture-in-picture-2";
+import { __iconNode as pinNode } from "lucide-react/icons/pin";
+import { __iconNode as playNode } from "lucide-react/icons/play";
+import { __iconNode as plusNode } from "lucide-react/icons/plus";
+import { __iconNode as qrCodeNode } from "lucide-react/icons/qr-code";
+import { __iconNode as quoteNode } from "lucide-react/icons/quote";
+import { __iconNode as redo2Node } from "lucide-react/icons/redo-2";
+import { __iconNode as refreshCcwNode } from "lucide-react/icons/refresh-ccw";
+import { __iconNode as refreshCwNode } from "lucide-react/icons/refresh-cw";
+import { __iconNode as replyNode } from "lucide-react/icons/reply";
+import { __iconNode as rotateCcwNode } from "lucide-react/icons/rotate-ccw";
+import { __iconNode as rotateCwNode } from "lucide-react/icons/rotate-cw";
+import { __iconNode as scanLineNode } from "lucide-react/icons/scan-line";
+import { __iconNode as scissorsNode } from "lucide-react/icons/scissors";
+import { __iconNode as searchNode } from "lucide-react/icons/search";
+import { __iconNode as sendNode } from "lucide-react/icons/send";
+import { __iconNode as settingsNode } from "lucide-react/icons/settings";
+import { __iconNode as shareNode } from "lucide-react/icons/share";
+import { __iconNode as shieldNode } from "lucide-react/icons/shield";
+import { __iconNode as shieldCheckNode } from "lucide-react/icons/shield-check";
+import { __iconNode as shirtNode } from "lucide-react/icons/shirt";
+import { __iconNode as shuffleNode } from "lucide-react/icons/shuffle";
+import { __iconNode as slidersHorizontalNode } from "lucide-react/icons/sliders-horizontal";
+import { __iconNode as smileNode } from "lucide-react/icons/smile";
+import { __iconNode as smilePlusNode } from "lucide-react/icons/smile-plus";
+import { __iconNode as sparklesNode } from "lucide-react/icons/sparkles";
+import { __iconNode as squarePenNode } from "lucide-react/icons/square-pen";
+import { __iconNode as starNode } from "lucide-react/icons/star";
+import { __iconNode as stickerNode } from "lucide-react/icons/sticker";
+import { __iconNode as thumbsDownNode } from "lucide-react/icons/thumbs-down";
+import { __iconNode as thumbsUpNode } from "lucide-react/icons/thumbs-up";
+import { __iconNode as timerNode } from "lucide-react/icons/timer";
+import { __iconNode as trash2Node } from "lucide-react/icons/trash-2";
+import { __iconNode as trophyNode } from "lucide-react/icons/trophy";
+import { __iconNode as typeNode } from "lucide-react/icons/type";
+import { __iconNode as undo2Node } from "lucide-react/icons/undo-2";
+import { __iconNode as uploadNode } from "lucide-react/icons/upload";
+import { __iconNode as userNode } from "lucide-react/icons/user";
+import { __iconNode as userPlusNode } from "lucide-react/icons/user-plus";
+import { __iconNode as userRoundCogNode } from "lucide-react/icons/user-round-cog";
+import { __iconNode as usersNode } from "lucide-react/icons/users";
+import { __iconNode as utensilsNode } from "lucide-react/icons/utensils";
+import { __iconNode as videoNode } from "lucide-react/icons/video";
+import { __iconNode as volume2Node } from "lucide-react/icons/volume-2";
+import { __iconNode as volumeXNode } from "lucide-react/icons/volume-x";
+import { __iconNode as wandSparklesNode } from "lucide-react/icons/wand-sparkles";
+import { __iconNode as xNode } from "lucide-react/icons/x";
+import { __iconNode as zapNode } from "lucide-react/icons/zap";
+
+function renderLucideNodes(nodes = []) {
+  return nodes
+    .map(([tag, attrs = {}]) => {
+      const serialized = Object.entries(attrs)
+        .filter(([key]) => key !== "key")
+        .map(([key, value]) => `${key}="${String(value).replace(/"/g, "&quot;")}"`)
+        .join(" ");
+      return `<${tag}${serialized ? ` ${serialized}` : ""}/>`;
+    })
+    .join("");
+}
+
+const L = {
+  activity: renderLucideNodes(activityNode),
+  alignLeft: renderLucideNodes(alignLeftNode),
+  archive: renderLucideNodes(archiveNode),
+  arrowDown: renderLucideNodes(arrowDownNode),
+  arrowLeft: renderLucideNodes(arrowLeftNode),
+  arrowRight: renderLucideNodes(arrowRightNode),
+  arrowUp: renderLucideNodes(arrowUpNode),
+  arrowUpDown: renderLucideNodes(arrowUpDownNode),
+  arrowUpRight: renderLucideNodes(arrowUpRightNode),
+  badgeCheck: renderLucideNodes(badgeCheckNode),
+  ban: renderLucideNodes(banNode),
+  barChart2: renderLucideNodes(barChart2Node),
+  bell: renderLucideNodes(bellNode),
+  bookmark: renderLucideNodes(bookmarkNode),
+  calendar: renderLucideNodes(calendarNode),
+  camera: renderLucideNodes(cameraNode),
+  captions: renderLucideNodes(captionsNode),
+  car: renderLucideNodes(carNode),
+  check: renderLucideNodes(checkNode),
+  chevronDown: renderLucideNodes(chevronDownNode),
+  chevronLeft: renderLucideNodes(chevronLeftNode),
+  chevronRight: renderLucideNodes(chevronRightNode),
+  chevronUp: renderLucideNodes(chevronUpNode),
+  circleAlert: renderLucideNodes(circleAlertNode),
+  circleHelp: renderLucideNodes(circleHelpNode),
+  circlePlay: renderLucideNodes(circlePlayNode),
+  circlePlus: renderLucideNodes(circlePlusNode),
+  clapperboard: renderLucideNodes(clapperboardNode),
+  clock: renderLucideNodes(clockNode),
+  columns2: renderLucideNodes(columns2Node),
+  compass: renderLucideNodes(compassNode),
+  copy: renderLucideNodes(copyNode),
+  crop: renderLucideNodes(cropNode),
+  download: renderLucideNodes(downloadNode),
+  dumbbell: renderLucideNodes(dumbbellNode),
+  ellipsis: renderLucideNodes(ellipsisNode),
+  ellipsisVertical: renderLucideNodes(ellipsisVerticalNode),
+  eraser: renderLucideNodes(eraserNode),
+  eye: renderLucideNodes(eyeNode),
+  eyeOff: renderLucideNodes(eyeOffNode),
+  fileText: renderLucideNodes(fileTextNode),
+  film: renderLucideNodes(filmNode),
+  flag: renderLucideNodes(flagNode),
+  flame: renderLucideNodes(flameNode),
+  footprints: renderLucideNodes(footprintsNode),
+  forward: renderLucideNodes(forwardNode),
+  gauge: renderLucideNodes(gaugeNode),
+  gift: renderLucideNodes(giftNode),
+  globe: renderLucideNodes(globeNode),
+  heart: renderLucideNodes(heartNode),
+  heartCrack: renderLucideNodes(heartCrackNode),
+  heartOff: renderLucideNodes(heartOffNode),
+  house: renderLucideNodes(houseNode),
+  image: renderLucideNodes(imageNode),
+  images: renderLucideNodes(imagesNode),
+  inbox: renderLucideNodes(inboxNode),
+  info: renderLucideNodes(infoNode),
+  languages: renderLucideNodes(languagesNode),
+  layers: renderLucideNodes(layersNode),
+  layoutGrid: renderLucideNodes(layoutGridNode),
+  layoutTemplate: renderLucideNodes(layoutTemplateNode),
+  link2: renderLucideNodes(link2Node),
+  listFilter: renderLucideNodes(listFilterNode),
+  locateFixed: renderLucideNodes(locateFixedNode),
+  lock: renderLucideNodes(lockNode),
+  logOut: renderLucideNodes(logOutNode),
+  mail: renderLucideNodes(mailNode),
+  mapPin: renderLucideNodes(mapPinNode),
+  maximize2: renderLucideNodes(maximize2Node),
+  megaphone: renderLucideNodes(megaphoneNode),
+  menu: renderLucideNodes(menuNode),
+  messageCircle: renderLucideNodes(messageCircleNode),
+  messageSquareLock: renderLucideNodes(messageSquareLockNode),
+  messageSquareMore: renderLucideNodes(messageSquareMoreNode),
+  messageSquareOff: renderLucideNodes(messageSquareOffNode),
+  messageSquarePlus: renderLucideNodes(messageSquarePlusNode),
+  messagesSquare: renderLucideNodes(messagesSquareNode),
+  mic: renderLucideNodes(micNode),
+  minimize2: renderLucideNodes(minimize2Node),
+  minus: renderLucideNodes(minusNode),
+  music: renderLucideNodes(musicNode),
+  navigation: renderLucideNodes(navigationNode),
+  palette: renderLucideNodes(paletteNode),
+  pause: renderLucideNodes(pauseNode),
+  pawPrint: renderLucideNodes(pawPrintNode),
+  penTool: renderLucideNodes(penToolNode),
+  pencil: renderLucideNodes(pencilNode),
+  phone: renderLucideNodes(phoneNode),
+  pictureInPicture2: renderLucideNodes(pictureInPicture2Node),
+  pin: renderLucideNodes(pinNode),
+  play: renderLucideNodes(playNode),
+  plus: renderLucideNodes(plusNode),
+  qrCode: renderLucideNodes(qrCodeNode),
+  quote: renderLucideNodes(quoteNode),
+  redo2: renderLucideNodes(redo2Node),
+  refreshCcw: renderLucideNodes(refreshCcwNode),
+  refreshCw: renderLucideNodes(refreshCwNode),
+  reply: renderLucideNodes(replyNode),
+  rotateCcw: renderLucideNodes(rotateCcwNode),
+  rotateCw: renderLucideNodes(rotateCwNode),
+  scanLine: renderLucideNodes(scanLineNode),
+  scissors: renderLucideNodes(scissorsNode),
+  search: renderLucideNodes(searchNode),
+  send: renderLucideNodes(sendNode),
+  settings: renderLucideNodes(settingsNode),
+  share: renderLucideNodes(shareNode),
+  shield: renderLucideNodes(shieldNode),
+  shieldCheck: renderLucideNodes(shieldCheckNode),
+  shirt: renderLucideNodes(shirtNode),
+  shuffle: renderLucideNodes(shuffleNode),
+  slidersHorizontal: renderLucideNodes(slidersHorizontalNode),
+  smile: renderLucideNodes(smileNode),
+  smilePlus: renderLucideNodes(smilePlusNode),
+  sparkles: renderLucideNodes(sparklesNode),
+  squarePen: renderLucideNodes(squarePenNode),
+  star: renderLucideNodes(starNode),
+  sticker: renderLucideNodes(stickerNode),
+  thumbsDown: renderLucideNodes(thumbsDownNode),
+  thumbsUp: renderLucideNodes(thumbsUpNode),
+  timer: renderLucideNodes(timerNode),
+  trash2: renderLucideNodes(trash2Node),
+  trophy: renderLucideNodes(trophyNode),
+  type: renderLucideNodes(typeNode),
+  undo2: renderLucideNodes(undo2Node),
+  upload: renderLucideNodes(uploadNode),
+  user: renderLucideNodes(userNode),
+  userPlus: renderLucideNodes(userPlusNode),
+  userRoundCog: renderLucideNodes(userRoundCogNode),
+  users: renderLucideNodes(usersNode),
+  utensils: renderLucideNodes(utensilsNode),
+  video: renderLucideNodes(videoNode),
+  volume2: renderLucideNodes(volume2Node),
+  volumeX: renderLucideNodes(volumeXNode),
+  wandSparkles: renderLucideNodes(wandSparklesNode),
+  x: renderLucideNodes(xNode),
+  zap: renderLucideNodes(zapNode),
 };
+
+const paths = {
+  // Navigation & directional
+  chevronRight: L.chevronRight,
+  up: L.chevronUp,
+  down: L.chevronDown,
+  back: L.chevronLeft,
+  arrowRight: L.arrowRight,
+  arrowLeft: L.arrowLeft,
+  arrowUp: L.arrowUp,
+  arrowUpRight: L.arrowUpRight,
+  arrowDown: L.arrowDown,
+  plus: L.plus,
+  minus: L.minus,
+  circlePlus: L.circlePlus,
+  close: L.x,
+  check: L.check,
+
+  // Primary app destinations
+  home: L.house,
+  stories: '<rect x="4.5" y="3.5" width="11" height="17" rx="3.2"/><circle cx="10" cy="12" r="2.2"/><path d="M15.5 6.3h1.3a2.7 2.7 0 0 1 2.7 2.7v6a2.7 2.7 0 0 1-2.7 2.7h-1.3"/>',
+  camera: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.6 4.7H15.4C16.35 4.7 16.95 5.25 17.35 6.05L17.75 6.85C17.95 7.2 18.25 7.35 18.75 7.35H18.9C20.75 7.35 22 8.65 22 10.6V16.2C22 18.35 20.45 19.7 18.2 19.7H5.8C3.55 19.7 2 18.35 2 16.2V10.6C2 8.65 3.25 7.35 5.1 7.35H5.25C5.75 7.35 6.05 7.2 6.25 6.85L6.65 6.05C7.05 5.25 7.65 4.7 8.6 4.7ZM12 9.15A4.35 4.35 0 1 0 12 17.85A4.35 4.35 0 1 0 12 9.15ZM12 10.85A2.65 2.65 0 1 0 12 16.15A2.65 2.65 0 1 0 12 10.85ZM18.5 9.55A1.15 1.15 0 1 0 18.5 11.85A1.15 1.15 0 1 0 18.5 9.55Z"/>',
+  cameraPlus: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.6 4.7H15.4C16.35 4.7 16.95 5.25 17.35 6.05L17.75 6.85C17.95 7.2 18.25 7.35 18.75 7.35H18.9C20.75 7.35 22 8.65 22 10.6V16.2C22 18.35 20.45 19.7 18.2 19.7H5.8C3.55 19.7 2 18.35 2 16.2V10.6C2 8.65 3.25 7.35 5.1 7.35H5.25C5.75 7.35 6.05 7.2 6.25 6.85L6.65 6.05C7.05 5.25 7.65 4.7 8.6 4.7ZM12 9.15A4.35 4.35 0 1 0 12 17.85A4.35 4.35 0 1 0 12 9.15ZM12 10.85A2.65 2.65 0 1 0 12 16.15A2.65 2.65 0 1 0 12 10.85ZM18.5 9.55A1.15 1.15 0 1 0 18.5 11.85A1.15 1.15 0 1 0 18.5 9.55Z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="M7.35 8.3A3.9 3.9 0 0 1 10.35 6.6"/><path d="M15.6 15.6 20.5 20.5"/>',
+  bell: L.bell,
+
+  // Core social post actions (exact unified icons across content feed & community)
+  heart: '<path d="M12 20.5C11.65 20.5 11.3 20.38 11 20.14C6.2 16.25 2.5 12.95 2.5 8.75C2.5 5.6 5 3.4 8.05 3.4C9.8 3.4 11.28 4.25 12 5.6C12.72 4.25 14.2 3.4 15.95 3.4C19 3.4 21.5 5.6 21.5 8.75C21.5 12.95 17.8 16.25 13 20.14C12.7 20.38 12.35 20.5 12 20.5Z"/>',
+  comment: '<path d="M12 3.5C17.19 3.5 21.4 6.86 21.4 11C21.4 15.14 17.19 18.5 12 18.5C10.75 18.5 9.55 18.32 8.48 17.95C7.1 18.95 5.5 19.65 4.2 19.9C4.95 18.65 5.25 17.35 5.02 16.02C3.5 14.7 2.6 12.95 2.6 11C2.6 6.86 6.81 3.5 12 3.5Z"/>',
+  bookmark: '<path d="M5.2 5.2C5.2 3.98 6.18 3 7.4 3H16.6C17.82 3 18.8 3.98 18.8 5.2V20.5L12 15.8L5.2 20.5V5.2Z"/>',
+  repost: '<path d="M3.4 9.2L6.8 5.8L10.2 9.2"/><path d="M6.8 5.8V16C6.8 17.2 7.8 18.2 9 18.2H13.2"/><path d="M20.6 14.8L17.2 18.2L13.8 14.8"/><path d="M17.2 18.2V8C17.2 6.8 16.2 5.8 15 5.8H10.8"/>',
+  mediaHeart: '<path d="M12 20.5C11.65 20.5 11.3 20.38 11 20.14C6.2 16.25 2.5 12.95 2.5 8.75C2.5 5.6 5 3.4 8.05 3.4C9.8 3.4 11.28 4.25 12 5.6C12.72 4.25 14.2 3.4 15.95 3.4C19 3.4 21.5 5.6 21.5 8.75C21.5 12.95 17.8 16.25 13 20.14C12.7 20.38 12.35 20.5 12 20.5Z"/>',
+  mediaComment: '<path d="M12 3.5C17.19 3.5 21.4 6.86 21.4 11C21.4 15.14 17.19 18.5 12 18.5C10.75 18.5 9.55 18.32 8.48 17.95C7.1 18.95 5.5 19.65 4.2 19.9C4.95 18.65 5.25 17.35 5.02 16.02C3.5 14.7 2.6 12.95 2.6 11C2.6 6.86 6.81 3.5 12 3.5Z"/>',
+  mediaBookmark: '<path d="M5.2 5.2C5.2 3.98 6.18 3 7.4 3H16.6C17.82 3 18.8 3.98 18.8 5.2V20.5L12 15.8L5.2 20.5V5.2Z"/>',
+  mediaShare: '<path d="M13.2 4.1L21.2 11.4L13.2 18.7V14.7C8.8 14.7 5.4 16.2 3.2 19.6C3.6 12.6 7.4 8.2 13.2 8.2V4.1Z"/>',
+  messages: L.messagesSquare,
+  messageCircle: L.messageCircle,
+  messagePlus: L.messageSquarePlus,
+  messageMore: L.messageSquareMore,
+  saveReply: L.messageSquareMore,
+
+  // Sharing, forwarding & menu actions
+  share: '<path d="M13.2 4.1L21.2 11.4L13.2 18.7V14.7C8.8 14.7 5.4 16.2 3.2 19.6C3.6 12.6 7.4 8.2 13.2 8.2V4.1Z"/>',
+  shareUp: L.share,
+  export: L.share,
+  forward: L.forward,
+  reply: L.reply,
+  link: L.link2,
+  copy: L.copy,
+  keep: L.star,
+  download: L.download,
+  upload: L.upload,
+  unsend: L.undo2,
+  undo: L.undo2,
+  redo: L.redo2,
+  notInterested: L.heartCrack,
+  reportAlert: L.circleAlert,
+  coverPhoto: L.image,
+  archive: L.archive,
+  thumbUp: L.thumbsUp,
+  thumbDown: L.thumbsDown,
+  inbox: L.inbox,
+  mail: L.mail,
+  globe: L.globe,
+  gif: L.film,
+  expand: L.maximize2,
+  minimize: L.minimize2,
+  pip: L.pictureInPicture2,
+  translate: L.languages,
+  sticker: L.sticker,
+
+  // Audio, media & studio controls
+  volume: L.volume2,
+  mute: L.volumeX,
+  soundOff: L.volumeX,
+  video: L.clapperboard,
+  videoCall: L.video,
+  circlePlay: L.circlePlay,
+  play: L.play,
+  pause: L.pause,
+  mic: L.mic,
+  music: L.music,
+  image: L.image,
+  images: L.images,
+  gallery: L.image,
+  flip: L.refreshCcw,
+  layers: L.layers,
+  filters: L.wandSparkles,
+  crop: L.crop,
+  scissors: L.scissors,
+  cutout: L.eraser,
+  remix: L.shuffle,
+  draw: L.penTool,
+  pencil: L.pencil,
+  text: L.type,
+  alignLeft: L.alignLeft,
+  speed: L.gauge,
+  color: L.palette,
+  compare: L.columns2,
+  rotateCw: L.rotateCw,
+  rotateCcw: L.rotateCcw,
+  captions: L.captions,
+  zap: L.zap,
+
+  // People, community & clubs
+  user: L.user,
+  users: L.users,
+  friends: L.users,
+  community: L.users,
+  club: L.users,
+  group: L.users,
+  groupPlus: L.userPlus,
+  userPlus: L.userPlus,
+
+  // Communication & calls
+  phone: L.phone,
+  smile: L.smile,
+  smilePlus: L.smilePlus,
+  send: L.send,
+  sendUp: L.arrowUp,
+
+  // Menus, overflow, preferences & settings
+  more: L.ellipsisVertical,
+  moreHorizontal: L.ellipsis,
+  settings: L.settings,
+  tune: L.slidersHorizontal,
+  menu: L.menu,
+  sliders: L.slidersHorizontal,
+  pin: L.pin,
+  feedPreferences: L.slidersHorizontal,
+  gear: L.settings,
+
+  // Editing, insights, discovery & utility
+  edit: L.squarePen,
+  compose: L.squarePen,
+  trash: L.trash2,
+  flag: L.flag,
+  star: L.star,
+  sparkles: L.sparkles,
+  sort: L.arrowUpDown,
+  filter: L.listFilter,
+  activity: L.activity,
+  engagementChart: L.barChart2,
+  viewBars: L.barChart2,
+  grid: L.layoutGrid,
+  template: L.layoutTemplate,
+  quote: L.quote,
+  refresh: L.refreshCw,
+  location: L.mapPin,
+  locationBadge: L.mapPin,
+  locationRequest: L.navigation,
+
+  // Safety, privacy, settings & account
+  eye: L.eye,
+  eyeOff: L.eyeOff,
+  lock: L.lock,
+  logout: L.logOut,
+  shield: L.shieldCheck,
+  privacyCenter: L.shield,
+  accountPrivacy: L.userRoundCog,
+  blocked: L.ban,
+  chatPrivacy: L.messageSquareLock,
+  chatHide: L.messageSquareOff,
+  info: L.info,
+  help: L.circleHelp,
+  document: L.fileText,
+  official: L.badgeCheck,
+  about: L.info,
+  campaigns: L.megaphone,
+  closeFriends: L.star,
+  clearData: L.trash2,
+  save: '<path d="M5.2 5.2C5.2 3.98 6.18 3 7.4 3H16.6C17.82 3 18.8 3.98 18.8 5.2V20.5L12 15.8L5.2 20.5V5.2Z"/>',
+  timeCircle: L.timer,
+  disappear: L.timer,
+  clock: L.clock,
+  calendar: L.calendar,
+  locate: L.locateFixed,
+  qr: L.qrCode,
+  scan: L.scanLine,
+  person: L.user,
+  gift: L.gift,
+
+  // Interest & category icons
+  basketball: L.trophy,
+  soccer: L.compass,
+  football: L.flame,
+  runner: L.footprints,
+  car: L.car,
+  food: L.utensils,
+  pet: L.pawPrint,
+  hanger: L.shirt,
+  dumbbell: L.dumbbell,
+
+  // Additional standard aliases
+  export: L.share,
+  collapse: L.minimize2,
+  split: L.columns2,
+};
+
+export const ICON_STROKE_WIDTH = 1.75;
 export const iconPaths = paths;
 
-export function icon(name, filled = false, strokeWidth = 1.75) {
-  const key=Object.prototype.hasOwnProperty.call(paths,name)?name:"more";
-  return `<svg viewBox="0 0 24 24" class="navic" data-icon="${key}" aria-hidden="true" focusable="false" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`;
+export function renderIcon(name, { className = "navic lucide", filled = false, strokeWidth = ICON_STROKE_WIDTH } = {}) {
+  const key = Object.prototype.hasOwnProperty.call(paths, name) ? name : "more";
+  const cls = String(className || "navic lucide").replace(/"/g, "&quot;");
+  if (key === "camera" || key === "cameraPlus") {
+    return `<svg viewBox="0 0 24 24" class="${cls}" data-icon="${key}" aria-hidden="true" focusable="false" fill="currentColor" stroke="none">${paths[key]}</svg>`;
+  }
+  const effectiveStroke = key === "search" && strokeWidth === ICON_STROKE_WIDTH ? 2.05 : strokeWidth;
+  return `<svg viewBox="0 0 24 24" class="${cls}" data-icon="${key}" aria-hidden="true" focusable="false" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${effectiveStroke}" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`;
+}
+
+export function icon(name, filled = false, strokeWidth = ICON_STROKE_WIDTH) {
+  return renderIcon(name, { filled, strokeWidth });
 }
 
 export const icons = Object.fromEntries(Object.keys(paths).map(name => [name, icon(name)]));
@@ -105,7 +514,10 @@ icons.bookmarkOn = icon("bookmark", true);
 icons.mediaHeartOn = icon("mediaHeart", true);
 icons.mediaBookmarkOn = icon("mediaBookmark", true);
 icons.thumbUpOn = icon("thumbUp", true);
+icons.starOn = icon("star", true);
+icons.playFilled = icon("play", true);
+icons.playOn = icons.playFilled;
 icons.commentFilled = icon("comment");
 icons.repost = icon("repost");
 icons.share = icon("share");
-export const messageIcons={...icons,comment:icons.messages};
+export const messageIcons = { ...icons, comment: icons.messages };

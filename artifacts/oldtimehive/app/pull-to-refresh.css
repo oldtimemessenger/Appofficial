@@ -1,0 +1,156 @@
+/* ============================================================================
+   Main Feed Pull-to-Refresh Indicator
+   Compositor-only (transform + opacity) native mobile gesture affordance.
+   Adapts cleanly to both light rectangular feed and full-screen dark clips.
+   ============================================================================ */
+
+#app .home-screen .feed-ptr-indicator {
+  position: absolute;
+  top: var(--ptr-top, 58px);
+  left: 50%;
+  z-index: 25;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translate3d(-50%, -18px, 0);
+  will-change: transform, opacity;
+}
+
+#app .home-screen .feed-ptr-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #007aff;
+  box-shadow:
+    0 4px 14px rgba(15, 23, 42, 0.12),
+    0 1px 3px rgba(15, 23, 42, 0.08),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms ease, color 160ms ease;
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="ready"] .feed-ptr-disc {
+  transform: scale(1.07);
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="done"] .feed-ptr-disc {
+  color: #34c759;
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="error"] .feed-ptr-disc {
+  color: #ff3b30;
+}
+
+#app .home-screen .feed-ptr-ring {
+  position: absolute;
+  inset: 4px;
+  width: 30px;
+  height: 30px;
+  transform: rotate(-90deg);
+}
+
+#app .home-screen .feed-ptr-ring-track {
+  stroke: rgba(0, 122, 255, 0.14);
+}
+
+#app .home-screen .feed-ptr-ring-arc {
+  stroke: currentColor;
+  transition: stroke-dashoffset 60ms linear;
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="refreshing"] .feed-ptr-ring {
+  animation: feed-ptr-spin 0.78s linear infinite;
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="refreshing"] .feed-ptr-ring-arc {
+  stroke-dasharray: 44 66 !important;
+  stroke-dashoffset: 0 !important;
+}
+
+#app .home-screen .feed-ptr-arrow,
+#app .home-screen .feed-ptr-check {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 140ms ease;
+}
+
+#app .home-screen .feed-ptr-check {
+  position: absolute;
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="ready"] .feed-ptr-arrow {
+  transform: rotate(180deg);
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="refreshing"] .feed-ptr-arrow,
+#app .home-screen .feed-ptr-indicator[data-ptr-state="done"] .feed-ptr-arrow {
+  opacity: 0;
+  transform: scale(0.65);
+}
+
+#app .home-screen .feed-ptr-indicator[data-ptr-state="done"] .feed-ptr-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+#app .home-screen .feed-ptr-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #5b6270;
+  white-space: nowrap;
+}
+
+/* Dark full-screen clip feed adaptation */
+#app .home-screen:has(.clip) .feed-ptr-disc {
+  background: rgba(20, 22, 26, 0.8);
+  color: #ffffff;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.36),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+#app .home-screen:has(.clip) .feed-ptr-ring-track {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+
+#app .home-screen:has(.clip) .feed-ptr-indicator[data-ptr-state="done"] .feed-ptr-disc {
+  color: #30d158;
+}
+
+#app .home-screen:has(.clip) .feed-ptr-label {
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes feed-ptr-spin {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .home-screen .feed-ptr-indicator,
+  #app .home-screen .feed-ptr-disc,
+  #app .home-screen .feed-ptr-arrow,
+  #app .home-screen .feed-ptr-check {
+    transition: none !important;
+  }
+  #app .home-screen .feed-ptr-indicator[data-ptr-state="refreshing"] .feed-ptr-ring {
+    animation-duration: 1.5s;
+  }
+}

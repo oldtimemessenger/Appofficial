@@ -5,7 +5,18 @@
     "declarationMap": true,
     "emitDeclarationOnly": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "lib": ["es2022"]
   },
-  "include": ["src"]
+  "include": [
+    "src/index.ts",
+    "src/account-policy.ts",
+    "src/account-state.ts",
+    "src/signup-age.ts",
+    "src/generated/api.ts"
+  ],
+  "references": [
+    {
+      "path": "../api-client-react"
+    }
+  ]
 }

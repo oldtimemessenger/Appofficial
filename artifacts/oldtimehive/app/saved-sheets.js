@@ -1,4 +1,5 @@
 import { isDefaultAvatarMediaReference } from "./story-media.js";
+import { icons as lucideIcons } from "./icons.js";
 
 const fallbackEsc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -47,6 +48,21 @@ function thumb(url, e, cls = "", ownerId = "") {
   return attributes ? `<img class="ss-thumb ${cls}" ${attributes} alt="" loading="lazy" decoding="async">` : `<span class="ss-thumb ${cls}" aria-hidden="true"></span>`;
 }
 
+function shareFloatingPreviewMarkup(post, e) {
+  const ownerId = postOwnerId(post);
+  const image = postImage(post);
+  if (image) {
+    const attrs = mediaAttributes(image, ownerId, e);
+    if (attrs) return `<img ${attrs} alt="" loading="lazy" decoding="async">`;
+  }
+  const videoRef = String(post?.videoReference ?? "").trim();
+  if (videoRef) {
+    const attrs = mediaAttributes(videoRef, ownerId, e);
+    if (attrs) return `<video ${attrs} muted playsinline preload="metadata"></video>`;
+  }
+  return "";
+}
+
 export function relativePostAge(value) {
   const raw = String(value ?? "").trim();
   const parsed = typeof value === "number" ? value : /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : Date.parse(raw);
@@ -63,6 +79,18 @@ export function shareMetricCount(value, fallback) {
   const count = value == null ? (Array.isArray(fallback) ? fallback.length : null) : Number(value);
   return Number.isSafeInteger(count) && count >= 0 ? count.toLocaleString("en-US") : null;
 }
+
+const IG_ICONS = {
+  search: lucideIcons.search,
+  groupAdd: lucideIcons.groupPlus,
+  addStory: lucideIcons.circlePlus,
+  copyLink: lucideIcons.link,
+  whatsapp: lucideIcons.comment,
+  messages: lucideIcons.messages,
+  shareUp: lucideIcons.shareUp,
+  repost: lucideIcons.repost,
+  personSilhouette: lucideIcons.user,
+};
 
 export function renderSavedSheet({ post = {}, author = {}, saved = false, esc = fallbackEsc, icons = {} } = {}) {
   const e = esc || fallbackEsc;
@@ -90,20 +118,20 @@ export function renderSharePeople({friends=[],selectedFriends=[],loading=false,f
     const selected = selectedFriends.map(String).includes(String(friend.id));
     const searchValue = `${name} ${username}`.toLowerCase();
     const avatar=mediaAttributes(isDefaultAvatarMediaReference(friend.avatar) ? "" : friend.avatar, friend.id, e);
-    const face = `<span class="srp-avatar srp-initial" aria-hidden="true">${e(name.slice(0,1).toUpperCase())}</span>${avatar?`<img class="srp-avatar" ${avatar} alt="" width="64" height="64" loading="lazy" decoding="async">`:""}`;
+    const face = `<span class="srp-avatar srp-initial srp-silhouette" aria-hidden="true">${avatar ? e(name.slice(0,1).toUpperCase()) : IG_ICONS.personSilhouette}</span>${avatar?`<img class="srp-avatar" ${avatar} alt="" width="66" height="66" loading="lazy" decoding="async">`:""}`;
     return `<li class="srp-cell" data-share-cell data-search="${e(searchValue)}">
       <label class="srp-friend ${unavailable ? "srp-off" : ""}">
         <input type="checkbox" data-share-friend value="${e(friend.id)}" aria-label="Share with @${e(username)}" ${selected ? "checked" : ""} ${unavailable||busy ? "disabled" : ""}>
-        <span class="srp-face">${face}<span class="srp-badge">${icons.check || ""}</span></span>
+        <span class="srp-face">${face}<span class="srp-badge">${icons.check || "✓"}</span></span>
         <span class="srp-name">${e(name)}</span>
       </label>
-      ${unavailable ? `<small class="srp-reason">Can’t view this post</small>` : ""}
+      ${unavailable ? `<small class="srp-reason">Can’t view</small>` : ""}
     </li>`;
   }).join("");
-  const skeleton=loading&&!friends.length?Array.from({length:4},()=>`<li class="srp-placeholder" aria-hidden="true"><span></span><i></i></li>`).join(""):"";
-  return `<ul class="srp-grid" aria-label="People to share with">${recipientList}${skeleton}</ul>
-    <div class="srp-empty" ${friends.length||loading||failed?"hidden":""}><b>No contacts yet</b><span>Start a conversation to see people here.</span></div>
-    <p class="srp-empty" data-share-no-matches hidden>No matching contacts.</p>
+  const skeleton=loading&&!friends.length?Array.from({length:6},()=>`<li class="srp-placeholder" aria-hidden="true"><span></span><i></i></li>`).join(""):"";
+  return `<ul class="srp-grid srp-ig-grid" aria-label="People to share with">${recipientList}${skeleton}</ul>
+    <div class="srp-empty" ${friends.length||loading||failed?"hidden":""}><b>No contacts yet</b><span>Start a conversation or follow people to share directly.</span></div>
+    <p class="srp-empty" data-share-no-matches hidden>No matching people.</p>
     ${failed?`<p class="srp-contacts-retry" role="status">${friends.length?"Some contacts couldn’t refresh.":"Couldn’t load contacts."}<button type="button" data-share-refresh>Try again</button></p>`:""}`;
 }
 
@@ -158,86 +186,91 @@ export function renderShareSheet({
     <p class="srp-snapshot-copy">${e(caption)}</p>
     ${snapshotActions?`<div class="srp-snapshot-actions" aria-label="Post activity">${snapshotActions}</div>`:""}
   </div>`:"";
-  const mediaPreview=image
-    ? `<div class="srp-share-media">${thumb(image,e,"srp-share-image",postOwnerId(post))}${post.kind==="video"?`<span class="srp-share-media-type">${icons.play||""}Video</span>`:""}</div>`
-    : post.kind==="video"
-      ? `<div class="srp-share-media srp-share-media-empty">${icons.video||""}<span>Video post</span></div>`
-      : caption
-        ? `<div class="srp-share-text-card"><p>${e(caption)}</p></div>`
-        : `<div class="srp-share-text-card"><p>Post on Oldtime</p></div>`;
-  const preview=communityTextSnapshot
-    ? `<article class="srp-share-preview srp-share-text-preview">${textSnapshot}</article>`
-    : `<article class="srp-share-preview">
-      ${mediaPreview}
-      <div class="srp-share-detail">
-        <div class="srp-share-creator">${creatorImage}<span><b>${e(authorName)}</b>${authorHandle?`<small>${e(authorHandle)}</small>`:""}</span></div>
-        ${image&&caption?`<p class="srp-share-caption">${e(caption)}</p>`:""}
-      </div>
-    </article>`;
   const compactPreview=communityTextSnapshot?textSnapshot:`<div class="srp-share-compact">
     ${image?thumb(image,e,"srp-share-compact-thumb",postOwnerId(post)):`<span class="srp-share-compact-icon" aria-hidden="true">${post.kind==="video"?(icons.video||""):(icons.image||"")}</span>`}
     <span><b>${e(authorName)}</b><small>${e(authorHandle||"Post on Oldtime")}${caption?` · ${e(caption)}`:""}</small></span>
   </div>`;
-  return `<section class="panel share-recipient-panel${currentView==="share"?" srp-main-view":""}${communityPost?" srp-community-share":""}" role="dialog" aria-modal="true" aria-labelledby="share-sheet-title" data-post-id="${id}">
-    <div class="srp-grab" aria-hidden="true"></div>
-    <header class="srp-head">
-      <span class="srp-head-leading">
-        ${currentView!=="share"?`<button type="button" class="srp-back" data-share-back aria-label="Back to sharing">${icons.back||""}</button>`:""}
-      </span>
-      <h2 id="share-sheet-title">${currentView==="messages"?"Send to people":currentView==="more"?"More options":"Share post"}</h2>
-      <span class="srp-head-actions">
-        ${currentView==="messages"?`<button type="button" class="srp-search-trigger" data-share-friends aria-label="${friendsMode?"Hide search":"Search people"}" aria-expanded="${friendsMode}">${icons.search||""}</button>`:""}
-        <button type="button" class="srp-close" data-social-sheet-close aria-label="Close">${icons.close||""}</button>
-      </span>
-    </header>
-    ${currentView==="share"?`<div class="srp-body srp-share-body">
-      ${preview}
-      <p class="srp-error" data-sheet-error role="alert"></p>
-      <h3 class="srp-section-label">Share with</h3>
-      <div class="srp-share-destinations" role="group" aria-label="Share options">
-        <button type="button" class="srp-destination srp-destination-primary" data-share-messages>
-          <span class="srp-destination-icon">${icons.messages||""}</span><span>Messages</span>
-        </button>
-        ${canStory?`<button type="button" class="srp-destination" data-share-story>
-          <span class="srp-destination-icon">${icons.camera||""}</span><span>Add to Story</span>
-        </button>`:""}
-        ${canCopy?`<button type="button" class="srp-destination" data-share-copylink>
-          <span class="srp-destination-icon"><svg class="navic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 15 6-6M7.5 10.5l-2 2a4.2 4.2 0 0 0 6 6l2-2M10.5 7.5l2-2a4.2 4.2 0 0 1 6 6l-2 2"/></svg></span><span>Copy link</span>
-        </button>`:""}
-        ${canExternal?`<button type="button" class="srp-destination" data-share-external>
-          <span class="srp-destination-icon">${icons.share||""}</span><span>Other apps</span>
-        </button>`:""}
-        ${canRepost?`<button type="button" class="srp-destination" data-share-more>
-          <span class="srp-destination-icon">${icons.more||""}</span><span>More</span>
-        </button>`:""}
+
+  const actionDock = `<div class="srp-ig-actions" role="group" aria-label="Share actions">
+    ${canStory?`<button type="button" class="srp-ig-action" data-share-story>
+      <span class="srp-ig-orb srp-ig-orb-neutral">${IG_ICONS.addStory}</span>
+      <span>Add to story</span>
+    </button>`:""}
+    ${canCopy?`<button type="button" class="srp-ig-action" data-share-copylink>
+      <span class="srp-ig-orb srp-ig-orb-neutral">${IG_ICONS.copyLink}</span>
+      <span>Copy link</span>
+    </button>`:""}
+    ${canCopy?`<button type="button" class="srp-ig-action" data-share-whatsapp>
+      <span class="srp-ig-orb srp-ig-orb-whatsapp">${IG_ICONS.whatsapp}</span>
+      <span>WhatsApp</span>
+    </button>`:""}
+    <button type="button" class="srp-ig-action" data-share-messages>
+      <span class="srp-ig-orb srp-ig-orb-messages">${IG_ICONS.messages}</span>
+      <span>Messages</span>
+    </button>
+    ${(canExternal||canCopy)?`<button type="button" class="srp-ig-action" data-share-external>
+      <span class="srp-ig-orb srp-ig-orb-neutral">${IG_ICONS.shareUp}</span>
+      <span>Share to...</span>
+    </button>`:""}
+    ${canRepost?`<button type="button" class="srp-ig-action${reposted?" is-active":""}" data-share-repost aria-pressed="${reposted}">
+      <span class="srp-ig-orb srp-ig-orb-neutral">${IG_ICONS.repost}</span>
+      <span>${reposted?"Reposted":"Repost"}</span>
+    </button>`:""}
+  </div>`;
+
+  const floatingPreview = shareFloatingPreviewMarkup(post, e);
+  const floatingThumbMarkup = floatingPreview
+    ? `<div class="srp-floating-thumb" aria-hidden="true">${floatingPreview}</div>`
+    : "";
+
+  if (currentView === "more") {
+    return `<section class="panel share-recipient-panel srp-ig-sheet${floatingPreview?" has-floating-thumb":""}${communityPost?" srp-community-share":""}" role="dialog" aria-modal="true" aria-labelledby="share-sheet-title" data-post-id="${id}">
+      ${floatingThumbMarkup}
+      <div class="srp-grab" aria-hidden="true"></div>
+      <header class="srp-head">
+        <span class="srp-head-leading"><button type="button" class="srp-back" data-share-back aria-label="Back to sharing">${icons.back||""}</button></span>
+        <h2 id="share-sheet-title">More options</h2>
+        <span class="srp-head-actions"><button type="button" class="srp-close" data-social-sheet-close aria-label="Close">${icons.close||""}</button></span>
+      </header>
+      <div class="srp-body srp-more-body">
+        ${compactPreview}
+        <div class="srp-more-list" role="group" aria-label="More sharing options">
+          ${canRepost?`<button type="button" class="srp-more-option" data-share-repost aria-pressed="${reposted}" aria-label="${reposted?"Remove repost":"Repost to followers"}">
+            <span class="srp-more-icon">${icons.repost||IG_ICONS.repost}</span><span><b>${reposted?"Remove repost":"Repost to followers"}</b><small>${reposted?"Undo your repost":"Share this post with your followers"}</small></span><span class="srp-more-chevron">${icons.chevronRight||""}</span>
+          </button>`:""}
+        </div>
+        <p class="srp-error" data-sheet-error role="alert"></p>
       </div>
-    </div>`:currentView==="messages"?`<div class="srp-body srp-message-body">
-      ${compactPreview}
-      <h3 class="srp-section-label">People to share with</h3>
-      <label class="srp-search" ${friendsMode?"":"hidden"}>
-        <span class="srp-searchic" aria-hidden="true">${icons.search||""}</span>
-        <input type="search" data-share-search placeholder="Search people" autocomplete="off" value="${e(friendSearch)}" aria-label="Search people">
+    </section>`;
+  }
+
+  return `<section class="panel share-recipient-panel srp-ig-sheet${floatingPreview?" has-floating-thumb":""}${currentView==="share"?" srp-main-view":""}${communityPost?" srp-community-share":""}" role="dialog" aria-modal="true" aria-labelledby="share-sheet-title" data-post-id="${id}">
+    ${floatingThumbMarkup}
+    <div class="srp-grab" aria-hidden="true"></div>
+    <h2 id="share-sheet-title" class="sr-only">Share post</h2>
+    <div class="srp-ig-top">
+      <label class="srp-ig-search">
+        <span class="srp-ig-search-ic" aria-hidden="true">${IG_ICONS.search}</span>
+        <input type="search" data-share-search placeholder="Search" autocomplete="off" value="${e(friendSearch)}" aria-label="Search people">
       </label>
+      <button type="button" class="srp-ig-group-btn" data-share-friends aria-label="Select multiple people" title="Group share">${IG_ICONS.groupAdd}</button>
+      <button type="button" class="srp-ig-close-btn" data-social-sheet-close aria-label="Close">${icons.close||"✕"}</button>
+    </div>
+    <div class="srp-body srp-ig-body">
+      ${communityTextSnapshot ? `<div class="srp-ig-snapshot-wrap">${textSnapshot}</div>` : ""}
       <div class="srp-people" data-share-people aria-busy="${peopleLoading}">
         ${renderSharePeople({friends,selectedFriends,loading:peopleLoading,failed:peopleError,busy:sending,esc:e,icons})}
       </div>
       <p class="srp-error" data-sheet-error role="alert"></p>
-    </div>`:`<div class="srp-body srp-more-body">
-      ${compactPreview}
-      <div class="srp-more-list" role="group" aria-label="More sharing options">
-        ${canRepost?`<button type="button" class="srp-more-option" data-share-repost aria-pressed="${reposted}" aria-label="${reposted?"Remove repost":"Repost to followers"}">
-          <span class="srp-more-icon">${icons.repost||""}</span><span><b>${reposted?"Remove repost":"Repost to followers"}</b><small>${reposted?"Undo your repost":"Share this post with your followers"}</small></span><span class="srp-more-chevron">${icons.chevronRight||""}</span>
-        </button>`:""}
-      </div>
-      <p class="srp-error" data-sheet-error role="alert"></p>
-    </div>`}
-    <div class="srp-compose" ${currentView==="messages"&&selectedFriends.length?"":"hidden"}>
+    </div>
+    <div class="srp-compose srp-ig-compose" ${selectedFriends.length?"":"hidden"}>
       <div class="srp-compose-field">
-        <textarea data-share-message rows="1" maxlength="500" placeholder="Add a message (optional)" aria-label="Optional message">${e(friendMessage)}</textarea>
-        <button type="button" class="srp-send" data-share-submit aria-label="${sending?"Sending message":selectedFriends.length?`Send via chat to ${selectedFriends.length} ${selectedFriends.length===1?"person":"people"}`:"Send via chat"}" ${!selectedFriends.length||sending?"disabled":""}>
-          <span class="srp-send-icon" aria-hidden="true">${icons.send||""}</span>
+        <textarea data-share-message rows="1" maxlength="500" placeholder="Write a message..." aria-label="Optional message">${e(friendMessage)}</textarea>
+        <button type="button" class="srp-send" data-share-submit aria-label="${sending?"Sending message":selectedFriends.length?`Send to ${selectedFriends.length} ${selectedFriends.length===1?"person":"people"}`:"Send"}" ${!selectedFriends.length||sending?"disabled":""}>
+          <span>${sending ? "Sending…" : "Send"}</span>
         </button>
       </div>
     </div>
+    ${actionDock}
   </section>`;
 }

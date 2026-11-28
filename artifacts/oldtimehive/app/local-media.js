@@ -1,3 +1,6 @@
+import { compressImageForUpload } from "./image-compression.js";
+import { compressVideoTo720p, generateVideoThumbnail } from "./video-compression.js";
+
 const PREFIX = "oldtime-media:";
 const urls = new Map();
 const urlExpiries = new Map();
@@ -102,7 +105,13 @@ function throwIfMediaAborted(signal) {
 function workerDigest(blob, signal) {
   if (typeof Worker !== "function") return digestOnMainThread(blob, signal);
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./media-hash-worker.js", import.meta.url), { type: "module" });
+    let worker;
+    try {
+      worker = new Worker(new URL("./media-hash-worker.js", import.meta.url), { type: "module" });
+    } catch (error) {
+      reject(error);
+      return;
+    }
     const cleanup = () => {
       clearTimeout(timeout);
       signal?.removeEventListener("abort", abort);
@@ -137,16 +146,26 @@ function workerDigest(blob, signal) {
 }
 
 async function digestOnMainThread(blob, signal) {
-  const { createSHA256 } = await import("hash-wasm");
-  const digest = await createSHA256();
-  digest.init();
-  const chunkSize = 8 * 1024 * 1024;
-  for (let offset = 0; offset < blob.size; offset += chunkSize) {
+  try {
+    const { createSHA256 } = await import("hash-wasm");
+    const digest = await createSHA256();
+    digest.init();
+    const chunkSize = 8 * 1024 * 1024;
+    for (let offset = 0; offset < blob.size; offset += chunkSize) {
+      throwIfMediaAborted(signal);
+      digest.update(new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer()));
+    }
     throwIfMediaAborted(signal);
-    digest.update(new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer()));
+    return digest.digest("hex");
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    if (!globalThis.crypto?.subtle) throw error;
+    throwIfMediaAborted(signal);
+    const buffer = await blob.arrayBuffer();
+    throwIfMediaAborted(signal);
+    const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(hashBuffer), b => b.toString(16).padStart(2, "0")).join("");
   }
-  throwIfMediaAborted(signal);
-  return digest.digest("hex");
 }
 
 export async function uploadResumableMedia(blob, ticket, onProgress, scope = "public", signal) {
@@ -304,13 +323,11 @@ export async function optimizeMediaForUpload(blob, {
   if (signal?.aborted) throw Object.assign(new Error("Video preparation canceled."), { name: "AbortError" });
   if (contentType.startsWith("image/")) {
     onProgress?.(0, "optimizing");
-    const { compressImageForUpload } = await import("./image-compression.js");
     blob = await compressImageForUpload(blob, { onProgress, signal });
     contentType = String(blob.type || "").split(";")[0].trim().toLowerCase();
   }
   if (contentType.startsWith("video/")) {
     onProgress?.(0, "preparing");
-    const { compressVideoTo720p } = await import("./video-compression.js");
     blob = await compressVideoTo720p(blob, { onProgress, audioSession, signal, profile: compressionProfile });
     contentType = String(blob.type || "").split(";")[0].trim().toLowerCase();
     if (!["video/mp4", "video/webm"].includes(contentType)) {
@@ -388,7 +405,6 @@ export async function putLocalMedia(blob, requestedId, onProgress, options = {})
   });
   const attachThumbnail = async () => {
     if (!createThumbnail || role !== "media" || !contentType.startsWith("video/") || reservation?.thumbnailId) return;
-    const { generateVideoThumbnail } = await import("./video-compression.js");
     const thumbnail = await mediaStep(progress, "thumbnail-generation", "Preparing video thumbnail…", () => generateVideoThumbnail(blob));
     const thumbnailReference = await mediaStep(progress, "thumbnail-upload", "Uploading video thumbnail…", () => putLocalMedia(thumbnail, undefined, onProgress, {
       scope, role: "thumbnail", createThumbnail: false, signal,
@@ -552,13 +568,7 @@ async function operation(mode, action) {
   });
 }
 async function blobDigest(blob) {
-  const digest = await createSHA256();
-  digest.init();
-  const chunkSize = 8 * 1024 * 1024;
-  for (let offset = 0; offset < blob.size; offset += chunkSize) {
-    digest.update(new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer()));
-  }
-  return digest.digest("hex");
+  return digestOnMainThread(blob);
 }
 
 export async function deleteLocalMedia(value) {

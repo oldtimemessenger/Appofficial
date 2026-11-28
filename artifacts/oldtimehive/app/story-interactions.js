@@ -1,4 +1,5 @@
-// Story replies, views, and reactions use the cloud API; a double tap persists a heart reaction.
+// Story interactions: private DM replies, public floating comment pop-ups + full draggable comments sheet,
+// double-tap / dock heart reactions, and iOS-inspired floating Story action sheet.
 import { icon } from "./icons.js";
 import { bindMentionAutocomplete, renderMentionText } from "./mention-autocomplete.js";
 
@@ -6,20 +7,50 @@ export const MAX_BURSTS = 8, BURST_MS = 1000, MAX_COMMENT = 300, REPLY_FADE_MS =
 export function storyReplyFadeDelay(index = 0) {
   return REPLY_FADE_MS + Math.max(0, Math.floor(Number(index) || 0)) * REPLY_FADE_STAGGER_MS;
 }
-const IGNORE = "button,input,textarea,select,a,label,.row,.story-sheet,.story-live-chat,.story-insights,.story-bar,[data-ce-source],.creative-attribution,[contenteditable=true]";
+const IGNORE = "button,input,textarea,select,a,label,.row,.story-sheet,.story-live-chat,.story-insights,.story-bar,.story-comment-popup,.story-comments-sheet,.story-action-backdrop,.story-activity-backdrop,.story-activity-sheet,.ss-hitboxes,.ss-hit,.ss-dialog,[data-ce-source],.creative-attribution,[contenteditable=true]";
 export const isIgnoredTap = target => !target?.closest || !!target.closest(IGNORE);
+
+const TIKTOK_BURST_THEMES = [
+  "story-burst-cyan",
+  "story-burst-rose",
+  "story-burst-violet",
+  "story-burst-gold",
+  "story-burst-mint",
+];
+const TIKTOK_BURST_GLYPHS = ["♥", "👍", "✨", "🔥", "♥"];
 
 export function createBurst({ host, create, max = MAX_BURSTS, ttl = BURST_MS, reduced = false, setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random }) {
   const live = new Map();
+  let seq = 0;
   const drop = node => { clearTimer(live.get(node)); live.delete(node); node.remove(); };
   return {
     spawn(x, y, glyph = "\u2665") {
       if (reduced) return null;
       while (live.size >= max) drop(live.keys().next().value);
-      const node = create(); node.className = "story-burst"; node.textContent = glyph; node.setAttribute("aria-hidden", "true");
-      node.style.left = `${Math.round(x)}px`; node.style.top = `${Math.round(y)}px`;
-      node.style.setProperty("--drift", `${Math.round((random() - .5) * 60)}px`);
-      host.append(node); live.set(node, setTimer(() => drop(node), ttl)); return node;
+      const idx = seq++;
+      const node = create();
+      const theme = TIKTOK_BURST_THEMES[idx % TIKTOK_BURST_THEMES.length];
+      node.className = `story-burst ${theme}`;
+      node.setAttribute("aria-hidden", "true");
+      node.style.left = `${Math.round(x)}px`;
+      node.style.top = `${Math.round(y)}px`;
+      const drift = Math.round((random() - 0.5) * 92);
+      const sway = Math.round((random() - 0.5) * 44);
+      const tilt = Math.round((random() - 0.5) * 28);
+      node.style.setProperty("--drift", `${drift}px`);
+      node.style.setProperty("--sway", `${sway}px`);
+      node.style.setProperty("--tilt", `${tilt}deg`);
+      if (typeof node.appendChild === "function" && "innerHTML" in node) {
+        const displayGlyph = glyph && glyph !== "\u2665" && glyph !== "❤️"
+          ? glyph
+          : TIKTOK_BURST_GLYPHS[idx % TIKTOK_BURST_GLYPHS.length];
+        node.innerHTML = `<span class="story-burst-orb"><span class="story-burst-glyph">${displayGlyph}</span></span><i class="story-burst-dot d1"></i><i class="story-burst-dot d2"></i><i class="story-burst-dot d3"></i><i class="story-burst-dot d4"></i><i class="story-burst-dot d5"></i>`;
+      } else {
+        node.textContent = glyph;
+      }
+      host.append(node);
+      live.set(node, setTimer(() => drop(node), ttl));
+      return node;
     },
     count: () => live.size,
     dispose() { for (const node of [...live.keys()]) drop(node); },
@@ -174,547 +205,1080 @@ export function createStoryTapRecognizer({
   };
 }
 
-export function mountStoryInteractions({ view, story, api, toast = () => {}, pause, resume, onSave, onDelete, onShare, onNavigate = () => {}, viewerAvatarMarkup = "", win = window }) {
-  const ownerId = api.me()?.id, isStoryAuthor = story.author === ownerId;
-  const isOwner = story.cloud && isStoryAuthor, doc = view.ownerDocument;
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+}
+
+function relativeTimeLabel(timestamp) {
+  const ms = Number(timestamp) || 0;
+  if (!ms) return "now";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return diffSec < 5 ? "now" : `${diffSec}s`;
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  return `${Math.floor(diffSec / 86400)}d`;
+}
+
+function commentAvatarHtml(item, api) {
+  const user = api.user(item.author) || {};
+  const src = item.avatar || user.avatar || "";
+  const label = String(item.displayName || item.username || user.name || user.username || "M").trim();
+  const initial = escapeHtml((label[0] || "M").toUpperCase());
+  if (src) {
+    return `<span class="story-comment-avatar"><img src="${escapeHtml(src)}" alt="" onerror="this.hidden=true" /><span>${initial}</span></span>`;
+  }
+  return `<span class="story-comment-avatar" aria-hidden="true"><span>${initial}</span></span>`;
+}
+
+const STORY_QUICK_EMOJIS = ["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"];
+
+export function mountStoryInteractions({
+  view,
+  story,
+  api,
+  author = {},
+  storyPreview = {},
+  toast = () => {},
+  pause,
+  resume,
+  onSave,
+  onDelete,
+  onShare,
+  onDirectReply,
+  onCopyLink,
+  onBlock,
+  onReport,
+  onOpenProfile,
+  onNavigate = () => {},
+  viewerAvatarMarkup = "",
+  win = window,
+}) {
+  const ownerId = api.me()?.id;
+  const isStoryAuthor = String(story.author?.id || story.author || "") === String(ownerId || "");
+  const isOwner = Boolean(isStoryAuthor);
+  const doc = view.ownerDocument;
   const reduced = !!win.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const layer = doc.createElement("div"); layer.className = "story-burst-layer"; view.append(layer);
+  const creatorHandle = String(author.username || api.user(story.author)?.username || author.name || "creator").replace(/^@/, "");
+  const previewState = {
+    url: String(storyPreview?.url || ""),
+    kind: String(storyPreview?.kind || story.kind || ""),
+    bg: String(storyPreview?.bg || "#1c1f26"),
+    text: String(storyPreview?.text || story.text || story.caption || ""),
+  };
+
+  const layer = doc.createElement("div");
+  layer.className = "story-burst-layer";
+  view.append(layer);
   const burst = createBurst({ host: layer, create: () => doc.createElement("span"), reduced });
   const pauser = createPause({ onPause: pause, onResume: resume });
-  const bar = doc.createElement("div"); bar.className = "story-bar";
-  bar.innerHTML = `<form class="story-compose" aria-label="Reply to Story">
-      ${viewerAvatarMarkup}
-      <input class="story-reply-input" type="text" maxlength="${MAX_COMMENT}" placeholder="Comment…" aria-label="Comment on Story" autocomplete="off" />
-      <button type="submit" class="story-send" aria-label="Send reply" title="Send reply" hidden>${icon("send")}</button>
-    </form>
-    <div class="story-owner-controls">
-      <div class="story-more-wrap">
-        <button type="button" class="story-more-open" aria-label="Story activity and options" aria-haspopup="dialog" aria-expanded="false">${icon("more")}</button>
-        <div class="story-more-menu story-sheet" role="dialog" aria-label="Story activity and options" hidden>
-          <div class="story-panel-handle" aria-hidden="true"></div>
-          <header class="story-panel-head">
-            <div class="story-panel-tabs" role="tablist" aria-label="Story controls">
-              ${isOwner ? `<button type="button" class="story-activity-open story-panel-tab" role="tab" aria-selected="false">${icon("viewBars")}<span>Views</span></button>` : ""}
-              <button type="button" class="story-options-open story-panel-tab" role="tab" aria-selected="true">Options</button>
-            </div>
-            <button type="button" class="story-panel-close" aria-label="Close Story controls">${icon("close")}</button>
-          </header>
-          <div class="story-panel-options" role="tabpanel">
-          ${isOwner ? `<button type="button" class="story-more-item story-save">${story.savedToProfile ? "Remove from profile" : "Save to profile"}</button>
-            <label class="story-reply-setting"><span>Who can reply?</span><select class="story-comment-setting" aria-label="Who can reply?"><option value="on" ${story.commentsEnabled !== false ? "selected" : ""}>Allow replies</option><option value="off" ${story.commentsEnabled === false ? "selected" : ""}>Don't allow replies</option></select></label>
-            <button type="button" class="story-more-item story-delete">Delete Story</button>` : ""}
-          ${story.cloud && story.sharingEnabled !== false && typeof onShare === "function" ? `<button type="button" class="story-more-item story-share">Share Story</button>` : ""}
-          <button type="button" class="story-more-item story-focus-replies">View replies</button>
-          </div>
-        </div>
-      </div>
-    </div>
-     `;
-  const ownerControls = bar.querySelector(".story-owner-controls");
+
+  // 1. Header More button (•••) — shown on Viewer side only; Owner More lives in the bottom dock
   const headerActions = view.querySelector(".story-header-actions");
-  const moreButton = bar.querySelector(".story-more-open");
-  const moreMenu = bar.querySelector(".story-more-menu");
-  if (!ownerControls || !headerActions || !moreButton || !moreMenu) {
-    throw new Error("Story header controls could not be initialized.");
+  if (!headerActions) throw new Error("Story header controls could not be initialized.");
+  const ownerControls = doc.createElement("div");
+  ownerControls.className = "story-owner-controls";
+  if (!isOwner) {
+    ownerControls.innerHTML = `<button type="button" class="story-more-open" aria-label="Story options" aria-haspopup="dialog" aria-expanded="false">${icon("moreHorizontal")}</button>`;
   }
   headerActions.append(ownerControls);
-  view.append(bar);
-  const liveChat = doc.createElement("div");
-  liveChat.className = "story-live-chat";
-  liveChat.setAttribute("role", "group");
-  liveChat.setAttribute("aria-label", "Recent Story messages");
-  const liveList = doc.createElement("div");
-  liveList.className = "story-live-list";
-  liveList.setAttribute("role", "log");
-  liveList.setAttribute("aria-label", "Story messages");
-  liveList.setAttribute("aria-live", "polite");
-  liveList.tabIndex = 0;
-  const repliesHead = doc.createElement("header");
-  repliesHead.className = "story-replies-head";
-  const repliesTitle = doc.createElement("b");
-  repliesTitle.textContent = "Story replies";
-  const latestReplies = doc.createElement("button");
-  latestReplies.type = "button";
-  latestReplies.className = "story-replies-latest";
-  latestReplies.textContent = "Latest";
-  latestReplies.hidden = true;
-  const repliesToggle = doc.createElement("button");
-  repliesToggle.type = "button";
-  repliesToggle.className = "story-replies-toggle";
-  repliesToggle.setAttribute("aria-label", "View Story messages");
-  repliesToggle.title = "View Story messages";
-  repliesToggle.innerHTML = icon("mediaComment");
-  repliesToggle.hidden = true;
-  repliesHead.append(repliesTitle, repliesToggle);
-  liveChat.append(liveList, latestReplies, repliesHead);
-  liveChat.hidden = true;
-  view.append(liveChat);
-  const compose = bar.querySelector(".story-compose"), field = bar.querySelector(".story-reply-input");
-  const mentionCleanup = bindMentionAutocomplete(field, { api });
-  const activityButton = moreMenu.querySelector(".story-activity-open");
-  const optionsButton = moreMenu.querySelector(".story-options-open");
-  const optionsPanel = moreMenu.querySelector(".story-panel-options");
-  view.append(moreMenu);
-  const sendButton = bar.querySelector(".story-send");
-  const viewerAvatar = bar.querySelector(".story-viewer-avatar");
-  viewerAvatar?.addEventListener("error", () => { viewerAvatar.hidden = true; }, { once: true });
-  let disposed = false, activityPanel = null, replyHold = false, historyHold = false, repliesExpanded = false, historyTouchStartY = null, reactionPending = false, submittingReply = false;
-  let menuHold = false, menuCloseTimer = null, historyIdleTimer = null, historyTouching = false, panelTouchY = null;
-  const replyRows = new Map(), replyTimers = new Map(), fadeTimers = new Map(), visibleReplyIds = new Set(), fadedReplyIds = new Set();
-  const syncComposer = () => {
-    const hasText = !!field.value.trim();
-    const canReply = story.cloud && story.commentsEnabled !== false && !isStoryAuthor;
-    sendButton.hidden = !hasText || !canReply;
-    sendButton.disabled = !hasText || !canReply || submittingReply || field.disabled;
-    compose.classList.toggle("has-draft", hasText);
-  };
-  field.oninput = syncComposer;
-  field.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented) {
-      event.preventDefault();
-      if (!field.disabled) compose.requestSubmit();
-    }
-  });
-  syncComposer();
-  field.onfocus = () => { if (!replyHold) { replyHold = true; pauser.hold(); } };
-  field.onblur = () => { if (replyHold) { replyHold = false; pauser.release(); } };
+  const headerMoreButton = ownerControls.querySelector(".story-more-open");
 
-  const refreshReplies = () => {
-    const enabled = story.cloud && story.commentsEnabled !== false;
-    const canReply = enabled && !isStoryAuthor;
-    compose.hidden = !canReply;
-    compose.inert = !canReply;
-    compose.setAttribute("aria-hidden", String(!canReply));
-    field.disabled = !canReply;
-    field.placeholder = enabled ? "Comment…" : "Replies are off";
-    syncComposer();
-    field.setAttribute("aria-label", enabled
-      ? "Comment on Story"
-      : "Replies are off; enable replies in Story options to comment");
-    moreMenu.querySelector(".story-focus-replies").hidden = !enabled;
-    if (!enabled) {
-      if (historyHold) { historyHold = false; pauser.release(); }
-      repliesExpanded = false;
-      for (const id of replyRows.keys()) clearReplyTimers(id);
-      visibleReplyIds.clear();
-      fadedReplyIds.clear();
-      liveChat.classList.remove("is-expanded");
-      liveChat.hidden = true;
-      repliesToggle.hidden = true;
-      latestReplies.hidden = true;
+  // 2. Floating Bottom-Left Public Comment Pill (avatar + crisp white speech bubble)
+  const commentPopup = doc.createElement("button");
+  commentPopup.type = "button";
+  commentPopup.className = "story-comment-popup";
+  commentPopup.setAttribute("aria-label", "See all story comments");
+  commentPopup.hidden = true;
+  view.append(commentPopup);
+
+  // 3. Bottom Dock — Owner Side (Insights, Comments, Share, More) vs Viewer Side (Send message... + Heart, Comment, Share)
+  const bar = doc.createElement("div");
+  bar.className = `story-bar${isOwner ? " is-owner-bar" : " is-viewer-bar"}`;
+  const isLiked = story.viewerReaction === "❤️";
+  bar.innerHTML = isOwner ? `
+    <div class="story-dock-actions is-owner-dock">
+      <button type="button" class="story-dock-btn story-owner-dock-item story-owner-activity-pill" aria-label="View story insights and viewers" title="Insights">
+        <span class="story-owner-dock-ic">${icon("viewBars")}</span>
+        <span class="story-owner-dock-label">Insights</span>
+      </button>
+      <button type="button" class="story-dock-btn story-owner-dock-item story-comments-open" aria-label="Open story comments" title="Comments">
+        <span class="story-owner-dock-ic">${icon("mediaComment")}<span class="story-comments-badge" hidden>0</span></span>
+        <span class="story-owner-dock-label">Comments</span>
+      </button>
+      ${typeof onShare === "function" ? `
+        <button type="button" class="story-dock-btn story-owner-dock-item story-quick-share" aria-label="Share story" title="Share">
+          <span class="story-owner-dock-ic">${icon("share")}</span>
+          <span class="story-owner-dock-label">Share</span>
+        </button>
+      ` : ""}
+      <button type="button" class="story-dock-btn story-owner-dock-item story-owner-more-btn" aria-label="More story options" aria-haspopup="dialog" aria-expanded="false" title="More">
+        <span class="story-owner-dock-ic">${icon("moreHorizontal")}</span>
+        <span class="story-owner-dock-label">More</span>
+      </button>
+    </div>
+  ` : `
+    <form class="story-compose" aria-label="Send message to @${escapeHtml(creatorHandle)}">
+      <input class="story-reply-input" type="text" maxlength="${MAX_COMMENT}" placeholder="Send message..." aria-label="Send message to @${escapeHtml(creatorHandle)}" autocomplete="off" />
+      <button type="submit" class="story-send" aria-label="Send private reply" title="Send private reply" hidden>${icon("sendUp")}</button>
+    </form>
+    <div class="story-dock-actions is-viewer-dock">
+      <button type="button" class="story-dock-btn story-react-btn${isLiked ? " is-liked" : ""}" aria-pressed="${isLiked ? "true" : "false"}" aria-label="${isLiked ? "Remove heart reaction" : "Like story"}" title="Like">
+        ${icon("mediaHeart", isLiked)}
+      </button>
+      <button type="button" class="story-dock-btn story-comments-open" aria-label="Open public story comments" title="Comments">
+        ${icon("mediaComment")}
+        <span class="story-comments-badge" hidden>0</span>
+      </button>
+      ${typeof onShare === "function" ? `
+        <button type="button" class="story-dock-btn story-quick-share" aria-label="Share story" title="Share">
+          ${icon("share")}
+        </button>
+      ` : ""}
+    </div>
+  `;
+  view.append(bar);
+
+  // 4. Full Public Story Comments Translucent Frosted Sheet
+  const commentsSheet = doc.createElement("div");
+  commentsSheet.className = "story-comments-sheet";
+  commentsSheet.hidden = true;
+  commentsSheet.innerHTML = `
+    <section class="panel comment-panel story-comments-panel" role="dialog" aria-modal="true" aria-label="Story comments">
+      <div class="grab" data-sheet-handle aria-hidden="true"></div>
+      <div class="story-comments-header">
+        <span class="story-comments-header-spacer" aria-hidden="true"></span>
+        <div class="story-comments-title-wrap">
+          <h2>Comments</h2>
+          <span class="story-comments-count">0</span>
+        </div>
+        <button type="button" class="story-comments-close" aria-label="Close story comments">${icon("close")}</button>
+      </div>
+      <div class="story-comments-list" role="log" aria-live="polite" aria-label="Public story comments"></div>
+      <div class="story-comments-quick-row" role="group" aria-label="Quick emoji comments">
+        ${STORY_QUICK_EMOJIS.map(em => `<button type="button" data-story-quick-emoji="${em}" aria-label="Add ${em}">${em}</button>`).join("")}
+      </div>
+      <form class="story-comments-composer" aria-label="Add a public story comment">
+        ${viewerAvatarMarkup ? `<span class="story-comments-composer-av">${viewerAvatarMarkup}</span>` : ""}
+        <div class="story-comments-pill">
+          <input class="story-comments-input" type="text" maxlength="${MAX_COMMENT}" placeholder="Add a comment or @mention friends..." aria-label="Add a public comment" autocomplete="off" />
+          <button type="submit" class="story-comments-submit" aria-label="Post public comment" hidden>${icon("sendUp")}</button>
+        </div>
+      </form>
+      <div class="story-comments-disabled" hidden role="status">Comments are turned off for this story.</div>
+    </section>
+  `;
+  view.append(commentsSheet);
+
+  // 5. Dedicated Story Owner Activity Sheet with Floating Story Card on Top (matches Share sheet floating card behavior)
+  let activityBackdrop = null;
+  let activitySheet = null;
+  let activityCardMedia = null;
+  let activityCardCount = null;
+  let activityHeaderCount = null;
+  let activityCommentsList = null;
+  let activityCommentsSeeAll = null;
+  let activityViewersList = null;
+  let activityViewersHeading = null;
+
+  if (isOwner) {
+    activityBackdrop = doc.createElement("div");
+    activityBackdrop.className = "story-activity-backdrop";
+    activityBackdrop.hidden = true;
+    activitySheet = doc.createElement("section");
+    activitySheet.className = "story-activity-sheet";
+    activitySheet.setAttribute("role", "dialog");
+    activitySheet.setAttribute("aria-modal", "true");
+    activitySheet.setAttribute("aria-label", "Story insights");
+    activitySheet.innerHTML = `
+      <div class="story-activity-floating-wrap">
+        <button type="button" class="story-activity-floating-card" aria-label="Return to story">
+          <span class="story-activity-floating-media" data-activity-preview></span>
+          <span class="story-activity-floating-badge">
+            ${icon("users")}
+            <b data-activity-card-count>0</b>
+          </span>
+        </button>
+      </div>
+      <div class="story-activity-topbar">
+        <div class="story-activity-metric-tab is-active">
+          ${icon("users")}
+          <span data-activity-header-count>0</span>
+        </div>
+        <div class="story-activity-topbar-actions">
+          <button type="button" class="story-activity-icon-btn story-activity-delete" aria-label="Delete story" title="Delete story">${icon("trash")}</button>
+          <button type="button" class="story-activity-icon-btn story-activity-close" aria-label="Close activity" title="Close">${icon("close")}</button>
+        </div>
+      </div>
+      <div class="story-activity-body">
+        <section class="story-activity-section story-activity-comments-sec">
+          <div class="story-activity-sec-head">
+            <h3>Comments</h3>
+            <button type="button" class="story-activity-see-all" data-activity-see-all>
+              <span>See all</span>
+              ${icon("chevronRight")}
+            </button>
+          </div>
+          <div class="story-activity-comments-list" data-activity-comments-list></div>
+        </section>
+        <section class="story-activity-section story-activity-viewers-sec">
+          <div class="story-activity-sec-head">
+            <h3 data-activity-viewers-heading>Who viewed this story</h3>
+          </div>
+          <ul class="story-activity-viewers-list" data-activity-viewers-list></ul>
+        </section>
+      </div>
+    `;
+    activityBackdrop.append(activitySheet);
+    view.append(activityBackdrop);
+
+    activityCardMedia = activitySheet.querySelector("[data-activity-preview]");
+    activityCardCount = activitySheet.querySelector("[data-activity-card-count]");
+    activityHeaderCount = activitySheet.querySelector("[data-activity-header-count]");
+    activityCommentsList = activitySheet.querySelector("[data-activity-comments-list]");
+    activityCommentsSeeAll = activitySheet.querySelector("[data-activity-see-all]");
+    activityViewersList = activitySheet.querySelector("[data-activity-viewers-list]");
+    activityViewersHeading = activitySheet.querySelector("[data-activity-viewers-heading]");
+  }
+
+  // 6. Clean iOS Stacked White More Sheet + Separate Cancel Button (ONLY real supported actions)
+  const actionBackdrop = doc.createElement("div");
+  actionBackdrop.className = "story-action-backdrop";
+  actionBackdrop.hidden = true;
+  const moreMenu = doc.createElement("div");
+  moreMenu.className = "story-more-menu story-sheet";
+  moreMenu.setAttribute("role", "dialog");
+  moreMenu.setAttribute("aria-modal", "true");
+  moreMenu.setAttribute("aria-label", "Story options");
+  moreMenu.hidden = true;
+  moreMenu.innerHTML = `
+    <div class="story-ios-card">
+      ${isOwner ? `
+        <button type="button" class="story-ios-row story-delete is-destructive">Delete story</button>
+        <button type="button" class="story-ios-row story-save">${story.savedToProfile ? "Remove from profile" : "Save to profile"}</button>
+        <button type="button" class="story-ios-row story-toggle-comments">${story.commentsEnabled === false ? "Turn on commenting" : "Turn off commenting"}</button>
+        <button type="button" class="story-ios-row story-copy-link">Copy link</button>
+        ${typeof onShare === "function" ? `<button type="button" class="story-ios-row story-share">Share story</button>` : ""}
+      ` : `
+        <button type="button" class="story-ios-row story-report is-destructive">Report story</button>
+        <button type="button" class="story-ios-row story-block is-destructive">Block @${escapeHtml(creatorHandle)}</button>
+        <button type="button" class="story-ios-row story-favorite">${story.favorited ? "Remove from Favorites" : "Add to Favorites"}</button>
+        <button type="button" class="story-ios-row story-copy-link">Copy link</button>
+        ${typeof onShare === "function" ? `<button type="button" class="story-ios-row story-share">Share story</button>` : ""}
+      `}
+    </div>
+    <button type="button" class="story-ios-done story-panel-close">Cancel</button>
+  `;
+  actionBackdrop.append(moreMenu);
+  view.append(actionBackdrop);
+
+  // References
+  const compose = bar.querySelector(".story-compose");
+  const field = bar.querySelector(".story-reply-input");
+  const sendButton = bar.querySelector(".story-send");
+  const commentsOpenBtn = bar.querySelector(".story-comments-open");
+  const commentsBadge = bar.querySelector(".story-comments-badge");
+  const reactBtn = bar.querySelector(".story-react-btn");
+  const quickShareBtn = bar.querySelector(".story-quick-share");
+  const ownerActivityPill = bar.querySelector(".story-owner-activity-pill");
+  const ownerActivityThumb = bar.querySelector("[data-activity-dock-thumb]");
+  const ownerMoreBtn = bar.querySelector(".story-owner-more-btn");
+  const activeMoreButton = ownerMoreBtn || headerMoreButton;
+
+  const commentsPanel = commentsSheet.querySelector(".story-comments-panel");
+  const commentsCloseBtn = commentsSheet.querySelector(".story-comments-close");
+  const commentsCountEl = commentsSheet.querySelector(".story-comments-count");
+  const commentsList = commentsSheet.querySelector(".story-comments-list");
+  const commentsComposer = commentsSheet.querySelector(".story-comments-composer");
+  const commentsInput = commentsSheet.querySelector(".story-comments-input");
+  const commentsSubmit = commentsSheet.querySelector(".story-comments-submit");
+  const commentsDisabledEl = commentsSheet.querySelector(".story-comments-disabled");
+  const commentsQuickRow = commentsSheet.querySelector(".story-comments-quick-row");
+
+  const mentionCleanups = [];
+  if (field) mentionCleanups.push(bindMentionAutocomplete(field, { api }));
+  if (commentsInput) mentionCleanups.push(bindMentionAutocomplete(commentsInput, { api }));
+
+  let disposed = false;
+  let replyHold = false;
+  let commentsHold = false;
+  let commentsOpen = false;
+  let menuHold = false;
+  let activityHold = false;
+  let activityOpen = false;
+  let menuCloseTimer = null;
+  let activityCloseTimer = null;
+  let commentsCloseTimer = null;
+  let reactionPending = false;
+  let submittingDirectReply = false;
+  let submittingPublicComment = false;
+  let repliesRequestPending = false;
+  let popupIndex = 0;
+  let popupCycleTimer = null;
+  let latestActivityData = null;
+  let lastSeenReactionCount = Number(story.reactionCount) || 0;
+  let ownerActivityPoll = null;
+  const burstTimers = new Set();
+
+  const scheduleBurstTimer = (fn, delay) => {
+    const id = win.setTimeout(() => {
+      burstTimers.delete(id);
+      if (!disposed) fn();
+    }, delay);
+    burstTimers.add(id);
+    return id;
+  };
+
+  const spawnAmbientReactions = (reactions = []) => {
+    if (reduced || disposed) return;
+    const list = reactions.filter(Boolean).slice(0, 3);
+    if (!list.length) return;
+    const rect = view.getBoundingClientRect();
+    const baseX = Math.max(44, (rect.width || 360) - 26);
+    const baseY = Math.max(120, (rect.height || 640) - 116);
+    list.forEach((glyph, idx) => {
+      scheduleBurstTimer(() => {
+        const node = burst.spawn(baseX - (idx % 2) * 8, baseY, glyph);
+        node?.classList?.add("is-ambient");
+      }, idx * 420);
+    });
+  };
+
+  const renderActivityPreviewCard = () => {
+    if (!activityCardMedia) return;
+    activityCardMedia.style.background = previewState.bg || "#1c1f26";
+    if (previewState.url) {
+      const isVideo = previewState.url.startsWith("data:video") || previewState.kind === "video";
+      activityCardMedia.innerHTML = isVideo
+        ? `<video src="${escapeHtml(previewState.url)}" muted playsinline preload="metadata"></video>`
+        : `<img src="${escapeHtml(previewState.url)}" alt="" />`;
+    } else if (previewState.text) {
+      activityCardMedia.innerHTML = `<span class="story-activity-preview-text">${escapeHtml(previewState.text.slice(0, 72))}</span>`;
+    } else {
+      activityCardMedia.innerHTML = `<span class="story-activity-preview-text">Your story</span>`;
     }
   };
-  const clearReplyTimers = id => {
-    if (replyTimers.has(id)) win.clearTimeout(replyTimers.get(id));
-    if (fadeTimers.has(id)) win.clearTimeout(fadeTimers.get(id));
-    replyTimers.delete(id);
-    fadeTimers.delete(id);
-  };
-  const syncLatestButton = () => {
-    if (!repliesExpanded) {
-      latestReplies.hidden = true;
+  renderActivityPreviewCard();
+
+  const updateOwnerActivityDockThumb = activity => {
+    if (!ownerActivityThumb) return;
+    const firstViewer = Array.isArray(activity?.viewers) ? activity.viewers[0] : null;
+    if (!firstViewer) {
+      ownerActivityThumb.classList.remove("has-avatar");
+      ownerActivityThumb.innerHTML = icon("users");
       return;
     }
-    latestReplies.hidden = liveList.scrollHeight - liveList.scrollTop - liveList.clientHeight < 24;
+    const user = api.user(firstViewer.id) || {};
+    const avatarSrc = firstViewer.avatar || user.avatar || "";
+    const initial = escapeHtml((firstViewer.displayName || firstViewer.username || "V")[0].toUpperCase());
+    ownerActivityThumb.classList.add("has-avatar");
+    ownerActivityThumb.innerHTML = avatarSrc
+      ? `<img src="${escapeHtml(avatarSrc)}" alt="" onerror="this.hidden=true" /><span>${initial}</span>`
+      : `<span>${initial}</span>`;
   };
-  const updateReplyControls = comments => {
-    const enabled = story.cloud && story.commentsEnabled !== false;
-    liveChat.hidden = !enabled || !comments.length;
-    repliesToggle.hidden = !enabled || !comments.length;
-    repliesToggle.setAttribute("aria-label", repliesExpanded ? "Close Story replies" : "View all Story replies");
-    repliesToggle.title = repliesExpanded ? "Close Story replies" : "View all Story replies";
-    repliesToggle.innerHTML = icon(repliesExpanded ? "close" : "comment");
-    repliesTitle.textContent = `Story replies · ${comments.length}`;
-    liveChat.setAttribute("aria-expanded", String(repliesExpanded));
-    liveChat.setAttribute("role", repliesExpanded ? "dialog" : "group");
-    liveChat.setAttribute("aria-label", repliesExpanded ? "Full-screen Story replies" : "Recent Story replies");
-    if (repliesExpanded) liveChat.setAttribute("aria-modal", "true");
-    else liveChat.removeAttribute("aria-modal");
-    syncLatestButton();
+
+  // --- Private DM Reply Composer (Viewer Side) ---
+  const syncDirectComposer = () => {
+    if (!field || !sendButton || !compose) return;
+    const hasText = !!field.value.trim();
+    sendButton.hidden = !hasText;
+    sendButton.disabled = !hasText || submittingDirectReply || field.disabled;
+    compose.classList.toggle("has-draft", hasText);
   };
-  const scheduleReplyFade = (id, staggerIndex = 0, delay = storyReplyFadeDelay(staggerIndex)) => {
-    if (repliesExpanded || replyTimers.has(id)) return;
-    visibleReplyIds.add(id);
-    const row = replyRows.get(id);
-    if (row) {
-      row.hidden = false;
-      row.classList.remove("is-faded");
+  if (field && compose) {
+    field.oninput = syncDirectComposer;
+    field.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented) {
+        event.preventDefault();
+        if (!field.disabled) compose.requestSubmit();
+      }
+    });
+    field.onfocus = () => {
+      compose.classList.add("is-focused");
+      if (!replyHold) { replyHold = true; pauser.hold(); }
+    };
+    field.onblur = () => {
+      compose.classList.remove("is-focused");
+      if (replyHold) { replyHold = false; pauser.release(); }
+    };
+    compose.onsubmit = async event => {
+      event.preventDefault();
+      if (isStoryAuthor || submittingDirectReply) return;
+      try {
+        const body = validateStoryComment(field.value);
+        submittingDirectReply = true;
+        field.disabled = true;
+        syncDirectComposer();
+        compose.setAttribute("aria-busy", "true");
+        if (typeof onDirectReply === "function") {
+          await onDirectReply(body);
+        }
+        field.value = "";
+        syncDirectComposer();
+        field.blur();
+        toast(`Private reply sent to @${creatorHandle}`);
+      } catch (error) {
+        toast(error.message || "Reply could not be sent.");
+      } finally {
+        submittingDirectReply = false;
+        field.disabled = false;
+        syncDirectComposer();
+        compose.removeAttribute("aria-busy");
+      }
+    };
+    syncDirectComposer();
+  }
+
+  // --- Public Story Comments (Floating White Pill + Translucent Comments Sheet + Activity Comments Preview) ---
+  const getPublicComments = () => (Array.isArray(story.comments) ? story.comments : []).filter(item => item?.id);
+
+  const deleteStoryComment = async (item, triggerBtn) => {
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      if (story.cloud && item.cloud !== false) {
+        await api.deleteCloudStoryComment(story.id, item.id);
+      }
+      story.comments = getPublicComments().filter(c => c.id !== item.id);
+      renderComments();
+      toast("Comment deleted");
+    } catch (error) {
+      if (triggerBtn) triggerBtn.disabled = false;
+      toast(error.message || "Comment could not be deleted.");
     }
-    replyTimers.set(id, win.setTimeout(() => {
-      replyTimers.delete(id);
-      if (repliesExpanded || disposed) return;
-      visibleReplyIds.delete(id);
-      fadedReplyIds.add(id);
-      replyRows.get(id)?.classList.add("is-faded");
-      fadeTimers.set(id, win.setTimeout(() => {
-        fadeTimers.delete(id);
-        if (!repliesExpanded && replyRows.has(id)) replyRows.get(id).hidden = true;
-        updateReplyControls((story.comments || []).filter(item => item?.id));
-      }, reduced ? 0 : 480));
-      updateReplyControls((story.comments || []).filter(item => item?.id));
-    }, delay));
   };
-  const renderReplies = () => {
-    const comments = (story.comments || []).filter(item => item?.id);
-    const recentComments = comments.slice(-3);
-    const recentIds = new Set(recentComments.map(item => String(item.id)));
-    const recentOrder = new Map(recentComments.map((item, index) => [String(item.id), index]));
-    const commentIds = new Set(comments.map(item => String(item.id)));
-    for (const [id, row] of replyRows) {
-      if (commentIds.has(id)) continue;
-      clearReplyTimers(id);
-      visibleReplyIds.delete(id);
-      fadedReplyIds.delete(id);
-      row.remove();
-      replyRows.delete(id);
+
+  const syncCommentComposer = () => {
+    const enabled = story.commentsEnabled !== false;
+    const canComment = enabled && (!story.cloud || !isStoryAuthor);
+    commentsComposer.hidden = !canComment;
+    commentsQuickRow.hidden = !canComment;
+    commentsDisabledEl.hidden = enabled;
+    const hasText = !!commentsInput.value.trim();
+    commentsSubmit.hidden = !hasText;
+    commentsSubmit.disabled = !hasText || submittingPublicComment || commentsInput.disabled;
+  };
+
+  commentsInput.addEventListener("input", syncCommentComposer);
+  commentsQuickRow.querySelectorAll("[data-story-quick-emoji]").forEach(btn => {
+    btn.onclick = () => {
+      const em = btn.dataset.storyQuickEmoji;
+      const focused = doc.activeElement === commentsInput;
+      const start = focused && typeof commentsInput.selectionStart === "number" ? commentsInput.selectionStart : commentsInput.value.length;
+      const end = focused && typeof commentsInput.selectionEnd === "number" ? commentsInput.selectionEnd : start;
+      const { value, cursor } = insertAtCursor(commentsInput.value, start, end, em, MAX_COMMENT);
+      commentsInput.value = value;
+      syncCommentComposer();
+      commentsInput.focus();
+      commentsInput.setSelectionRange?.(cursor, cursor);
+    };
+  });
+
+  const renderFloatingPopup = comments => {
+    const enabled = story.commentsEnabled !== false;
+    if (!enabled || !comments.length || commentsOpen || menuHold || activityOpen) {
+      commentPopup.hidden = true;
+      return;
     }
+    const safeIdx = popupIndex % comments.length;
+    const active = comments[comments.length - 1 - safeIdx] || comments[comments.length - 1];
+    commentPopup.innerHTML = `
+      ${commentAvatarHtml(active, api)}
+      <span class="story-comment-popup-pill">${escapeHtml(active.text || "")}</span>
+    `;
+    commentPopup.hidden = false;
+  };
+
+  const renderActivityComments = comments => {
+    if (!activityCommentsList) return;
+    const enabled = story.commentsEnabled !== false;
+    if (activityCommentsSeeAll) {
+      activityCommentsSeeAll.hidden = !enabled;
+    }
+    activityCommentsList.innerHTML = "";
+    if (!enabled) {
+      activityCommentsList.innerHTML = `<p class="story-activity-empty">Commenting is turned off for this story.</p>`;
+      return;
+    }
+    if (!comments.length) {
+      activityCommentsList.innerHTML = `<p class="story-activity-empty">No comments yet.</p>`;
+      return;
+    }
+    const recent = [...comments].reverse().slice(0, 3);
+    for (const item of recent) {
+      const row = doc.createElement("div");
+      row.className = "story-activity-comment-row";
+      const user = api.user(item.author) || {};
+      const handle = item.username || user.username || "member";
+      const timeStr = relativeTimeLabel(item.created);
+      row.innerHTML = `
+        <button type="button" class="story-activity-person-trigger" data-open-user="${escapeHtml(item.author || "")}">
+          ${commentAvatarHtml(item, api)}
+        </button>
+        <div class="story-activity-comment-main">
+          <div class="story-activity-comment-meta">
+            <b>${escapeHtml(handle)}</b>
+            <small>${escapeHtml(timeStr)}</small>
+          </div>
+          <p class="story-activity-comment-text">${renderMentionText(item.text || "")}</p>
+        </div>
+        <button type="button" class="story-activity-comment-del" aria-label="Delete comment" title="Delete comment">${icon("trash")}</button>
+      `;
+      row.querySelector("[data-open-user]")?.addEventListener("click", () => {
+        if (item.author && typeof onOpenProfile === "function") {
+          closeActivitySheet();
+          onOpenProfile(item.author);
+        }
+      });
+      const delBtn = row.querySelector(".story-activity-comment-del");
+      delBtn?.addEventListener("click", () => void deleteStoryComment(item, delBtn));
+      activityCommentsList.append(row);
+    }
+  };
+
+  const renderComments = () => {
+    const comments = getPublicComments();
+    const count = comments.length;
+    const enabled = story.commentsEnabled !== false;
+
+    if (commentsBadge) {
+      commentsBadge.textContent = count > 99 ? "99+" : String(count);
+      commentsBadge.hidden = count === 0;
+    }
+    if (commentsCountEl) commentsCountEl.textContent = String(count);
+
+    renderFloatingPopup(comments);
+    renderActivityComments(comments);
+    syncCommentComposer();
+
+    commentsList.innerHTML = "";
+    if (!enabled) {
+      commentsList.innerHTML = `<div class="story-comments-empty">Comments are turned off for this story.</div>`;
+      return;
+    }
+    if (!count) {
+      commentsList.innerHTML = `<div class="story-comments-empty">No comments yet.${!isStoryAuthor ? " Add the first comment below." : ""}</div>`;
+      return;
+    }
+
     for (const item of comments) {
-      const id = String(item.id);
-      let row = replyRows.get(id);
-      if (!row) {
-        row = doc.createElement("div");
-        row.className = "story-live-message is-entering";
-        row.dataset.commentId = id;
-        const message = doc.createElement("span");
-        const name = doc.createElement("b");
-        name.className = "story-live-name";
-        const body = doc.createElement("span");
-        body.className = "story-live-body";
-        message.append(name, body);
-        row.append(message);
-        replyRows.set(id, row);
-        liveList.append(row);
-        win.setTimeout(() => row.classList.remove("is-entering"), reduced ? 0 : 360);
-        if (recentIds.has(id)) scheduleReplyFade(id, recentOrder.get(id) || 0);
+      const row = doc.createElement("article");
+      row.className = "story-comment-row";
+      row.dataset.commentId = String(item.id);
+      const user = api.user(item.author) || {};
+      const handle = item.username || user.username || "member";
+      const timeStr = relativeTimeLabel(item.created);
+      row.innerHTML = `
+        ${commentAvatarHtml(item, api)}
+        <div class="story-comment-main">
+          <div class="story-comment-meta">
+            <b>${escapeHtml(handle)}</b>
+            <small>${escapeHtml(timeStr)}</small>
+          </div>
+          <p class="story-comment-body">${renderMentionText(item.text || "")}</p>
+        </div>
+      `;
+      if (String(item.author) === String(ownerId) || isOwner) {
+        const delBtn = doc.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "story-comment-row-delete";
+        delBtn.setAttribute("aria-label", "Delete comment");
+        delBtn.title = "Delete comment";
+        delBtn.innerHTML = icon("trash");
+        delBtn.onclick = () => void deleteStoryComment(item, delBtn);
+        row.append(delBtn);
       }
-      if (!repliesExpanded && recentIds.has(id) && !visibleReplyIds.has(id) && !fadedReplyIds.has(id)) scheduleReplyFade(id, recentOrder.get(id) || 0);
-      row.querySelector(".story-live-name").textContent = `@${item.username || api.user(item.author)?.username || "member"} `;
-      row.querySelector(".story-live-body").innerHTML = renderMentionText(item.text);
-      row.hidden = !repliesExpanded && (!recentIds.has(id) || !visibleReplyIds.has(id));
-      row.classList.toggle("is-faded", !repliesExpanded && (!recentIds.has(id) || !visibleReplyIds.has(id)));
-      if (repliesExpanded) {
-        row.hidden = false;
-        row.classList.remove("is-faded");
-      }
-      row.querySelector(".story-comment-delete")?.remove();
-      if (item.author === ownerId || isOwner) {
-        const remove = doc.createElement("button");
-        remove.type = "button"; remove.className = "story-comment-delete";
-        remove.setAttribute("aria-label", "Delete reply"); remove.title = "Delete reply";
-        remove.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>';
-        remove.onclick = async () => {
-          try {
-            await api.deleteCloudStoryComment(story.id, item.id);
-            story.comments = (story.comments || []).filter(comment => comment.id !== item.id);
-            clearReplyTimers(id);
-            visibleReplyIds.delete(id);
-            fadedReplyIds.delete(id);
-            replyRows.get(id)?.remove();
-            replyRows.delete(id);
-            renderReplies();
-          } catch (error) { toast(error.message || "Reply could not be deleted."); }
-        };
-        row.append(remove);
-      }
+      commentsList.append(row);
     }
-    updateReplyControls(comments);
-    if (!repliesExpanded) liveList.scrollTop = liveList.scrollHeight;
   };
-  let repliesRequestPending = false;
-  const loadReplies = async () => {
+
+  const openCommentsSheet = () => {
+    if (menuHold) closeMenu();
+    if (activityOpen) closeActivitySheet();
+    if (commentsCloseTimer) { win.clearTimeout(commentsCloseTimer); commentsCloseTimer = null; }
+    commentsOpen = true;
+    commentsSheet.hidden = false;
+    commentsPanel.classList.remove("is-expanded");
+    if (!commentsHold) { commentsHold = true; pauser.hold(); }
+    if (doc.activeElement === field) field.blur();
+    renderComments();
+    win.requestAnimationFrame(() => {
+      if (commentsOpen && !disposed) commentsSheet.classList.add("is-open");
+    });
+  };
+
+  const closeCommentsSheet = () => {
+    if (!commentsOpen) return;
+    commentsOpen = false;
+    commentsSheet.classList.remove("is-open");
+    commentsPanel.classList.remove("is-expanded");
+    if (commentsHold) { commentsHold = false; pauser.release(); }
+    if (commentsCloseTimer) win.clearTimeout(commentsCloseTimer);
+    commentsCloseTimer = win.setTimeout(() => {
+      commentsSheet.hidden = true;
+      commentsCloseTimer = null;
+      renderFloatingPopup(getPublicComments());
+    }, reduced ? 0 : 220);
+  };
+
+  commentsOpenBtn?.addEventListener("click", openCommentsSheet);
+  commentPopup.addEventListener("click", openCommentsSheet);
+  commentsCloseBtn?.addEventListener("click", closeCommentsSheet);
+  commentsSheet.addEventListener("click", event => {
+    if (event.target === commentsSheet) closeCommentsSheet();
+  });
+  commentsSheet.addEventListener("keydown", event => {
+    if (event.key === "Escape" && commentsOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCommentsSheet();
+    }
+  });
+
+  commentsComposer.onsubmit = async event => {
+    event.preventDefault();
+    if (story.commentsEnabled === false || submittingPublicComment) return;
+    try {
+      const body = validateStoryComment(commentsInput.value);
+      submittingPublicComment = true;
+      commentsInput.disabled = true;
+      syncCommentComposer();
+      let comment;
+      if (story.cloud && !isStoryAuthor) {
+        comment = await api.sendCloudStoryComment(story.id, body);
+      } else {
+        const me = api.me() || {};
+        comment = {
+          id: "sc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+          author: me.id || "viewer",
+          username: me.username || "you",
+          displayName: me.name || me.username || "You",
+          avatar: me.avatar || "",
+          text: body,
+          created: Date.now(),
+          cloud: false,
+        };
+      }
+      story.comments = [...getPublicComments().filter(item => item.id !== comment.id), comment].slice(-200);
+      popupIndex = 0;
+      commentsInput.value = "";
+      renderComments();
+      commentsList.scrollTop = commentsList.scrollHeight;
+    } catch (error) {
+      toast(error.message || "Comment could not be posted.");
+    } finally {
+      submittingPublicComment = false;
+      commentsInput.disabled = false;
+      syncCommentComposer();
+    }
+  };
+
+  let lastSeenCommentCount = getPublicComments().length;
+  const loadComments = async () => {
     if (!story.cloud || story.commentsEnabled === false || disposed || repliesRequestPending) return;
     repliesRequestPending = true;
     try {
       const replies = await api.loadCloudStoryComments(story.id);
       if (!disposed) {
+        const grew = replies.length > lastSeenCommentCount;
+        lastSeenCommentCount = replies.length;
         story.comments = replies;
-        liveChat.classList.remove("has-error");
-        liveList.querySelector(".story-live-error")?.remove();
-        renderReplies();
+        renderComments();
+        if (grew && !commentsOpen && !activityOpen && !menuHold) {
+          spawnAmbientReactions(["✨"]);
+        }
       }
-    } catch (error) {
-      if (!disposed && !story.comments?.length) {
-        liveList.textContent = "";
-        const message = doc.createElement("span");
-        message.className = "story-live-error";
-        message.textContent = error.message || "Story messages could not be loaded.";
-        liveList.append(message);
-        liveChat.hidden = false;
-        liveChat.classList.add("has-error");
-      }
+    } catch {
+      // Keep any currently rendered comments without breaking the story viewer
     } finally {
       repliesRequestPending = false;
     }
   };
-  refreshReplies();
-  renderReplies();
+
+  renderComments();
   const replyPolling = createVisibilityPolling({
     document: doc,
-    poll: loadReplies,
-    shouldPoll: () => story.cloud && story.commentsEnabled !== false && !disposed,
+    poll: loadComments,
+    shouldPoll: () => Boolean(story.cloud && story.commentsEnabled !== false && !disposed),
     delay: 5000,
     setIntervalFn: win.setInterval.bind(win),
     clearIntervalFn: win.clearInterval.bind(win),
   });
-  const setting = moreMenu.querySelector(".story-comment-setting");
-  if (setting) setting.onchange = async () => {
-    const enabled = setting.value === "on";
-    try {
-      await api.updateCloudStory(story.id, { commentsEnabled: enabled });
-      story.commentsEnabled = enabled;
-      if (enabled) replyPolling.start();
-      else replyPolling.stop();
-      refreshReplies(); renderReplies();
-    } catch (error) {
-      setting.value = story.commentsEnabled === false ? "off" : "on";
-      toast(error.message || "Story settings could not be saved.");
-    }
+
+  if (!reduced) {
+    popupCycleTimer = win.setInterval(() => {
+      const comments = getPublicComments();
+      if (comments.length > 1 && !commentsOpen && !menuHold && !activityOpen && !disposed) {
+        popupIndex = (popupIndex + 1) % comments.length;
+        renderFloatingPopup(comments);
+      }
+    }, 4500);
+  }
+
+  // --- Heart Reaction (Double-tap & Dock Heart Button) ---
+  const syncHeartButton = () => {
+    if (!reactBtn) return;
+    const liked = story.viewerReaction === "❤️";
+    reactBtn.classList.toggle("is-liked", liked);
+    reactBtn.setAttribute("aria-pressed", String(liked));
+    reactBtn.setAttribute("aria-label", liked ? "Remove heart reaction" : "Like story");
+    reactBtn.innerHTML = icon("mediaHeart", liked);
   };
-  const closeMenu = () => {
-    moreMenu.classList.remove("is-open");
-    moreMenu.setAttribute("aria-hidden", "true");
-    moreMenu.inert = true;
-    moreButton.setAttribute("aria-expanded", "false");
-    closeActivity();
-    if (menuHold) { menuHold = false; pauser.release(); }
-    if (menuCloseTimer) win.clearTimeout(menuCloseTimer);
-    menuCloseTimer = win.setTimeout(() => { moreMenu.hidden = true; menuCloseTimer = null; }, reduced ? 0 : 220);
+
+  const spawnLiveBurstCluster = (point, emoji = "♥") => {
+    const [x, y] = point;
+    burst.spawn(x, y, emoji);
+    if (reduced) return;
+    scheduleBurstTimer(() => burst.spawn(x + 12, y - 6, "♥"), 90);
+    scheduleBurstTimer(() => burst.spawn(x - 10, y - 12, "✨"), 185);
   };
-  const openMenu = () => {
-    if (menuCloseTimer) { win.clearTimeout(menuCloseTimer); menuCloseTimer = null; }
-    moreMenu.hidden = false;
-    moreMenu.inert = false;
-    moreMenu.setAttribute("aria-hidden", "false");
-    moreButton.setAttribute("aria-expanded", "true");
-    if (!menuHold) { menuHold = true; pauser.hold(); }
-    if (doc.activeElement === field) field.blur();
-    win.requestAnimationFrame(() => { if (menuHold && !disposed) moreMenu.classList.add("is-open"); });
-  };
-  const armHistoryIdle = () => {
-    if (historyIdleTimer) win.clearTimeout(historyIdleTimer);
-    historyIdleTimer = null;
-    // Compact reply bubbles fade on their own. Full-screen history stays open
-    // until the viewer explicitly closes it, so reading never dismisses it.
-    if (!repliesExpanded || historyTouching || disposed) return;
-  };
-  const showReplyHistory = () => {
-    if (!story.cloud || story.commentsEnabled === false || !(story.comments || []).length) return;
-    repliesExpanded = true;
-    liveChat.classList.add("is-expanded");
-    if (!historyHold) { historyHold = true; pauser.hold(); }
-    for (const id of replyRows.keys()) clearReplyTimers(id);
-    visibleReplyIds.clear();
-    for (const item of (story.comments || [])) visibleReplyIds.add(String(item.id));
-    renderReplies();
-    liveList.scrollTop = liveList.scrollHeight;
-    syncLatestButton();
-    repliesToggle.focus({ preventScroll: true });
-  };
-  const closeReplyHistory = (fadeImmediately = false) => {
-    if (!repliesExpanded) return;
-    if (historyIdleTimer) win.clearTimeout(historyIdleTimer);
-    historyIdleTimer = null;
-    repliesExpanded = false;
-    liveChat.classList.remove("is-expanded");
-    if (historyHold) { historyHold = false; pauser.release(); }
-    for (const id of replyRows.keys()) clearReplyTimers(id);
-    visibleReplyIds.clear();
-    for (const [index, item] of (story.comments || []).slice(-3).entries()) scheduleReplyFade(String(item.id), index, fadeImmediately ? 0 : storyReplyFadeDelay(index));
-    renderReplies();
-  };
-  repliesToggle.onclick = () => repliesExpanded ? closeReplyHistory() : showReplyHistory();
-  liveChat.addEventListener("keydown", event => {
-    if (event.key === "Escape" && repliesExpanded) {
-      event.preventDefault();
-      closeReplyHistory();
-    }
-  });
-  latestReplies.onclick = () => {
-    liveList.scrollTo({ top: liveList.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-    syncLatestButton();
-  };
-  liveList.addEventListener("click", event => {
-    if (!event.target.closest(".story-comment-delete") && !repliesExpanded) showReplyHistory();
-    else if (repliesExpanded) armHistoryIdle();
-  });
-  liveList.addEventListener("scroll", () => { syncLatestButton(); armHistoryIdle(); }, { passive: true });
-  liveList.addEventListener("keydown", event => {
-    if (["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"].includes(event.key)) {
-      if (!repliesExpanded) showReplyHistory();
-      armHistoryIdle();
-    }
-  });
-  liveChat.addEventListener("touchstart", event => {
-    if (event.target?.closest?.("button")) return;
-    historyTouching = true;
-    if (historyIdleTimer) win.clearTimeout(historyIdleTimer);
-    historyTouchStartY = event.touches?.[0]?.clientY ?? null;
-  }, { passive: true });
-  liveChat.addEventListener("touchmove", event => {
-    if (repliesExpanded || historyTouchStartY === null || event.target?.closest?.("button")) return;
-    const currentY = event.touches?.[0]?.clientY;
-    if (Number.isFinite(currentY) && Math.abs(currentY - historyTouchStartY) > 14) {
-      historyTouchStartY = null;
-      showReplyHistory();
-    }
-  }, { passive: true });
-  const finishHistoryTouch = () => { historyTouchStartY = null; historyTouching = false; armHistoryIdle(); };
-  liveChat.addEventListener("touchend", finishHistoryTouch, { passive: true });
-  liveChat.addEventListener("touchcancel", finishHistoryTouch, { passive: true });
-  liveChat.addEventListener("wheel", event => {
-    if (!repliesExpanded && Math.abs(event.deltaY) > 0 && !event.target?.closest?.("button")) showReplyHistory();
-    armHistoryIdle();
-  }, { passive: true });
-  moreButton.onclick = () => {
-    if (menuHold) closeMenu();
-    else { openMenu(); if (isOwner) void openActivity(); }
-  };
-  moreMenu.querySelector(".story-focus-replies").onclick = () => { closeMenu(); showReplyHistory(); };
-  const saveButton = moreMenu.querySelector(".story-save");
-  if (saveButton) saveButton.onclick = async () => {
-    try {
-      await onSave?.();
-      saveButton.textContent = story.savedToProfile ? "Remove from profile" : "Save to profile";
-      toast(story.savedToProfile ? "Saved to your profile" : "Removed from your profile");
-      closeMenu();
-    } catch (error) { toast(error.message || "Story could not be saved."); }
-  };
-  const deleteButton = moreMenu.querySelector(".story-delete");
-  if (deleteButton) deleteButton.onclick = async () => {
-    closeMenu();
-    await onDelete?.();
-  };
+
+  if (!isOwner && (Number(story.reactionCount) > 0 || story.viewerReaction)) {
+    const initialGlyphs = story.viewerReaction ? [story.viewerReaction, "♥"] : ["♥", "✨"];
+    scheduleBurstTimer(() => spawnAmbientReactions(initialGlyphs), 420);
+  }
+
   const saveReaction = async (emoji, point) => {
     if (isStoryAuthor) return;
-    if (!story.cloud) { toast("This Story is not available online for reactions."); return; }
     if (reactionPending) return;
     reactionPending = true;
     const previous = story.viewerReaction || null;
+    const nextReaction = previous === emoji ? null : emoji;
     try {
-      if (previous === emoji) {
-        await api.removeCloudStoryReaction(story.id);
-        story.viewerReaction = null;
-      } else {
-        await api.setCloudStoryReaction(story.id, emoji);
-        story.viewerReaction = emoji;
+      if (story.cloud) {
+        if (nextReaction === null) await api.removeCloudStoryReaction(story.id);
+        else await api.setCloudStoryReaction(story.id, emoji);
       }
+      story.viewerReaction = nextReaction;
       if (disposed) return;
-      burst.spawn(...point, emoji);
+      syncHeartButton();
+      if (nextReaction) spawnLiveBurstCluster(point, emoji);
     } catch (error) {
       story.viewerReaction = previous;
+      syncHeartButton();
       toast(error.message || "Your reaction could not be sent.");
     } finally {
       reactionPending = false;
     }
   };
-  const shareMenuItem = moreMenu.querySelector(".story-share");
-  if (shareMenuItem) shareMenuItem.onclick = async () => {
-    closeMenu();
-    shareMenuItem.disabled = true;
+
+  reactBtn?.addEventListener("click", () => {
+    const box = view.getBoundingClientRect();
+    const btnBox = reactBtn.getBoundingClientRect();
+    const point = [btnBox.left - box.left + btnBox.width / 2, btnBox.top - box.top];
+    void saveReaction("❤️", point);
+  });
+
+  quickShareBtn?.addEventListener("click", async () => {
+    quickShareBtn.disabled = true;
     try {
       const result = await onShare?.();
       if (result === "copied") toast("Story link copied");
       else if (result === "failed") toast("Story link could not be shared or copied.");
-    } catch (error) { toast(error.message || "Story could not be shared."); }
-    finally { shareMenuItem.disabled = false; }
-  };
-  compose.onsubmit = async event => {
-    event.preventDefault();
-    if (isStoryAuthor || !story.cloud || story.commentsEnabled === false) return;
-    if (submittingReply) return;
-    try {
-      const body = validateStoryComment(field.value);
-      submittingReply = true;
-      field.disabled = true;
-      syncComposer();
-      compose.setAttribute("aria-busy", "true");
-      const comment = await api.sendCloudStoryComment(story.id, body);
-      story.comments = [...(story.comments || []).filter(item => item.id !== comment.id), comment].slice(-200);
-      field.value = "";
-      syncComposer();
-      liveChat.classList.remove("has-error");
-      renderReplies();
-    } catch (error) { toast(error.message || "Reply could not be sent."); }
-    finally {
-      submittingReply = false;
-      field.disabled = false;
-      syncComposer();
-      compose.removeAttribute("aria-busy");
+    } catch (error) {
+      toast(error.message || "Story could not be shared.");
+    } finally {
+      quickShareBtn.disabled = false;
+    }
+  });
+
+  // --- Dedicated Story Owner Activity Sheet (Floating Story Card on Top) ---
+  const renderActivityViewers = activity => {
+    if (!activityViewersList) return;
+    const viewCount = Number(activity?.viewCount) || 0;
+    const viewers = Array.isArray(activity?.viewers) ? activity.viewers : [];
+    if (activityCardCount) activityCardCount.textContent = String(viewCount);
+    if (activityHeaderCount) activityHeaderCount.textContent = String(viewCount);
+    if (activityViewersHeading) {
+      activityViewersHeading.textContent = viewCount > 0
+        ? `Who viewed this story (${viewCount})`
+        : "Who viewed this story";
+    }
+    updateOwnerActivityDockThumb(activity);
+    activityViewersList.innerHTML = "";
+    if (!viewers.length) {
+      activityViewersList.innerHTML = `<li class="story-activity-empty">No views yet.</li>`;
+      return;
+    }
+    for (const viewer of viewers) {
+      const li = doc.createElement("li");
+      li.className = "story-activity-viewer-row";
+      const user = api.user(viewer.id) || {};
+      const avatarSrc = viewer.avatar || user.avatar || "";
+      const displayName = viewer.displayName || user.name || viewer.username || "Oldtime member";
+      const username = String(viewer.username || user.username || "").replace(/^@/, "");
+      const initial = escapeHtml((displayName || username || "M")[0].toUpperCase());
+      li.innerHTML = `
+        <button type="button" class="story-activity-viewer-btn">
+          <span class="story-comment-avatar story-activity-viewer-av">
+            ${avatarSrc ? `<img src="${escapeHtml(avatarSrc)}" alt="" onerror="this.hidden=true" />` : ""}
+            <span>${initial}</span>
+            ${viewer.reaction ? `<span class="story-activity-viewer-react" aria-label="Reacted ${escapeHtml(viewer.reaction)}">${escapeHtml(viewer.reaction)}</span>` : ""}
+          </span>
+          <span class="story-activity-viewer-copy">
+            <b>${escapeHtml(displayName)}</b>
+            ${username ? `<small>@${escapeHtml(username)}</small>` : ""}
+          </span>
+        </button>
+      `;
+      li.querySelector(".story-activity-viewer-btn")?.addEventListener("click", () => {
+        if (viewer.id && typeof onOpenProfile === "function") {
+          closeActivitySheet();
+          onOpenProfile(viewer.id);
+        }
+      });
+      activityViewersList.append(li);
     }
   };
 
-  const closeActivity = () => {
-    if (!activityPanel) return;
-    activityPanel.remove(); activityPanel = null; pauser.release();
-    optionsPanel.hidden = false;
-    activityButton?.setAttribute("aria-selected", "false");
-    optionsButton.setAttribute("aria-selected", "true");
-  };
-  const openActivity = async () => {
-    if (!isOwner || activityPanel) return;
-    if (!menuHold) openMenu();
-    pauser.hold();
-    optionsPanel.hidden = true;
-    activityButton.setAttribute("aria-selected", "true");
-    optionsButton.setAttribute("aria-selected", "false");
-    activityPanel = doc.createElement("section");
-    const panel = activityPanel;
-    activityPanel.className = "story-insights";
-    activityPanel.setAttribute("role", "tabpanel");
-    activityPanel.setAttribute("aria-label", "Story activity");
-    activityPanel.innerHTML = `<span class="story-insights-summary" aria-live="polite">Loading…</span><ul class="story-insights-list"></ul>`;
-    moreMenu.append(activityPanel);
-    const list = activityPanel.querySelector(".story-insights-list");
+  const fetchOwnerActivity = async ({ showLoading = false } = {}) => {
+    if (!isOwner) return;
+    if (showLoading && activityViewersList) {
+      activityViewersList.innerHTML = `<li class="story-activity-empty">Loading viewers…</li>`;
+    }
+    if (!story.cloud) {
+      latestActivityData = { viewCount: 0, reactionCount: 0, viewers: [] };
+      renderActivityViewers(latestActivityData);
+      return;
+    }
     try {
       const activity = await api.loadCloudStoryActivity(story.id);
-      if (activityPanel !== panel || disposed) return;
-      const summary = activityPanel.querySelector(".story-insights-summary");
-      summary.textContent = `${activity.viewCount} ${activity.viewCount === 1 ? "view" : "views"} · ${activity.reactionCount} ${activity.reactionCount === 1 ? "reaction" : "reactions"}`;
-      if (!activity.viewers.length) {
-        const empty = doc.createElement("li"); empty.className = "story-insights-empty"; empty.textContent = "No views yet."; list.append(empty);
+      if (disposed) return;
+      const prevCount = lastSeenReactionCount;
+      const nextCount = Number(activity?.reactionCount) || 0;
+      const reactionGlyphs = (Array.isArray(activity?.viewers) ? activity.viewers : [])
+        .map(v => v?.reaction)
+        .filter(Boolean);
+      const isFirstFetch = latestActivityData === null;
+      latestActivityData = activity;
+      lastSeenReactionCount = nextCount;
+      renderActivityViewers(activity);
+      if (reactionGlyphs.length && (isFirstFetch || nextCount > prevCount)) {
+        const toShow = isFirstFetch ? reactionGlyphs.slice(0, 3) : reactionGlyphs.slice(0, Math.min(3, nextCount - prevCount));
+        spawnAmbientReactions(toShow);
       }
-      for (const viewer of activity.viewers) {
-        const row = doc.createElement("li"); row.className = "story-insights-person";
-        const user = api.user(viewer.id), avatar = doc.createElement("img");
-        avatar.alt = ""; avatar.src = user?.avatar || ""; avatar.onerror = () => { avatar.hidden = true; };
-        const identity = doc.createElement("span"); identity.className = "story-insights-identity";
-        const name = doc.createElement("b"); name.textContent = viewer.displayName;
-        const handle = doc.createElement("small"); handle.textContent = `@${viewer.username}`;
-        identity.append(name, handle); row.append(avatar, identity);
-        const reaction = doc.createElement("span"); reaction.className = "story-insights-reaction";
-        reaction.textContent = viewer.reaction || "Viewed";
-        reaction.classList.toggle("has-reaction", !!viewer.reaction);
-        row.append(reaction); list.append(row);
+    } catch {
+      if (disposed) return;
+      if (activityViewersList && showLoading) {
+        activityViewersList.innerHTML = "";
+        const li = doc.createElement("li");
+        li.className = "story-activity-empty";
+        li.textContent = "Couldn't load views right now.";
+        const retry = doc.createElement("button");
+        retry.type = "button";
+        retry.className = "story-activity-retry";
+        retry.textContent = "Try again";
+        retry.onclick = () => void fetchOwnerActivity({ showLoading: true });
+        li.append(" ", retry);
+        activityViewersList.append(li);
       }
-    } catch (error) {
-      if (activityPanel !== panel || disposed) return;
-      const summary = activityPanel.querySelector(".story-insights-summary");
-      summary.textContent = "We couldn't load views. Please try again.";
-      const retry = doc.createElement("button");
-      retry.type = "button"; retry.className = "story-more-item";
-      retry.textContent = "Try again";
-      retry.onclick = () => { closeActivity(); void openActivity(); };
-      const item = doc.createElement("li"); item.append(retry); list.append(item);
     }
   };
-  activityButton?.addEventListener("click", openActivity);
-  optionsButton.onclick = closeActivity;
-  moreMenu.querySelector(".story-panel-close").onclick = () => { closeMenu(); moreButton.focus({preventScroll:true}); };
-  const panelHead = moreMenu.querySelector(".story-panel-head");
-  const startPanelSwipe = event => { panelTouchY = event.touches?.[0]?.clientY ?? null; };
-  const finishPanelSwipe = event => {
-    if (panelTouchY !== null && (event.changedTouches?.[0]?.clientY ?? panelTouchY) - panelTouchY > 40) closeMenu();
-    panelTouchY = null;
+
+  const closeActivitySheet = () => {
+    if (!isOwner || !activityBackdrop || (!activityOpen && activityBackdrop.hidden)) return;
+    activityOpen = false;
+    activityBackdrop.classList.remove("is-open");
+    activitySheet?.classList.remove("is-open");
+    if (activityHold) { activityHold = false; pauser.release(); }
+    if (activityCloseTimer) win.clearTimeout(activityCloseTimer);
+    activityCloseTimer = win.setTimeout(() => {
+      if (activityBackdrop) activityBackdrop.hidden = true;
+      activityCloseTimer = null;
+      renderFloatingPopup(getPublicComments());
+    }, reduced ? 0 : 220);
   };
-  for (const handle of [panelHead, moreMenu.querySelector(".story-panel-handle")]) {
-    handle.addEventListener("touchstart", startPanelSwipe, { passive:true });
-    handle.addEventListener("touchend", finishPanelSwipe, { passive:true });
-    handle.addEventListener("touchcancel", () => { panelTouchY = null; }, { passive:true });
+
+  const openActivitySheet = () => {
+    if (!isOwner || !activityBackdrop || !activitySheet) return;
+    if (commentsOpen) closeCommentsSheet();
+    if (menuHold) closeMenu();
+    if (activityCloseTimer) { win.clearTimeout(activityCloseTimer); activityCloseTimer = null; }
+    activityOpen = true;
+    activityBackdrop.hidden = false;
+    if (!activityHold) { activityHold = true; pauser.hold(); }
+    commentPopup.hidden = true;
+    renderActivityPreviewCard();
+    renderActivityComments(getPublicComments());
+    if (latestActivityData) renderActivityViewers(latestActivityData);
+    void fetchOwnerActivity({ showLoading: !latestActivityData });
+    win.requestAnimationFrame(() => {
+      if (activityOpen && !disposed) {
+        activityBackdrop.classList.add("is-open");
+        activitySheet.classList.add("is-open");
+      }
+    });
+  };
+
+  if (isOwner) {
+    // Quietly fetch & poll owner insights so live reactions animate non-invasively for the owner too
+    void fetchOwnerActivity({ showLoading: false });
+    ownerActivityPoll = createVisibilityPolling({
+      document: doc,
+      poll: () => fetchOwnerActivity({ showLoading: false }),
+      shouldPoll: () => Boolean(story.cloud && !disposed),
+      delay: 7500,
+      setIntervalFn: win.setInterval.bind(win),
+      clearIntervalFn: win.clearInterval.bind(win),
+    });
+    ownerActivityPill?.addEventListener("click", openActivitySheet);
+    activityBackdrop?.addEventListener("click", event => {
+      if (event.target === activityBackdrop) closeActivitySheet();
+    });
+    activitySheet?.querySelector(".story-activity-floating-card")?.addEventListener("click", closeActivitySheet);
+    activitySheet?.querySelector(".story-activity-close")?.addEventListener("click", closeActivitySheet);
+    activitySheet?.querySelector(".story-activity-delete")?.addEventListener("click", async () => {
+      closeActivitySheet();
+      await onDelete?.();
+    });
+    activityCommentsSeeAll?.addEventListener("click", () => {
+      closeActivitySheet();
+      openCommentsSheet();
+    });
   }
-  const panelEscape = event => { if (menuHold && event.key === "Escape") { event.stopPropagation(); closeMenu(); moreButton.focus({preventScroll:true}); } };
+
+  // --- Clean Stacked White More Action Sheet ---
+  const closeMenu = () => {
+    if (!menuHold && actionBackdrop.hidden) return;
+    actionBackdrop.classList.remove("is-open");
+    moreMenu.classList.remove("is-open");
+    activeMoreButton?.setAttribute("aria-expanded", "false");
+    if (menuHold) { menuHold = false; pauser.release(); }
+    if (menuCloseTimer) win.clearTimeout(menuCloseTimer);
+    menuCloseTimer = win.setTimeout(() => {
+      actionBackdrop.hidden = true;
+      moreMenu.hidden = true;
+      menuCloseTimer = null;
+      renderFloatingPopup(getPublicComments());
+    }, reduced ? 0 : 210);
+  };
+
+  const openMenu = () => {
+    if (commentsOpen) closeCommentsSheet();
+    if (activityOpen) closeActivitySheet();
+    if (menuCloseTimer) { win.clearTimeout(menuCloseTimer); menuCloseTimer = null; }
+    actionBackdrop.hidden = false;
+    moreMenu.hidden = false;
+    activeMoreButton?.setAttribute("aria-expanded", "true");
+    if (!menuHold) { menuHold = true; pauser.hold(); }
+    if (doc.activeElement === field) field.blur();
+    commentPopup.hidden = true;
+    win.requestAnimationFrame(() => {
+      if (menuHold && !disposed) {
+        actionBackdrop.classList.add("is-open");
+        moreMenu.classList.add("is-open");
+      }
+    });
+  };
+
+  if (activeMoreButton) {
+    activeMoreButton.onclick = () => (menuHold ? closeMenu() : openMenu());
+  }
+  moreMenu.querySelector(".story-panel-close")?.addEventListener("click", () => {
+    closeMenu();
+    activeMoreButton?.focus?.({ preventScroll: true });
+  });
+  actionBackdrop.addEventListener("click", event => {
+    if (event.target === actionBackdrop) closeMenu();
+  });
+
+  const blockBtn = moreMenu.querySelector(".story-block");
+  if (blockBtn) blockBtn.onclick = async () => {
+    closeMenu();
+    await onBlock?.();
+  };
+
+  const reportBtn = moreMenu.querySelector(".story-report");
+  if (reportBtn) reportBtn.onclick = async () => {
+    closeMenu();
+    await onReport?.();
+  };
+
+  const favoriteBtn = moreMenu.querySelector(".story-favorite");
+  if (favoriteBtn) favoriteBtn.onclick = () => {
+    story.favorited = !story.favorited;
+    favoriteBtn.textContent = story.favorited ? "Remove from Favorites" : "Add to Favorites";
+    toast(story.favorited ? "Added to Favorites" : "Removed from Favorites");
+    closeMenu();
+  };
+
+  const saveBtn = moreMenu.querySelector(".story-save");
+  if (saveBtn) saveBtn.onclick = async () => {
+    try {
+      await onSave?.();
+      saveBtn.textContent = story.savedToProfile ? "Remove from profile" : "Save to profile";
+      toast(story.savedToProfile ? "Saved to your profile" : "Removed from your profile");
+      closeMenu();
+    } catch (error) {
+      toast(error.message || "Story could not be saved.");
+    }
+  };
+
+  const deleteBtn = moreMenu.querySelector(".story-delete");
+  if (deleteBtn) deleteBtn.onclick = async () => {
+    closeMenu();
+    await onDelete?.();
+  };
+
+  const toggleCommentsBtn = moreMenu.querySelector(".story-toggle-comments");
+  if (toggleCommentsBtn) toggleCommentsBtn.onclick = async () => {
+    const nextEnabled = story.commentsEnabled === false;
+    toggleCommentsBtn.disabled = true;
+    try {
+      if (story.cloud) await api.updateCloudStory(story.id, { commentsEnabled: nextEnabled });
+      story.commentsEnabled = nextEnabled;
+      toggleCommentsBtn.textContent = nextEnabled ? "Turn off commenting" : "Turn on commenting";
+      if (nextEnabled) replyPolling.start();
+      else replyPolling.stop();
+      renderComments();
+      toast(nextEnabled ? "Commenting turned on" : "Commenting turned off");
+      closeMenu();
+    } catch (error) {
+      toast(error.message || "Story settings could not be saved.");
+    } finally {
+      toggleCommentsBtn.disabled = false;
+    }
+  };
+
+  moreMenu.querySelector(".story-copy-link")?.addEventListener("click", async () => {
+    closeMenu();
+    await onCopyLink?.();
+  });
+
+  const shareMenuBtn = moreMenu.querySelector(".story-share");
+  if (shareMenuBtn) shareMenuBtn.onclick = async () => {
+    closeMenu();
+    try {
+      const result = await onShare?.();
+      if (result === "copied") toast("Story link copied");
+      else if (result === "failed") toast("Story link could not be shared or copied.");
+    } catch (error) {
+      toast(error.message || "Story could not be shared.");
+    }
+  };
+
+  const panelEscape = event => {
+    if (event.key !== "Escape") return;
+    if (menuHold) {
+      event.stopPropagation();
+      closeMenu();
+      activeMoreButton?.focus?.({ preventScroll: true });
+    } else if (activityOpen) {
+      event.stopPropagation();
+      closeActivitySheet();
+    } else if (commentsOpen) {
+      event.stopPropagation();
+      closeCommentsSheet();
+    }
+  };
   view.addEventListener("keydown", panelEscape);
+
+  // --- Stage Tap, Hold-to-Pause, and Double-Tap Heart ---
   const media = view.querySelector(".story-stage");
-  const pressPause = createPressPause({ hold: () => pauser.hold(), release: () => pauser.release(), setTimer: win.setTimeout.bind(win), clearTimer: win.clearTimeout.bind(win) });
+  const pressPause = createPressPause({
+    hold: () => pauser.hold(),
+    release: () => pauser.release(),
+    setTimer: win.setTimeout.bind(win),
+    clearTimer: win.clearTimeout.bind(win),
+  });
   const tapRecognizer = createStoryTapRecognizer({
     setTimer: (callback, delay) => win.setTimeout(callback, delay),
     clearTimer: timer => win.clearTimeout(timer),
@@ -733,7 +1297,8 @@ export function mountStoryInteractions({ view, story, api, toast = () => {}, pau
     if (isIgnoredTap(event.target)) return;
     if (pressPause.consumeClick()) return;
     if (menuHold) { closeMenu(); return; }
-    closeMenu();
+    if (activityOpen) { closeActivitySheet(); return; }
+    if (commentsOpen) { closeCommentsSheet(); return; }
     const box = view.getBoundingClientRect();
     const outcome = tapRecognizer.tap([event.clientX - box.left, event.clientY - box.top], win.Date.now());
     if (outcome === "double") { event.preventDefault(); event.stopPropagation(); }
@@ -744,24 +1309,48 @@ export function mountStoryInteractions({ view, story, api, toast = () => {}, pau
   media?.addEventListener("pointercancel", pointerCancel);
   media?.addEventListener("lostpointercapture", pointerCancel);
   media?.addEventListener("click", tap);
+
   return {
     burst,
-    closeSheet: closeMenu,
+    setPreviewMedia(url) {
+      if (!url) return;
+      previewState.url = String(url);
+      renderActivityPreviewCard();
+    },
+    closeSheet: () => { closeMenu(); closeActivitySheet(); closeCommentsSheet(); },
     dispose() {
       disposed = true;
-      mentionCleanup();
+      mentionCleanups.forEach(fn => fn?.());
       replyPolling.dispose();
-      if (historyIdleTimer) win.clearTimeout(historyIdleTimer);
+      ownerActivityPoll?.dispose();
+      for (const id of burstTimers) win.clearTimeout(id);
+      burstTimers.clear();
+      if (popupCycleTimer) win.clearInterval(popupCycleTimer);
       if (menuCloseTimer) win.clearTimeout(menuCloseTimer);
+      if (activityCloseTimer) win.clearTimeout(activityCloseTimer);
+      if (commentsCloseTimer) win.clearTimeout(commentsCloseTimer);
       if (replyHold) { replyHold = false; pauser.release(); }
-      if (historyHold) { historyHold = false; pauser.release(); }
+      if (commentsHold) { commentsHold = false; pauser.release(); }
       if (menuHold) { menuHold = false; pauser.release(); }
-      for (const id of new Set([...replyTimers.keys(), ...fadeTimers.keys()])) clearReplyTimers(id);
-      closeActivity(); pressPause.dispose(); tapRecognizer.dispose(); burst.dispose(); pauser.reset();
+      if (activityHold) { activityHold = false; pauser.release(); }
+      pressPause.dispose();
+      tapRecognizer.dispose();
+      burst.dispose();
+      pauser.reset();
       view.removeEventListener("keydown", panelEscape);
-      media?.removeEventListener("pointerdown", pointerDown); media?.removeEventListener("pointermove", pointerMove);
-      media?.removeEventListener("pointerup", pointerEnd); media?.removeEventListener("pointercancel", pointerCancel);
-      media?.removeEventListener("lostpointercapture", pointerCancel); media?.removeEventListener("click", tap); bar.remove(); moreMenu.remove(); liveChat.remove(); layer.remove();
+      media?.removeEventListener("pointerdown", pointerDown);
+      media?.removeEventListener("pointermove", pointerMove);
+      media?.removeEventListener("pointerup", pointerEnd);
+      media?.removeEventListener("pointercancel", pointerCancel);
+      media?.removeEventListener("lostpointercapture", pointerCancel);
+      media?.removeEventListener("click", tap);
+      ownerControls.remove();
+      commentPopup.remove();
+      bar.remove();
+      commentsSheet.remove();
+      activityBackdrop?.remove();
+      actionBackdrop.remove();
+      layer.remove();
     },
     isPaused: () => pauser.active(),
   };

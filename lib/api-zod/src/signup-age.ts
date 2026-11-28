@@ -1,6 +1,6 @@
 export const OLD_TIME_SIGNUP_MINIMUM_AGE = 16;
 
-export function signupAgeError(birthday: string, now: Date = new Date()): string | null {
+export function signupAgeError(birthday: unknown, now = new Date()): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(birthday ?? ""));
   if (!match) return "Enter a valid birthday.";
 

@@ -47,7 +47,7 @@ export function openCreateFlowPicker({
     <button type="button" class="create-flow-choice" data-create-choice="${kind}">
       <span class="create-flow-choice-icon">${buttonIcon(icons, glyph, glyph === "thread" ? "↳" : "•")}</span>
       <span><b>${label}</b><small>${help}</small></span>
-      <span class="create-flow-choice-arrow" aria-hidden="true">›</span>
+      <span class="create-flow-choice-arrow" aria-hidden="true">${buttonIcon(icons, "chevronRight", "›")}</span>
     </button>`;
 
   const header = (title, back = false) => `

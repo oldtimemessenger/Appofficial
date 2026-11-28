@@ -2,6 +2,7 @@
 // Never logs/stores image bytes, frames or credentials. Never navigates scanned URLs.
 import QRCode from "qrcode";
 import jsQR from "jsqr";
+import { icon as lucideIcon } from "./icons.js";
 
 const ALLOWED_HOSTS = new Set(["www.heyoldtime.com", "heyoldtime.com"]);
 const USERNAME_RE = /^[A-Za-z0-9_.]{1,30}$/;
@@ -37,16 +38,16 @@ const REASON_TEXT = {
   empty: "No QR code found."
 };
 
-const ICON = {
-  back: '<path d="M15 5l-7 7 7 7"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
-  scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/>',
-  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20 16-4.5-4.5L6 20"/>',
-  qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
-  person: '<circle cx="12" cy="9" r="3.6"/><path d="M5 19.5c1.3-3.3 4-4.8 7-4.8s5.7 1.5 7 4.8"/>'
+const ICON_MAP = {
+  back: "back",
+  close: "close",
+  copy: "copy",
+  scan: "scan",
+  image: "image",
+  qr: "qr",
+  person: "user",
 };
-const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+const icon = (name) => lucideIcon(ICON_MAP[name] || name);
 
 function el(tag, attrs = {}, html) {
   const node = document.createElement(tag);

@@ -140,9 +140,10 @@
   --chart-4: red; /*replace with H S L */
   --chart-5: red; /*replace with H S L */
 
-  --app-font-sans: 'Inter', sans-serif;
-  --app-font-serif: Georgia, serif;
-  --app-font-mono: Menlo, monospace;
+  --app-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  --app-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --app-font-serif: "New York", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --app-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --radius: 0.5rem; /* 8px */
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
@@ -315,8 +316,37 @@
     @apply border-border;
   }
 
+  html {
+    font-family: var(--app-font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-optical-sizing: auto;
+  }
+
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    font-family: var(--app-font-sans);
+    line-height: 1.5;
+    letter-spacing: -0.011em;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--app-font-display);
+    letter-spacing: -0.024em;
+    line-height: 1.2;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
   }
 }
 
@@ -431,3 +461,239 @@
     inset: -1px;
   }
 }
+
+/* App Drawer (Left slide-in navigation drawer matching app/styles.css & modern-redesign.css) */
+.app-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.app-drawer[hidden] {
+  display: none;
+}
+
+.app-drawer.on {
+  display: block;
+}
+
+.drawer-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: rgba(10, 14, 24, 0.44);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  cursor: pointer;
+}
+
+.drawer-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(84vw, 320px);
+  display: flex;
+  flex-direction: column;
+  padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  border-radius: 0 26px 26px 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f6f7fb 18%, #f2f3f7 100%);
+  color: #111318;
+  box-shadow: 16px 0 44px rgba(15, 23, 42, 0.18);
+  transform: translateX(-102%);
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.app-drawer.on .drawer-panel {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 14px;
+  border-bottom: 1px solid rgba(17, 19, 24, 0.065);
+}
+
+.drawer-account {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border: 1px solid rgba(17, 19, 24, 0.065);
+  border-radius: 16px;
+  background: #ffffff;
+  color: #111318;
+  text-align: left;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.drawer-account:hover {
+  background: #eff1f6;
+}
+
+.drawer-account > img,
+.drawer-account-initials {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.drawer-account-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #111318;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.drawer-account > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.drawer-account b {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-account small {
+  color: #6c727f;
+  font-size: 11.5px;
+}
+
+.drawer-chevron {
+  margin-left: auto;
+  color: #8c92a0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.drawer-close {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #eff1f6;
+  color: #242833;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.drawer-close:hover {
+  background: #e4e7f0;
+}
+
+.drawer-links {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 0;
+}
+
+.drawer-label {
+  margin: 10px 10px 6px;
+  color: #7c828f;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.drawer-link {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #1c2029;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.drawer-link:hover {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.drawer-link > .navic {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: #5d6472;
+}
+
+.drawer-link.active {
+  background: #ffffff;
+  color: #007aff;
+  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.05);
+}
+
+.drawer-link.active > .navic {
+  color: #007aff;
+}
+
+.drawer-divider {
+  height: 1px;
+  margin: 10px 8px;
+  background: rgba(17, 19, 24, 0.065);
+}
+
+.drawer-footer {
+  display: grid;
+  gap: 3px;
+  padding: 12px 10px 0;
+  border-top: 1px solid rgba(17, 19, 24, 0.065);
+}
+
+.drawer-footer > span {
+  color: #007aff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.drawer-footer small {
+  color: #7c828f;
+  font-size: 11px;
+}
+
+.drawer-menu-trigger:focus-visible,
+.drawer-link:focus-visible,
+.drawer-close:focus-visible,
+.drawer-account:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-panel,
+  .drawer-link {
+    transition: none;
+  }
+}
+

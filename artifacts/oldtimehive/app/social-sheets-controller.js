@@ -5,6 +5,7 @@ import { setPostSaved } from "./saved-collections.js";
 import { renderSavedSheet, renderShareSheet, renderSharePeople } from "./saved-sheets.js";
 import { listRegularShareFriends, sendPostToFriends } from "./shared-content.js";
 import { isDefaultAvatarMediaReference } from "./story-media.js";
+import { hydrateLocalMedia } from "./local-media.js";
 
 export function openSocialSheet({
   id, mode = "saved", allowRepost = true, sheet, esc, icons, toast, onClose,
@@ -72,13 +73,19 @@ export function openSocialSheet({
   };
   const updateSelection = () => {
     const compose=sheet.querySelector(".srp-compose"),send=sheet.querySelector("[data-share-submit]");
+    const dock=sheet.querySelector(".srp-ig-actions");
     if(compose)compose.hidden=selectedFriends.size===0;
+    if(dock)dock.classList.toggle("has-selection", selectedFriends.size>0);
     if(send){
       send.disabled=selectedFriends.size===0||sendingFriends;
       const label=sendingFriends?"Sending message":selectedFriends.size
         ?`Send via chat to ${selectedFriends.size} ${selectedFriends.size===1?"person":"people"}`
         :"Send via chat";
       send.setAttribute("aria-label",label);
+      const span = send.querySelector("span");
+      if (span && !span.classList.contains("srp-send-icon")) {
+        span.textContent = sendingFriends ? "Sending…" : selectedFriends.size > 1 ? `Send (${selectedFriends.size})` : "Send";
+      }
     }
     sheet.querySelectorAll("[data-share-friend]").forEach(input=>{
       input.disabled=sendingFriends||friends.some(friend=>String(friend.id)===input.value&&friend.unavailable);
@@ -130,12 +137,15 @@ export function openSocialSheet({
     const item = post();
     const author = api.user(item.author) || {};
     const firstMedia = Array.isArray(item.media) ? item.media[0] : null;
-    const candidateThumbnail = item.kind === "video"
-      ? item.poster || firstMedia?.thumbnailReference || firstMedia?.poster || firstMedia?.thumbnail
-      : firstMedia && typeof firstMedia === "object"
-        ? firstMedia.reference || firstMedia.url || firstMedia.src
-        : firstMedia;
-    const preview = { ...item, thumbnail: isDefaultAvatarMediaReference(candidateThumbnail) ? "" : candidateThumbnail };
+    const savedCover = author?.profilePostCovers?.[item.id]?.uri || "";
+    const firstMediaUrl = firstMedia && typeof firstMedia === "object"
+      ? (firstMedia.reference || firstMedia.url || firstMedia.src || "")
+      : (typeof firstMedia === "string" ? firstMedia : "");
+    const rawPoster = item.mediaPosters?.[0] || item.poster || firstMedia?.thumbnailReference || firstMedia?.poster || firstMedia?.thumbnail || "";
+    const rawCandidate = item.profileCoverUri || savedCover || (item.kind === "video" ? rawPoster : (firstMediaUrl || rawPoster));
+    const safeThumb = isDefaultAvatarMediaReference(rawCandidate) ? "" : rawCandidate;
+    const videoReference = item.kind === "video" && !safeThumb ? firstMediaUrl : "";
+    const preview = { ...item, thumbnail: safeThumb, videoReference };
     const saved = Boolean(item.saves?.includes(ownerId) || api.me()?.savedPostIds?.includes(id));
     sheet.innerHTML = mode === "saved"
       ? renderSavedSheet({ post: preview, author, saved, esc, icons })
@@ -149,7 +159,9 @@ export function openSocialSheet({
          canStory:typeof onStory==="function" && api.canSeePost(item, null),canCopy:typeof onExternal==="function",
         canExternal:typeof onExternal==="function"&&typeof navigator.share==="function",esc, icons });
     panel=sheet.querySelector(".panel");
-    sheet.querySelector("[data-social-sheet-close]").onclick = () => close();
+    void hydrateLocalMedia(sheet);
+    const closeBtn = sheet.querySelector("[data-social-sheet-close]");
+    if (closeBtn) closeBtn.onclick = () => close();
     if (mode === "saved") {
       sheet.querySelector("[data-saved-toggle]").onclick = () => run(async () => {
         const current = Boolean(post().saves?.includes(ownerId) || api.me()?.savedPostIds?.includes(id));
@@ -167,7 +179,6 @@ export function openSocialSheet({
       sheet.querySelector("[data-share-story]")?.addEventListener("click", () => {
         try {
           post();
-          // The callback queues the editor into this same sheet; close synchronously before that microtask runs.
           const completed = onStory?.(id);
           if (completed !== false) close(false);
         } catch (failure) { error(failure); }
@@ -177,16 +188,38 @@ export function openSocialSheet({
         friendsMode = false;
         friendSearch = "";
         draw();
-        sheet.querySelector("[data-share-messages]")?.focus({ preventScroll: true });
+        sheet.querySelector("[data-share-search]")?.focus({ preventScroll: true });
       });
       sheet.querySelector("[data-share-messages]")?.addEventListener("click", () => {
         try {
           post();
-          view = "messages";
-          friendsMode = false;
-          draw();
-          sheet.querySelector("[data-share-friends]")?.focus({ preventScroll: true });
+          if (selectedFriends.size > 0) {
+            sheet.querySelector("[data-share-submit]")?.click();
+            return;
+          }
+          const searchInput = sheet.querySelector("[data-share-search]");
+          if (searchInput) {
+            searchInput.focus({ preventScroll: true });
+            toast("Tap anyone above to send via Messages");
+          }
           if (!friends.length && !peopleLoading) void refreshPeople();
+        } catch (failure) { error(failure); }
+      });
+      sheet.querySelector("[data-share-whatsapp]")?.addEventListener("click", async () => {
+        try {
+          const item = post();
+          const shareUrl = `${window.location.origin}${window.location.pathname}?post=${encodeURIComponent(item.id)}`;
+          const shareText = item.caption ? `${String(item.caption).slice(0, 140)} ${shareUrl}` : shareUrl;
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(shareText).catch(() => {});
+          }
+          const link = document.createElement("a");
+          link.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.click();
+          toast("Share link ready for WhatsApp");
+          close();
         } catch (failure) { error(failure); }
       });
       sheet.querySelector("[data-share-more]")?.addEventListener("click", () => {
@@ -197,13 +230,12 @@ export function openSocialSheet({
         catch (failure) { error(failure); }
       });
       sheet.querySelector("[data-share-friends]")?.addEventListener("click", () => {
-        try{
-        post();
-        friendsMode=!friendsMode;
-        if(!friendsMode)friendSearch="";
-        draw();
-        sheet.querySelector(friendsMode?"[data-share-search]":"[data-share-friends]")?.focus({preventScroll:true});
-        }catch(failure){error(failure);}
+        try {
+          post();
+          const searchInput = sheet.querySelector("[data-share-search]");
+          if (searchInput) searchInput.focus({ preventScroll: true });
+          toast("Select multiple people to share together");
+        } catch (failure) { error(failure); }
       });
       sheet.querySelector("[data-share-search]")?.addEventListener("input", event => {
         friendSearch = event.currentTarget.value;
@@ -253,7 +285,7 @@ export function openSocialSheet({
     sheet.classList.add("on");
     sheet.onclick = event => { if (event.target === sheet) close(); };
     document.addEventListener("keydown", keyboard);
-    sheet.querySelector("[data-social-sheet-close]")?.focus();
+    sheet.querySelector("[data-share-search], [data-social-sheet-close]")?.focus();
     if(mode==="share"&&api.authMode()==="cloud")void refreshPeople();
   } catch (failure) {
     close(false);

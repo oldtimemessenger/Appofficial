@@ -1,3 +1,5 @@
+import { icons } from "./icons.js";
+
 const ignored = "textarea,input,[contenteditable=true],.creative-editor,.camera-screen";
 
 export function shouldShowPageTop(top, height, scrollHeight) {
@@ -14,7 +16,7 @@ export function installPageTopControl(root, { onScreenChange = () => {} } = {}) 
   button.setAttribute("aria-label", "Back to top");
   button.title = "Back to top";
   button.hidden = true;
-  button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
+  button.innerHTML = icons.arrowUp;
   doc.body.append(button);
   let scroller = null;
   let frame = 0;

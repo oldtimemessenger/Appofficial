@@ -10,15 +10,16 @@ import { storyStickerInput, prepareStoryStickers, stickersForStories, storyStick
 
 interface Story{
   id:string;author_id:string;text:string;visibility:string;media_path:string|null;media_type:string|null;media_ready:number;
-  creative_project:string|null;source_media_id:string|null;saved_to_profile:number;comments_enabled:number;created_at:number;expires_at:number;username:string;display_name:string;joined_at:number;data:string|null;viewer_reaction:string|null;
+  creative_project:string|null;source_media_id:string|null;saved_to_profile:number;comments_enabled:number;created_at:number;expires_at:number;username:string;display_name:string;joined_at:number;data:string|null;viewer_reaction:string|null;reaction_count?:number;
 }
 const select=`SELECT s.*,u.username,u.display_name,u.created_at AS joined_at,st.data,
-  (SELECT emoji FROM story_reactions r WHERE r.story_id=s.id AND r.actor_id=${V}) AS viewer_reaction
+  (SELECT emoji FROM story_reactions r WHERE r.story_id=s.id AND r.actor_id=${V}) AS viewer_reaction,
+  (SELECT count(*) FROM story_reactions r WHERE r.story_id=s.id AND r.actor_id<>s.author_id) AS reaction_count
   FROM stories s JOIN users u ON u.id=s.author_id LEFT JOIN account_state st ON st.user_id=u.id`;
 const dto=(s:Story)=>({id:s.id,text:s.text,visibility:s.visibility,createdAt:s.created_at,expiresAt:s.expires_at,
   savedToProfile:!!s.saved_to_profile,commentsEnabled:!!s.comments_enabled,...(s.media_type?{mediaType:s.media_type}:{}),
   hasMedia:!!s.media_path&&!!s.media_ready,...(s.creative_project?{creativeProject:JSON.parse(s.creative_project)}:{}),
-  author:{id:s.author_id,username:s.username,displayName:s.display_name,joinedAt:s.joined_at,...publicDetails(s.data)},viewerReaction:s.viewer_reaction});
+  author:{id:s.author_id,username:s.username,displayName:s.display_name,joinedAt:s.joined_at,...publicDetails(s.data)},viewerReaction:s.viewer_reaction,reactionCount:Number(s.reaction_count)||0});
 
 const nativeStoryLayerBase={
   id:z.string().min(1).max(80),kind:z.enum(["text","emoji"]),

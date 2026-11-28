@@ -1,22 +1,27 @@
 {
-  "name": "workspace",
-  "version": "0.0.0",
-  "packageManager": "pnpm@10.26.1",
-  "license": "MIT",
-  "scripts": {
-    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
-    "build": "pnpm run typecheck && pnpm -r --if-present run build",
-    "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
-    "cloudflare:build": "node scripts/cloudflare-pages-build.mjs",
-    "test:cloudflare": "node --test scripts/cloudflare-pages-build.test.mjs"
-  },
+  "name": "oldtime-app",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "workspaces": [
+    "artifacts/oldtimehive",
+    "artifacts/api-server",
+    "lib/*"
+  ],
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "npm run build --workspace=artifacts/oldtimehive",
+    "start": "NODE_ENV=production tsx server.ts",
+    "lint": "tsc -b lib/api-client-react lib/api-zod && tsc -p artifacts/oldtimehive/tsconfig.json --noEmit && tsc -p artifacts/api-server/tsconfig.json --noEmit",
+    "typecheck": "npm run lint"
+  },
   "dependencies": {
-    "@replit/connectors-sdk": "^0.4.3"
+    "express": "^5.3.0"
   },
   "devDependencies": {
-    "prettier": "^3.9.6",
-    "typescript": "~5.9.3"
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
   }
 }

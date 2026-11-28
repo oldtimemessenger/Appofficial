@@ -1,0 +1,832 @@
+/* ============================================================================
+   TIKTOK-INSPIRED MENU ACTIONS & POST-ACTIONS SYSTEM (ON SHAZAM LIGHT CANVAS)
+   - Transforms every post-actions menu, comment actions tray, share sheet,
+     chat action sheet, profile actions sheet, story options tray, discover
+     browse menu, community feed controls, & app drawer into a cohesive
+     TikTok-inspired circular-orb action system resting on Shazam light surfaces.
+   - Preserves Main Feed cards (.home-screen), Bottom Nav (nav.nav), and
+     Profile Header (.profile-hero) untouched.
+   ============================================================================ */
+
+:root {
+  --tk-crimson: #fe2c55;
+  --tk-crimson-soft: #fff0f3;
+  --tk-blue: #0066ff;
+  --tk-blue-soft: #eaf2ff;
+  --tk-indigo: #4f46e5;
+  --tk-indigo-soft: #eef0ff;
+  --tk-emerald: #10b981;
+  --tk-emerald-soft: #e7faf3;
+  --tk-amber: #f59e0b;
+  --tk-amber-soft: #fef6e4;
+  --tk-violet: #8b5cf6;
+  --tk-violet-soft: #f3eefe;
+  --tk-slate: #1c2029;
+  --tk-slate-soft: #eef1f6;
+  --tk-sheet-bg: linear-gradient(180deg, #ffffff 0%, #f6f7fb 100%);
+  --tk-scrim: rgba(12, 15, 22, 0.44);
+}
+
+@keyframes tk-sheet-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tk-scrim-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ----------------------------------------------------------------------------
+   1. SHARED TIKTOK SHEET CHROME (GRABBER, HEADER, CLOSE, CANCEL BAR)
+   ---------------------------------------------------------------------------- */
+#app .tk-sheet-grab {
+  width: 38px;
+  height: 4.5px;
+  margin: 0 auto 10px;
+  border-radius: 999px;
+  background: rgba(17, 19, 24, 0.16);
+}
+
+#app .tk-sheet-head {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 12px;
+}
+
+#app .tk-sheet-title {
+  grid-column: 2;
+  color: #111318;
+  font-size: 15.5px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  text-align: center;
+  line-height: 1.2;
+}
+
+#app .tk-sheet-close {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #eceef4 !important;
+  color: #2b303c !important;
+  cursor: pointer;
+  justify-self: end;
+  transition: background-color 140ms ease, transform 110ms ease;
+}
+
+#app .tk-sheet-close:hover {
+  background: #dfe3ec !important;
+}
+
+#app .tk-sheet-close:active {
+  transform: scale(0.92);
+}
+
+#app .tk-sheet-close .navic {
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 16px !important;
+}
+
+#app .tk-sheet-cancel {
+  display: flex !important;
+  align-items: center;
+  justify-content: center !important;
+  width: 100% !important;
+  min-height: 48px !important;
+  margin-top: 12px !important;
+  padding: 12px 16px !important;
+  border: 1px solid rgba(17, 19, 24, 0.06) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  color: #111318 !important;
+  font-size: 15px !important;
+  font-weight: 660 !important;
+  letter-spacing: -0.01em;
+  text-align: center !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 110ms ease;
+}
+
+#app .tk-sheet-cancel:hover {
+  background: #eff1f6 !important;
+}
+
+#app .tk-sheet-cancel:active {
+  transform: scale(0.985);
+}
+
+/* ----------------------------------------------------------------------------
+   2. TIKTOK CIRCULAR ACTION ORB MEDALLIONS & SEMANTIC PALETTE
+   ---------------------------------------------------------------------------- */
+#app .tk-action-orb {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  border-radius: 999px;
+  background: var(--tk-slate-soft);
+  color: var(--tk-slate);
+  box-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.06),
+    inset 0 0 0 1px rgba(17, 19, 24, 0.045);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, box-shadow 150ms ease;
+}
+
+#app .tk-action-orb .navic,
+#app .tk-action-orb svg {
+  width: 23px !important;
+  height: 23px !important;
+  flex: 0 0 23px !important;
+  stroke-width: 1.95;
+}
+
+#app .tk-orb-blue {
+  background: var(--tk-blue-soft);
+  color: var(--tk-blue);
+}
+
+#app .tk-orb-vivid-blue {
+  background: linear-gradient(145deg, #1b82ff 0%, #0066ff 100%);
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(0, 102, 255, 0.28);
+}
+
+#app .tk-orb-sunset {
+  background: linear-gradient(135deg, #fe2c55 0%, #ff6b4a 55%, #ffaa33 100%);
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(254, 44, 85, 0.26);
+}
+
+#app .tk-orb-slate {
+  background: linear-gradient(145deg, #272c38 0%, #14171f 100%);
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px rgba(17, 19, 24, 0.22);
+}
+
+#app .tk-orb-indigo {
+  background: var(--tk-indigo-soft);
+  color: var(--tk-indigo);
+}
+
+#app .tk-orb-emerald {
+  background: var(--tk-emerald-soft);
+  color: var(--tk-emerald);
+}
+
+#app .tk-orb-vivid-emerald {
+  background: linear-gradient(145deg, #22c55e 0%, #0ea572 100%);
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.26);
+}
+
+#app .tk-orb-amber {
+  background: var(--tk-amber-soft);
+  color: #d97706;
+}
+
+#app .tk-orb-violet {
+  background: var(--tk-violet-soft);
+  color: var(--tk-violet);
+}
+
+#app .tk-orb-neutral {
+  background: #eceff5;
+  color: #20242e;
+}
+
+#app .tk-orb-danger {
+  background: var(--tk-crimson-soft);
+  color: var(--tk-crimson) !important;
+}
+
+#app .tk-action-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 78px;
+  color: #232730;
+  font-size: 12px;
+  font-weight: 590;
+  line-height: 1.24;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+/* ----------------------------------------------------------------------------
+   3. POST ACTIONS MENU (<details data-post-actions-menu>) -> TIKTOK BOTTOM TRAY
+   Applies across Main Feed, Post Viewer, Community Posts, Profile Posts, & Chat
+   ---------------------------------------------------------------------------- */
+#app details.post-actions-menu[open]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  background: var(--tk-scrim);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: tk-scrim-fade 180ms ease both;
+}
+
+#app details.post-actions-menu[open] > .post-actions-menu-items {
+  position: fixed !important;
+  top: auto !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  z-index: 999 !important;
+  width: min(460px, 100vw) !important;
+  min-width: 0 !important;
+  max-width: 100vw !important;
+  max-height: 82dvh;
+  margin: 0 auto !important;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  border: 1px solid rgba(17, 19, 24, 0.08) !important;
+  border-bottom: 0 !important;
+  border-radius: 28px 28px 0 0 !important;
+  background: var(--tk-sheet-bg) !important;
+  color: #111318 !important;
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.24) !important;
+  overflow-y: auto;
+  transform: none !important;
+  animation: tk-sheet-rise 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .tk-action-row {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  gap: 10px 8px !important;
+  padding: 6px 2px 10px !important;
+  justify-items: center;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items [role="menuitem"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 96px;
+  min-height: 86px !important;
+  padding: 8px 4px !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: transparent !important;
+  color: #181b22 !important;
+  font-size: 12px !important;
+  font-weight: 590 !important;
+  line-height: 1.24 !important;
+  text-align: center !important;
+  cursor: pointer;
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items [role="menuitem"]:hover {
+  background: rgba(17, 19, 24, 0.04) !important;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items [role="menuitem"]:hover .tk-action-orb {
+  transform: translateY(-2px) scale(1.04);
+}
+
+#app details.post-actions-menu > .post-actions-menu-items [role="menuitem"]:active {
+  transform: scale(0.94) !important;
+  background: transparent !important;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items [role="menuitem"]:active .tk-action-orb {
+  transform: scale(0.92);
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .post-actions-menu-divider {
+  height: 1px;
+  margin: 4px 6px 10px !important;
+  background: rgba(17, 19, 24, 0.08);
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .tk-action-row-danger {
+  display: flex !important;
+  justify-content: flex-start;
+  padding: 4px 2px 6px !important;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .tk-action-row-danger [role="menuitem"] {
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  max-width: none !important;
+  min-height: 54px !important;
+  padding: 8px 12px !important;
+  border-radius: 16px !important;
+  background: var(--tk-crimson-soft) !important;
+  color: var(--tk-crimson) !important;
+  text-align: left !important;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .tk-action-row-danger [role="menuitem"] .tk-action-orb {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  background: rgba(254, 44, 85, 0.14);
+  box-shadow: none;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .tk-action-row-danger [role="menuitem"] .tk-action-orb .navic {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .tk-action-row-danger [role="menuitem"] .tk-action-label {
+  max-width: none;
+  color: var(--tk-crimson) !important;
+  font-size: 14.5px !important;
+  font-weight: 660 !important;
+  text-align: left;
+}
+
+#app details.post-actions-menu > .post-actions-menu-items .is-destructive .tk-action-label {
+  color: var(--tk-crimson) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   4. COMMENT ACTIONS SHEET (.comment-action-panel) -> TIKTOK ORB TRAY
+   ---------------------------------------------------------------------------- */
+#app .comment-action-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--tk-scrim);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: tk-scrim-fade 160ms ease both;
+}
+
+#app .comment-action-panel {
+  width: min(460px, 100vw) !important;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  border-radius: 28px 28px 0 0 !important;
+  background: var(--tk-sheet-bg) !important;
+  color: #111318 !important;
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.24) !important;
+  animation: tk-sheet-rise 230ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#app .comment-action-panel .comment-action-header {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  padding: 2px 4px 14px;
+  border-bottom: 0;
+}
+
+#app .comment-action-panel .comment-action-header h2 {
+  grid-column: 2;
+  margin: 0;
+  color: #111318;
+  font-size: 15.5px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+#app .comment-action-panel .comment-action-header button {
+  grid-column: 3;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: #eceef4;
+  color: #2b303c;
+  cursor: pointer;
+}
+
+#app .comment-action-panel .comment-action-list {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px 8px !important;
+  padding: 4px 0 8px !important;
+}
+
+#app .comment-action-panel .comment-action-list button {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-height: 90px !important;
+  padding: 8px 4px !important;
+  border-radius: 18px !important;
+  background: transparent !important;
+  text-align: center !important;
+}
+
+#app .comment-action-panel .comment-action-list button:hover {
+  background: rgba(17, 19, 24, 0.04) !important;
+}
+
+#app .comment-action-panel .comment-action-list button:active .tk-action-orb {
+  transform: scale(0.91);
+}
+
+/* ----------------------------------------------------------------------------
+   5. SHARE SHEET (.share-recipient-panel) & SAVED SHEET -> TIKTOK SHARE TRAY
+   ---------------------------------------------------------------------------- */
+#app .share-recipient-panel,
+#app .saved-social-panel {
+  border-radius: 28px 28px 0 0 !important;
+  background: var(--tk-sheet-bg) !important;
+  color: #111318 !important;
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.24) !important;
+}
+
+#app .share-recipient-panel .srp-grab,
+#app .saved-social-panel .ss-grab {
+  width: 38px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: rgba(17, 19, 24, 0.16);
+}
+
+#app .share-recipient-panel .srp-share-destinations.tk-share-destinations {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)) !important;
+  gap: 12px 8px !important;
+  padding: 6px 2px 14px !important;
+}
+
+#app .share-recipient-panel .srp-share-destinations .srp-destination {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 6px 2px !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: transparent !important;
+  color: #1c2029 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  cursor: pointer;
+  transition: transform 130ms ease;
+}
+
+#app .share-recipient-panel .srp-share-destinations .srp-destination:hover .tk-action-orb {
+  transform: translateY(-2px) scale(1.05);
+}
+
+#app .share-recipient-panel .srp-share-destinations .srp-destination:active {
+  transform: scale(0.93);
+}
+
+#app .share-recipient-panel .srp-destination-icon.tk-action-orb {
+  width: 54px !important;
+  height: 54px !important;
+  border-radius: 999px !important;
+}
+
+#app .share-recipient-panel .srp-destination-icon.tk-orb-vivid-blue .navic,
+#app .share-recipient-panel .srp-destination-icon.tk-orb-sunset .navic,
+#app .share-recipient-panel .srp-destination-icon.tk-orb-slate .navic,
+#app .share-recipient-panel .srp-destination-icon.tk-orb-emerald .navic {
+  color: currentColor;
+}
+
+#app .share-recipient-panel .srp-share-preview {
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(17, 19, 24, 0.065) !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.045) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   6. CHAT ACTION SHEET (.chat-action-sheet-panel) -> TIKTOK MESSAGE TRAY
+   ---------------------------------------------------------------------------- */
+#app .chat-action-sheet-panel {
+  width: min(460px, 100vw) !important;
+  margin: 0 auto !important;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  border-radius: 28px 28px 0 0 !important;
+  background: var(--tk-sheet-bg) !important;
+  color: #111318 !important;
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.24) !important;
+  animation: tk-sheet-rise 230ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-list.tk-action-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px 6px !important;
+  padding: 4px 0 6px !important;
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-list.tk-action-grid.is-compact-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-list.tk-action-grid .chat-action-sheet-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 7px !important;
+  width: 100% !important;
+  min-height: 86px !important;
+  padding: 8px 4px !important;
+  border-radius: 18px !important;
+  background: transparent !important;
+  text-align: center !important;
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-list.tk-action-grid .chat-action-sheet-item:hover {
+  background: rgba(17, 19, 24, 0.04) !important;
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-list.tk-action-grid .chat-action-sheet-item:active .tk-action-orb {
+  transform: scale(0.91);
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-list.tk-action-grid .chat-action-sheet-icon {
+  width: 52px !important;
+  height: 52px !important;
+  flex: 0 0 52px !important;
+  border-radius: 999px !important;
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-list.tk-action-grid .tk-action-label {
+  font-size: 11.5px !important;
+  max-width: 76px;
+}
+
+#app .chat-action-sheet-panel .chat-action-sheet-item.is-destructive .tk-action-label {
+  color: var(--tk-crimson) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   7. PROFILE ACTIONS SHEET (#profile-actions-sheet) -> TIKTOK BOTTOM TRAY
+   ---------------------------------------------------------------------------- */
+#app .profile-action-dropdown {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 995 !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  background: var(--tk-scrim) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+#app .profile-action-dropdown.on {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+#app .profile-action-dropdown .profile-action-dropdown-panel {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: min(460px, 100vw) !important;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  border: 1px solid rgba(17, 19, 24, 0.08) !important;
+  border-bottom: 0 !important;
+  border-radius: 28px 28px 0 0 !important;
+  background: var(--tk-sheet-bg) !important;
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.24) !important;
+  transform: translate3d(0, 24px, 0);
+  transition: transform 230ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#app .profile-action-dropdown.on .profile-action-dropdown-panel {
+  transform: translate3d(0, 0, 0);
+}
+
+#app .profile-action-dropdown .tk-profile-actions-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+  padding: 6px 2px 8px;
+}
+
+#app .profile-action-dropdown .profile-action-dropdown-item {
+  position: relative;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  min-height: 88px !important;
+  padding: 8px 4px !important;
+  border-radius: 18px !important;
+  text-align: center !important;
+}
+
+#app .profile-action-dropdown .profile-action-dropdown-item .profile-action-selected {
+  position: absolute;
+  top: 6px;
+  right: calc(50% - 30px);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--tk-blue);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+}
+
+#app .profile-action-dropdown .profile-action-dropdown-item .profile-action-selected .navic {
+  width: 11px !important;
+  height: 11px !important;
+}
+
+/* ----------------------------------------------------------------------------
+   8. STORY VIEWER OPTIONS SHEET (legacy fallback; active iOS sheet styled in modern-redesign.css)
+   ---------------------------------------------------------------------------- */
+#app .story-more-menu:not(.story-action-backdrop > .story-more-menu) {
+  border-radius: 28px 28px 0 0 !important;
+  background: var(--tk-sheet-bg) !important;
+  color: #111318 !important;
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.28) !important;
+}
+
+#app .story-more-menu .story-panel-options.tk-story-options {
+  display: grid;
+  gap: 12px;
+  padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+#app .story-more-menu .tk-story-orb-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 10px 8px;
+  justify-items: center;
+}
+
+#app .story-more-menu .tk-story-orb-row .story-more-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 96px;
+  min-height: 86px !important;
+  padding: 8px 4px !important;
+  border-radius: 18px !important;
+  background: transparent !important;
+  text-align: center !important;
+}
+
+#app .story-more-menu .story-reply-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(17, 19, 24, 0.065);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+#app .story-more-menu .story-reply-setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 620;
+  color: #111318;
+}
+
+#app .story-more-menu .story-reply-setting select {
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(17, 19, 24, 0.1);
+  background: #f3f5fa;
+  color: #111318;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------------------
+   9. COMMUNITY FEED MENU, DISCOVER MENU & APP DRAWER MEDALLIONS
+   ---------------------------------------------------------------------------- */
+#app dialog.cf-dialog {
+  border-radius: 28px 28px 0 0 !important;
+  background: var(--tk-sheet-bg) !important;
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.24) !important;
+}
+
+#app dialog.cf-dialog .cf-menu {
+  display: grid;
+  gap: 8px;
+}
+
+#app dialog.cf-dialog .cf-menu button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 14px !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(17, 19, 24, 0.06) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+
+#app dialog.cf-dialog .cf-menu button:active {
+  transform: scale(0.985);
+}
+
+#app dialog.cf-dialog .cf-menu button .navic {
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+  padding: 9px;
+  border-radius: 999px;
+  background: var(--tk-blue-soft);
+  color: var(--tk-blue);
+  box-sizing: border-box;
+}
+
+#app .discovery-browse-menu {
+  padding: 10px !important;
+  border-radius: 24px !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+}
+
+#app .discovery-browse-menu button .navic {
+  width: 34px !important;
+  height: 34px !important;
+  flex: 0 0 34px !important;
+  padding: 8px;
+  border-radius: 999px;
+  background: #eff1f6;
+  color: #1c2029;
+  box-sizing: border-box;
+}
+
+#app .discovery-browse-menu button[aria-checked="true"] .navic {
+  background: var(--tk-blue-soft);
+  color: var(--tk-blue);
+}
+
+#app .drawer-panel .drawer-link .navic {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+  padding: 8px;
+  border-radius: 999px;
+  background: var(--tk-blue-soft);
+  color: var(--tk-blue);
+  box-sizing: border-box;
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  #app details.post-actions-menu[open]::before,
+  #app details.post-actions-menu[open] > .post-actions-menu-items,
+  #app .comment-action-overlay,
+  #app .comment-action-panel,
+  #app .chat-action-sheet-panel {
+    animation: none !important;
+  }
+  #app .tk-action-orb,
+  #app .profile-action-dropdown .profile-action-dropdown-panel {
+    transition: none !important;
+  }
+}
