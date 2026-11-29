@@ -4,7 +4,7 @@ export const svg = (d) => `<svg viewBox="0 0 24 24" class="navic lucide" width="
 
 export const I = {
   close: icon("close"),
-  text: icon("alignLeft"),
+  text: icon("text"),
   emoji: icon("smile"),
   image: icon("image"),
   draw: icon("draw"),
@@ -51,6 +51,14 @@ export const I = {
   chev: icon("down"),
   share: icon("shareUp"),
   trash: icon("trash"),
+  settings: icon("gear"),
+  grid: icon("grid"),
+  studioPro: icon("filters"),
+  canvasArtboard: svg('<rect x="3.5" y="3.5" width="17" height="12.5" rx="2.2"/><path d="M12 16v5M7.5 21l2.2-5M16.5 21l-2.2-5"/><path d="M7.5 11.2c1.4-2.3 3.2-2.3 4.3-.9 1.1 1.4 2.7 1.1 4.4-1.8"/>'),
+  templatesGrid: svg('<rect x="3" y="3" width="8" height="18" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>'),
+  studioOne: svg('<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M2.5 9.5h19"/><path d="M7.5 4.5 9.5 9.5M13.5 4.5 15.5 9.5"/><path d="M10.5 12.2 14.5 14.5 10.5 16.8z"/>'),
+  thread: svg('<path d="M20.5 11.5a8.5 8.5 0 0 1-12.3 7.6L3 20.5l1.4-5A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.5 10h7M8.5 13.5h4.5"/>'),
+  sendSnap: svg('<path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2Z"/>'),
 };
 
 export const STUDIO_ICONS = Object.freeze({

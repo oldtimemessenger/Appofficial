@@ -65,14 +65,14 @@ const select = (id, label, list, e) =>
 export function renderRemixStudio({ post = {}, mode = "remix", esc = fallbackEsc, icons = {} } = {}) {
   const e = esc || fallbackEsc;
   const reuse = mode === "reuse";
-  const layouts = [["overlay", "Overlay"], ["cutout", "Cutout"], ["floating", "Floating"], ["split", "Split"], ["background", "Background"], ["pip", "Picture in picture"], ["react", "React · Behind Me"], ["freeform", "Freeform"]];
+  const layouts = [["overlay", "Overlay"], ["cutout", "Cutout"], ["floating", "Floating"], ["split", "Split"], ["background", "Background"], ["pip", "PiP"], ["react", "React"], ["freeform", "Freeform"]];
   if (reuse) layouts.unshift(["solo", "Solo"]);
   const snaps = [["free", "Free"], ["top-left", "Top left"], ["top", "Top"], ["top-right", "Top right"], ["left", "Left"], ["center", "Center"], ["right", "Right"], ["bottom-left", "Bottom left"], ["bottom", "Bottom"], ["bottom-right", "Bottom right"]];
-  const tools = [["layout", "Layout", I.frames], ["style", "Settings", STUDIO_ICONS.adjust], ["audio", "Audio", STUDIO_ICONS.audio], ["post", "Post", STUDIO_ICONS.publish]];
+  const layoutPills = layouts.map(([v, label], i) => `<button type="button" class="rs-preset-pill${i === 0 ? " on" : ""}" data-rs-layout="${e(v)}" aria-pressed="${i === 0 ? "true" : "false"}">${e(label)}</button>`).join("");
   return `<section class="remix-studio remix-overlay rs-panel-collapsed" role="dialog" aria-modal="true" aria-labelledby="rs-title" data-post-id="${e(post.id ?? "")}" data-mode="${e(mode)}">
     <header class="rs-head">
       <button type="button" class="rs-close" data-studio-back aria-label="Back to original post">${I.arrowNext.replace("<path", "<path transform=\"rotate(180 12 12)\"")}</button>
-      <b id="rs-title">${reuse ? "Use sound" : "Remix"}</b>
+      <div class="rs-head-title"><b id="rs-title">${reuse ? "Use Sound" : "Remix Studio"}</b><span class="rs-badge">Studio One Pro</span></div>
       <span id="studio-history-slot" class="rs-history-slot"></span>
       <button type="button" id="studio-fullscreen" class="rs-close rs-fs" aria-pressed="false" aria-label="Full-screen editing">${I.fullscreen}</button>
       <button type="button" class="rs-close" data-studio-close aria-label="Close studio">${I.close}</button>
@@ -90,6 +90,13 @@ export function renderRemixStudio({ post = {}, mode = "remix", esc = fallbackEsc
           </div>
           <div id="studio-text-editor" class="rs-text-editor" contenteditable="plaintext-only" role="textbox" aria-label="Edit text" spellcheck="false" hidden></div>
         </div>
+        <div id="studio-quickbar" class="rs-stage-quickbar" role="toolbar" aria-label="Quick layer actions" hidden>
+          <button type="button" class="rs-qb-btn is-accent" data-rs-qb="edit" hidden>Edit</button>
+          <button type="button" class="rs-qb-btn" data-rs-qb="cutout" aria-pressed="false" hidden>Cutout</button>
+          <button type="button" class="rs-qb-btn" data-rs-qb="center">Center</button>
+          <button type="button" class="rs-qb-btn" data-rs-qb="reset">Straighten</button>
+          <button type="button" class="rs-qb-btn is-danger" data-rs-qb="delete">Delete</button>
+        </div>
         <div class="rs-messages">
           <p id="studio-status" class="rs-status" role="status"></p>
           <p id="studio-error" class="rs-error" role="alert"></p>
@@ -100,6 +107,7 @@ export function renderRemixStudio({ post = {}, mode = "remix", esc = fallbackEsc
         <div class="rs-layers" role="group" aria-label="Layer to edit">${[["original","Original"],["me","Me"],["text","Text"],["sticker","Sticker"],["drawing","Drawing"]].map(([k, l], i) => `<button type="button" class="rs-layer${i ? "" : " on"}" data-studio-select="${k}" aria-pressed="${i ? "false" : "true"}">${l}</button>`).join("")}</div>
         <div class="rs-panels" id="studio-panels">
           <fieldset class="rs-group" data-studio-panel="layout"><legend>Layout</legend>
+            <div id="studio-layout-presets" class="rs-layout-presets" role="group" aria-label="Quick layout presets">${layoutPills}</div>
             ${select("studio-layout", "Layout", layouts, e)}
             ${select("studio-layer", "Edit layer", [["original", "Original"], ["me", "Me"]], e)}
             ${range("studio-divider", "Divider", 20, 80, 50, e)}
@@ -125,6 +133,10 @@ export function renderRemixStudio({ post = {}, mode = "remix", esc = fallbackEsc
             ${range("studio-offset", "Sync offset (s)", 0, 30, 0, e, 0.1)}
           </fieldset>
           <fieldset class="rs-group" data-studio-panel="post" hidden><legend>Post</legend>
+            <div id="studio-destination-group" class="rs-dest-group" role="group" aria-label="Share to">
+              <button type="button" class="rs-dest-btn on" data-studio-dest="post" aria-pressed="true">${I.share}<span>Main Feed</span></button>
+              <button type="button" class="rs-dest-btn" data-studio-dest="story" aria-pressed="false">${I.story}<span>Your Story</span></button>
+            </div>
             <label class="rs-field" for="studio-caption"><span>Caption</span><textarea id="studio-caption" maxlength="1000" rows="3" placeholder="Write a caption"></textarea></label>
             ${select("studio-visibility", "Who can see this", [["public", "Public"], ["followers", "Followers"], ["friends", "Friends"], ["close-friends", "Close Friends"], ["only-me", "Only me"]], e)}
           </fieldset>
@@ -136,7 +148,7 @@ export function renderRemixStudio({ post = {}, mode = "remix", esc = fallbackEsc
               <button type="button" id="studio-upload" class="rs-dock-btn" aria-label="Choose media to upload">${I.upload}<span>Upload</span></button>
               <button type="button" id="studio-camera" class="rs-dock-btn" aria-label="Open camera options">${I.camera}<span>Camera</span></button>
             </div>
-             <button type="button" class="rs-tab rs-dock-btn" data-studio-tool="layout" aria-pressed="false">${STUDIO_ICONS.overlay}<span>Layout</span></button><button type="button" class="rs-dock-btn rs-act" data-studio-select="text" aria-label="Add text layer">${STUDIO_ICONS.text}<span>Text</span></button><button type="button" class="rs-dock-btn rs-act" data-studio-select="sticker" aria-label="Add sticker layer">${STUDIO_ICONS.sticker}<span>Sticker</span></button><button type="button" class="rs-dock-btn rs-act" data-studio-select="drawing" aria-label="Draw on video">${STUDIO_ICONS.drawing}<span>Drawing</span></button><button type="button" class="rs-tab rs-dock-btn" data-studio-tool="style" aria-pressed="false">${STUDIO_ICONS.adjust}<span>Settings</span></button><button type="button" class="rs-tab rs-dock-btn" data-studio-tool="audio" aria-pressed="false">${STUDIO_ICONS.audio}<span>Audio</span></button><button type="button" class="rs-tab rs-dock-btn" data-studio-tool="post" aria-pressed="false">${STUDIO_ICONS.publish}<span>Post</span></button>
+             <button type="button" class="rs-tab rs-dock-btn" data-studio-tool="layout" aria-pressed="false">${STUDIO_ICONS.overlay}<span>Layout</span></button><button type="button" class="rs-dock-btn rs-act" data-studio-select="text" aria-label="Add text layer">${STUDIO_ICONS.text}<span>Text</span></button><button type="button" class="rs-dock-btn rs-act" data-studio-select="sticker" aria-label="Add sticker layer">${STUDIO_ICONS.sticker}<span>Sticker</span></button><button type="button" class="rs-dock-btn rs-act" data-studio-select="drawing" aria-label="Draw on video">${STUDIO_ICONS.drawing}<span>Draw</span></button><button type="button" class="rs-tab rs-dock-btn" data-studio-tool="style" aria-pressed="false">${STUDIO_ICONS.adjust}<span>Style</span></button><button type="button" class="rs-tab rs-dock-btn" data-studio-tool="audio" aria-pressed="false">${STUDIO_ICONS.audio}<span>Audio</span></button><button type="button" class="rs-tab rs-dock-btn" data-studio-tool="post" aria-pressed="false">${STUDIO_ICONS.publish}<span>Share</span></button>
           </div>
           <button type="button" id="studio-panel-toggle" class="rs-panel-toggle" aria-expanded="false" aria-controls="studio-panels" aria-label="Show or hide adjustments">${I.chev}</button>
         </div>
@@ -147,7 +159,7 @@ export function renderRemixStudio({ post = {}, mode = "remix", esc = fallbackEsc
       <button type="button" id="studio-record" class="rs-record">${I.camera}<span>Record</span></button>
       <button type="button" id="studio-stop" class="rs-ghost" disabled>${I.check}<span>Stop</span></button>
       <button type="button" id="studio-next" class="rs-ghost">${I.arrowNext}<span>Next</span></button>
-      <button type="button" id="studio-publish" class="rs-publish" disabled>${I.share}<span>Publish</span></button>
+      <button type="button" id="studio-publish" class="rs-publish" disabled>${I.share}<span>Post to Feed</span></button>
     </footer>
     <section id="studio-media-picker" class="rs-picker" role="dialog" aria-modal="true" aria-labelledby="studio-picker-title" hidden>
       <div class="rs-picker-card">

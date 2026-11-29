@@ -257,6 +257,37 @@ export async function openRemixStudio({ postId, mode = "remix", esc, icons, toas
     q("studio-cutout").checked = state.cutout;
     void ensureCutout();
   };
+  root.querySelectorAll("[data-rs-layout]").forEach(btn => {
+    btn.onclick = () => {
+      if (recorded || starting) return;
+      const next = btn.dataset.rsLayout;
+      if (!next) return;
+      q("studio-layout").value = next;
+      applyLayout(state, next);
+      syncLayer();
+      q("studio-cutout").checked = state.cutout;
+      void ensureCutout();
+    };
+  });
+  let publishDest = "post";
+  const syncPublishDest = () => {
+    const isStory = publishDest === "story";
+    root.querySelectorAll("[data-studio-dest]").forEach(btn => {
+      const on = btn.dataset.studioDest === publishDest;
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    const pubSpan = q("studio-publish")?.querySelector("span");
+    if (pubSpan) pubSpan.textContent = isStory ? "Share to Story" : "Post to Feed";
+    if (q("studio-caption")) q("studio-caption").placeholder = isStory ? "Add a quick note (optional)" : "Write a caption";
+  };
+  root.querySelectorAll("[data-studio-dest]").forEach(btn => {
+    btn.onclick = () => {
+      publishDest = btn.dataset.studioDest === "story" ? "story" : "post";
+      syncPublishDest();
+    };
+  });
+  syncPublishDest();
   for (const key of ["x", "y", "size", "rotation", "shape", "border", "crop"]) q(`studio-${key}`).oninput = event => {
     state.layers[state.active][key] = ["shape", "border"].includes(key) ? event.target.value : Number(event.target.value);
     scheduleDraftSave();
@@ -330,10 +361,23 @@ export async function openRemixStudio({ postId, mode = "remix", esc, icons, toas
   const startPickerCamera = async audio => {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires a supported browser and secure connection.");
     stopPickerPreview();
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 720 } },
-      ...(audio ? { audio: { echoCancellation: true, noiseSuppression: true } } : { audio: false })
-    });
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 720 } },
+        ...(audio ? { audio: { echoCancellation: true, noiseSuppression: true } } : { audio: false })
+      });
+    } catch (primaryErr) {
+      if (primaryErr?.name === "OverconstrainedError" || primaryErr?.name === "NotFoundError") {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: Boolean(audio) });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+      } else {
+        throw primaryErr;
+      }
+    }
     if (closed || q("studio-media-picker").hidden) {
       stream.getTracks().forEach(track => track.stop());
       return null;
@@ -485,6 +529,33 @@ export async function openRemixStudio({ postId, mode = "remix", esc, icons, toas
       const visibility = q("studio-visibility").value;
       if (visibility === "close-friends" && !(api.me().closeFriends || []).length) throw new Error("Add Close Friends before sharing with them.");
       const caption = q("studio-caption").value.trim(), id = `p-${crypto.randomUUID()}`;
+      if (publishDest === "story") {
+        if (api.authMode() === "cloud") {
+          status("Uploading to your Story…");
+          const story = await api.createCloudStory({
+            text: caption,
+            visibility: visibility === "close-friends" ? "close-friends" : "public",
+            mediaBlob: recorded,
+          });
+          void clearDraft().catch(() => {});
+          close(true);
+          toast("Shared to your Story");
+          onPosted?.(story?.id, true);
+          return;
+        }
+        key = await putLocalMedia(recorded);
+        const storyId = `s-${crypto.randomUUID()}`;
+        mutate(db => db.stories.unshift({
+          id: storyId, author: owner, kind: "video", media: key, text: caption,
+          visibility: visibility === "close-friends" ? "close-friends" : "public",
+          created: Date.now(), color: "#0b0d12"
+        }));
+        void clearDraft().catch(() => {});
+        close(true);
+        toast("Shared to your Story");
+        onPosted?.(storyId, true);
+        return;
+      }
       key = await putLocalMedia(recorded);
       if (!valid()) throw new Error("The original post is no longer available.");
       if (api.authMode() === "cloud") {

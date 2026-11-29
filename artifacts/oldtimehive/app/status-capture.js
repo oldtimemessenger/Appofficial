@@ -12,27 +12,22 @@ import { drawStatusStickers, loadStickerArt } from "./status-sticker-art.js";
 const galleryGlyph = new URL("./assets/gallery-glyph.png", import.meta.url).href;
 
 export const STATUS_COLOR_NAMES = {
-  "#ffffff": "Pure White",
+  "#ffffff": "White",
   "#111318": "Obsidian",
   "#ff3b30": "Crimson",
-  "#ff7a2f": "Sunset Orange",
-  "#ffd60a": "Studio Gold",
-  "#22c55e": "Emerald",
-  "#06b6d4": "Cyan",
+  "#ffd60a": "Gold",
   "#2563eb": "Cobalt",
-  "#7c3aed": "Violet",
-  "#ec4899": "Magenta",
+  "#22c55e": "Emerald",
 };
 export const STATUS_COLORS = Object.keys(STATUS_COLOR_NAMES);
-export const STATUS_QUICK_COLORS = ["#ffffff", "#111318", "#ff3b30", "#ff7a2f", "#ffd60a", "#22c55e", "#2563eb", "#7c3aed", "#ec4899"];
+export const STATUS_QUICK_COLORS = STATUS_COLORS;
 export const STATUS_BACKDROPS = [
-  { id: "midnight", name: "Midnight Studio", value: "linear-gradient(155deg, #111420 0%, #1e253d 52%, #131622 100%)", hex: "#1e253d" },
-  { id: "sunset", name: "Sunset Prism", value: "linear-gradient(145deg, #ff5f6d 0%, #d946ef 52%, #6366f1 100%)", hex: "#d946ef" },
-  { id: "cobalt", name: "Ocean Cobalt", value: "linear-gradient(150deg, #0ea5e9 0%, #2563eb 52%, #312e81 100%)", hex: "#2563eb" },
-  { id: "emerald", name: "Emerald Aura", value: "linear-gradient(150deg, #10b981 0%, #0d9488 55%, #0f172a 100%)", hex: "#0d9488" },
-  { id: "ember", name: "Coral Ember", value: "linear-gradient(145deg, #f97316 0%, #ec4899 54%, #6b21a8 100%)", hex: "#ec4899" },
-  { id: "velvet", name: "Velvet Rose", value: "linear-gradient(145deg, #be185d 0%, #701a75 54%, #1e1b4b 100%)", hex: "#701a75" },
-  { id: "obsidian", name: "Obsidian Matte", value: "linear-gradient(160deg, #090b10 0%, #1a1f2c 100%)", hex: "#11141c" },
+  { id: "midnight", name: "Midnight", value: "linear-gradient(155deg, #111420 0%, #1e253d 55%, #131622 100%)", hex: "#1e253d" },
+  { id: "orange", name: "Glossy Orange", value: "linear-gradient(150deg, #ff9b3d 0%, #ff5e00 54%, #d93800 100%)", hex: "#ff5e00" },
+  { id: "sunset", name: "Sunset", value: "linear-gradient(145deg, #ff5f6d 0%, #d946ef 52%, #6366f1 100%)", hex: "#d946ef" },
+  { id: "cobalt", name: "Cobalt", value: "linear-gradient(150deg, #0ea5e9 0%, #2563eb 52%, #1e1b4b 100%)", hex: "#2563eb" },
+  { id: "obsidian", name: "Obsidian", value: "#111318", hex: "#111318" },
+  { id: "paper", name: "White", value: "#ffffff", hex: "#ffffff" },
 ];
 export const DEFAULT_TEXT_BACKDROP = STATUS_BACKDROPS[0].value;
 function hexFallback(value, fallback = "#1e253d") {
@@ -44,18 +39,17 @@ function hexFallback(value, fallback = "#1e253d") {
   return m ? m[0] : fallback;
 }
 function statusColorSwatch(group, color) {
-  const colorName = STATUS_COLOR_NAMES[color] || "custom";
+  const colorName = STATUS_COLOR_NAMES[color] || "Custom";
   const target = group === "text-color" ? "Text" : group === "bg-color" ? "Canvas" : "Drawing";
   return `<button type="button" class="sc-sw" style="--c:${color}" data-${group}="${color}" aria-label="${target} color ${colorName}" title="${colorName}" aria-pressed="false" data-testid="button-${group}-${color.slice(1)}"></button>`;
 }
 function statusBackdropSwatch(backdrop) {
-  return `<button type="button" class="sc-sw sc-sw-grad" style="--c:${backdrop.value}" data-bg-color="${backdrop.value}" aria-label="Canvas theme ${backdrop.name}" title="${backdrop.name}" aria-pressed="false" data-testid="button-backdrop-${backdrop.id}"></button>`;
+  return `<button type="button" class="sc-sw sc-sw-grad" style="--c:${backdrop.value}" data-bg-color="${backdrop.value}" aria-label="Canvas ${backdrop.name}" title="${backdrop.name}" aria-pressed="false" data-testid="button-backdrop-${backdrop.id}"></button>`;
 }
 function statusScopeSwatchesMarkup(scope, isText) {
   if (scope === "text") return STATUS_COLORS.map(c => statusColorSwatch("text-color", c)).join("");
-  const solids = STATUS_COLORS.map(c => statusColorSwatch("bg-color", c)).join("");
-  if (isText) return STATUS_BACKDROPS.map(statusBackdropSwatch).join("") + `<span class="sc-sw-sep" aria-hidden="true"></span>` + solids;
-  return solids;
+  if (isText) return STATUS_BACKDROPS.map(statusBackdropSwatch).join("");
+  return STATUS_COLORS.map(c => statusColorSwatch("bg-color", c)).join("");
 }
 export const STATUS_FONTS = ["Manrope", "Georgia", "system-ui", "monospace"];
 export const FONT_LABELS = { Manrope: "Classic", Georgia: "Serif", "system-ui": "Simple", monospace: "Type" };
@@ -80,10 +74,11 @@ export function recorderMime(isSupported = t => globalThis.MediaRecorder?.isType
   return "";
 }
 export function friendlyError(error, fallback = "Something went wrong. Your Status is still here; try again.") {
-  console.error("[status-capture]", error);
   const name = error?.name || "";
-  if (name === "NotAllowedError" || name === "SecurityError") return "Camera access is off. You can still choose from your gallery or write a text Status.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "No camera was found. You can still choose from your gallery or write a text Status.";
+  const expectedCameraError = name === "NotAllowedError" || name === "SecurityError" || name === "NotFoundError" || name === "OverconstrainedError" || name === "NotReadableError" || name === "AbortError";
+  if (!expectedCameraError) console.warn("[status-capture]", error);
+  if (name === "NotAllowedError" || name === "SecurityError") return "Camera access is off. You can still choose from your gallery, write a text Status, or open Studio Pro.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "No camera was found. You can still choose from your gallery, write a text Status, or open Studio Pro.";
   if (name === "NotReadableError") return "The camera is busy in another app. Close it and try again, or use the gallery.";
   if (/add people to close friends before sharing privately/i.test(String(error?.message || ""))) {
     return "Add people to Close Friends in Story settings before sharing privately. Your Status is still here.";
@@ -115,6 +110,7 @@ const ICON = {
   sound: lucideIcons.volume,
   muted: lucideIcons.mute,
   audience: lucideIcons.users,
+  studio: lucideIcons.sparkles,
 };
 
 export const STATUS_TEXT_STYLES = ["classic", "plain", "box"];
@@ -230,7 +226,10 @@ export function nativeVideoStoryPayload(project, { sourcePostId = "", nativeVide
   };
 }
 
-export function openStatusCapture({ source = "landing", toast = () => {}, onPosted = () => {}, onClose = () => {}, visibility, background = null, initialProject = null, shareText = "", validateSource, sourcePostId = "", nativeVideoSource = "", nativeVideoOverlayDataUrl = "", initialStickers = [], answerQuestionId = null } = {}) {
+export function openStatusCapture({ source = "landing", mode = "story", maxRecordMs = MAX_RECORD_MS, onVideoNoteCaptured = null, toast = () => {}, onPosted = () => {}, onClose = () => {}, visibility, background = null, initialProject = null, shareText = "", validateSource, sourcePostId = "", nativeVideoSource = "", nativeVideoOverlayDataUrl = "", initialStickers = [], answerQuestionId = null } = {}) {
+  const isVideoNote = mode === "video-note";
+  const recordLimitMs = isVideoNote ? Math.min(20_000, Math.max(3_000, Number(maxRecordMs) || 20_000)) : MAX_RECORD_MS;
+  const maxRecordSec = Math.round(recordLimitMs / 1000);
   // Sticker seeds survive camera / gallery / text choices: they live outside the per-media project.
   const seedQuestionId = isUuid(answerQuestionId) ? answerQuestionId : null;
   const stickers = normalizeStickers(initialStickers, { answerQuestionId: seedQuestionId });
@@ -242,15 +241,18 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
   let mentionCleanup = () => {};
   let selectedStickerId = null, stickerFormId = null, stickerFormSnapshot = null, stickerPickerOpen = false;
   let preferredTextColor = "#ffffff";
-  const seeded = !!(background?.media || initialProject);
+  const seeded = !isVideoNote && !!(background?.media || initialProject);
   if (seeded) source = "seed";
+  if (isVideoNote) source = "camera";
   // Gallery must be opened synchronously to keep the user activation.
   const fileInput = document.createElement("input");
-  fileInput.type = "file"; fileInput.accept = "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"; fileInput.hidden = true;
+  fileInput.type = "file";
+  fileInput.accept = isVideoNote ? "video/mp4,video/webm,video/quicktime,video/*" : "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";
+  fileInput.hidden = true;
   if (source === "gallery") { document.body.append(fileInput); try { fileInput.click(); } catch {} }
 
   const root = document.createElement("div");
-  root.className = "sc-root"; root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "New Status");
+  root.className = `sc-root${isVideoNote ? " is-video-note-root" : ""}`; root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", isVideoNote ? "Record Video Note" : "New Status");
   root.append(fileInput, overlayInput);
   document.body.append(root);
   const prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
@@ -340,17 +342,134 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
         </div>
       </section>`);
   }
+  function blobToNoteDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Could not read video."));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function showVideoNoteReview(blob, durationSec) {
+    stopStream();
+    cancelAnimationFrame(raf);
+    openSeq++;
+    const clampedSec = Math.min(maxRecordSec, Math.max(1, Math.round(Number(durationSec) || 6)));
+    const previewUrl = own(blob);
+    const r = 132;
+    const circ = (2 * Math.PI * r).toFixed(2);
+    root.innerHTML = "";
+    root.append(fileInput, overlayInput);
+    root.insertAdjacentHTML("beforeend", `
+      <section class="sc-stage sc-capture is-video-note is-video-note-review" data-testid="video-note-review">
+        <header class="sc-top">
+          <button type="button" class="sc-icon" data-act="close" aria-label="Close">${ICON.close}</button>
+          <span class="sc-vnote-badge">Video note · 0:${String(clampedSec).padStart(2, "0")} / 0:${String(maxRecordSec).padStart(2, "0")}</span>
+          <span style="width:40px"></span>
+        </header>
+        <div class="sc-vnote-center">
+          <div class="sc-vnote-circle-frame">
+            <svg class="sc-vnote-ring-svg" viewBox="0 0 280 280" aria-hidden="true">
+              <circle class="sc-vnote-ring-bg" cx="140" cy="140" r="${r}" />
+              <circle class="sc-vnote-ring-fg" cx="140" cy="140" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="0" />
+            </svg>
+            <div class="sc-vnote-mask">
+              <video class="sc-vnote-review-video" src="${esc(previewUrl)}" playsinline autoplay loop muted></video>
+            </div>
+          </div>
+          <p class="sc-vnote-review-hint">Circular video note ready (max ${maxRecordSec}s)</p>
+        </div>
+        <footer class="sc-vnote-review-actions">
+          <button type="button" class="sc-vnote-btn is-secondary" id="sc-vnote-retake">Retake</button>
+          <button type="button" class="sc-vnote-btn is-primary" id="sc-vnote-use">Use video note</button>
+        </footer>
+      </section>`);
+    const v = root.querySelector(".sc-vnote-review-video");
+    if (v) {
+      v.ontimeupdate = () => { if (v.currentTime >= maxRecordSec) v.currentTime = 0; };
+      v.onclick = () => { v.muted = !v.muted; };
+    }
+    root.querySelector("#sc-vnote-retake").onclick = () => { showCapture(); startCamera(); };
+    root.querySelector("#sc-vnote-use").onclick = async () => {
+      let videoUrl = "";
+      try {
+        videoUrl = blob.size <= 3.8 * 1024 * 1024 ? await blobToNoteDataUrl(blob) : URL.createObjectURL(blob);
+      } catch {
+        videoUrl = URL.createObjectURL(blob);
+      }
+      sent = true;
+      const payload = { videoUrl, durationSec: clampedSec, blob };
+      cleanupAll();
+      try { onVideoNoteCaptured?.(payload); } catch (e) { console.error(e); }
+    };
+  }
+
   function showCapture(message = "") {
     openSeq++; root.classList.remove("sc-typing"); editingId = null;
     project = null; cancelAnimationFrame(raf);
     root.innerHTML = "";
     root.append(fileInput, overlayInput);
+    if (isVideoNote) {
+      const r = 132;
+      const circ = (2 * Math.PI * r).toFixed(2);
+      root.insertAdjacentHTML("beforeend", `
+        <section class="sc-stage sc-capture is-video-note" data-testid="status-capture">
+          <header class="sc-top">
+            <button type="button" class="sc-icon" data-act="close" aria-label="Close video note camera">${ICON.close}</button>
+            <span class="sc-vnote-badge" data-testid="status-recording"><i class="sc-vnote-dot"></i><b class="sc-rec-val">0:00 / 0:${String(maxRecordSec).padStart(2, "0")}</b></span>
+            <button type="button" class="sc-icon" data-act="flip" aria-label="Switch camera" data-testid="button-flip-camera">${ICON.flip}</button>
+          </header>
+          <div class="sc-vnote-center">
+            <div class="sc-vnote-circle-frame">
+              <svg class="sc-vnote-ring-svg" viewBox="0 0 280 280" aria-hidden="true">
+                <circle class="sc-vnote-ring-bg" cx="140" cy="140" r="${r}" />
+                <circle class="sc-vnote-ring-fg" id="sc-vnote-ring-fg" cx="140" cy="140" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" />
+              </svg>
+              <div class="sc-vnote-mask">
+                <video class="sc-live" playsinline muted autoplay data-testid="video-camera"></video>
+              </div>
+            </div>
+            <div class="sc-cam-note sc-vnote-cam-note" data-testid="text-camera-message" ${message ? "" : "hidden"}>
+              <p>${esc(message || "Camera access is off — pick a video from your library (20s max).")}</p>
+              <button type="button" class="sc-pill" data-act="gallery" data-testid="button-choose-media">Choose video</button>
+              <button type="button" class="sc-pill sc-pill-ghost" data-act="retry-camera" data-testid="button-retry-camera">Try camera again</button>
+            </div>
+          </div>
+          <footer class="sc-shutter-row">
+            <button type="button" class="sc-thumb" data-act="gallery" aria-label="Choose video from gallery" data-testid="button-gallery"><span></span></button>
+            <button type="button" class="sc-shutter is-vnote-shutter" aria-label="Tap to record video note" data-testid="button-shutter"><i></i></button>
+            <span class="sc-vnote-cap-tag">20s max</span>
+          </footer>
+          <p class="sc-hint">Tap to record or stop · 20 seconds max</p>
+        </section>`);
+      const shutter = root.querySelector(".sc-shutter");
+      shutter.addEventListener("click", () => {
+        if (busy) return;
+        if (recorder && recorder.state === "recording") {
+          recorder.stop();
+          return;
+        }
+        if (recordPending) {
+          recordToken++;
+          recordPending = false;
+          return;
+        }
+        if (!stream) {
+          toast("Allow camera access or pick a video from your library.");
+          return;
+        }
+        void startRecording(++recordToken);
+      });
+      return;
+    }
     root.insertAdjacentHTML("beforeend", `
       <section class="sc-stage sc-capture" data-testid="status-capture">
         <video class="sc-live" playsinline muted autoplay data-testid="video-camera"></video>
         <div class="sc-cam-note" data-testid="text-camera-message" ${message || source !== "camera" ? "" : "hidden"}>
           <p>${esc(message || (source === "gallery" ? "Choose a photo or video for your Status." : ""))}</p>
           <button type="button" class="sc-pill" data-act="gallery" data-testid="button-choose-media">Choose photo or video</button>
+          <button type="button" class="sc-pill sc-pill-ghost" data-act="pro-studio" data-testid="button-open-pro-studio">Open Studio Pro</button>
           <button type="button" class="sc-pill sc-pill-ghost" data-act="text" data-testid="button-text-status">Write a text Status</button>
           ${source === "camera" || message ? `<button type="button" class="sc-pill sc-pill-ghost" data-act="retry-camera" data-testid="button-retry-camera">Try camera again</button>` : ""}
         </div>
@@ -377,10 +496,22 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
   async function startCamera() {
     const request = ++cameraRequest, captureSequence = openSeq;
     const live = root.querySelector(".sc-live"), note = root.querySelector(".sc-cam-note");
-    if (!navigator.mediaDevices?.getUserMedia) { showCapture("This browser can't open the camera. You can still choose from your gallery or write a text Status."); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { showCapture("This browser can't open the camera. You can still choose from your gallery, write a text Status, or open Studio Pro."); return; }
     try {
       stopStream();
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: false });
+      const videoConstraints = isVideoNote
+        ? { facingMode: facing, width: { ideal: 640 }, height: { ideal: 640 } }
+        : { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 } };
+      let s = null;
+      try {
+        s = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      } catch (primaryError) {
+        if (primaryError?.name === "OverconstrainedError" || primaryError?.name === "NotFoundError") {
+          s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } else {
+          throw primaryError;
+        }
+      }
       if (closed || project || request !== cameraRequest || captureSequence !== openSeq) { for (const t of s.getTracks()) t.stop(); return; }
       stream = s; live.srcObject = s;
       const fr = Number(s.getVideoTracks()[0]?.getSettings?.().frameRate);
@@ -395,7 +526,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!stream) { for (const t of mic.getTracks()) t.stop(); return; }
       for (const t of mic.getAudioTracks()) stream.addTrack(t);
-    } catch (error) { console.error("[status-capture] microphone", error); toast("Recording without sound — microphone access is off."); }
+    } catch { toast("Recording without sound — microphone access is off."); }
   }
   function shutterDown(event) {
     if (!stream || busy || recorder) return;
@@ -419,29 +550,73 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     c.toBlob(blob => { c.width = 0; if (blob) openEditor("image", blob); else toast("Couldn't take the photo. Try again."); }, "image/png");
   }
   async function startRecording(token) {
-    if (!globalThis.MediaRecorder) { toast("Video recording isn't available on this device. Tap for a photo instead."); return; }
+    if (!globalThis.MediaRecorder) { toast("Video recording isn't available on this device. Choose a video from your library instead."); return; }
     recordPending = true;
     try { await ensureAudio(); } finally { if (token === recordToken) recordPending = false; }
     if (token !== recordToken || !stream || closed || recorder || project) return;
     const shutter = root.querySelector(".sc-shutter"), rec = root.querySelector(".sc-rec");
+    const recVal = root.querySelector(".sc-rec-val"), ringFg = root.querySelector("#sc-vnote-ring-fg");
+    const ringCircumference = 2 * Math.PI * 132;
     const mimeType = recorderMime();
     const chunks = [];
     try { recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined); }
-    catch (error) { toast(friendlyError(error, "Video recording couldn't start. Tap for a photo instead.")); return; }
+    catch (error) { toast(friendlyError(error, "Video recording couldn't start. Try choosing a video instead.")); return; }
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     recorder.onstop = () => {
       const r = recorder; recorder = null; clearTimeout(recordTimer); clearInterval(tick);
       shutter?.classList.remove("sc-recording"); if (rec) rec.hidden = true;
+      root.querySelector(".sc-vnote-badge")?.classList.remove("is-rec");
       if (closed) return;
-      const elapsed = (performance.now() - recordStart) / 1000;
+      const elapsed = Math.min(maxRecordSec, (performance.now() - recordStart) / 1000);
       const blob = new Blob(chunks, { type: (r.mimeType || mimeType || "video/webm").split(";")[0] });
-      if (!blob.size || elapsed < .4) { toast("Hold a little longer to record a video."); return; }
+      if (!blob.size || elapsed < .4) { toast("Record a little longer for your video."); return; }
+      if (isVideoNote) {
+        showVideoNoteReview(blob, elapsed);
+        return;
+      }
       openEditor("video", blob, elapsed, null, cameraFrameRate);
     };
     recordStart = performance.now(); recorder.start(250);
-    shutter?.classList.add("sc-recording"); if (rec) rec.hidden = false;
-    const tick = setInterval(() => { const s = Math.floor((performance.now() - recordStart) / 1000); if (rec) rec.textContent = `0:${String(s).padStart(2, "0")}`; }, 250);
-    recordTimer = setTimeout(() => { if (recorder?.state === "recording") recorder.stop(); }, MAX_RECORD_MS);
+    shutter?.classList.add("sc-recording");
+    if (rec) rec.hidden = false;
+    root.querySelector(".sc-vnote-badge")?.classList.add("is-rec");
+    const tick = setInterval(() => {
+      const secFloat = Math.min(maxRecordSec, (performance.now() - recordStart) / 1000);
+      const s = Math.floor(secFloat);
+      if (rec) rec.textContent = `0:${String(s).padStart(2, "0")}`;
+      if (recVal) recVal.textContent = `0:${String(s).padStart(2, "0")} / 0:${String(maxRecordSec).padStart(2, "0")}`;
+      if (ringFg) {
+        const pct = Math.min(1, secFloat / maxRecordSec);
+        ringFg.style.strokeDashoffset = String((ringCircumference * (1 - pct)).toFixed(2));
+      }
+    }, 100);
+    recordTimer = setTimeout(() => { if (recorder?.state === "recording") recorder.stop(); }, recordLimitMs);
+  }
+  async function launchStoryProStudio() {
+    if (busy) return;
+    let imageSrc = "";
+    const cv = root.querySelector(".sc-canvas");
+    if (project && cv) {
+      try { imageSrc = cv.toDataURL("image/png"); } catch {}
+    }
+    stopStream();
+    try {
+      const { openProStudioEditor } = await import("./pro-studio-editor.js");
+      openProStudioEditor({
+        imageUrl: imageSrc,
+        confirmLabel: "Apply to Story",
+        toast,
+        onApply: ({ blob }) => {
+          if (blob && !closed) {
+            source = "gallery";
+            void openEditor("image", blob);
+            toast("Studio Pro edit applied to Story");
+          }
+        },
+      });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't open Studio Pro right now."));
+    }
   }
   root.addEventListener("click", event => {
     const act = event.target.closest("[data-act]")?.dataset.act;
@@ -451,12 +626,31 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     else if (act === "camera") { source = "camera"; showCapture(); startCamera(); }
     else if (act === "gallery") { source = "gallery"; fileInput.value = ""; fileInput.click(); }
     else if (act === "text") { source = "text"; stopStream(); openEditor("text"); }
+    else if (act === "pro-studio") { void launchStoryProStudio(); }
     else if (act === "flip") { facing = facing === "user" ? "environment" : "user"; startCamera(); }
     else if (act === "retry-camera") { showCapture(); startCamera(); }
   });
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0]; if (!file) return;
     const kind = mediaKind(file);
+    if (isVideoNote) {
+      if (kind !== "video") { toast("Choose a video (up to 20 seconds)."); return; }
+      const probeUrl = URL.createObjectURL(file);
+      const probe = document.createElement("video");
+      probe.preload = "metadata";
+      probe.src = probeUrl;
+      probe.onloadedmetadata = () => {
+        const dur = Number(probe.duration) || 8;
+        URL.revokeObjectURL(probeUrl);
+        if (dur > maxRecordSec + 0.5) toast(`Video notes cap at ${maxRecordSec} seconds.`);
+        showVideoNoteReview(file, Math.min(maxRecordSec, Math.max(1, Math.round(dur))));
+      };
+      probe.onerror = () => {
+        URL.revokeObjectURL(probeUrl);
+        showVideoNoteReview(file, 10);
+      };
+      return;
+    }
     if (!kind) { toast("Choose a photo or video."); return; }
     if (project && dirty && !window.confirm("Replace your current Status?")) return;
     openEditor(kind, file);
@@ -540,6 +734,7 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
           <button type="button" class="sc-icon sc-tool-media" data-ed="media" aria-label="Upload photo or video" title="Upload photo or video" data-testid="button-upload-media">${ICON.media}</button>
           <button type="button" class="sc-icon sc-aa-sm" data-ed="text" aria-label="Add text" data-testid="button-add-text">Aa</button>
           ${isText ? "" : `<button type="button" class="sc-icon" data-ed="draw" aria-label="Draw" aria-pressed="false" data-testid="button-draw">${ICON.draw}</button>`}
+          <button type="button" class="sc-icon" data-ed="pro-studio" aria-label="Open Studio Pro full editor" title="Studio Pro Editor" data-testid="button-story-pro-studio">${ICON.studio}</button>
           <button type="button" class="sc-icon" data-ed="stickers" aria-label="Story features" title="Ask me anything & Add your own" aria-expanded="false" data-testid="button-stickers">${ICON.sticker}</button>
           ${isText ? "" : `<button type="button" class="sc-icon sc-fit" data-ed="fit" aria-label="Show the full photo or video" data-testid="button-fit">Fit</button>`}
         </div>
@@ -583,34 +778,33 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
         <div class="sc-texted-mid"><textarea class="sc-textarea" rows="1" maxlength="400" aria-label="Status text" placeholder="Type something" data-testid="input-status-text"></textarea></div>
         <div class="sc-texted-dock">
           <div class="sc-optrow" role="toolbar" aria-label="Text style and color mixer" data-testid="row-text-options">
-            ${STATUS_TEXT_STYLES.map(s => `<button type="button" class="sc-chip" data-style="${s}" aria-pressed="false" data-testid="button-style-${s}">${STYLE_LABELS[s]}</button>`).join("")}
-            <span class="sc-opt-sep" aria-hidden="true"></span>
-            <button type="button" class="sc-mixer-pill" data-mixer-open="text" aria-expanded="false" aria-controls="sc-mixer-palette" title="Text color">
-              <span class="sc-mixer-ring"><i data-color-preview="text" style="--c:#ffffff"></i></span><span>Text</span>
-            </button>
-            <button type="button" class="sc-mixer-pill" data-mixer-open="background" aria-expanded="false" aria-controls="sc-mixer-palette" title="${isText ? "Canvas color" : "Text box color"}">
-              <span class="sc-mixer-ring"><i data-color-preview="background" style="--c:${DEFAULT_TEXT_BACKDROP}"></i></span><span>${isText ? "Canvas" : "Box"}</span>
+            <div class="sc-style-seg" role="group" aria-label="Text style">
+              ${STATUS_TEXT_STYLES.map(s => `<button type="button" class="sc-chip" data-style="${s}" aria-pressed="false" data-testid="button-style-${s}">${STYLE_LABELS[s]}</button>`).join("")}
+            </div>
+            <button type="button" class="sc-mixer-pill sc-mixer-btn" data-mixer-open="text" aria-expanded="false" aria-controls="sc-mixer-palette" aria-label="Color palette" title="Color palette">
+              <span class="sc-mixer-ring"><i data-color-preview="text" style="--c:#ffffff"></i></span><span>Color</span>
             </button>
           </div>
         </div>
       </div>
-      <section class="sc-mixer-palette" id="sc-mixer-palette" data-color-bar data-active-scope="text" hidden role="dialog" aria-label="Color mixer palette">
+      <section class="sc-mixer-palette" id="sc-mixer-palette" data-color-bar data-active-scope="text" hidden role="dialog" aria-label="Color palette">
         <div class="sc-mixer-head">
           <div class="sc-mixer-tabs" role="tablist" aria-label="Color target">
             <button type="button" class="sc-mixer-tab" data-color-scope="text" aria-pressed="true">
               <i data-color-preview="text" style="--c:#ffffff"></i><span>Text</span>
             </button>
             <button type="button" class="sc-mixer-tab" data-color-scope="background" aria-pressed="false">
-              <i data-color-preview="background" style="--c:${DEFAULT_TEXT_BACKDROP}"></i><span>${isText ? "Canvas" : "Text box"}</span>
+              <i data-color-preview="background" style="--c:${DEFAULT_TEXT_BACKDROP}"></i><span>${isText ? "Canvas" : "Box"}</span>
             </button>
           </div>
-          <button type="button" class="sc-mixer-close" data-ed="mixer-close" aria-label="Close color mixer">${ICON.close}</button>
+          <button type="button" class="sc-mixer-close" data-ed="mixer-close" aria-label="Close color palette">${ICON.close}</button>
         </div>
-        <div class="sc-mixer-grid">
-          <label class="sc-color-custom sc-mixer-wheel" aria-label="Mix custom color" title="Mix custom color">
-            <input type="color" data-custom-color value="#ffffff" aria-label="Mix custom color" />
+        <div class="sc-mixer-row">
+          <label class="sc-color-custom sc-mixer-wheel" aria-label="Custom color picker" title="Custom color">
+            <input type="color" data-custom-color value="#ffffff" aria-label="Custom color picker" />
             <span class="sc-color-wheel" aria-hidden="true"></span>
           </label>
+          <span class="sc-mixer-hairline" aria-hidden="true"></span>
           <div class="sc-mixer-swatches" data-color-strip>
             ${statusScopeSwatchesMarkup("text", isText)}
           </div>
@@ -1041,6 +1235,15 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     } else if (scope === "background") {
       if (editorKind === "text") {
         project.background.color = value;
+        // Keep text readable automatically when switching between white paper and dark backdrops.
+        const activeLayer = layer || project?.layers?.find(l => l.kind === "text") || null;
+        if (value.toLowerCase() === "#ffffff" && (activeLayer?.color || preferredTextColor).toLowerCase() === "#ffffff") {
+          preferredTextColor = "#111318";
+          if (activeLayer) { activeLayer.color = "#111318"; if (editingId) syncTextarea(activeLayer); }
+        } else if (value.toLowerCase() !== "#ffffff" && (activeLayer?.color || preferredTextColor).toLowerCase() === "#111318") {
+          preferredTextColor = "#ffffff";
+          if (activeLayer) { activeLayer.color = "#ffffff"; if (editingId) syncTextarea(activeLayer); }
+        }
         paint();
       } else if (layer && isHex) {
         layer.background = value;
@@ -1124,6 +1327,13 @@ export function openStatusCapture({ source = "landing", toast = () => {}, onPost
     if (act === "audience-settings") { closeColorMixer(); await openAudienceSettings(); return; }
     if (act === "audience-save-list") { await saveCloseFriends(); return; }
     if (act === "audience-close" || act === "audience-done") { closeAudienceSettings(); return; }
+    if (act === "pro-studio") {
+      closeColorMixer();
+      if (drawMode) toggleDraw(); if (editingId) finishText();
+      stickerPickerOpen = false; renderStickerPicker();
+      await launchStoryProStudio();
+      return;
+    }
     if (act === "media") {
       closeColorMixer();
       if (drawMode) toggleDraw(); if (editingId) finishText();

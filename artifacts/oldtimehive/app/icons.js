@@ -312,6 +312,11 @@ const paths = {
 
   // Primary app destinations
   home: L.house,
+  navHome: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1.6c.56 0 1.1.2 1.52.58l8.15 7.22c.56.5.88 1.22.88 1.97v8.28c0 1.52-1.23 2.75-2.75 2.75h-4.4c-.77 0-1.4-.63-1.4-1.4v-4.45c0-1.1-.9-2-2-2s-2 .9-2 2V21c0 .77-.63 1.4-1.4 1.4H4.2c-1.52 0-2.75-1.23-2.75-2.75v-8.28c0-.75.32-1.47.88-1.97l8.15-7.22c.42-.38.96-.58 1.52-.58Z"/>',
+  navCommunity: '<path fill="currentColor" stroke="none" d="M12 11.15a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.15.95a2.95 2.95 0 1 0 0-5.9 2.95 2.95 0 0 0 0 5.9Zm14.3 0a2.95 2.95 0 1 0 0-5.9 2.95 2.95 0 0 0 0 5.9ZM12 12.75c-3.75 0-6.75 2.3-6.75 5.25 0 1.1.88 1.95 1.98 1.95h9.54c1.1 0 1.98-.85 1.98-1.95 0-2.95-3-5.25-6.75-5.25Zm-7.55.55c-2.38.18-4.2 1.78-4.2 3.85 0 .92.74 1.65 1.65 1.65h2.65c-.26-.64-.4-1.34-.4-2.08 0-1.25.44-2.4 1.2-3.32-.3-.06-.6-.1-.9-.1Zm15.1 0c-.3 0-.6.04-.9.1.76.92 1.2 2.07 1.2 3.32 0 .74-.14 1.44-.4 2.08h2.65c.91 0 1.65-.73 1.65-1.65 0-2.07-1.82-3.67-4.2-3.85Z"/>',
+  navCamera: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.1 3.4H15.9C17.05 3.4 17.75 4.05 18.2 5L18.68 5.95C18.92 6.38 19.28 6.55 19.85 6.55H20C21.85 6.55 23 7.9 23 9.95V17.2C23 19.45 21.35 20.9 18.95 20.9H5.05C2.65 20.9 1 19.45 1 17.2V9.95C1 7.9 2.15 6.55 4 6.55H4.15C4.72 6.55 5.08 6.38 5.32 5.95L5.8 5C6.25 4.05 6.95 3.4 8.1 3.4ZM12 8.75A4.95 4.95 0 1 0 12 18.65A4.95 4.95 0 1 0 12 8.75ZM12 10.85A2.85 2.85 0 1 0 12 16.55A2.85 2.85 0 1 0 12 10.85ZM19.2 9.15A1.25 1.25 0 1 0 19.2 11.65A1.25 1.25 0 1 0 19.2 9.15Z"/>',
+  navMessages: '<path fill="currentColor" stroke="none" d="M4.6 2.8h9.6c1.82 0 3.3 1.48 3.3 3.3v5.15c0 1.82-1.48 3.3-3.3 3.3H8.15l-3.6 3.02c-.52.44-1.32.07-1.32-.61v-2.46c-1.15-.42-1.98-1.52-1.98-2.82V6.1c0-1.82 1.48-3.3 3.3-3.3Zm14.3 5.1h.65c1.78 0 3.2 1.42 3.2 3.2v4.95c0 1.24-.8 2.3-1.92 2.72v2.3c0 .66-.78 1.02-1.28.6l-3.45-2.87h-5.3c-1.28 0-2.4-.76-2.92-1.85h6.12c2.7 0 4.9-2.2 4.9-4.9V7.9Z"/>',
+  navStories: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4.6 2.8h10c1.88 0 3.4 1.52 3.4 3.4v11.6c0 1.88-1.52 3.4-3.4 3.4h-10c-1.88 0-3.4-1.52-3.4-3.4V6.2c0-1.88 1.52-3.4 3.4-3.4Zm5 5.1a4.1 4.1 0 1 0 0 8.2 4.1 4.1 0 0 0 0-8.2Zm-1.1 2.15 3.3 1.95-3.3 1.95v-3.9Zm11-5.15c1.05.48 1.75 1.55 1.75 2.78v8.64c0 1.23-.7 2.3-1.75 2.78V4.9Zm2.55 1.9c.7.46 1.15 1.25 1.15 2.15v6.1c0 .9-.45 1.69-1.15 2.15V6.8Z"/>',
   stories: '<rect x="4.5" y="3.5" width="11" height="17" rx="3.2"/><circle cx="10" cy="12" r="2.2"/><path d="M15.5 6.3h1.3a2.7 2.7 0 0 1 2.7 2.7v6a2.7 2.7 0 0 1-2.7 2.7h-1.3"/>',
   camera: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.6 4.7H15.4C16.35 4.7 16.95 5.25 17.35 6.05L17.75 6.85C17.95 7.2 18.25 7.35 18.75 7.35H18.9C20.75 7.35 22 8.65 22 10.6V16.2C22 18.35 20.45 19.7 18.2 19.7H5.8C3.55 19.7 2 18.35 2 16.2V10.6C2 8.65 3.25 7.35 5.1 7.35H5.25C5.75 7.35 6.05 7.2 6.25 6.85L6.65 6.05C7.05 5.25 7.65 4.7 8.6 4.7ZM12 9.15A4.35 4.35 0 1 0 12 17.85A4.35 4.35 0 1 0 12 9.15ZM12 10.85A2.65 2.65 0 1 0 12 16.15A2.65 2.65 0 1 0 12 10.85ZM18.5 9.55A1.15 1.15 0 1 0 18.5 11.85A1.15 1.15 0 1 0 18.5 9.55Z"/>',
   cameraPlus: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.6 4.7H15.4C16.35 4.7 16.95 5.25 17.35 6.05L17.75 6.85C17.95 7.2 18.25 7.35 18.75 7.35H18.9C20.75 7.35 22 8.65 22 10.6V16.2C22 18.35 20.45 19.7 18.2 19.7H5.8C3.55 19.7 2 18.35 2 16.2V10.6C2 8.65 3.25 7.35 5.1 7.35H5.25C5.75 7.35 6.05 7.2 6.25 6.85L6.65 6.05C7.05 5.25 7.65 4.7 8.6 4.7ZM12 9.15A4.35 4.35 0 1 0 12 17.85A4.35 4.35 0 1 0 12 9.15ZM12 10.85A2.65 2.65 0 1 0 12 16.15A2.65 2.65 0 1 0 12 10.85ZM18.5 9.55A1.15 1.15 0 1 0 18.5 11.85A1.15 1.15 0 1 0 18.5 9.55Z"/>',
@@ -400,6 +405,8 @@ const paths = {
   user: L.user,
   users: L.users,
   friends: L.users,
+  officialFriendsGroup: '<circle cx="12" cy="7.2" r="3.45" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M6.4 18.6c0-3.15 2.5-5.35 5.6-5.35s5.6 2.2 5.6 5.35c0 .95-.75 1.7-1.7 1.7H8.1c-.95 0-1.7-.75-1.7-1.7Z"/><circle cx="5.2" cy="9.4" r="2.25" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M1.5 17.3c0-2.15 1.6-3.7 3.7-3.7.85 0 1.62.26 2.24.71-.95 1.08-1.54 2.52-1.54 4.19 0 .14.01.28.03.4H2.9c-.78 0-1.4-.62-1.4-1.6Z"/><circle cx="18.8" cy="9.4" r="2.25" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M22.5 17.3c0-2.15-1.6-3.7-3.7-3.7-.85 0-1.62.26-2.24.71.95 1.08 1.54 2.52 1.54 4.19 0 .14-.01.28-.03.4h3.03c.78 0 1.4-.62 1.4-1.6Z"/>',
+  officialFindFriends: '<circle cx="10.2" cy="7.6" r="3.1" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M5.1 18.2c0-2.85 2.28-4.85 5.1-4.85s5.1 2 5.1 4.85c0 .85-.68 1.55-1.55 1.55H6.65c-.87 0-1.55-.7-1.55-1.55Z"/><circle cx="4.3" cy="9.7" r="2.0" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M1 16.9c0-1.95 1.42-3.35 3.3-3.35.75 0 1.42.23 1.98.64-.86.98-1.38 2.28-1.38 3.78 0 .12.01.24.02.35H2.25C1.55 18.32 1 17.75 1 16.9Z"/><circle cx="16.1" cy="9.7" r="2.0" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M19.4 16.9c0-1.95-1.42-3.35-3.3-3.35-.75 0-1.42.23-1.98.64.86.98 1.38 2.28 1.38 3.78 0 .12-.01.24-.02.35h2.67c.7 0 1.25-.57 1.25-1.42Z"/><path d="M19.7 4.2v5.4M17 6.9h5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   community: L.users,
   club: L.users,
   group: L.users,
@@ -486,6 +493,7 @@ const paths = {
   dumbbell: L.dumbbell,
 
   // Additional standard aliases
+  compass: L.compass,
   export: L.share,
   collapse: L.minimize2,
   split: L.columns2,
@@ -497,7 +505,17 @@ export const iconPaths = paths;
 export function renderIcon(name, { className = "navic lucide", filled = false, strokeWidth = ICON_STROKE_WIDTH } = {}) {
   const key = Object.prototype.hasOwnProperty.call(paths, name) ? name : "more";
   const cls = String(className || "navic lucide").replace(/"/g, "&quot;");
-  if (key === "camera" || key === "cameraPlus") {
+  if (
+    key === "camera" ||
+    key === "cameraPlus" ||
+    key === "officialFriendsGroup" ||
+    key === "officialFindFriends" ||
+    key === "navHome" ||
+    key === "navCommunity" ||
+    key === "navCamera" ||
+    key === "navMessages" ||
+    key === "navStories"
+  ) {
     return `<svg viewBox="0 0 24 24" class="${cls}" data-icon="${key}" aria-hidden="true" focusable="false" fill="currentColor" stroke="none">${paths[key]}</svg>`;
   }
   const effectiveStroke = key === "search" && strokeWidth === ICON_STROKE_WIDTH ? 2.05 : strokeWidth;

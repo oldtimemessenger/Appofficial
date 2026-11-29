@@ -498,6 +498,7 @@ if ("document" in globalThis) {
 const cspNonce = "document" in globalThis ? document.querySelector("meta[property=csp-nonce]")?.nonce : void 0;
 let lastInsertedStyle;
 export function updateStyle(id, content) {
+  if (!("document" in globalThis)) return;
   let style = sheetsMap.get(id);
   if (!style) {
     style = document.createElement("style");
@@ -518,6 +519,7 @@ export function updateStyle(id, content) {
   sheetsMap.set(id, style);
 }
 export function removeStyle(id) {
+  if (!("document" in globalThis)) return;
   const style = sheetsMap.get(id);
   if (style) {
     document.head.removeChild(style);
@@ -544,7 +546,8 @@ export function injectQuery(url, queryToInject) {
   const { search, hash } = new URL(url, "http://vite.dev");
   return pathname + "?" + queryToInject + (search ? "&" + search.slice(1) : "") + (hash || "");
 }
-export class ErrorOverlay extends HTMLElement {}
+const BaseElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
+export class ErrorOverlay extends BaseElement {}
 `;
     app.get("/@vite/client", (_req, res) => {
       res.type("application/javascript; charset=utf-8");

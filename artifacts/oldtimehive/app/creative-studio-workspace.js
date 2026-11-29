@@ -1,6 +1,4 @@
-// Oldtime Create workspace: preview on top, real multi-lane timeline, bottom tool categories
-// that open explicit bottom sheets. All actions delegate to the existing engine controls so
-// every earlier tool (draw, layers, cutouts, text styles, pages, sounds…) keeps its behaviour.
+// Studio One Pro workspace: CapCut-vibe dark canvas + multi-lane timeline + on-screen direct edit.
 import { svg, I, STUDIO_ICONS as ICON } from "./creative-view-icons.js";
 import { clamp } from "./creative-project.js";
 import { clipDuration } from "./creative-video-edit.js";
@@ -11,11 +9,14 @@ const LANES = [["media", "Video"], ["text", "Text"], ["overlay", "Overlay"], ["a
 
 export function renderStudioWorkspace() {
   return `<button type="button" id="ce-compare" class="cs-compare cs-ws-only" aria-label="Hold to compare with the original" hidden>${ICON.compare}<span>Hold to compare</span></button>
-  <section class="cs-ws cs-ws-only" aria-label="Editing workspace">
+  <section class="cs-ws cs-ws-only" aria-label="Studio One Pro workspace">
     <div class="cs-ws-bar">
       <button type="button" id="ce-ws-play" class="cs-ws-icon" aria-label="Play">${ICON.play}</button>
       <span id="ce-ws-time" class="cs-ws-time" aria-live="off">0.0 / 0.0s</span>
       <span class="cs-ws-spacer"></span>
+      <button type="button" id="ce-ws-quick-split" class="cs-ws-chip" aria-label="Split clip at playhead" hidden>${I.split}<span>Split</span></button>
+      <button type="button" id="ce-ws-quick-text" class="cs-ws-chip" aria-label="Add text on screen">${ICON.text}<span>+ Text</span></button>
+      <button type="button" id="ce-ws-quick-audio" class="cs-ws-chip" aria-label="Add sound">${ICON.audio}<span>Audio</span></button>
       <button type="button" id="ce-ws-undo" class="cs-ws-icon" aria-label="Undo">${ICON.undo}</button>
       <button type="button" id="ce-ws-redo" class="cs-ws-icon" aria-label="Redo">${ICON.redo}</button>
     </div>
@@ -177,6 +178,39 @@ export function bindStudioWorkspace({ root, editor, q, project, assets, history,
   q("ws-play").onclick = () => q("play").click();
   q("ws-undo").onclick = () => q("undo").click();
   q("ws-redo").onclick = () => q("redo").click();
+  const quickSplitBtn = q("ws-quick-split");
+  if (quickSplitBtn) quickSplitBtn.onclick = () => root.querySelector("[data-ce-quick-split]")?.click();
+  const quickTextBtn = q("ws-quick-text");
+  if (quickTextBtn) quickTextBtn.onclick = () => { closeSheet(false); root.querySelector('[data-ce-rail="text"]')?.click(); };
+  const quickAudioBtn = q("ws-quick-audio");
+  if (quickAudioBtn) quickAudioBtn.onclick = () => openSheet("audio");
+
+  /* on-screen direct tap-to-edit floating bar */
+  const quickbar = q("stage-quickbar");
+  const syncQuickbar = () => {
+    if (!quickbar) return;
+    const sel = project.layers.find(l => l.id === selectedId() && !(l.subjectCutout && l.subjectForTextId));
+    const visible = Boolean(sel) && !editor.classList.contains("is-camera-open") && !editor.classList.contains("is-typing") && !editor.classList.contains("is-details");
+    quickbar.hidden = !visible;
+    if (!visible) return;
+    const editBtn = quickbar.querySelector('[data-cs-qb="edit"]');
+    if (editBtn) editBtn.hidden = sel.kind !== "text";
+  };
+  if (quickbar) {
+    quickbar.querySelector('[data-cs-qb="edit"]').onclick = () => {
+      const sel = project.layers.find(l => l.id === selectedId());
+      if (sel?.kind === "text") {
+        closeSheet(false);
+        root.querySelector("#ce-canvas")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+        q("inline-text")?.focus?.();
+      }
+    };
+    quickbar.querySelector('[data-cs-qb="style"]').onclick = () => { closeSheet(false); q("style-toggle")?.click(); };
+    quickbar.querySelector('[data-cs-qb="duplicate"]').onclick = () => q("duplicate")?.click();
+    quickbar.querySelector('[data-cs-qb="forward"]').onclick = () => q("forward")?.click();
+    quickbar.querySelector('[data-cs-qb="backward"]').onclick = () => q("backward")?.click();
+    quickbar.querySelector('[data-cs-qb="delete"]').onclick = () => q("delete")?.click();
+  }
 
   /* compare: bypasses the look only while held, never mutates the project */
   const compare = q("compare");
@@ -364,8 +398,11 @@ export function bindStudioWorkspace({ root, editor, q, project, assets, history,
     if (disposed) return;
     const show = !editor.classList.contains("is-camera-open");
     editor.classList.toggle("has-workspace", show);
-    if (!show) { closeSheet(false); return; }
+    if (!show) { closeSheet(false); if (quickbar) quickbar.hidden = true; return; }
     refreshTimeline();
+    syncQuickbar();
+    const isVideo = bg().kind === "video" && hasMedia();
+    if (quickSplitBtn) quickSplitBtn.hidden = !isVideo;
     root.querySelectorAll("[data-cs-tool]").forEach(b => b.disabled = !canEdit());
     q("ws-undo").disabled = q("undo").disabled; q("ws-redo").disabled = q("redo").disabled;
     q("ws-play").innerHTML = q("play").innerHTML; q("ws-play").setAttribute("aria-label", q("play").innerHTML.includes("pause") ? "Pause" : "Play");

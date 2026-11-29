@@ -56,6 +56,75 @@ export function createCloudflareGateway(origin = CLOUDFLARE_ORIGIN) {
     if (!request.url?.startsWith("/api/")) {
       response.writeHead(404); response.end(); return;
     }
+    if (request.url?.startsWith("/api/translate")) {
+      if (request.method === "OPTIONS") {
+        response.writeHead(204, {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "POST, OPTIONS",
+          "access-control-allow-headers": "content-type",
+        });
+        response.end();
+        return;
+      }
+      if (request.method !== "POST") {
+        response.writeHead(405, { "content-type": "application/json", "cache-control": "no-store" });
+        response.end(JSON.stringify({ error: "Method not allowed" }));
+        return;
+      }
+      try {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+        const rawText = String(body.text || "").trim().slice(0, 2000);
+        const targetLang = String(body.targetLang || "en").trim().toLowerCase().replace(/[^a-z-]/g, "").slice(0, 10) || "en";
+        const sourceLang = String(body.sourceLang || "auto").trim().toLowerCase().replace(/[^a-z-]/g, "").slice(0, 10) || "auto";
+        if (!rawText) {
+          response.writeHead(400, { "content-type": "application/json", "cache-control": "no-store" });
+          response.end(JSON.stringify({ error: "Text is required" }));
+          return;
+        }
+        let translatedText = "";
+        let detectedLang = sourceLang === "auto" ? "en" : sourceLang;
+        try {
+          const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(rawText)}`;
+          const gtxRes = await fetch(gtxUrl, { headers: { "user-agent": "Mozilla/5.0" } });
+          if (gtxRes.ok) {
+            const data = await gtxRes.json();
+            if (Array.isArray(data?.[0])) {
+              translatedText = data[0].map(seg => (Array.isArray(seg) ? String(seg[0] || "") : "")).join("").trim();
+            }
+            if (typeof data?.[2] === "string" && data[2]) detectedLang = data[2].toLowerCase();
+          }
+        } catch {}
+        if (!translatedText) {
+          const mmSource = sourceLang === "auto" ? "autodetect" : sourceLang;
+          const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawText.slice(0, 500))}&langpair=${encodeURIComponent(mmSource)}|${encodeURIComponent(targetLang)}`;
+          const mmRes = await fetch(mmUrl);
+          if (mmRes.ok) {
+            const mmData = await mmRes.json();
+            if (mmData?.responseData?.translatedText) {
+              translatedText = String(mmData.responseData.translatedText).trim();
+            }
+            if (typeof mmData?.responseData?.detectedLanguage === "string") {
+              detectedLang = mmData.responseData.detectedLanguage.toLowerCase();
+            }
+          }
+        }
+        if (!translatedText) {
+          response.writeHead(502, { "content-type": "application/json", "cache-control": "no-store" });
+          response.end(JSON.stringify({ error: "Translation service is temporarily unavailable." }));
+          return;
+        }
+        response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+        response.end(JSON.stringify({ translatedText, detectedLang, targetLang }));
+        return;
+      } catch (error) {
+        console.error("Translate endpoint failed", error);
+        response.writeHead(500, { "content-type": "application/json", "cache-control": "no-store" });
+        response.end(JSON.stringify({ error: "Translation failed. Please try again." }));
+        return;
+      }
+    }
     if (/^\/api\/(?:places\/|moderation\/|account\/library\/saved(?:\?|$)|stories\/)/i.test(request.url || "") && origin === CLOUDFLARE_ORIGIN) {
       try {
         const {isCurrentPreviewRoute,currentPreviewResponse}=await import("./places-preview.ts");

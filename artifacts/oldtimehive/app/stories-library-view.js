@@ -1,4 +1,5 @@
 import { renderIcon } from "./icons.js";
+import { renderStashedNotesMarkup } from "./stories-notes.js";
 
 const icon = (name) => renderIcon(name, { className: "stories-library-icon navic lucide" });
 
@@ -15,21 +16,28 @@ function storyAge(created) {
   return `${days}d ago`;
 }
 
-function renderStoryCard(group, item, esc) {
+/** Render ONE Snapchat-style stacked card per person containing all of their active stories. */
+function renderStoryStackCard(group, esc, isCloseFriends = false) {
+  const items = Array.isArray(group?.items) ? group.items : [];
+  const newest = items[0];
+  if (!newest) return "";
+  const count = items.length;
+  const isStacked = count > 1;
   const name = String(group.name || group.person?.name || "Member");
-  const caption = String(item.text || "").trim();
-  const photo = item.previewUrl
-    ? `<img class="stories-library-photo" src="${esc(item.previewUrl)}" alt="" loading="lazy" />`
+  const caption = String(newest.text || "").trim();
+  const previewItem = items.find(entry => entry.previewUrl) || newest;
+  const photo = previewItem.previewUrl
+    ? `<img class="stories-library-photo" src="${esc(previewItem.previewUrl)}" alt="" loading="lazy" />`
     : `<span class="stories-library-photo stories-library-photo--quiet" aria-hidden="true"></span>`;
   const mediaLabel = caption ? `Story: ${caption}` : "Story";
-  const label = `${name}, ${storyAge(item.created)}. Open ${mediaLabel}`;
+  const stackSummary = isStacked ? `${count} stories` : mediaLabel;
+  const label = `${name}, ${storyAge(newest.created)}. Open ${stackSummary}`;
 
-  return `<button type="button" class="stories-library-card" data-stories-open="${esc(group.authorId)}" data-stories-item="${esc(item.id)}" aria-label="${esc(label)}">
+  return `<button type="button" class="stories-library-card${isStacked ? " is-stacked" : ""}${isCloseFriends ? " is-close-friends" : ""}" data-stories-open="${esc(group.authorId)}" data-stories-item="${esc(newest.id)}" data-stories-stack="true" data-stories-count="${count}" aria-label="${esc(label)}">
     ${photo}
     <span class="stories-library-shade" aria-hidden="true"></span>
     <span class="stories-library-card-copy">
       <span class="stories-library-name">${esc(name)}</span>
-      <span class="stories-library-age">${esc(storyAge(item.created))}</span>
     </span>
   </button>`;
 }
@@ -44,20 +52,12 @@ function renderAddTile() {
   </button>`;
 }
 
-/** Render the Stories library screen from already-loaded, privacy-filtered groups. */
-function renderNoteCard(note, esc, avatarMarkup) {
-  const isMine = note.id === note.ownerId;
-  return `<button type="button" class="stories-note-card" ${isMine ? "data-stories-note-edit" : `data-stories-note-profile="${esc(note.id)}"`} aria-label="${esc(isMine ? "Edit your Note" : `Open ${note.name}’s profile and Note`)}">
-    <span class="stories-note-avatar">${avatarMarkup(note.person)}</span>
-    <span class="stories-note-copy"><b>${esc(isMine ? "Your Note" : note.name)}</b><small>${note.username ? `@${esc(note.username)}` : isMine ? "Only you can edit this" : "Note"}</small><span>${esc(note.text)}</span></span>
-  </button>`;
-}
-
 /** Render the Stories, Close Friends, and Notes areas from privacy-filtered data. */
 export function renderStoriesLibrary({
   groups = [],
   closeFriendGroups = [],
   notes = [],
+  me = null,
   section = "stories",
   esc = value => String(value ?? ""),
   avatarMarkup = () => "",
@@ -66,23 +66,37 @@ export function renderStoriesLibrary({
   const visibleGroups = activeSection === "close-friends"
     ? (Array.isArray(closeFriendGroups) ? closeFriendGroups : [])
     : (Array.isArray(groups) ? groups : []);
-  const hasStories = visibleGroups.some(group => Array.isArray(group?.items) && group.items.length > 0);
+  const stackedGroups = visibleGroups.filter(group => Array.isArray(group?.items) && group.items.length > 0);
+  const hasStories = stackedGroups.length > 0;
 
-  const cards = visibleGroups.flatMap(group =>
-    Array.isArray(group?.items)
-      ? group.items.map(item => renderStoryCard(group, item, esc, avatarMarkup))
-      : [],
-  ).join("");
-  const noteCards = Array.isArray(notes) ? notes.map(note => renderNoteCard(note, esc, avatarMarkup)).join("") : "";
+  // Snapchat-style: strictly ONE stacked card per person (never exploding multiple stories into duplicate tiles).
+  const cards = stackedGroups
+    .map(group => renderStoryStackCard(group, esc, activeSection === "close-friends"))
+    .join("");
+
+  const stashedNotesMarkup = activeSection === "notes"
+    ? renderStashedNotesMarkup({ notes, me, avatarMarkup, escFn: esc })
+    : "";
+
+  const headingText = activeSection === "notes"
+    ? "Notes"
+    : activeSection === "close-friends"
+      ? "Close Friends"
+      : "Stories";
+
   const nav = `<nav class="stories-library-sections" role="tablist" aria-label="Stories sections">
     <button type="button" role="tab" aria-selected="${activeSection === "stories"}" data-stories-section="stories">Stories</button>
     <button type="button" role="tab" aria-selected="${activeSection === "close-friends"}" data-stories-section="close-friends">Close Friends</button>
     <button type="button" role="tab" aria-selected="${activeSection === "notes"}" data-stories-section="notes">Notes</button>
   </nav>`;
 
-  return `<section class="stories-library" aria-labelledby="stories-library-title">
+  return `<section class="stories-library${activeSection === "close-friends" ? " is-close-friends-theme" : ""}" aria-labelledby="stories-library-title">
     <header class="stories-library-header">
-      <h1 id="stories-library-title">Stories</h1>
+      <div class="stories-library-actions-left">
+        <button type="button" class="stories-library-action" data-stories-find-friends aria-label="Friends" title="Friends">${icon("officialFriendsGroup")}</button>
+        <button type="button" class="stories-library-action is-places-map-btn" data-stories-map aria-label="Places Map" title="Places Map">${icon("globe")}</button>
+      </div>
+      <h1 id="stories-library-title">${headingText}</h1>
       <div class="stories-library-actions">
         <button type="button" class="stories-library-action" data-stories-create aria-label="New Story">${icon("camera")}</button>
       </div>
@@ -91,9 +105,7 @@ export function renderStoriesLibrary({
     ${nav}
     <div class="stories-library-scroll">
       ${activeSection === "notes"
-        ? noteCards
-          ? `<div class="stories-notes-list" role="list" aria-label="Friends’ Notes">${noteCards}</div>`
-          : `<div class="stories-library-empty"><h2>No Notes yet</h2><p>Notes from people you can see will appear here.</p></div>`
+        ? stashedNotesMarkup
         : `<div class="stories-library-grid" role="group" aria-label="${activeSection === "close-friends" ? "Close Friends Stories" : "Active Stories"}">
             ${activeSection === "stories" ? renderAddTile() : ""}${cards}
           </div>

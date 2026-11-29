@@ -1,0 +1,360 @@
+// Studio Pro — 6 Original Branded Categories x 20 Catchy Templates = 120 Tap-to-Edit Templates
+// Plus curated Fonts, Text Presets, Pro Photo Filters, Stickers, and Lightroom/Photoshop Adjustment Definitions.
+
+export const STUDIO_TEMPLATE_CATEGORIES = [
+  { id: "viral-pulse", label: "Viral Pulse" },
+  { id: "fit-check", label: "Fit Check" },
+  { id: "plate-pour", label: "Plate & Pour" },
+  { id: "city-drift", label: "City Drift" },
+  { id: "daily-lore", label: "Daily Lore" },
+  { id: "hype-drop", label: "Hype Drop" },
+];
+
+function makeTemplate(category, idx, title, opts = {}) {
+  return {
+    id: `${category}-${idx + 1}`,
+    category,
+    title,
+    badge: opts.badge || "",
+    subtitle: opts.subtitle || "",
+    variant: opts.variant || "editorial",
+    fg: opts.fg || "#ffffff",
+    bg: opts.bg || "transparent",
+    accent: opts.accent || "#facc15",
+    stroke: opts.stroke || "",
+    font: opts.font || "'Playfair Display', Georgia, serif",
+    weight: opts.weight || 800,
+    italic: Boolean(opts.italic),
+    upper: Boolean(opts.upper),
+    sparkles: opts.sparkles || [],
+    position: opts.position || "top", // top | center | bottom | split
+  };
+}
+
+export const STUDIO_TEMPLATES = [
+  // ======================== 1. VIRAL PULSE (20) ========================
+  makeTemplate("viral-pulse", 0, "Main Character", { badge: "NOW TRENDING", subtitle: "Energy check", variant: "magazine", fg: "#fff7ed", accent: "#f97316", stroke: "#111318", font: "'Playfair Display', Georgia, serif", sparkles: ["✦", "✧"] }),
+  makeTemplate("viral-pulse", 1, "Plot Twist", { badge: "WAIT FOR IT", variant: "sticker-stroke", fg: "#ffffff", accent: "#ec4899", stroke: "#be185d", font: "'Oswald', Impact, sans-serif", upper: true, position: "center" }),
+  makeTemplate("viral-pulse", 2, "Hot Take", { badge: "UNPOPULAR OPINION", variant: "ribbon", fg: "#111318", bg: "#facc15", accent: "#ef4444", font: "'Plus Jakarta Sans', system-ui, sans-serif", upper: true }),
+  makeTemplate("viral-pulse", 3, "Soft Launch", { subtitle: "Keep them guessing", variant: "glass-card", fg: "#ffffff", bg: "rgba(17,19,24,0.52)", accent: "#f472b6", font: "'Cormorant Garamond', Georgia, serif", italic: true, position: "bottom" }),
+  makeTemplate("viral-pulse", 4, "Core Memory", { badge: "2026 ARCHIVE", variant: "polaroid", fg: "#111318", bg: "#ffffff", accent: "#2563eb", font: "'Georgia', serif", position: "bottom" }),
+  makeTemplate("viral-pulse", 5, "Unfiltered", { badge: "RAW CUT", variant: "outline-stack", fg: "#ffffff", accent: "#22c55e", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("viral-pulse", 6, "No Skip List", { subtitle: "Top picks this week", variant: "pill-search", fg: "#111318", bg: "#ffffff", accent: "#2563eb", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("viral-pulse", 7, "POV: Tonight", { badge: "LIVE NOW", variant: "neon", fg: "#ffffff", accent: "#38bdf8", stroke: "#0284c7", font: "'Manrope', sans-serif", upper: true, position: "top" }),
+  makeTemplate("viral-pulse", 8, "Era Unlocked", { subtitle: "New chapter loading", variant: "gradient-fill", fg: "#fde047", accent: "#fb7185", stroke: "#111318", font: "'Playfair Display', Georgia, serif", sparkles: ["✦"] }),
+  makeTemplate("viral-pulse", 9, "Lowkey Iconic", { variant: "tape", fg: "#111318", bg: "#fef08a", accent: "#111318", font: "'Courier New', monospace", upper: true, position: "center" }),
+  makeTemplate("viral-pulse", 10, "Weekend Reset", { badge: "SLOW DOWN", subtitle: "Everything I needed", variant: "editorial", fg: "#fffbeb", accent: "#f59e0b", font: "'Playfair Display', Georgia, serif", italic: true }),
+  makeTemplate("viral-pulse", 11, "Zero Gatekeeping", { badge: "SAVE THIS", variant: "bold-block", fg: "#ffffff", bg: "#111318", accent: "#facc15", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("viral-pulse", 12, "Mood Board", { subtitle: "Current obsession", variant: "split-duo", fg: "#ffffff", accent: "#a78bfa", font: "'Georgia', serif", sparkles: ["✧", "✦"] }),
+  makeTemplate("viral-pulse", 13, "Big Energy", { variant: "retro-3d", fg: "#fef08a", accent: "#ef4444", stroke: "#111318", font: "'Oswald', sans-serif", upper: true, position: "center" }),
+  makeTemplate("viral-pulse", 14, "Peak Hours", { badge: "AFTER 8PM", variant: "minimal-mono", fg: "#f8fafc", accent: "#fb923c", font: "'JetBrains Mono', monospace", upper: true, position: "bottom" }),
+  makeTemplate("viral-pulse", 15, "Caught in 4K", { badge: "REC ●", variant: "stamp-seal", fg: "#ffffff", bg: "rgba(239,68,68,0.88)", accent: "#ffffff", font: "'Plus Jakarta Sans', sans-serif", upper: true }),
+  makeTemplate("viral-pulse", 16, "Real Talk", { subtitle: "Let's be honest", variant: "comic-pop", fg: "#111318", bg: "#ffffff", accent: "#14b8a6", stroke: "#111318", font: "'Plus Jakarta Sans', sans-serif", upper: true }),
+  makeTemplate("viral-pulse", 17, "Certified Vibe", { badge: "10 / 10", variant: "glow-serif", fg: "#fef9c3", accent: "#fbbf24", font: "'Playfair Display', Georgia, serif", sparkles: ["✦", "✦"] }),
+  makeTemplate("viral-pulse", 18, "After Hours", { subtitle: "City never sleeps", variant: "neon", fg: "#e0f2fe", accent: "#818cf8", stroke: "#312e81", font: "'Cinzel', Georgia, serif", upper: true, position: "bottom" }),
+  makeTemplate("viral-pulse", 19, "Saved My Week", { badge: "TOP PICK", variant: "pill-search", fg: "#111318", bg: "#ffffff", accent: "#ec4899", font: "'Manrope', sans-serif" }),
+
+  // ======================== 2. FIT CHECK (20) ========================
+  makeTemplate("fit-check", 0, "OOTD Drop", { badge: "LOOK 01", subtitle: "Head to toe details", variant: "magazine", fg: "#ffffff", accent: "#f43f5e", stroke: "#111318", font: "'Playfair Display', Georgia, serif", upper: true }),
+  makeTemplate("fit-check", 1, "Street Look", { badge: "URBAN EDIT", variant: "bold-block", fg: "#111318", bg: "#facc15", accent: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("fit-check", 2, "Thrift Flip", { badge: "UNDER $30", variant: "sticker-stroke", fg: "#ffffff", accent: "#10b981", stroke: "#065f46", font: "'Plus Jakarta Sans', sans-serif", position: "top" }),
+  makeTemplate("fit-check", 3, "Glow Routine", { subtitle: "Morning skin prep", variant: "glow-serif", fg: "#fff1f2", accent: "#fb7185", font: "'Cormorant Garamond', Georgia, serif", italic: true, sparkles: ["✧", "✦"] }),
+  makeTemplate("fit-check", 4, "Layer Game", { badge: "FALL / WINTER", variant: "editorial", fg: "#fef3c7", accent: "#d97706", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("fit-check", 5, "Capsule Edit", { subtitle: "5 pieces, 10 outfits", variant: "minimal-mono", fg: "#ffffff", accent: "#e2e8f0", font: "'JetBrains Mono', monospace", upper: true, position: "bottom" }),
+  makeTemplate("fit-check", 6, "Sneaker Rotation", { badge: "KICKS CHECK", variant: "retro-3d", fg: "#ffffff", accent: "#3b82f6", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("fit-check", 7, "Night Out Fit", { subtitle: "Ready in 15 mins", variant: "neon", fg: "#fdf4ff", accent: "#e879f9", stroke: "#701a75", font: "'Playfair Display', Georgia, serif", sparkles: ["✦"] }),
+  makeTemplate("fit-check", 8, "Minimal Uniform", { badge: "CLEAN LINES", variant: "glass-card", fg: "#ffffff", bg: "rgba(17,19,24,0.46)", accent: "#ffffff", font: "'Manrope', sans-serif" }),
+  makeTemplate("fit-check", 9, "Color Theory", { subtitle: "Palette breakdown", variant: "split-duo", fg: "#ffffff", accent: "#f97316", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("fit-check", 10, "Accessory Check", { badge: "DETAILS", variant: "pill-search", fg: "#111318", bg: "#ffffff", accent: "#111318", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("fit-check", 11, "Mirror Moment", { variant: "handwritten", fg: "#ffffff", accent: "#f472b6", font: "Georgia, serif", italic: true, position: "bottom" }),
+  makeTemplate("fit-check", 12, "Clean Aesthetic", { badge: "EFFORTLESS", variant: "polaroid", fg: "#111318", bg: "#fafaf9", accent: "#78716c", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("fit-check", 13, "Runway Notes", { badge: "ISSUE 09", variant: "outline-stack", fg: "#ffffff", accent: "#facc15", stroke: "#111318", font: "'Cinzel', Georgia, serif", upper: true }),
+  makeTemplate("fit-check", 14, "Denim Archive", { badge: "VINTAGE WASH", variant: "tape", fg: "#1e3a8a", bg: "#dbeafe", accent: "#1d4ed8", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("fit-check", 15, "Soft Glam", { subtitle: "5-minute face", variant: "glow-serif", fg: "#ffe4e6", accent: "#f43f5e", font: "'Playfair Display', Georgia, serif", italic: true, sparkles: ["✦", "✧"] }),
+  makeTemplate("fit-check", 16, "Bold Lip Era", { variant: "ribbon", fg: "#ffffff", bg: "#e11d48", accent: "#fecdd3", font: "'Playfair Display', Georgia, serif", upper: true }),
+  makeTemplate("fit-check", 17, "Hair Day Win", { badge: "NO HEAT", variant: "comic-pop", fg: "#111318", bg: "#fef08a", accent: "#f97316", stroke: "#111318", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("fit-check", 18, "Closet Raid", { subtitle: "Styling old favorites", variant: "stamp-seal", fg: "#ffffff", bg: "#111318", accent: "#facc15", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("fit-check", 19, "Off-Duty Style", { badge: "COZY CHIC", variant: "editorial", fg: "#ffffff", accent: "#a3e635", font: "'Cormorant Garamond', Georgia, serif", position: "bottom" }),
+
+  // ======================== 3. PLATE & POUR (20) ========================
+  makeTemplate("plate-pour", 0, "Chef's Kiss", { badge: "MUST TRY", subtitle: "Worth every bite", variant: "sticker-stroke", fg: "#fef08a", accent: "#ea580c", stroke: "#7c2d12", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 1, "Iced Matcha Run", { badge: "DAILY FUEL", variant: "tape", fg: "#064e3b", bg: "#d1fae5", accent: "#10b981", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("plate-pour", 2, "Midnight Bites", { subtitle: "Open past midnight", variant: "neon", fg: "#fff7ed", accent: "#fb923c", stroke: "#9a3412", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 3, "Hidden Bistro", { badge: "LOCAL SECRET", variant: "magazine", fg: "#fffbeb", accent: "#f59e0b", stroke: "#111318", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("plate-pour", 4, "Tasting Notes", { subtitle: "Rated honestly", variant: "glass-card", fg: "#ffffff", bg: "rgba(17,19,24,0.55)", accent: "#facc15", font: "'Georgia', serif", position: "bottom" }),
+  makeTemplate("plate-pour", 5, "Brunch Club", { badge: "SUNDAY TABLE", variant: "ribbon", fg: "#ffffff", bg: "#ea580c", accent: "#fde68a", font: "'Playfair Display', Georgia, serif", italic: true }),
+  makeTemplate("plate-pour", 6, "Street Food Crawl", { badge: "5 STOPS", variant: "retro-3d", fg: "#ffffff", accent: "#f59e0b", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 7, "Sweet Tooth", { subtitle: "Dessert first always", variant: "glow-serif", fg: "#fdf2f8", accent: "#ec4899", font: "'Cormorant Garamond', Georgia, serif", italic: true, sparkles: ["✦"] }),
+  makeTemplate("plate-pour", 8, "10-Min Recipe", { badge: "EASY COOK", variant: "bold-block", fg: "#111318", bg: "#ffffff", accent: "#16a34a", font: "'Plus Jakarta Sans', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 9, "Coffee Snob", { badge: "SINGLE ORIGIN", variant: "minimal-mono", fg: "#fef3c7", accent: "#d97706", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("plate-pour", 10, "Table for Two", { subtitle: "Date night spot", variant: "editorial", fg: "#ffffff", accent: "#f43f5e", font: "'Playfair Display', Georgia, serif", position: "bottom" }),
+  makeTemplate("plate-pour", 11, "Spicy Take", { badge: "HEAT LEVEL 5", variant: "stamp-seal", fg: "#ffffff", bg: "#dc2626", accent: "#fef08a", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 12, "Pastry Hunt", { badge: "FRESH BAKED", variant: "polaroid", fg: "#78350f", bg: "#fffbeb", accent: "#d97706", font: "'Georgia', serif" }),
+  makeTemplate("plate-pour", 13, "Home Cafe", { subtitle: "Barista mode on", variant: "pill-search", fg: "#111318", bg: "#ffffff", accent: "#b45309", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("plate-pour", 14, "Flavor Bomb", { variant: "comic-pop", fg: "#111318", bg: "#facc15", accent: "#ef4444", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 15, "Noodle Bar", { badge: "BROTH RATING 10", variant: "outline-stack", fg: "#ffffff", accent: "#ef4444", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 16, "Market Haul", { subtitle: "Fresh picks today", variant: "split-duo", fg: "#ffffff", accent: "#22c55e", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("plate-pour", 17, "Sip & Stay", { badge: "CAFE GUIDE", variant: "handwritten", fg: "#fffbeb", accent: "#f59e0b", font: "Georgia, serif", italic: true }),
+  makeTemplate("plate-pour", 18, "Worth The Hype", { badge: "VERDICT: YES", variant: "ribbon", fg: "#111318", bg: "#a3e635", accent: "#111318", font: "'Plus Jakarta Sans', sans-serif", upper: true }),
+  makeTemplate("plate-pour", 19, "Sunday Bake", { subtitle: "Warm from the oven", variant: "editorial", fg: "#fef3c7", accent: "#fb923c", font: "'Playfair Display', Georgia, serif", sparkles: ["✧"] }),
+
+  // ======================== 4. CITY DRIFT (20) ========================
+  makeTemplate("city-drift", 0, "Golden Hour", { badge: "6:42 PM", subtitle: "Chasing daylight", variant: "glow-serif", fg: "#fef3c7", accent: "#f97316", font: "'Playfair Display', Georgia, serif", sparkles: ["✦"] }),
+  makeTemplate("city-drift", 1, "Passport Stamp", { badge: "ARRIVED", variant: "stamp-seal", fg: "#ffffff", bg: "#0284c7", accent: "#ffffff", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("city-drift", 2, "Hidden Gem", { subtitle: "Bookmark this pin", variant: "pill-search", fg: "#111318", bg: "#ffffff", accent: "#0ea5e9", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("city-drift", 3, "48 Hours In", { badge: "MINI GUIDE", variant: "magazine", fg: "#ffffff", accent: "#38bdf8", stroke: "#0f172a", font: "'Cinzel', Georgia, serif", upper: true }),
+  makeTemplate("city-drift", 4, "Rooftop Views", { subtitle: "Above the skyline", variant: "glass-card", fg: "#ffffff", bg: "rgba(15,23,42,0.58)", accent: "#38bdf8", font: "'Plus Jakarta Sans', sans-serif", position: "bottom" }),
+  makeTemplate("city-drift", 5, "Coastline Escape", { badge: "SALT AIR", variant: "editorial", fg: "#f0f9ff", accent: "#06b6d4", font: "'Cormorant Garamond', Georgia, serif", italic: true }),
+  makeTemplate("city-drift", 6, "Metro Diary", { badge: "TRANSIT LOG", variant: "minimal-mono", fg: "#ffffff", accent: "#facc15", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("city-drift", 7, "Local Favorite", { subtitle: "Skip the tourist trap", variant: "tape", fg: "#0f172a", bg: "#e0f2fe", accent: "#0284c7", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("city-drift", 8, "Window Seat", { badge: "35,000 FT", variant: "polaroid", fg: "#0f172a", bg: "#ffffff", accent: "#3b82f6", font: "'Georgia', serif", position: "bottom" }),
+  makeTemplate("city-drift", 9, "Night Drive", { subtitle: "City lights blur", variant: "neon", fg: "#f8fafc", accent: "#f43f5e", stroke: "#881337", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("city-drift", 10, "Weekend Detour", { badge: "ROAD TRIP", variant: "retro-3d", fg: "#ffffff", accent: "#10b981", stroke: "#064e3b", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("city-drift", 11, "Sunset Chase", { variant: "gradient-fill", fg: "#fde047", accent: "#f97316", stroke: "#111318", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("city-drift", 12, "Walk With Me", { subtitle: "Neighborhood stroll", variant: "handwritten", fg: "#ffffff", accent: "#38bdf8", font: "Georgia, serif", italic: true }),
+  makeTemplate("city-drift", 13, "Skyline Club", { badge: "DOWNTOWN", variant: "bold-block", fg: "#ffffff", bg: "#0f172a", accent: "#38bdf8", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("city-drift", 14, "Secret Alley", { badge: "FOUND IT", variant: "outline-stack", fg: "#ffffff", accent: "#14b8a6", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("city-drift", 15, "Boardwalk Mood", { subtitle: "Ocean breeze", variant: "sticker-stroke", fg: "#ffffff", accent: "#0ea5e9", stroke: "#0369a1", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("city-drift", 16, "Out of Office", { badge: "DO NOT DISTURB", variant: "ribbon", fg: "#111318", bg: "#fde047", accent: "#0ea5e9", font: "'Plus Jakarta Sans', sans-serif", upper: true }),
+  makeTemplate("city-drift", 17, "Postcard Drop", { badge: "WISH YOU WERE HERE", variant: "split-duo", fg: "#ffffff", accent: "#fb923c", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("city-drift", 18, "City Lights", { subtitle: "Midnight frame", variant: "neon", fg: "#fef08a", accent: "#f59e0b", stroke: "#111318", font: "'Cinzel', Georgia, serif", upper: true }),
+  makeTemplate("city-drift", 19, "Map Pin Drop", { badge: "LIVE ATLAS", variant: "comic-pop", fg: "#111318", bg: "#ffffff", accent: "#2563eb", stroke: "#111318", font: "'Plus Jakarta Sans', sans-serif" }),
+
+  // ======================== 5. DAILY LORE (20) ========================
+  makeTemplate("daily-lore", 0, "Photo Dump", { badge: "LATE EDITION", subtitle: "Frames from lately", variant: "polaroid", fg: "#111318", bg: "#ffffff", accent: "#111318", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("daily-lore", 1, "Tiny Wins", { badge: "GRATEFUL", variant: "sticker-stroke", fg: "#ffffff", accent: "#22c55e", stroke: "#166534", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("daily-lore", 2, "Life Lately", { subtitle: "Quiet highlights", variant: "editorial", fg: "#ffffff", accent: "#f472b6", font: "'Cormorant Garamond', Georgia, serif", italic: true }),
+  makeTemplate("daily-lore", 3, "Cozy Corner", { badge: "HOME SPACE", variant: "glass-card", fg: "#ffffff", bg: "rgba(24,24,27,0.5)", accent: "#fbbf24", font: "'Georgia', serif", position: "bottom" }),
+  makeTemplate("daily-lore", 4, "Desk Setup", { badge: "WORKFLOW", variant: "minimal-mono", fg: "#ffffff", accent: "#60a5fa", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("daily-lore", 5, "Sunday Reset", { subtitle: "Fresh sheets & tea", variant: "glow-serif", fg: "#fef9c3", accent: "#eab308", font: "'Playfair Display', Georgia, serif", sparkles: ["✧"] }),
+  makeTemplate("daily-lore", 6, "Habit Tracker", { badge: "DAY 14", variant: "pill-search", fg: "#111318", bg: "#ffffff", accent: "#10b981", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("daily-lore", 7, "Room Glow-Up", { badge: "BEFORE / AFTER", variant: "bold-block", fg: "#111318", bg: "#fef08a", accent: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("daily-lore", 8, "Reading List", { subtitle: "Currently chapter 6", variant: "tape", fg: "#111318", bg: "#f3e8ff", accent: "#9333ea", font: "'Georgia', serif" }),
+  makeTemplate("daily-lore", 9, "Morning Pages", { badge: "7:30 AM", variant: "handwritten", fg: "#fffbeb", accent: "#fb923c", font: "Georgia, serif", italic: true }),
+  makeTemplate("daily-lore", 10, "Gratitude Note", { subtitle: "Three good things", variant: "editorial", fg: "#ffffff", accent: "#34d399", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("daily-lore", 11, "Self-Care Club", { badge: "RECHARGE", variant: "ribbon", fg: "#ffffff", bg: "#ec4899", accent: "#fce7f3", font: "'Plus Jakarta Sans', sans-serif", upper: true }),
+  makeTemplate("daily-lore", 12, "Camera Roll", { badge: "UNPOSTED", variant: "stamp-seal", fg: "#ffffff", bg: "#111318", accent: "#ffffff", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("daily-lore", 13, "Small Joys", { subtitle: "Notice the little stuff", variant: "glow-serif", fg: "#ffffff", accent: "#facc15", font: "'Cormorant Garamond', Georgia, serif", sparkles: ["✦"] }),
+  makeTemplate("daily-lore", 14, "Chaos & Calm", { variant: "split-duo", fg: "#ffffff", accent: "#f43f5e", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("daily-lore", 15, "Work In Progress", { badge: "BUILDING", variant: "outline-stack", fg: "#ffffff", accent: "#3b82f6", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("daily-lore", 16, "Month Recap", { badge: "HIGHLIGHT REEL", variant: "magazine", fg: "#ffffff", accent: "#a855f7", stroke: "#111318", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("daily-lore", 17, "Home Sanctuary", { subtitle: "Warm lamp glow", variant: "polaroid", fg: "#1c1917", bg: "#fafaf9", accent: "#d97706", font: "'Georgia', serif", position: "bottom" }),
+  makeTemplate("daily-lore", 18, "Pet Tax", { badge: "CUTENESS ALERT", variant: "comic-pop", fg: "#111318", bg: "#ffffff", accent: "#f97316", stroke: "#111318", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("daily-lore", 19, "Inside My Bag", { badge: "ESSENTIALS", variant: "retro-3d", fg: "#ffffff", accent: "#ec4899", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+
+  // ======================== 6. HYPE DROP (20) ========================
+  makeTemplate("hype-drop", 0, "Now Spinning", { badge: "ON REPEAT", subtitle: "Track of the day", variant: "neon", fg: "#ffffff", accent: "#a855f7", stroke: "#4c1d95", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("hype-drop", 1, "Setlist Live", { badge: "TONIGHT", variant: "bold-block", fg: "#111318", bg: "#facc15", accent: "#ef4444", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("hype-drop", 2, "Issue No. 01", { badge: "OLDTIME ZINE", subtitle: "Special collector cover", variant: "magazine", fg: "#ffffff", accent: "#ef4444", stroke: "#111318", font: "'Cinzel', Georgia, serif", upper: true }),
+  makeTemplate("hype-drop", 3, "Backstage Pass", { badge: "ALL ACCESS", variant: "stamp-seal", fg: "#111318", bg: "#facc15", accent: "#111318", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("hype-drop", 4, "Drop Alert", { badge: "LIMITED", variant: "retro-3d", fg: "#fef08a", accent: "#ef4444", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("hype-drop", 5, "Soundcheck", { subtitle: "Mic check 1, 2", variant: "minimal-mono", fg: "#f8fafc", accent: "#22c55e", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("hype-drop", 6, "Festival Fit", { badge: "MAIN STAGE", variant: "gradient-fill", fg: "#f472b6", accent: "#facc15", stroke: "#111318", font: "'Oswald', sans-serif", upper: true, sparkles: ["✦", "✧"] }),
+  makeTemplate("hype-drop", 7, "Studio Session", { badge: "COOKING", variant: "glass-card", fg: "#ffffff", bg: "rgba(17,19,24,0.62)", accent: "#f97316", font: "'Plus Jakarta Sans', sans-serif", position: "bottom" }),
+  makeTemplate("hype-drop", 8, "Vinyl Pick", { subtitle: "Analog warmth", variant: "polaroid", fg: "#111318", bg: "#fffbeb", accent: "#b45309", font: "'Playfair Display', Georgia, serif" }),
+  makeTemplate("hype-drop", 9, "Tonight Only", { badge: "DOORS AT 9", variant: "ribbon", fg: "#ffffff", bg: "#111318", accent: "#facc15", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("hype-drop", 10, "Creator Note", { subtitle: "Behind the build", variant: "pill-search", fg: "#111318", bg: "#ffffff", accent: "#6366f1", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("hype-drop", 11, "Remix Mode", { badge: "FLIPPED IT", variant: "sticker-stroke", fg: "#ffffff", accent: "#06b6d4", stroke: "#0e7490", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("hype-drop", 12, "Cover Story", { badge: "EXCLUSIVE", variant: "outline-stack", fg: "#ffffff", accent: "#ec4899", stroke: "#111318", font: "'Playfair Display', Georgia, serif", upper: true }),
+  makeTemplate("hype-drop", 13, "Limited Run", { badge: "001 / 100", variant: "tape", fg: "#111318", bg: "#fef08a", accent: "#111318", font: "'JetBrains Mono', monospace", upper: true }),
+  makeTemplate("hype-drop", 14, "VIP Access", { subtitle: "Front row energy", variant: "glow-serif", fg: "#fef08a", accent: "#f59e0b", font: "'Cinzel', Georgia, serif", upper: true, sparkles: ["✦"] }),
+  makeTemplate("hype-drop", 15, "Heavy Rotation", { badge: "PLAYLIST", variant: "split-duo", fg: "#ffffff", accent: "#22c55e", font: "'Plus Jakarta Sans', sans-serif" }),
+  makeTemplate("hype-drop", 16, "Open Mic", { subtitle: "Live set tonight", variant: "comic-pop", fg: "#111318", bg: "#ffffff", accent: "#ef4444", stroke: "#111318", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("hype-drop", 17, "Afterparty", { badge: "LATE SET", variant: "neon", fg: "#fdf4ff", accent: "#f43f5e", stroke: "#4c0519", font: "'Oswald', sans-serif", upper: true }),
+  makeTemplate("hype-drop", 18, "Behind The Lens", { subtitle: "Shot on phone", variant: "editorial", fg: "#ffffff", accent: "#38bdf8", font: "'Cormorant Garamond', Georgia, serif", italic: true }),
+  makeTemplate("hype-drop", 19, "Headline News", { badge: "BREAKING", variant: "bold-block", fg: "#ffffff", bg: "#dc2626", accent: "#facc15", font: "'Oswald', sans-serif", upper: true }),
+];
+
+export const STUDIO_FONT_GROUPS = [
+  {
+    id: "trendy",
+    label: "Trendy",
+    fonts: [
+      { id: "plus-jakarta", label: "Modern Sans", family: "'Plus Jakarta Sans', system-ui, sans-serif", weight: 800 },
+      { id: "oswald", label: "Condensed", family: "'Oswald', 'Arial Narrow', Impact, sans-serif", weight: 700 },
+      { id: "playfair", label: "Playfair", family: "'Playfair Display', Georgia, serif", weight: 800 },
+      { id: "manrope", label: "Manrope", family: "'Manrope', system-ui, sans-serif", weight: 800 },
+      { id: "cinzel", label: "CINZEL", family: "'Cinzel', Georgia, serif", weight: 700 },
+      { id: "mono", label: "Typewriter", family: "'JetBrains Mono', ui-monospace, monospace", weight: 700 },
+    ],
+  },
+  {
+    id: "title",
+    label: "Title",
+    fonts: [
+      { id: "impact-block", label: "POSTER", family: "Impact, 'Arial Black', sans-serif", weight: 900 },
+      { id: "bodoni", label: "Editorial", family: "'Bodoni Moda', Georgia, serif", weight: 700 },
+      { id: "bricolage", label: "Studio Display", family: "'Bricolage Grotesque', system-ui, sans-serif", weight: 800 },
+      { id: "archivo", label: "Headline", family: "'Archivo', system-ui, sans-serif", weight: 900 },
+    ],
+  },
+  {
+    id: "handwriting",
+    label: "Script",
+    fonts: [
+      { id: "serif-italic", label: "Soft Script", family: "'Cormorant Garamond', Georgia, serif", weight: 600, italic: true },
+      { id: "georgia-it", label: "Journal", family: "Georgia, 'Times New Roman', serif", weight: 700, italic: true },
+      { id: "cursive", label: "Brush Note", family: "'Segoe Script', 'Bradley Hand', cursive", weight: 700 },
+      { id: "marker", label: "Marker", family: "'Marker Felt', 'Comic Sans MS', cursive", weight: 700 },
+    ],
+  },
+];
+
+export const STUDIO_TEXT_BOX_STYLES = [
+  { id: "plain", label: "Plain" },
+  { id: "solid", label: "Box" },
+  { id: "outline", label: "Outline" },
+  { id: "sticker", label: "Sticker" },
+  { id: "neon", label: "Neon" },
+  { id: "shadow", label: "Shadow" },
+  { id: "pill", label: "Pill" },
+  { id: "tape", label: "Tape" },
+];
+
+export const STUDIO_SWATCHES = [
+  "#ffffff", "#111318", "#facc15", "#f97316", "#ef4444", "#ec4899",
+  "#a855f7", "#3b82f6", "#06b6d4", "#10b981", "#fef3c7", "#fecdd3",
+  "#e0e7ff", "#d1fae5",
+];
+
+export const STUDIO_FILTER_CATEGORIES = [
+  {
+    id: "viral",
+    label: "Pulse",
+    items: [
+      { id: "none", label: "Original", filter: "none" },
+      { id: "sunbeam", label: "Sunbeam", filter: "brightness(1.06) contrast(1.08) saturate(1.24) sepia(0.12)" },
+      { id: "velvet", label: "Velvet", filter: "contrast(1.16) saturate(0.88) brightness(0.96) sepia(0.08)" },
+      { id: "crisp", label: "HD Crisp", filter: "contrast(1.18) saturate(1.14) brightness(1.03)" },
+      { id: "peach", label: "Peach", filter: "brightness(1.08) saturate(1.18) sepia(0.18) hue-rotate(-8deg)" },
+      { id: "prism", label: "Prism", filter: "contrast(1.14) saturate(1.36) hue-rotate(8deg)" },
+    ],
+  },
+  {
+    id: "fresh",
+    label: "Fresh",
+    items: [
+      { id: "air", label: "Airy", filter: "brightness(1.12) contrast(0.94) saturate(1.08)" },
+      { id: "minty", label: "Dew", filter: "brightness(1.05) saturate(1.12) hue-rotate(14deg)" },
+      { id: "cloud", label: "Cloud", filter: "brightness(1.08) contrast(0.92) saturate(0.85)" },
+      { id: "bloom", label: "Bloom", filter: "brightness(1.09) saturate(1.25) contrast(1.04)" },
+      { id: "nordic", label: "Nordic", filter: "contrast(1.08) saturate(0.78) hue-rotate(-14deg) brightness(1.04)" },
+    ],
+  },
+  {
+    id: "plate",
+    label: "Food",
+    items: [
+      { id: "savory", label: "Savory", filter: "contrast(1.15) saturate(1.35) sepia(0.1)" },
+      { id: "espresso", label: "Roast", filter: "contrast(1.2) saturate(0.92) sepia(0.26) brightness(0.95)" },
+      { id: "matcha", label: "Matcha", filter: "saturate(1.22) contrast(1.06) hue-rotate(18deg)" },
+      { id: "glaze", label: "Glaze", filter: "brightness(1.07) contrast(1.12) saturate(1.28)" },
+    ],
+  },
+  {
+    id: "cinema",
+    label: "Cinema",
+    items: [
+      { id: "teal-amber", label: "Blockbuster", filter: "contrast(1.22) saturate(1.15) sepia(0.16) hue-rotate(-10deg)" },
+      { id: "noir", label: "Noir B&W", filter: "grayscale(1) contrast(1.35) brightness(0.96)" },
+      { id: "silver", label: "Silver", filter: "grayscale(1) contrast(1.08) brightness(1.1)" },
+      { id: "dusk", label: "Dusk", filter: "contrast(1.18) brightness(0.9) saturate(1.2) hue-rotate(-18deg)" },
+      { id: "matrix", label: "Midnight", filter: "contrast(1.26) brightness(0.88) saturate(0.92) hue-rotate(16deg)" },
+    ],
+  },
+  {
+    id: "film",
+    label: "35mm",
+    items: [
+      { id: "kodak", label: "Gold 200", filter: "sepia(0.24) contrast(1.1) saturate(1.24) brightness(1.04)" },
+      { id: "portra", label: "Portra", filter: "sepia(0.14) contrast(1.04) saturate(1.12) brightness(1.06)" },
+      { id: "disposable", label: "90s Cam", filter: "contrast(1.18) saturate(1.16) sepia(0.2) hue-rotate(6deg)" },
+      { id: "faded", label: "Faded Tape", filter: "contrast(0.86) brightness(1.08) sepia(0.22) saturate(0.86)" },
+    ],
+  },
+];
+
+export const STUDIO_ADJUST_DEFS = [
+  { key: "brightness", label: "Brightness", min: -100, max: 100, def: 0 },
+  { key: "contrast", label: "Contrast", min: -100, max: 100, def: 0 },
+  { key: "exposure", label: "Exposure", min: -100, max: 100, def: 0 },
+  { key: "saturation", label: "Saturation", min: -100, max: 100, def: 0 },
+  { key: "warmth", label: "Warmth", min: -100, max: 100, def: 0 },
+  { key: "tint", label: "Hue Shift", min: -180, max: 180, def: 0 },
+  { key: "structure", label: "Structure", min: 0, max: 100, def: 0 },
+  { key: "vignette", label: "Vignette", min: 0, max: 100, def: 0 },
+  { key: "fade", label: "Fade", min: 0, max: 100, def: 0 },
+  { key: "grain", label: "Film Grain", min: 0, max: 100, def: 0 },
+  { key: "blur", label: "Soft Blur", min: 0, max: 20, def: 0 },
+];
+
+export const STUDIO_STICKER_GROUPS = [
+  {
+    id: "stamps",
+    label: "Stamps",
+    items: [
+      { kind: "stamp", label: "LIVE NOW", bg: "#ef4444", fg: "#ffffff" },
+      { kind: "stamp", label: "10 / 10", bg: "#facc15", fg: "#111318" },
+      { kind: "stamp", label: "VERIFIED VIBE", bg: "#111318", fg: "#ffffff" },
+      { kind: "stamp", label: "MUST TRY", bg: "#10b981", fg: "#ffffff" },
+      { kind: "stamp", label: "NEW DROP", bg: "#6366f1", fg: "#ffffff" },
+      { kind: "stamp", label: "LIMITED", bg: "#ec4899", fg: "#ffffff" },
+      { kind: "stamp", label: "SHOT ON PHONE", bg: "#ffffff", fg: "#111318" },
+      { kind: "stamp", label: "NO FILTER", bg: "#0ea5e9", fg: "#ffffff" },
+    ],
+  },
+  {
+    id: "accents",
+    label: "Sparkles",
+    items: [
+      { kind: "emoji", label: "✦" },
+      { kind: "emoji", label: "✧" },
+      { kind: "emoji", label: "★" },
+      { kind: "emoji", label: "⚡" },
+      { kind: "emoji", label: "🔥" },
+      { kind: "emoji", label: "❤️" },
+      { kind: "emoji", label: "💯" },
+      { kind: "emoji", label: "✨" },
+      { kind: "emoji", label: "🎧" },
+      { kind: "emoji", label: "📸" },
+      { kind: "emoji", label: "📍" },
+      { kind: "emoji", label: "☕" },
+      { kind: "emoji", label: "🌴" },
+      { kind: "emoji", label: "🦋" },
+      { kind: "emoji", label: "👑" },
+      { kind: "emoji", label: "🎬" },
+    ],
+  },
+  {
+    id: "shapes",
+    label: "Frames",
+    items: [
+      { kind: "stamp", label: "REC ● 00:01", bg: "rgba(17,19,24,0.8)", fg: "#ef4444" },
+      { kind: "stamp", label: "DATE · TODAY", bg: "rgba(255,255,255,0.92)", fg: "#111318" },
+      { kind: "stamp", label: "ISSUE 2026", bg: "#fef08a", fg: "#111318" },
+      { kind: "stamp", label: "PINNED SPOT", bg: "#0f766e", fg: "#ffffff" },
+    ],
+  },
+];
+
+export const STUDIO_BLEND_MODES = [
+  "source-over",
+  "multiply",
+  "screen",
+  "overlay",
+  "soft-light",
+  "darken",
+  "lighten",
+  "difference",
+];
+
+export const BLEND_MODE_LABELS = {
+  "source-over": "Normal",
+  multiply: "Multiply",
+  screen: "Screen",
+  overlay: "Overlay",
+  "soft-light": "Soft Light",
+  darken: "Darken",
+  lighten: "Lighten",
+  difference: "Difference",
+};

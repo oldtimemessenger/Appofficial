@@ -1,0 +1,748 @@
+/* ==========================================================================
+   OLDTIME OFFICIAL HOME & FULL-SCREEN VIDEO OVERLAY (STRICTLY NON-COMMUNITY)
+   - Official crisp white outlined icon family (Heart, Comment, Bookmark, Share, Camera)
+   - Animated Facepops cluster at top of vertical rail
+   - Structured 2-row bottom dock:
+       Row 1: Transparent unboxed Search (left) aligned with Three Dots (right)
+       Row 2: Original Creator / Sound line (left) aligned with Sound Box (right)
+   - Sound Box sits cleanly above bottom nav bar so it is never hidden/clipped
+   - Community posts, cards, and Community viewer are 100% untouched.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. VERTICAL ACTION RAIL (ALIGNED DIRECTLY ABOVE THREE DOTS & SOUND BOX)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .home-reference-post .home-reference-rail {
+  position: absolute !important;
+  top: auto !important;
+  left: auto !important;
+  right: 10px !important;
+  bottom: calc(164px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 12 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 48px !important;
+  gap: 11px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: #ffffff !important;
+  pointer-events: auto !important;
+}
+
+#app.oldtime-app .post-viewer-screen:not(.post-viewer-community) .ot-video-official-rail,
+#app.oldtime-app #feed .clip:not(.community-media-exempt):not(.home-reference-post) > .ot-video-official-rail {
+  position: absolute !important;
+  top: auto !important;
+  left: auto !important;
+  right: 10px !important;
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 14 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 48px !important;
+  gap: 11px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: #ffffff !important;
+  pointer-events: auto !important;
+}
+
+#app.oldtime-app #feed .clip:not(.community-media-exempt):not(.home-reference-post) > .ot-video-official-rail {
+  bottom: calc(164px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. CREATOR IDENTITY + CAPTION HEADER (CLEANLY ABOVE SEARCH / DOCK)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .home-reference-post .home-reference-post-header {
+  position: absolute !important;
+  left: 14px !important;
+  right: 74px !important;
+  bottom: calc(164px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 10 !important;
+  max-height: min(34dvh, 230px) !important;
+  overflow-y: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-header-content {
+  gap: 7px !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-avatar {
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-header-copy b {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em !important;
+  text-transform: none !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-header-copy small {
+  font-size: 12px !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6) !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-follow {
+  min-height: 28px !important;
+  padding: 0 13px !important;
+  border-radius: 8px !important;
+  background: #ffe21a !important;
+  color: #111318 !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-caption {
+  font-size: 14px !important;
+  line-height: 1.35 !important;
+  max-height: 40px !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.68) !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-caption.is-expanded {
+  max-height: none !important;
+}
+
+#app.oldtime-app .post-viewer-screen:not(.post-viewer-community) .post-viewer-media-info {
+  left: 14px !important;
+  right: 74px !important;
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 12 !important;
+}
+
+#app.oldtime-app .post-viewer-screen:not(.post-viewer-community) .post-viewer-media-prompt,
+#app.oldtime-app .post-viewer-screen:not(.post-viewer-community) .home-viewer-sound-actions {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. TWO-ROW STRUCTURED BOTTOM DOCK
+      Row 1: Transparent Search (left) aligned with Three Dots (right)
+      Row 2: Original Creator / Sound (left) aligned with Sound Box (right)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-bottom-dock {
+  position: absolute !important;
+  left: 14px !important;
+  right: 10px !important;
+  bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 13 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  pointer-events: none !important;
+}
+
+#app.oldtime-app .post-viewer-screen:not(.post-viewer-community) .ot-bottom-dock.ot-viewer-bottom-dock {
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 15 !important;
+}
+
+#app.oldtime-app .ot-bottom-dock:has(details.post-actions-menu[open]) {
+  z-index: 5005 !important;
+  pointer-events: auto !important;
+}
+
+#app.oldtime-app .ot-dock-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 48px !important;
+  align-items: center !important;
+  column-gap: 10px !important;
+  width: 100% !important;
+  pointer-events: none !important;
+}
+
+#app.oldtime-app .ot-dock-row-search {
+  min-height: 34px !important;
+}
+
+#app.oldtime-app .ot-dock-row-sound {
+  min-height: 42px !important;
+}
+
+#app.oldtime-app .ot-dock-row > * {
+  pointer-events: auto !important;
+}
+
+#app.oldtime-app .ot-dock-right-slot {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 48px !important;
+  min-width: 48px !important;
+  justify-self: center !important;
+}
+
+/* Row 1 Left: Transparent unboxed Search (NO rounded pill, NO border, NO box) */
+#app.oldtime-app .ot-bottom-dock .home-reference-search-chip {
+  position: static !important;
+  inset: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  text-align: left !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72) !important;
+  cursor: pointer !important;
+  justify-self: start !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .ot-bottom-dock .home-reference-search-chip:active {
+  opacity: 0.76 !important;
+}
+
+#app.oldtime-app .ot-bottom-dock .home-reference-search-chip .navic {
+  width: 15px !important;
+  height: 15px !important;
+  flex: 0 0 15px !important;
+  color: #ffffff !important;
+  stroke-width: 2 !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.65)) !important;
+}
+
+#app.oldtime-app .ot-bottom-dock .home-reference-search-chip span {
+  min-width: 0 !important;
+  flex: 0 1 auto !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  color: rgba(255, 255, 255, 0.95) !important;
+}
+
+/* Row 1 Right: Three Dots aligned horizontally with Search & vertically with Rail */
+#app.oldtime-app .ot-bottom-dock .home-reference-options,
+#app.oldtime-app .ot-bottom-dock .ot-rail-options {
+  position: relative !important;
+  z-index: 8 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .ot-bottom-dock details > summary.home-reference-overflow-trigger,
+#app.oldtime-app .ot-bottom-dock details > summary.ot-rail-more-trigger {
+  display: grid !important;
+  place-items: center !important;
+  width: 44px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  list-style: none !important;
+  cursor: pointer !important;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.65)) !important;
+}
+
+#app.oldtime-app .ot-bottom-dock details > summary::-webkit-details-marker {
+  display: none !important;
+}
+
+#app.oldtime-app .ot-bottom-dock details > summary .ot-vid-ic-more {
+  width: 24px !important;
+  height: 24px !important;
+  fill: currentColor !important;
+  stroke: none !important;
+}
+
+/* Row 2 Left: Original Creator / Original Sound line aligned with Sound Box */
+#app.oldtime-app .ot-bottom-dock .home-reference-sound-line {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 550 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.01em !important;
+  text-align: left !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78) !important;
+  cursor: pointer !important;
+  justify-self: start !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .ot-bottom-dock .home-reference-sound-line:active {
+  opacity: 0.76 !important;
+}
+
+#app.oldtime-app .ot-bottom-dock .home-reference-sound-line .ot-sound-note {
+  flex: 0 0 auto !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .ot-bottom-dock .home-reference-sound-line .ot-sound-copy {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. OFFICIAL CRISP WHITE OUTLINE ACTION ICONS (IDENTICAL TO REFERENCE)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-rail-btn,
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .home-reference-action {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: 48px !important;
+  min-width: 48px !important;
+  height: auto !important;
+  min-height: 36px !important;
+  gap: 3px !important;
+  padding: 1px 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+  -webkit-tap-highlight-color: transparent !important;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-rail-btn:active,
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .home-reference-action:active {
+  transform: scale(0.9) !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-vid-ic,
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action) > svg.ot-vid-ic {
+  display: block !important;
+  width: 30px !important;
+  height: 30px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.95 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  color: inherit !important;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.56)) !important;
+  overflow: visible !important;
+  transform: none !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-vid-ic-bookmark {
+  width: 29px !important;
+  height: 29px !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-vid-ic-camera {
+  width: 29px !important;
+  height: 29px !important;
+}
+
+/* Active Like = solid vibrant red heart */
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-like] {
+  color: #fe2c55 !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-like] > svg.ot-vid-ic {
+  fill: #fe2c55 !important;
+  stroke: #fe2c55 !important;
+}
+
+/* Active Save / Bookmark = solid crisp white bookmark */
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-save] {
+  color: #ffffff !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-save] > svg.ot-vid-ic {
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .act-count {
+  display: block !important;
+  min-height: 14px !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.01em !important;
+  font-variant-numeric: tabular-nums !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. FACEPOPS ANIMATED CLUSTER (TOP OF RAIL)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-fp-trigger {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 3px !important;
+  width: 52px !important;
+  padding: 0 !important;
+  margin: 0 0 2px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+#app.oldtime-app .ot-fp-cluster {
+  position: relative !important;
+  display: block !important;
+  width: 50px !important;
+  height: 46px !important;
+}
+
+#app.oldtime-app .ot-fp-orb {
+  position: absolute !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 50% !important;
+  border: 1.75px solid #ffffff !important;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #e9edf3 100%) !important;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.36) !important;
+  will-change: transform !important;
+}
+
+#app.oldtime-app .ot-fp-orb img {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-fp-glyph,
+#app.oldtime-app .ot-fp-face {
+  font-size: 13.5px !important;
+  line-height: 1 !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-fp-orb-1 {
+  top: 0 !important;
+  left: 1px !important;
+  width: 24px !important;
+  height: 24px !important;
+  z-index: 2 !important;
+  animation: otFacepopFloatA 3.1s ease-in-out infinite !important;
+}
+
+#app.oldtime-app .ot-fp-orb-2 {
+  top: 0 !important;
+  right: 1px !important;
+  width: 24px !important;
+  height: 24px !important;
+  z-index: 3 !important;
+  animation: otFacepopFloatB 3.4s ease-in-out infinite 0.35s !important;
+}
+
+#app.oldtime-app .ot-fp-orb-3 {
+  bottom: 2px !important;
+  left: 0 !important;
+  width: 21px !important;
+  height: 21px !important;
+  z-index: 2 !important;
+  animation: otFacepopFloatC 2.9s ease-in-out infinite 0.65s !important;
+}
+
+#app.oldtime-app .ot-fp-orb-4 {
+  bottom: 0 !important;
+  right: 6px !important;
+  width: 23px !important;
+  height: 23px !important;
+  z-index: 4 !important;
+  animation: otFacepopFloatD 3.25s ease-in-out infinite 0.2s !important;
+}
+
+#app.oldtime-app .ot-fp-pip {
+  position: absolute !important;
+  right: -3px !important;
+  bottom: -2px !important;
+  width: 11px !important;
+  height: 11px !important;
+  border-radius: 50% !important;
+  background: #181a20 !important;
+  border: 1.25px solid #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 6.5px !important;
+  line-height: 1 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;
+}
+
+#app.oldtime-app .ot-fp-trigger.is-popped .ot-fp-cluster {
+  animation: otFacepopPop 360ms cubic-bezier(0.22, 1.4, 0.36, 1) !important;
+}
+
+@keyframes otFacepopFloatA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(-3deg); }
+  50% { transform: translate3d(0, -3px, 0) scale(1.06) rotate(4deg); }
+}
+
+@keyframes otFacepopFloatB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(3deg); }
+  50% { transform: translate3d(1px, -3.5px, 0) scale(1.07) rotate(-4deg); }
+}
+
+@keyframes otFacepopFloatC {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-1px, -2.5px, 0) scale(1.08); }
+}
+
+@keyframes otFacepopFloatD {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate3d(0, -3px, 0) scale(1.06) rotate(5deg); }
+}
+
+@keyframes otFacepopPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+/* White-backed Facepops quick picker popover */
+#app.oldtime-app .ot-fp-popover {
+  position: absolute !important;
+  top: 2px !important;
+  right: 58px !important;
+  z-index: 40 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 6px 8px !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 10px 30px rgba(10, 14, 24, 0.28) !important;
+  animation: otFpPopoverIn 180ms cubic-bezier(0.22, 1.28, 0.36, 1) !important;
+}
+
+@keyframes otFpPopoverIn {
+  from { opacity: 0; transform: translateX(10px) scale(0.92); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+#app.oldtime-app .ot-fp-choice {
+  width: 36px !important;
+  height: 36px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #f3f4f6 !important;
+  font-size: 19px !important;
+  line-height: 1 !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  transition: transform 110ms ease, background-color 120ms ease !important;
+}
+
+#app.oldtime-app .ot-fp-choice:active {
+  transform: scale(1.24) !important;
+  background: #e5e7eb !important;
+}
+
+/* Rising Facepops reaction burst animation */
+#app.oldtime-app .ot-fp-burst-layer {
+  position: absolute !important;
+  right: 16px !important;
+  bottom: 360px !important;
+  z-index: 30 !important;
+  width: 60px !important;
+  height: 180px !important;
+  pointer-events: none !important;
+  overflow: visible !important;
+}
+
+#app.oldtime-app .ot-fp-burst-bubble {
+  position: absolute !important;
+  bottom: 0 !important;
+  left: 50% !important;
+  width: 34px !important;
+  height: 34px !important;
+  margin-left: -17px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28) !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 18px !important;
+  opacity: 0 !important;
+  animation: otFacepopBurst 950ms cubic-bezier(0.18, 0.88, 0.3, 1) forwards !important;
+  animation-delay: var(--fp-delay, 0ms) !important;
+}
+
+@keyframes otFacepopBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(var(--fp-dx, 0px), -36px, 0) scale(var(--fp-scale, 1)) rotate(var(--fp-rot, 6deg));
+  }
+  75% {
+    opacity: 0.92;
+    transform: translate3d(calc(var(--fp-dx, 0px) * 1.4), -128px, 0) scale(var(--fp-scale, 1)) rotate(calc(var(--fp-rot, 6deg) * -1));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--fp-dx, 0px) * 1.7), -165px, 0) scale(0.65) rotate(var(--fp-rot, 6deg));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. ROUNDED-SQUARE SOUND / REMIX ART BOX (ALWAYS VISIBLE, ALIGNED WITH ORIGINAL CREATOR)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-sound-tile {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  flex: 0 0 40px !important;
+  padding: 2px !important;
+  margin: 0 !important;
+  border-radius: 10px !important;
+  border: 2px solid #ffffff !important;
+  background: rgba(14, 16, 22, 0.92) !important;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5) !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+#app.oldtime-app .ot-sound-tile:active {
+  transform: scale(0.92) !important;
+}
+
+#app.oldtime-app .ot-sound-tile-art {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 7px !important;
+  overflow: hidden !important;
+  background: #1b1e26 !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+#app.oldtime-app .ot-sound-tile-art img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-sound-tile-eq {
+  position: absolute !important;
+  right: 2px !important;
+  bottom: 2px !important;
+  display: inline-flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  gap: 1.5px !important;
+  width: 13px !important;
+  height: 11px !important;
+  padding: 1.5px !important;
+  border-radius: 3.5px !important;
+  background: rgba(10, 12, 18, 0.78) !important;
+}
+
+#app.oldtime-app .ot-sound-tile-eq > span {
+  display: block !important;
+  width: 2px !important;
+  border-radius: 99px !important;
+  background: #ffffff !important;
+}
+
+#app.oldtime-app .ot-sound-tile-eq > span:nth-child(1) {
+  height: 4px !important;
+  animation: otEqPulse 0.85s ease-in-out infinite !important;
+}
+
+#app.oldtime-app .ot-sound-tile-eq > span:nth-child(2) {
+  height: 7px !important;
+  animation: otEqPulse 0.72s ease-in-out infinite 0.18s !important;
+}
+
+#app.oldtime-app .ot-sound-tile-eq > span:nth-child(3) {
+  height: 5px !important;
+  animation: otEqPulse 0.92s ease-in-out infinite 0.34s !important;
+}
+
+@keyframes otEqPulse {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+
+@media (max-width: 360px) {
+  #app.oldtime-app .home-reference-post .home-reference-rail,
+  #app.oldtime-app .post-viewer-screen:not(.post-viewer-community) .ot-video-official-rail,
+  #app.oldtime-app #feed .clip:not(.community-media-exempt):not(.home-reference-post) > .ot-video-official-rail {
+    right: 6px !important;
+    gap: 8px !important;
+  }
+  #app.oldtime-app .ot-bottom-dock {
+    left: 10px !important;
+    right: 6px !important;
+  }
+  #app.oldtime-app .home-reference-post .home-reference-post-header,
+  #app.oldtime-app .post-viewer-screen:not(.post-viewer-community) .post-viewer-media-info {
+    left: 10px !important;
+    right: 66px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app.oldtime-app .ot-fp-orb,
+  #app.oldtime-app .ot-sound-tile-eq > span {
+    animation: none !important;
+  }
+}

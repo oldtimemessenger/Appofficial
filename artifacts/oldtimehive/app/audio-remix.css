@@ -140,6 +140,33 @@
   .remix-studio:not(.rs-panel-collapsed):not(.rs-focus) .rs-controls { flex: 0 0 min(360px, 42vw); border-left: 1px solid rgba(255,255,255,.08); }
   .remix-studio:not(.rs-panel-collapsed):not(.rs-focus) .rs-panels { max-height: none; order: 0; border-radius: 0; border-top: 0; flex: 1 1 auto; }
 }
+
+/* Studio One Pro / CapCut dark polish for Remix Studio */
+.remix-overlay { background: #0b0d12; }
+.remix-studio .rs-head-title { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.remix-studio .rs-head-title b { font-size: 15px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remix-studio .rs-badge { flex: 0 0 auto; padding: 3px 9px; border-radius: 999px; background: rgba(0,212,255,.14); border: 1px solid rgba(0,212,255,.36); color: #7ce8ff; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.remix-studio .rs-selection { border: 1.5px solid #00d4ff; box-shadow: 0 0 0 1px rgba(0,0,0,.45); }
+.remix-studio .rs-handle { background: #00d4ff; border-color: #fff; }
+.remix-studio .rs-stage-quickbar { position: absolute; z-index: 7; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; max-width: calc(100% - 20px); padding: 4px 6px; border-radius: 999px; background: rgba(15,18,25,.9); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 8px 26px rgba(0,0,0,.5); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow-x: auto; scrollbar-width: none; }
+.remix-studio .rs-stage-quickbar::-webkit-scrollbar { display: none; }
+.remix-studio .rs-qb-btn { flex: 0 0 auto; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,.08); color: #f3f5f8; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.remix-studio .rs-qb-btn.is-accent { background: #00d4ff; color: #0b0d12; }
+.remix-studio .rs-qb-btn.is-danger { background: rgba(244,56,97,.2); color: #ff8aa1; }
+.remix-studio .rs-controls, .remix-studio .rs-actions { background: #13161e; border-top-color: rgba(255,255,255,.09); }
+.remix-studio .rs-dock-btn.on, .remix-studio .rs-dock-btn[aria-pressed=true] { background: rgba(0,212,255,.16); color: #7ce8ff; box-shadow: inset 0 -2px 0 #00d4ff; }
+.remix-studio .rs-layout-presets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.remix-studio .rs-layout-presets::-webkit-scrollbar { display: none; }
+.remix-studio .rs-preset-pill { flex: 0 0 auto; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #dce0e8; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.remix-studio .rs-preset-pill.on, .remix-studio .rs-preset-pill[aria-pressed=true] { background: #00d4ff; border-color: #00d4ff; color: #0b0d12; }
+.remix-studio .rs-dest-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.remix-studio .rs-dest-btn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 13px; border: 1.5px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #e2e6ef; font-size: 13px; font-weight: 700; cursor: pointer; }
+.remix-studio .rs-dest-btn svg { width: 17px; height: 17px; flex: 0 0 auto; }
+.remix-studio .rs-dest-btn.on, .remix-studio .rs-dest-btn[aria-pressed=true] { border-color: #00d4ff; background: rgba(0,212,255,.16); color: #fff; }
+.remix-studio .rs-publish { background: linear-gradient(135deg, #00d4ff, #38bdf8); color: #091018; font-weight: 800; }
+.remix-studio input[type=range] { accent-color: #00d4ff; }
+.remix-studio .rs-check input { accent-color: #00d4ff; }
+
 @keyframes rs-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) {
   .remix-overlay { animation: none; }

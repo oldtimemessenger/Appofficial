@@ -2,12 +2,13 @@
 // double-tap / dock heart reactions, and iOS-inspired floating Story action sheet.
 import { icon } from "./icons.js";
 import { bindMentionAutocomplete, renderMentionText } from "./mention-autocomplete.js";
+import { getPostFacepops, renderFacepopStrip, openFacepopCapture, openFacepopViewer } from "./facepop.js";
 
 export const MAX_BURSTS = 8, BURST_MS = 1000, MAX_COMMENT = 300, REPLY_FADE_MS = 6500, REPLY_FADE_STAGGER_MS = 850;
 export function storyReplyFadeDelay(index = 0) {
   return REPLY_FADE_MS + Math.max(0, Math.floor(Number(index) || 0)) * REPLY_FADE_STAGGER_MS;
 }
-const IGNORE = "button,input,textarea,select,a,label,.row,.story-sheet,.story-live-chat,.story-insights,.story-bar,.story-comment-popup,.story-comments-sheet,.story-action-backdrop,.story-activity-backdrop,.story-activity-sheet,.ss-hitboxes,.ss-hit,.ss-dialog,[data-ce-source],.creative-attribution,[contenteditable=true]";
+const IGNORE = "button,input,textarea,select,a,label,.row,.story-sheet,.story-live-chat,.story-insights,.story-bar,.story-facepop-tray,.story-comment-popup,.story-comments-sheet,.story-action-backdrop,.story-activity-backdrop,.story-activity-sheet,.ss-hitboxes,.ss-hit,.ss-dialog,[data-ce-source],.creative-attribution,[contenteditable=true]";
 export const isIgnoredTap = target => !target?.closest || !!target.closest(IGNORE);
 
 const TIKTOK_BURST_THEMES = [
@@ -291,7 +292,16 @@ export function mountStoryInteractions({
   commentPopup.hidden = true;
   view.append(commentPopup);
 
-  // 3. Bottom Dock — Owner Side (Insights, Comments, Share, More) vs Viewer Side (Send message... + Heart, Comment, Share)
+  // 2b. Floating Story Facepops Tray (circular selfie reactions right on the story)
+  const facepopKey = `story:${story.id}`;
+  const facepopTray = doc.createElement("div");
+  facepopTray.className = "story-facepop-tray";
+  facepopTray.setAttribute("role", "list");
+  facepopTray.setAttribute("aria-label", "Story Facepops");
+  facepopTray.hidden = true;
+  view.append(facepopTray);
+
+  // 3. Bottom Dock — Owner Side (Insights, Facepop, Comments, Share, More) vs Viewer Side (Send message... + Heart, Facepop, Comment, Share)
   const bar = doc.createElement("div");
   bar.className = `story-bar${isOwner ? " is-owner-bar" : " is-viewer-bar"}`;
   const isLiked = story.viewerReaction === "❤️";
@@ -300,6 +310,10 @@ export function mountStoryInteractions({
       <button type="button" class="story-dock-btn story-owner-dock-item story-owner-activity-pill" aria-label="View story insights and viewers" title="Insights">
         <span class="story-owner-dock-ic">${icon("viewBars")}</span>
         <span class="story-owner-dock-label">Insights</span>
+      </button>
+      <button type="button" class="story-dock-btn story-owner-dock-item story-facepop-btn" aria-label="Add or view Story Facepops" title="Facepop">
+        <span class="story-owner-dock-ic">${icon("smile")}<span class="story-facepop-badge" hidden>0</span></span>
+        <span class="story-owner-dock-label">Facepop</span>
       </button>
       <button type="button" class="story-dock-btn story-owner-dock-item story-comments-open" aria-label="Open story comments" title="Comments">
         <span class="story-owner-dock-ic">${icon("mediaComment")}<span class="story-comments-badge" hidden>0</span></span>
@@ -324,6 +338,10 @@ export function mountStoryInteractions({
     <div class="story-dock-actions is-viewer-dock">
       <button type="button" class="story-dock-btn story-react-btn${isLiked ? " is-liked" : ""}" aria-pressed="${isLiked ? "true" : "false"}" aria-label="${isLiked ? "Remove heart reaction" : "Like story"}" title="Like">
         ${icon("mediaHeart", isLiked)}
+      </button>
+      <button type="button" class="story-dock-btn story-facepop-btn" aria-label="React with a Facepop" title="Facepop">
+        ${icon("smile")}
+        <span class="story-facepop-badge" hidden>0</span>
       </button>
       <button type="button" class="story-dock-btn story-comments-open" aria-label="Open public story comments" title="Comments">
         ${icon("mediaComment")}
@@ -353,6 +371,7 @@ export function mountStoryInteractions({
         </div>
         <button type="button" class="story-comments-close" aria-label="Close story comments">${icon("close")}</button>
       </div>
+      <div class="story-comments-facepop-slot" data-story-comments-facepops></div>
       <div class="story-comments-list" role="log" aria-live="polite" aria-label="Public story comments"></div>
       <div class="story-comments-quick-row" role="group" aria-label="Quick emoji comments">
         ${STORY_QUICK_EMOJIS.map(em => `<button type="button" data-story-quick-emoji="${em}" aria-label="Add ${em}">${em}</button>`).join("")}
@@ -1310,6 +1329,108 @@ export function mountStoryInteractions({
   media?.addEventListener("lostpointercapture", pointerCancel);
   media?.addEventListener("click", tap);
 
+  // --- Story Facepops (floating circular reactions + capture/viewer with pause/resume) ---
+  const facepopDockBtn = bar.querySelector(".story-facepop-btn");
+  const facepopDockBadge = bar.querySelector(".story-facepop-badge");
+  const commentsFacepopSlot = commentsSheet.querySelector("[data-story-comments-facepops]");
+  let facepopHold = false;
+
+  const holdForFacepopOverlay = () => {
+    if (!facepopHold) { facepopHold = true; pauser.hold(); }
+    const waitOverlay = () => {
+      if (disposed) return;
+      if (!doc.querySelector(".facepop-overlay")) {
+        if (facepopHold) { facepopHold = false; pauser.release(); }
+        renderStoryFacepops();
+        return;
+      }
+      win.setTimeout(waitOverlay, 240);
+    };
+    win.setTimeout(waitOverlay, 320);
+  };
+
+  const launchStoryFacepopCapture = () => {
+    const currentMe = api.me?.() || {};
+    holdForFacepopOverlay();
+    openFacepopCapture({
+      postId: facepopKey,
+      author: {
+        id: currentMe.id || ownerId || "me",
+        username: currentMe.username || "member",
+        displayName: currentMe.name || currentMe.username || "You",
+      },
+      toast,
+      onSaved: () => {
+        renderStoryFacepops();
+        toast("Facepop added to story");
+      },
+    });
+  };
+
+  const launchStoryFacepopViewer = startId => {
+    const list = getPostFacepops(facepopKey);
+    if (!list.length) return;
+    const startIndex = Math.max(0, list.findIndex(item => String(item.id) === String(startId)));
+    holdForFacepopOverlay();
+    openFacepopViewer({
+      postId: facepopKey,
+      items: list,
+      startIndex,
+      viewerId: ownerId || api.me()?.id || "",
+      toast,
+      onDeleted: () => renderStoryFacepops(),
+    });
+  };
+
+  const renderStoryFacepops = () => {
+    const items = getPostFacepops(facepopKey);
+    if (facepopDockBadge) {
+      facepopDockBadge.textContent = items.length > 99 ? "99+" : String(items.length);
+      facepopDockBadge.hidden = items.length === 0;
+    }
+    if (items.length) {
+      facepopTray.hidden = false;
+      facepopTray.innerHTML = `
+        <button type="button" class="story-fp-add-chip" data-story-fp-add aria-label="Add Facepop to story">
+          ${icon("camera")}
+        </button>
+        ${items.slice(0, 7).map(item => `
+          <button type="button" class="story-fp-bubble" data-story-fp-open="${escapeHtml(item.id)}" aria-label="View @${escapeHtml(item.username)}'s Facepop ${escapeHtml(item.emoji)}">
+            <img src="${escapeHtml(item.photoUrl)}" alt="" loading="lazy" decoding="async" />
+            <span class="story-fp-emoji" aria-hidden="true">${escapeHtml(item.emoji)}</span>
+          </button>
+        `).join("")}
+      `;
+      facepopTray.querySelector("[data-story-fp-add]")?.addEventListener("click", event => {
+        event.stopPropagation();
+        launchStoryFacepopCapture();
+      });
+      facepopTray.querySelectorAll("[data-story-fp-open]").forEach(btn => {
+        btn.addEventListener("click", event => {
+          event.stopPropagation();
+          launchStoryFacepopViewer(btn.dataset.storyFpOpen);
+        });
+      });
+    } else {
+      facepopTray.hidden = true;
+      facepopTray.innerHTML = "";
+    }
+
+    if (commentsFacepopSlot) {
+      commentsFacepopSlot.innerHTML = renderFacepopStrip({ postId: facepopKey, canAdd: true });
+      commentsFacepopSlot.querySelector("[data-facepop-add]")?.addEventListener("click", launchStoryFacepopCapture);
+      commentsFacepopSlot.querySelectorAll("[data-facepop-open]").forEach(btn => {
+        btn.addEventListener("click", () => launchStoryFacepopViewer(btn.dataset.facepopOpen));
+      });
+    }
+  };
+
+  facepopDockBtn?.addEventListener("click", event => {
+    event.stopPropagation();
+    launchStoryFacepopCapture();
+  });
+  renderStoryFacepops();
+
   return {
     burst,
     setPreviewMedia(url) {
@@ -1333,6 +1454,7 @@ export function mountStoryInteractions({
       if (commentsHold) { commentsHold = false; pauser.release(); }
       if (menuHold) { menuHold = false; pauser.release(); }
       if (activityHold) { activityHold = false; pauser.release(); }
+      if (facepopHold) { facepopHold = false; pauser.release(); }
       pressPause.dispose();
       tapRecognizer.dispose();
       burst.dispose();
@@ -1346,6 +1468,7 @@ export function mountStoryInteractions({
       media?.removeEventListener("click", tap);
       ownerControls.remove();
       commentPopup.remove();
+      facepopTray.remove();
       bar.remove();
       commentsSheet.remove();
       activityBackdrop?.remove();

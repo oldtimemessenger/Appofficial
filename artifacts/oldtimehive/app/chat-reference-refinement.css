@@ -694,7 +694,7 @@
   outline-color:var(--cic-seen);
 }
 #app .chat-list-screen .cic-card.is-close .cic-photo {
-  outline-color:var(--close-friends-ring,#35a85b);
+  outline-color:var(--close-friends-ring,#f97316);
 }
 #app .chat-list-screen .cic-story-new {
   display:none;
@@ -824,3 +824,396 @@
   #app .chat-list-screen .cic-card { width:46px; }
   #app .chat-list-screen .cic-card.is-me { width:84px; }
 }
+
+/* ============================================================================
+   GROUP CHATS — INBOX TAB, AVATAR CLUSTERS, THREAD SENDER AVATARS & DETAILS
+   ============================================================================ */
+#app .chat-groups-quick-bar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:11px 14px;
+  background:#f8f9fb;
+  border-bottom:1px solid #eef0f3;
+}
+#app .chat-groups-quick-bar[hidden] {
+  display:none !important;
+}
+#app .chat-groups-quick-copy {
+  display:grid;
+  gap:2px;
+  min-width:0;
+}
+#app .chat-groups-quick-copy b {
+  font-size:14.5px;
+  font-weight:700;
+  color:#0f1115;
+  letter-spacing:-0.01em;
+}
+#app .chat-groups-quick-copy small {
+  font-size:12px;
+  color:#6c727c;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#app .chat-groups-quick-btn {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  height:34px;
+  padding:0 13px;
+  border:0;
+  border-radius:999px;
+  background:#0f1115;
+  color:#ffffff;
+  font-size:13px;
+  font-weight:650;
+  white-space:nowrap;
+  flex-shrink:0;
+  cursor:pointer;
+}
+#app .chat-groups-quick-btn svg {
+  width:16px;
+  height:16px;
+}
+#app .chat-groups-quick-btn:active {
+  transform:scale(0.96);
+}
+#app .chat-inbox-empty-actions {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:4px;
+}
+#app .chat-inbox-empty-cta {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+}
+#app .chat-inbox-empty-cta svg {
+  width:16px;
+  height:16px;
+}
+#app .chat-inbox-empty-cta.is-secondary {
+  background:#f1f3f6 !important;
+  color:#0f1115 !important;
+  border:1px solid rgba(15,17,21,.08) !important;
+}
+
+/* 2-up overlapping group avatar cluster (inbox rows + thread header) */
+#app .chat-inbox-avatar.is-group-avatar,
+#app .chat-avatar-wrap.is-group-avatar-wrap {
+  background:transparent !important;
+  overflow:visible !important;
+}
+#app .chat-group-avatar-cluster {
+  position:relative;
+  display:block;
+  width:100%;
+  height:100%;
+}
+#app .chat-group-avatar-slot {
+  position:absolute;
+  width:68%;
+  height:68%;
+  border-radius:50%;
+  overflow:hidden;
+  background:#e9edf2;
+  border:2px solid #ffffff;
+  box-shadow:0 1px 4px rgba(15,17,21,.12);
+  display:grid;
+  place-items:center;
+}
+#app .chat-group-avatar-slot.is-slot-0 {
+  top:0;
+  right:0;
+  z-index:1;
+}
+#app .chat-group-avatar-slot.is-slot-1 {
+  bottom:0;
+  left:0;
+  z-index:2;
+}
+#app .chat-group-avatar-slot img {
+  position:absolute;
+  inset:0;
+  width:100% !important;
+  height:100% !important;
+  object-fit:cover;
+  border:0 !important;
+  border-radius:50%;
+}
+#app .chat-group-avatar-initial {
+  font-size:11px;
+  font-weight:700;
+  color:#4b525c;
+  line-height:1;
+}
+#app .chat-inbox-title-row {
+  display:inline-flex !important;
+  align-items:center;
+  gap:6px;
+  max-width:100%;
+}
+#app .chat-inbox-title-row > span:first-child {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#app .chat-inbox-group-pill {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:18px;
+  height:17px;
+  padding:0 5px;
+  border-radius:999px;
+  background:#eef1f6;
+  color:#525965;
+  font-size:10.5px;
+  font-weight:700;
+  line-height:1;
+  flex-shrink:0;
+}
+
+/* Group thread incoming messages with sender avatar + name */
+#app .conversation-screen .message-row.is-group-incoming {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+}
+#app .conversation-screen .chat-group-sender-name {
+  margin-left:34px;
+  margin-bottom:1px;
+  font-size:11.5px;
+  font-weight:600;
+  color:#6c737f;
+  line-height:1.2;
+}
+#app .conversation-screen .chat-group-msg-wrap {
+  display:flex;
+  align-items:flex-end;
+  gap:8px;
+  max-width:100%;
+}
+#app .conversation-screen .chat-group-sender-avatar,
+#app .conversation-screen .chat-group-sender-spacer {
+  width:26px;
+  height:26px;
+  flex:0 0 26px;
+}
+#app .conversation-screen .chat-group-sender-avatar {
+  position:relative;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  overflow:hidden;
+  background:#eaedf2;
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+}
+#app .conversation-screen .chat-group-sender-avatar img {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+}
+#app .conversation-screen .chat-group-msg-col {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  min-width:0;
+  max-width:calc(100% - 34px);
+}
+
+/* Group details members list & settings screen */
+#app .chat-details-screen .chat-group-details-bio {
+  margin:6px auto 0;
+  max-width:290px;
+  font-size:13px;
+  line-height:1.4;
+  color:#5c6370;
+  text-align:center;
+}
+#app .chat-group-members-list {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+#app .chat-group-member-row {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 4px;
+  border-radius:12px;
+}
+#app .chat-group-member-main {
+  flex:1;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:4px;
+  border:0;
+  background:transparent;
+  text-align:left;
+  cursor:pointer;
+}
+#app .chat-group-member-avatar {
+  position:relative;
+  width:40px;
+  height:40px;
+  flex:0 0 40px;
+  border-radius:50%;
+  overflow:hidden;
+  background:#eef0f4;
+  display:grid;
+  place-items:center;
+}
+#app .chat-group-member-avatar img {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+}
+#app .chat-group-member-copy {
+  display:grid;
+  gap:1px;
+  min-width:0;
+}
+#app .chat-group-member-copy b {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:14px;
+  font-weight:650;
+  color:#111318;
+}
+#app .chat-group-member-copy small {
+  font-size:12px;
+  color:#6c727c;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#app .chat-group-admin-tag {
+  display:inline-flex;
+  align-items:center;
+  height:18px;
+  padding:0 6px;
+  border-radius:999px;
+  background:#eef2ff;
+  color:#2b57e6;
+  font-size:10.5px;
+  font-weight:700;
+}
+#app .chat-group-member-more {
+  width:34px;
+  height:34px;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  color:#6c727c;
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+  flex-shrink:0;
+}
+#app .chat-group-member-more:hover {
+  background:#f2f3f6;
+  color:#111318;
+}
+#app .chat-group-settings-card {
+  margin:12px 14px 0;
+  padding:14px;
+  border-radius:16px;
+  background:#f8f9fb;
+  border:1px solid #eceef2;
+  display:grid;
+  gap:12px;
+}
+#app .chat-group-settings-field {
+  display:grid;
+  gap:6px;
+}
+#app .chat-group-settings-field > span {
+  font-size:12px;
+  font-weight:650;
+  color:#5c6370;
+}
+#app .chat-group-settings-field .field {
+  width:100%;
+  padding:10px 12px;
+  border-radius:12px;
+  border:1px solid #e1e4ea;
+  background:#ffffff;
+  color:#111318;
+  font:inherit;
+  font-size:14px;
+}
+#app .chat-group-settings-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+#app .chat-group-settings-row b {
+  display:block;
+  font-size:14px;
+  color:#111318;
+}
+#app .chat-group-settings-row small {
+  display:block;
+  font-size:12px;
+  color:#6c727c;
+  margin-top:2px;
+}
+#app .chat-group-perm-toggle {
+  height:32px;
+  padding:0 12px;
+  border-radius:999px;
+  border:1px solid #dce0e7;
+  background:#ffffff;
+  color:#111318;
+  font-size:12.5px;
+  font-weight:650;
+  cursor:pointer;
+  white-space:nowrap;
+}
+#app .chat-group-settings-actions {
+  margin:14px;
+  display:grid;
+  gap:8px;
+}
+#app .chat-group-settings-actions .listbtn {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:12px 14px;
+  border-radius:14px;
+  background:#f8f9fb;
+  border:1px solid #eceef2;
+  color:#111318;
+  font-weight:600;
+}
+#app .chat-group-settings-actions .listbtn svg {
+  width:18px;
+  height:18px;
+}
+#app .chat-group-settings-actions .listbtn.is-danger {
+  color:#d92d20;
+  background:#fef3f2;
+  border-color:#fee4e2;
+}
+

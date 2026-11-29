@@ -5,7 +5,7 @@ import { renderInterestDropdown } from "./interest-picker.js";
 
 const esc = value => String(value ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const art = url => `<div class="ot-art"><img src="${esc(url)}" alt="Oldtime feather" /><span class="ot-brand-name">Oldtime</span></div>`;
+const art = url => `<div class="ot-art"><img src="${esc(url)}" alt="Oldtime logo" /><span class="ot-brand-name">Oldtime</span></div>`;
 
 export function loginMarkup(brandArtUrl) {
   return `<div class="stage"><div class="phone"><div class="auth ot-auth ot-auth-login">
@@ -112,7 +112,10 @@ export function signupMarkup(brandArtUrl, interests = []) {
             optionClass: "signup-interest",
             pickerClass: "signup-interest-grid",
             testIdPrefix: "button-signup-interest-",
-            max: 24,
+            max: 10,
+            min: 3,
+            showHero: false,
+            showFooter: false,
             variantClass: "signup-interest-dropdown",
           })}
           <p class="signup-interest-count" id="su-interest-count" data-testid="text-signup-interest-count" aria-live="polite">0 of 3 minimum selected</p>

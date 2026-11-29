@@ -1,6 +1,8 @@
 import "./place-picker.css";
 import { requestCloudApi } from "./store.js";
 import { hasPlaceMapCoordinates, mountPlacesMap, normalizePlaceSearchResults } from "./places-map.js";
+import { searchWorldwidePlacesFree } from "./place-suggestions.js";
+import { renderIcon } from "./icons.js";
 
 let pickerMap = null;
 let postMap = null;
@@ -26,21 +28,23 @@ export function closePlaceMap() {
   document.querySelector(".pp-map-back")?.remove();
 }
 
-export function openPlaceMap(place) {
+export function openPlaceMap(place, { eyebrow = "PLACE LOCATION" } = {}) {
   closePlacePicker();
   closePlaceMap();
   const back = document.createElement("div");
   back.className = "pp-map-back";
   back.innerHTML = `<section class="pp-map-dialog" role="dialog" aria-modal="true" aria-labelledby="pp-map-title">
     <div class="pp-map-handle" aria-hidden="true"></div>
-    <header class="pp-map-header"><div><span>POST LOCATION</span><h2 id="pp-map-title"></h2></div><button type="button" data-map-close aria-label="Close map">×</button></header>
+    <header class="pp-map-header"><div><span data-map-eyebrow></span><h2 id="pp-map-title"></h2></div><button type="button" data-map-close aria-label="Close map">${renderIcon("close")}</button></header>
     <div class="pp-map-canvas" data-post-map></div>
     <p class="pp-map-status" role="status"></p>
   </section>`;
   document.body.appendChild(back);
+  const eyebrowNode = back.querySelector("[data-map-eyebrow]");
   const title = back.querySelector("#pp-map-title");
   const status = back.querySelector(".pp-map-status");
   const mapHost = back.querySelector("[data-post-map]");
+  eyebrowNode.textContent = String(eyebrow || "PLACE LOCATION");
   title.textContent = String(place?.label || "Place");
   back.querySelector("[data-map-close]").onclick = closePlaceMap;
   back.onclick = event => { if (event.target === back) closePlaceMap(); };
@@ -56,7 +60,7 @@ export function openPlaceMap(place) {
   }
 
   status.textContent = "Loading map…";
-  mountPlacesMap(mapHost, { places: [place], selectedId: String(place.id) })
+  mountPlacesMap(mapHost, { places: [place], selectedId: String(place.id), cooperativeGestures: false })
     .then(controller => {
       if (!back.isConnected) {
         controller.destroy();
@@ -70,23 +74,33 @@ export function openPlaceMap(place) {
     });
 }
 
-export function openPlacePicker({ value = null, onSelect, onRemove, toast = () => {} } = {}) {
+export function openPlacePicker({
+  value = null,
+  onSelect,
+  onRemove,
+  toast = () => {},
+  eyebrow = "ADD TO POST",
+  heading = "Choose a place",
+  confirmLabel = "Use this place",
+} = {}) {
   closePlacePicker();
   const back = document.createElement("div");
   back.className = "pp-back";
   back.innerHTML = `<section class="pp-sheet" role="dialog" aria-modal="true" aria-labelledby="pp-title">
     <div class="pp-handle" aria-hidden="true"></div>
-    <header class="pp-header"><div><span>ADD TO POST</span><h2 id="pp-title">Choose a place</h2></div><button type="button" data-close aria-label="Close">×</button></header>
-    <p class="pp-help">Search a real place and check its pin before adding it.</p>
-    <div class="pp-current" hidden><span class="pp-current-pin" aria-hidden="true">●</span><span class="pp-current-label"></span><button type="button" data-rm>Remove</button></div>
-    <div class="pp-search-row"><input maxlength="80" placeholder="Search by place name" aria-label="Search by place name" autocomplete="off"><button class="pp-search-button" data-search type="button">Search</button></div>
-    <div class="pp-map-wrap"><div class="pp-map-canvas" data-picker-map></div><p class="pp-map-caption" data-map-caption>Search to show place pins on the map.</p></div>
+    <header class="pp-header"><div><span data-pp-eyebrow></span><h2 id="pp-title"></h2></div><button type="button" data-close aria-label="Close">${renderIcon("close")}</button></header>
+    <p class="pp-help">Search any place worldwide and check its pin before adding it.</p>
+    <div class="pp-current" hidden><span class="pp-current-pin" aria-hidden="true">${renderIcon("location")}</span><span class="pp-current-label"></span><button type="button" data-rm>Remove</button></div>
+    <div class="pp-search-row"><input maxlength="80" placeholder="Search city, venue, landmark…" aria-label="Search by place name" autocomplete="off"><button class="pp-search-button" data-search type="button">Search</button></div>
+    <div class="pp-map-wrap"><div class="pp-map-canvas" data-picker-map></div><p class="pp-map-caption" data-map-caption>Search to show place pins on the worldwide map.</p></div>
     <div class="pp-results" aria-label="Place search results"></div>
     <p class="pp-note" role="status" aria-live="polite"></p>
-    <footer class="pp-actions"><button type="button" class="pp-near" data-near>Nearby</button><span></span><button type="button" class="pp-cancel" data-close>Cancel</button><button class="pp-main" data-use type="button">Use this place</button></footer>
+    <footer class="pp-actions"><button type="button" class="pp-near" data-near>${renderIcon("locate")}<span>Nearby</span></button><span></span><button type="button" class="pp-cancel" data-close>Cancel</button><button class="pp-main" data-use type="button"></button></footer>
   </section>`;
   document.body.appendChild(back);
   const $ = selector => back.querySelector(selector);
+  $("[data-pp-eyebrow]").textContent = String(eyebrow || "ADD TO POST");
+  $("#pp-title").textContent = String(heading || "Choose a place");
   const input = $("input");
   const resultsNode = $(".pp-results");
   const note = $(".pp-note");
@@ -95,6 +109,7 @@ export function openPlacePicker({ value = null, onSelect, onRemove, toast = () =
   const mapCaption = $("[data-map-caption]");
   const mapHost = $("[data-picker-map]");
   const useButton = $("[data-use]");
+  useButton.textContent = String(confirmLabel || "Use this place");
   let results = [];
   let place = value ? { ...value } : null;
   let requestId = ++searchSequence;
@@ -109,7 +124,7 @@ export function openPlacePicker({ value = null, onSelect, onRemove, toast = () =
       button.setAttribute("aria-pressed", String(place?.id === result.id));
       const marker = document.createElement("span");
       marker.className = "pp-result-pin";
-      marker.textContent = "●";
+      marker.innerHTML = renderIcon("location");
       const copy = document.createElement("span");
       copy.className = "pp-result-copy";
       const label = document.createElement("b");
@@ -150,6 +165,21 @@ export function openPlacePicker({ value = null, onSelect, onRemove, toast = () =
     pickerMap?.update(results, result.id);
   };
 
+  const appendOsmAttribution = (attributionText = "© OpenStreetMap contributors", attributionUrl = "https://www.openstreetmap.org/copyright") => {
+    note.replaceChildren();
+    const osmLink = document.createElement("a");
+    osmLink.href = attributionUrl;
+    osmLink.target = "_blank";
+    osmLink.rel = "noopener noreferrer";
+    osmLink.textContent = attributionText;
+    const photonLink = document.createElement("a");
+    photonLink.href = "https://photon.komoot.io/";
+    photonLink.target = "_blank";
+    photonLink.rel = "noopener noreferrer";
+    photonLink.textContent = "Photon search";
+    note.append(osmLink, document.createTextNode(" · "), photonLink);
+  };
+
   const search = async (coords = null) => {
     const query = input.value.trim();
     if (query.length < 2) {
@@ -163,34 +193,50 @@ export function openPlacePicker({ value = null, onSelect, onRemove, toast = () =
     renderResults();
     pickerMap?.update([]);
     showCurrent();
-    note.textContent = "Searching places…";
+    note.textContent = "Searching worldwide places…";
     mapCaption.textContent = "Loading place pins…";
     const currentRequest = ++searchSequence;
     requestId = currentRequest;
     try {
-      const location = coords
-        ? `&lat=${Number(coords.latitude.toFixed(2))}&lon=${Number(coords.longitude.toFixed(2))}`
-        : "";
-      const data = await requestCloudApi(`/api/places/search?q=${encodeURIComponent(query)}${location}`);
-      if (!back.isConnected || requestId !== currentRequest) return;
-      results = normalizePlaceSearchResults(data?.places);
-      note.replaceChildren();
-      if (data?.attribution?.text) {
-        const osmLink = document.createElement("a");
-        osmLink.href = data.attribution.url || "https://www.openstreetmap.org/copyright";
-        osmLink.target = "_blank";
-        osmLink.rel = "noopener noreferrer";
-        osmLink.textContent = data.attribution.text;
-        const photonLink = document.createElement("a");
-        photonLink.href = "https://photon.komoot.io/";
-        photonLink.target = "_blank";
-        photonLink.rel = "noopener noreferrer";
-        photonLink.textContent = "Photon search";
-        note.append(osmLink, document.createTextNode(" · "), photonLink);
+      let rawPlaces = [];
+      let attribution = null;
+      try {
+        const location = coords
+          ? `&lat=${Number(coords.latitude.toFixed(2))}&lon=${Number(coords.longitude.toFixed(2))}`
+          : "";
+        const data = await requestCloudApi(`/api/places/search?q=${encodeURIComponent(query)}${location}`);
+        if (Array.isArray(data?.places) && data.places.length) {
+          rawPlaces = data.places;
+          attribution = data.attribution || null;
+        }
+      } catch {}
+
+      if (!rawPlaces.length) {
+        const freePlaces = await searchWorldwidePlacesFree(query, coords);
+        if (Array.isArray(freePlaces) && freePlaces.length) {
+          rawPlaces = freePlaces;
+          attribution = { text: "© OpenStreetMap contributors", url: "https://www.openstreetmap.org/copyright" };
+        }
       }
-      if (!results.length) note.textContent = "No named places found. Try a nearby landmark or a more specific name.";
+
+      if (!back.isConnected || requestId !== currentRequest) return;
+      results = rawPlaces
+        .filter(item => item?.id && String(item.label || "").trim() && hasPlaceMapCoordinates(item))
+        .map(item => ({
+          ...normalizePlaceSearchResults([item])[0],
+          category: item.category || "",
+          address: item.address || "",
+          city: item.city || "",
+        }));
+
+      if (attribution?.text) {
+        appendOsmAttribution(attribution.text, attribution.url);
+      } else {
+        note.replaceChildren();
+      }
+      if (!results.length) note.textContent = "No named places found. Try a city, landmark, or venue name.";
       mapCaption.textContent = results.length
-        ? "Tap a pin or result to check the place."
+        ? "Tap a pin or result to check the place on the map."
         : "No place pins found for this search.";
       renderResults();
       showCurrent();

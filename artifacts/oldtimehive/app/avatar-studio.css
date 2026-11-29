@@ -1,0 +1,1419 @@
+/* ============================================================================
+   Oldtime 3D Creative Studio — Original Luminous Cobalt 360° Studio UI
+   Full-Viewport Interactive WebGL Stage + Left Lighting Dial + Right Camera Rail
+   + Collapsible 4-Station Bottom Studio Deck (Zero backdrop-filter over WebGL)
+   ============================================================================ */
+
+.ot-avs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12500;
+  background: #041236;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: inherit;
+  -webkit-font-smoothing: antialiased;
+  animation: ot-avs-fade-in 0.22s ease-out;
+}
+
+@keyframes ot-avs-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ot-avs-overlay *,
+.ot-avs-overlay *::before,
+.ot-avs-overlay *::after {
+  box-sizing: border-box;
+}
+
+.ot-avs-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #041236;
+}
+
+/* ---------- Dedicated Persistent 3D WebGL Canvas Mount ---------- */
+.ot-avs-canvas-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  touch-action: none;
+  cursor: grab;
+}
+
+.ot-avs-canvas-mount:active {
+  cursor: grabbing;
+}
+
+.ot-avs-webgl-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+/* ---------- Restored Previous Avatar Model Seated on 3D Studio Stage ---------- */
+.ot-avs-avatar-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 54px 72px calc(44vh + 12px);
+  transition: padding 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ot-avs-avatar-stage.is-zen {
+  padding: 64px 76px 36px;
+}
+
+.ot-avs-avatar-stage.is-welcome {
+  padding: 54px 72px 235px;
+}
+
+@media (min-width: 860px) {
+  .ot-avs-avatar-stage {
+    padding: 58px 92px 352px;
+  }
+  .ot-avs-avatar-stage.is-zen {
+    padding: 64px 96px 42px;
+  }
+  .ot-avs-avatar-stage.is-welcome {
+    padding: 58px 92px 245px;
+  }
+}
+
+.ot-avs-avatar-figure {
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center bottom;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 18px 26px rgba(2, 8, 28, 0.56)) drop-shadow(0 0 18px rgba(56, 189, 248, 0.16));
+}
+
+.ot-avs-avatar-figure .ot-av-svg {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.ot-avs-avatar-stage.is-headshot .ot-avs-avatar-figure {
+  height: 92%;
+  max-height: 360px;
+}
+
+.ot-avs-avatar-stage.is-angle-threeQuarter .ot-avs-avatar-figure {
+  transform: perspective(900px) rotateY(-10deg);
+}
+
+.ot-avs-avatar-stage.is-angle-side .ot-avs-avatar-figure {
+  transform: perspective(900px) rotateY(14deg);
+}
+
+.ot-avs-avatar-stage.is-angle-back .ot-avs-avatar-figure {
+  transform: perspective(900px) rotateY(-16deg) scale(0.98);
+}
+
+/* ---------- HUD Layer (Pointer-events pass through to 3D orbit canvas!) ---------- */
+.ot-avs-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.ot-avs-hud button,
+.ot-avs-hud input,
+.ot-avs-hud label,
+.ot-avs-dock,
+.ot-avs-welcome-card,
+.ot-avs-topbar,
+.ot-avs-side-pod {
+  pointer-events: auto;
+}
+
+/* ---------- Minimal Floating Top Bar ---------- */
+.ot-avs-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+}
+
+.ot-avs-top-left,
+.ot-avs-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ot-avs-brand-crest {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 12px;
+  background: rgba(7, 17, 46, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #f0f9ff;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
+.ot-avs-brand-crest svg {
+  width: 15px;
+  height: 15px;
+  stroke: #38bdf8;
+  fill: none;
+  stroke-width: 2.1;
+}
+
+/* ---------- Shared Studio Buttons ---------- */
+.ot-avs-circle-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 18, 48, 0.86);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.ot-avs-circle-btn:hover {
+  background: rgba(15, 32, 78, 0.96);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.ot-avs-circle-btn:active {
+  transform: scale(0.93);
+}
+
+.ot-avs-circle-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  transform: none;
+}
+
+.ot-avs-circle-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ot-avs-save-btn {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(14, 165, 233, 0.36);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.ot-avs-save-btn:hover {
+  filter: brightness(1.08);
+}
+
+.ot-avs-save-btn:active {
+  transform: scale(0.96);
+}
+
+.ot-avs-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(14, 165, 233, 0.32);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.ot-avs-primary-btn:hover {
+  filter: brightness(1.07);
+}
+
+.ot-avs-primary-btn:active {
+  transform: scale(0.98);
+}
+
+.ot-avs-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 28, 66, 0.88);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-avs-ghost-btn:hover {
+  background: rgba(24, 42, 92, 0.96);
+  color: #ffffff;
+}
+
+/* ---------- Floating Side Studio Rails (Left: Lighting Dial · Right: Camera Angles) ---------- */
+.ot-avs-stage-rails {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.ot-avs-side-pod {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 18px;
+  background: rgba(7, 16, 42, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+}
+
+.ot-avs-pod-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  margin-bottom: 1px;
+}
+
+.ot-avs-light-orb {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.ot-avs-light-orb:hover {
+  transform: scale(1.1);
+}
+
+.ot-avs-light-orb.is-active {
+  border-color: #ffffff;
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.72);
+}
+
+.ot-avs-cam-btn {
+  min-width: 48px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ot-avs-cam-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.ot-avs-cam-btn.is-active {
+  background: #0ea5e9;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.ot-avs-pod-divider {
+  width: 24px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 2px 0;
+}
+
+/* ============================================================================
+   1. SINGLE-SCREEN OLDTIME 3D STUDIO WELCOME CARD (No IG 3-Dot Carousel)
+   ============================================================================ */
+.ot-avs-welcome-card {
+  width: calc(100% - 24px);
+  max-width: 520px;
+  margin: 0 auto max(18px, env(safe-area-inset-bottom));
+  background: rgba(7, 16, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 24px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+}
+
+.ot-avs-welcome-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.ot-avs-welcome-sub {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  max-width: 390px;
+}
+
+.ot-avs-welcome-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ot-avs-welcome-stat {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  color: #bae6fd;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ot-avs-welcome-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (max-width: 440px) {
+  .ot-avs-welcome-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   2. REORGANIZED 4-STATION COLLAPSIBLE BOTTOM STUDIO DECK
+   ============================================================================ */
+.ot-avs-dock-wrap {
+  width: 100%;
+  max-width: min(880px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.ot-avs-dock {
+  width: 100%;
+  height: 44vh;
+  min-height: 270px;
+  max-height: 410px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 16, 38, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  transition: height 0.24s ease, min-height 0.24s ease, opacity 0.2s ease;
+}
+
+.ot-avs-dock.is-collapsed {
+  height: 0;
+  min-height: 0;
+  opacity: 0;
+  border-width: 0;
+  pointer-events: none;
+}
+
+@media (min-width: 860px) {
+  .ot-avs-dock {
+    border-radius: 22px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+    margin-bottom: 14px;
+    height: 326px;
+    min-height: 290px;
+    max-height: 355px;
+  }
+  .ot-avs-dock.is-collapsed {
+    margin-bottom: 0;
+  }
+}
+
+/* Compact 4-Station Icon + Label Studio Switcher (Bottom-Anchored Inside Deck!) */
+.ot-avs-station-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 12px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(5, 11, 28, 0.98);
+  flex-shrink: 0;
+}
+
+.ot-avs-station-btn {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: #94a3b8;
+  padding: 7px 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ot-avs-station-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.ot-avs-station-btn:hover {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ot-avs-station-btn.is-active {
+  color: #ffffff;
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.ot-avs-station-btn.is-active svg {
+  stroke: #38bdf8;
+}
+
+/* Sub-tabs row */
+.ot-avs-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.ot-avs-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-avs-subtab {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.ot-avs-subtab:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.ot-avs-subtab.is-active {
+  background: #38bdf8;
+  border-color: #38bdf8;
+  color: #041236;
+}
+
+/* Scrollable Control Body */
+.ot-avs-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 14px 14px;
+}
+
+.ot-avs-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+
+.ot-avs-section-head:first-child {
+  margin-top: 2px;
+}
+
+.ot-avs-section-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+}
+
+.ot-avs-section-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+/* Horizontal 4-Capsule Filter Strip (Replaces Instagram stacked banners!) */
+.ot-avs-capsule-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 640px) {
+  .ot-avs-capsule-strip {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ot-avs-capsule-strip::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.ot-avs-capsule-tile {
+  position: relative;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 9px 10px;
+  min-width: 118px;
+  text-align: left;
+  cursor: pointer;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ot-avs-capsule-tile:active {
+  transform: scale(0.97);
+}
+
+.ot-avs-capsule-tile.is-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #38bdf8;
+}
+
+.ot-avs-capsule-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+.ot-avs-capsule-meta {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.ot-avs-capsule-desc {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* Search Bar */
+.ot-avs-search-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.ot-avs-search-input {
+  width: 100%;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  padding: 0 14px 0 34px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  outline: none;
+}
+
+.ot-avs-search-input::placeholder {
+  color: #94a3b8;
+}
+
+.ot-avs-search-input:focus {
+  border-color: #38bdf8;
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.ot-avs-search-ic {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+/* Grids (Outfits, Hair, Face, Body) */
+.ot-avs-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ot-avs-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .ot-avs-grid-3 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .ot-avs-grid-4 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ot-avs-card {
+  position: relative;
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 6px 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.ot-avs-card:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ot-avs-card:active {
+  transform: scale(0.97);
+}
+
+.ot-avs-card.is-selected {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.22);
+}
+
+.ot-avs-card-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1.04;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.ot-avs-card-thumb.is-square {
+  aspect-ratio: 1 / 1;
+}
+
+.ot-avs-card-thumb .ot-av-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ot-avs-card-label {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f1f5f9;
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Option Chips Grid */
+.ot-avs-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (min-width: 720px) {
+  .ot-avs-option-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.ot-avs-option-btn {
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  padding: 9px 7px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.14s ease;
+}
+
+.ot-avs-option-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ot-avs-option-btn.is-selected {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.24);
+  color: #ffffff;
+}
+
+/* Swatches */
+.ot-avs-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px;
+  padding: 4px 2px 8px;
+}
+
+@media (min-width: 720px) {
+  .ot-avs-swatches {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+.ot-avs-swatches.is-compact {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 9px;
+  padding: 4px 2px 10px;
+}
+
+.ot-avs-swatches.is-compact::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-avs-swatch {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ot-avs-swatch:active {
+  transform: scale(0.92);
+}
+
+.ot-avs-swatch.is-selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px #38bdf8;
+  transform: scale(1.07);
+}
+
+.ot-avs-color-wheel {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ec4899, #ef4444);
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+}
+
+.ot-avs-color-wheel input[type="color"] {
+  position: absolute;
+  inset: -6px;
+  width: 50px;
+  height: 50px;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Morph Sliders */
+.ot-avs-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-top: 10px;
+}
+
+.ot-avs-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ot-avs-slider-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.ot-avs-slider-meta span:last-child {
+  font-size: 11.5px;
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-avs-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+  outline: none;
+  cursor: pointer;
+}
+
+.ot-avs-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2.5px solid #0ea5e9;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Wizard Header & Footer inside Dock */
+.ot-avs-wizard-head {
+  padding: 12px 16px 4px;
+  flex-shrink: 0;
+}
+
+.ot-avs-wizard-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.ot-avs-wizard-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.ot-avs-wizard-footer {
+  padding: 10px 16px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ot-avs-progress-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.ot-avs-progress-seg {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ot-avs-progress-seg.is-done {
+  background: #38bdf8;
+}
+
+.ot-avs-wizard-btns {
+  display: flex;
+  gap: 10px;
+}
+
+.ot-avs-wizard-btns .ot-avs-primary-btn {
+  flex: 1;
+}
+
+/* Stage Station: Lighting Cards, 3D Portrait Capture, Saved Vault & Stickers */
+.ot-avs-profile-apply-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  margin-bottom: 12px;
+}
+
+.ot-avs-profile-apply-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ot-avs-profile-apply-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 2px solid #38bdf8;
+  flex-shrink: 0;
+  background: #0a255e;
+}
+
+.ot-avs-profile-apply-circle img,
+.ot-avs-profile-apply-circle .ot-av-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-avs-profile-apply-copy b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.ot-avs-profile-apply-copy span {
+  display: block;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+
+.ot-avs-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 720px) {
+  .ot-avs-stage-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ot-avs-stage-card {
+  height: 54px;
+  border-radius: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  padding: 6px 8px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  cursor: pointer;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+.ot-avs-stage-card.is-selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2.5px #38bdf8;
+}
+
+.ot-avs-stickers-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .ot-avs-stickers-preview-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ot-avs-stk-preview-tile {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 8px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ot-avs-stk-preview-tile .ot-av-svg {
+  width: 72px;
+  height: 72px;
+  display: block;
+}
+
+.ot-avs-stk-preview-tile span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.ot-avs-saved-fit-card {
+  position: relative;
+}
+
+.ot-avs-saved-fit-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(15, 23, 42, 0.85);
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================================================
+   3. EDIT PROFILE DUAL-CIRCLE SELECTOR (Photo Left + 3D Avatar Right)
+   ============================================================================ */
+.ep-dual-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 6px 0 2px;
+}
+
+.ep-dual-avatar-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.ep-dual-circle-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ep-dual-circle-btn {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  border: 2.5px solid #e5e7eb;
+  background: #f1f3f5;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ep-dual-circle-btn:active {
+  transform: scale(0.95);
+}
+
+.ep-dual-circle-btn.is-active {
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.22);
+}
+
+.ep-dual-circle-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eff1f5;
+}
+
+.ep-dual-circle-inner img,
+.ep-dual-circle-inner .ot-av-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ep-dual-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #111827;
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.22);
+}
+
+.ep-dual-badge.is-accent {
+  background: #0ea5e9;
+}
+
+.ep-dual-badge svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+}
+
+.ep-dual-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.ep-dual-circle-item.is-active .ep-dual-label {
+  color: #111827;
+}
+
+.ep-dual-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ep-dual-action-link {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #ffffff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ep-dual-action-link.is-primary {
+  background: #e0f2fe;
+  border-color: rgba(14, 165, 233, 0.28);
+  color: #0369a1;
+}
+
+/* ---------- Profile Quick Cards 3-up & Stickers Picker Avatar CTA ---------- */
+.ot-ep-quick-cards.has-avatar-card {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ot-stk-avatar-cta-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 20px 18px;
+  margin: 6px 4px;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #0b3a9c 0%, #061844 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #ffffff;
+}
+
+.ot-stk-avatar-cta-preview {
+  width: 92px;
+  height: 92px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 3px solid #38bdf8;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.ot-stk-avatar-cta-preview img,
+.ot-stk-avatar-cta-preview .ot-av-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-stk-avatar-cta-card b {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.ot-stk-avatar-cta-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+  max-width: 260px;
+}
+
+.ot-stk-avatar-cta-btn {
+  border: none;
+  border-radius: 12px;
+  background: #0ea5e9;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  padding: 10px 20px;
+  cursor: pointer;
+}
+
+.ot-stk-avatar-edit-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+}
+
+.ot-stk-avatar-edit-btn {
+  border: 1px solid rgba(14, 165, 233, 0.28);
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.ot-stk-pack-tab-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b3a9c;
+  border: 1.5px solid #38bdf8;
+}
+
+.ot-stk-pack-tab-avatar img,
+.ot-stk-pack-tab-avatar .ot-av-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

@@ -124,58 +124,207 @@ function fitPlaces(map, maplibre, places, selectedId) {
 export async function mountPlacesMap(host, {
   places = [],
   selectedId = "",
+  storyMarkers = [],
   onSelect = () => {},
+  onStorySelect = () => {},
   onBasemapError = () => {},
   draggable = false,
   onMove = () => {},
+  theme = "snap",
+  initialCenter = null,
+  initialZoom = null,
+  cooperativeGestures = true,
   signal,
 } = {}) {
   if (!host) throw new Error("There is no place map container.");
   const [maplibre, style] = await Promise.all([
     withAbort(loadMapLibre(), signal),
-    openFreeMapProvider.load("light", { signal }),
+    openFreeMapProvider.load(theme || "snap", { signal }),
   ]);
   if (signal?.aborted || !host.isConnected) throw new Error("The place map was closed before it could load.");
 
   const view = initialPlaceMapView(places, selectedId);
+  const startCenter = Array.isArray(initialCenter) && initialCenter.length === 2 ? initialCenter : view.center;
+  const startZoom = Number.isFinite(Number(initialZoom)) ? Number(initialZoom) : view.zoom;
   const map = new maplibre.Map({
     container: host,
     style,
-    center: view.center,
-    zoom: view.zoom,
-    minZoom: 2,
+    center: startCenter,
+    zoom: startZoom,
+    minZoom: 1.5,
     maxZoom: 19,
     attributionControl: false,
-    cooperativeGestures: true,
+    cooperativeGestures,
     dragRotate: false,
     pitchWithRotate: false,
     fadeDuration: 120,
   });
   let destroyed = false;
   let loaded = false;
-  let dragMarker=null,activePlaces=places,activeId=selectedId;
+  let dragMarker = null;
+  let activePlaces = places;
+  let activeId = selectedId;
+  let activeStoryMarkers = [];
+  let userLocationMarker = null;
   let basemapErrorReported = false;
-  const pinSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40"><path fill="#168548" stroke="#fff" stroke-width="2" d="M16 1C7.8 1 2 7 2 15c0 10 14 23 14 23s14-13 14-23C30 7 24.2 1 16 1Z"/><circle cx="16" cy="15" r="5" fill="#fff"/></svg>';
-  const syncDragMarker=()=>{
-    if(!draggable)return;
-    const place=activePlaces.map(p=>p.place||p).find(p=>p.id===activeId);
-    const point=place&&coordinates(place);
-    if(!point){dragMarker?.remove();dragMarker=null;return;}
-    if(!dragMarker){
-      const element=document.createElement("button");
-      element.type="button";element.setAttribute("aria-label","Drag to adjust this place’s pin");
-      element.style.cssText="width:36px;height:45px;padding:0;border:0;background:transparent;cursor:grab";
-      element.innerHTML=pinSvg;
-      dragMarker=new maplibre.Marker({element,anchor:"bottom",draggable:true}).setLngLat(point).addTo(map);
-      const moved=()=>{const p=dragMarker.getLngLat();onMove({lat:p.lat,lon:((p.lng+180)%360+360)%360-180});};
-      dragMarker.on("dragend",moved);
-      element.addEventListener("keydown",event=>{
-        const step={ArrowLeft:[-.0001,0],ArrowRight:[.0001,0],ArrowUp:[0,.0001],ArrowDown:[0,-.0001]}[event.key];
-        if(!step)return;event.preventDefault();event.stopPropagation();
-        const p=dragMarker.getLngLat();dragMarker.setLngLat([p.lng+step[0],Math.max(-90,Math.min(90,p.lat+step[1]))]);moved();
+  const pinSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40"><path fill="#14c38e" stroke="#fff" stroke-width="2.2" d="M16 1C7.8 1 2 7 2 15c0 10 14 23 14 23s14-13 14-23C30 7 24.2 1 16 1Z"/><circle cx="16" cy="15" r="5" fill="#fff"/></svg>';
+  const syncDragMarker = () => {
+    if (!draggable) return;
+    const place = activePlaces.map(p => p.place || p).find(p => p.id === activeId);
+    const point = place && coordinates(place);
+    if (!point) { dragMarker?.remove(); dragMarker = null; return; }
+    if (!dragMarker) {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.setAttribute("aria-label", "Drag to adjust this place’s pin");
+      element.style.cssText = "width:36px;height:45px;padding:0;border:0;background:transparent;cursor:grab";
+      element.innerHTML = pinSvg;
+      dragMarker = new maplibre.Marker({ element, anchor: "bottom", draggable: true }).setLngLat(point).addTo(map);
+      const moved = () => {
+        const p = dragMarker.getLngLat();
+        onMove({ lat: p.lat, lon: ((p.lng + 180) % 360 + 360) % 360 - 180 });
+      };
+      dragMarker.on("dragend", moved);
+      element.addEventListener("keydown", event => {
+        const step = { ArrowLeft: [-0.0001, 0], ArrowRight: [0.0001, 0], ArrowUp: [0, 0.0001], ArrowDown: [0, -0.0001] }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const p = dragMarker.getLngLat();
+        dragMarker.setLngLat([p.lng + step[0], Math.max(-90, Math.min(90, p.lat + step[1]))]);
+        moved();
       });
-    }else dragMarker.setLngLat(point);
+    } else {
+      dragMarker.setLngLat(point);
+    }
   };
+
+  const clearStoryMarkers = () => {
+    for (const marker of activeStoryMarkers) {
+      try { marker.remove(); } catch {}
+    }
+    activeStoryMarkers = [];
+  };
+
+  const mountStoryMarkers = (items = []) => {
+    clearStoryMarkers();
+    if (destroyed || !Array.isArray(items) || !items.length) return;
+    for (const item of items) {
+      const point = coordinates(item);
+      if (!point) continue;
+      const el = document.createElement("button");
+      el.type = "button";
+
+      if (item.cardStyle === "photo-card") {
+        el.className = `ot-map-photo-pin${item.isCloseFriend ? " is-close-friend" : ""}${item.isTaggedPlace ? " is-tagged" : ""}${item.isMine ? " is-mine" : ""}`;
+        el.setAttribute("aria-label", `Open ${item.placeLabel || item.authorName || "Place"}`);
+
+        const frame = document.createElement("span");
+        frame.className = "ot-map-photo-frame";
+        if (item.previewUrl || item.avatarUrl) {
+          const img = document.createElement("img");
+          img.src = item.previewUrl || item.avatarUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          img.decoding = "async";
+          frame.appendChild(img);
+        } else {
+          const swatch = document.createElement("span");
+          swatch.className = "ot-map-photo-swatch";
+          swatch.style.background = item.gradient || "linear-gradient(155deg,#1d4ed8,#0ea5e9)";
+          swatch.textContent = String(item.placeLabel || item.authorName || "P").trim().slice(0, 1).toUpperCase();
+          frame.appendChild(swatch);
+        }
+
+        if (item.miniAvatarUrl) {
+          const mini = document.createElement("span");
+          mini.className = "ot-map-photo-mini-av";
+          const miniImg = document.createElement("img");
+          miniImg.src = item.miniAvatarUrl;
+          miniImg.alt = "";
+          mini.appendChild(miniImg);
+          frame.appendChild(mini);
+        }
+
+        const caption = document.createElement("span");
+        caption.className = "ot-map-photo-caption";
+        caption.textContent = String(item.placeLabel || item.authorName || "Place").slice(0, 22);
+        frame.appendChild(caption);
+
+        const tip = document.createElement("span");
+        tip.className = "ot-map-photo-tip";
+        tip.setAttribute("aria-hidden", "true");
+
+        el.append(frame, tip);
+      } else {
+        el.className = `snap-story-pin${item.isLive ? " is-live" : ""}${item.isMine ? " is-mine" : ""}${item.isCloseFriend ? " is-close-friend" : ""}`;
+        el.setAttribute("aria-label", `Watch ${item.authorName || item.placeLabel || "Story"}`);
+
+        const halo = document.createElement("span");
+        halo.className = "snap-story-pin-heat";
+        halo.setAttribute("aria-hidden", "true");
+
+        const ring = document.createElement("span");
+        ring.className = "snap-story-pin-ring";
+
+        const inner = document.createElement("span");
+        inner.className = "snap-story-pin-avatar";
+        if (item.avatarUrl || item.previewUrl) {
+          const img = document.createElement("img");
+          img.src = item.avatarUrl || item.previewUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          img.decoding = "async";
+          inner.appendChild(img);
+        } else {
+          const span = document.createElement("span");
+          span.textContent = String(item.authorName || item.placeLabel || "S").trim().charAt(0).toUpperCase() || "S";
+          inner.appendChild(span);
+        }
+        ring.appendChild(inner);
+
+        const tag = document.createElement("span");
+        tag.className = "snap-story-pin-label";
+        tag.textContent = String(item.placeLabel || item.authorName || "Story").slice(0, 26);
+
+        el.append(halo, ring, tag);
+      }
+
+      el.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        onStorySelect(item);
+      });
+
+      const marker = new maplibre.Marker({ element: el, anchor: "bottom" })
+        .setLngLat(point)
+        .addTo(map);
+      activeStoryMarkers.push(marker);
+    }
+  };
+
+  const syncUserLocation = (lon, lat, avatarUrl = "") => {
+    if (destroyed) return;
+    const lng = coordinateNumber(lon);
+    const lt = coordinateNumber(lat);
+    if (!Number.isFinite(lng) || !Number.isFinite(lt)) {
+      userLocationMarker?.remove();
+      userLocationMarker = null;
+      return;
+    }
+    if (!userLocationMarker) {
+      const el = document.createElement("div");
+      el.className = "ot-map-user-gps";
+      el.setAttribute("aria-label", "Your live location");
+      el.innerHTML = `<span class="ot-map-user-gps-pulse" aria-hidden="true"></span><span class="ot-map-user-gps-dot">${avatarUrl ? `<img src="${String(avatarUrl).replace(/"/g, "&quot;")}" alt="" />` : ""}</span>`;
+      userLocationMarker = new maplibre.Marker({ element: el, anchor: "center" })
+        .setLngLat([lng, lt])
+        .addTo(map);
+    } else {
+      userLocationMarker.setLngLat([lng, lt]);
+    }
+  };
+
   let settled = false;
 
   const ready = new Promise((resolve, reject) => {
@@ -208,15 +357,40 @@ export async function mountPlacesMap(host, {
         clusterRadius: 42,
         clusterProperties: { postCount: ["+", ["get", "postCount"]] },
       });
+      /* Snap Map multi-ring heat aura: cyan outer -> Snap yellow mid -> coral core */
+      map.addLayer({
+        id: `${MAP_SOURCE}-cluster-glow-outer`,
+        type: "circle",
+        source: MAP_SOURCE,
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": "#00d4ff",
+          "circle-radius": ["step", ["get", "point_count"], 38, 8, 46, 20, 56],
+          "circle-opacity": 0.28,
+          "circle-blur": 0.85,
+        },
+      });
+      map.addLayer({
+        id: `${MAP_SOURCE}-cluster-glow`,
+        type: "circle",
+        source: MAP_SOURCE,
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": "#fffc00",
+          "circle-radius": ["step", ["get", "point_count"], 26, 8, 32, 20, 38],
+          "circle-opacity": 0.42,
+          "circle-blur": 0.55,
+        },
+      });
       map.addLayer({
         id: `${MAP_SOURCE}-clusters`,
         type: "circle",
         source: MAP_SOURCE,
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": "#168548",
-          "circle-radius": ["step", ["get", "point_count"], 16, 8, 20, 20, 24],
-          "circle-stroke-width": 2,
+          "circle-color": "#fe2c55",
+          "circle-radius": ["step", ["get", "point_count"], 17, 8, 21, 20, 26],
+          "circle-stroke-width": 3,
           "circle-stroke-color": "#ffffff",
         },
       });
@@ -225,26 +399,78 @@ export async function mountPlacesMap(host, {
         type: "symbol",
         source: MAP_SOURCE,
         filter: ["has", "point_count"],
-        layout: { "text-field": ["to-string", ["get", "postCount"]], "text-size": 11 },
+        layout: { "text-field": ["to-string", ["get", "postCount"]], "text-size": 12 },
         paint: { "text-color": "#ffffff" },
       });
-      const canvas=document.createElement("canvas");canvas.width=64;canvas.height=80;
-      const context=canvas.getContext("2d");
-      context.scale(2,2);context.fillStyle="#168548";context.strokeStyle="#fff";context.lineWidth=2;
-      const pin=new Path2D("M16 1C7.8 1 2 7 2 15c0 10 14 23 14 23s14-13 14-23C30 7 24.2 1 16 1Z");
-      context.fill(pin);context.stroke(pin);context.beginPath();context.arc(16,15,5,0,Math.PI*2);context.fillStyle="#fff";context.fill();
-      map.addImage("oldtime-place-pin",context.getImageData(0,0,64,80),{pixelRatio:2});
+      map.addLayer({
+        id: `${MAP_SOURCE}-point-heat`,
+        type: "circle",
+        source: MAP_SOURCE,
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": ["case", ["get", "selected"], "#00d4ff", "#fffc00"],
+          "circle-radius": ["case", ["get", "selected"], 34, 26],
+          "circle-opacity": ["case", ["get", "selected"], 0.34, 0.26],
+          "circle-blur": 0.78,
+        },
+      });
+      map.addLayer({
+        id: `${MAP_SOURCE}-point-glow`,
+        type: "circle",
+        source: MAP_SOURCE,
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": ["case", ["get", "selected"], "#fe2c55", "#14c38e"],
+          "circle-radius": ["case", ["get", "selected"], 20, 15],
+          "circle-opacity": ["case", ["get", "selected"], 0.34, 0.26],
+          "circle-blur": 0.55,
+        },
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 80;
+      const context = canvas.getContext("2d");
+      context.scale(2, 2);
+      context.fillStyle = "#14c38e";
+      context.strokeStyle = "#fff";
+      context.lineWidth = 2.4;
+      const pin = new Path2D("M16 1C7.8 1 2 7 2 15c0 10 14 23 14 23s14-13 14-23C30 7 24.2 1 16 1Z");
+      context.fill(pin);
+      context.stroke(pin);
+      context.beginPath();
+      context.arc(16, 15, 5, 0, Math.PI * 2);
+      context.fillStyle = "#fff";
+      context.fill();
+      map.addImage("oldtime-place-pin", context.getImageData(0, 0, 64, 80), { pixelRatio: 2 });
       map.addLayer({
         id: `${MAP_SOURCE}-points`,
         type: "symbol",
         source: MAP_SOURCE,
         filter: ["!", ["has", "point_count"]],
-        layout:{"icon-image":"oldtime-place-pin","icon-anchor":"bottom","icon-size":["case",["get","selected"],1.15,.8],"icon-allow-overlap":true},
-        paint:{"icon-opacity":draggable?["case",["get","selected"],0,1]:1},
+        layout: {
+          "icon-image": "oldtime-place-pin",
+          "icon-anchor": "bottom",
+          "icon-size": ["case", ["get", "selected"], 1.18, 0.88],
+          "icon-allow-overlap": true,
+          "text-field": ["get", "label"],
+          "text-size": 11.5,
+          "text-offset": [0, 0.45],
+          "text-anchor": "top",
+          "text-max-width": 10,
+          "text-optional": true,
+        },
+        paint: {
+          "icon-opacity": draggable ? ["case", ["get", "selected"], 0, 1] : 1,
+          "text-color": "#111318",
+          "text-halo-color": "#ffffff",
+          "text-halo-width": 2,
+        },
       });
       syncDragMarker();
-      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
-      map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
+      if (Array.isArray(storyMarkers) && storyMarkers.length) {
+        mountStoryMarkers(storyMarkers);
+      }
+      map.addControl(new maplibre.AttributionControl({ compact: true }), "bottom-right");
       map.on("click", `${MAP_SOURCE}-clusters`, event => {
         const cluster = map.queryRenderedFeatures(event.point, { layers: [`${MAP_SOURCE}-clusters`] })[0];
         if (!cluster) return;
@@ -272,7 +498,7 @@ export async function mountPlacesMap(host, {
         map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
         map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
       }
-      if (placesFeatureCollection(places, selectedId).features.length > 1) {
+      if (!initialCenter && placesFeatureCollection(places, selectedId).features.length > 1) {
         fitPlaces(map, maplibre, places, selectedId);
       }
       requestAnimationFrame(() => { if (!destroyed) map.resize(); });
@@ -299,13 +525,45 @@ export async function mountPlacesMap(host, {
       if (destroyed || !map.isStyleLoaded()) return;
       const source = map.getSource(MAP_SOURCE);
       source?.setData(placesFeatureCollection(nextPlaces, nextSelectedId));
-      activePlaces=nextPlaces;activeId=nextSelectedId;syncDragMarker();
+      activePlaces = nextPlaces;
+      activeId = nextSelectedId;
+      syncDragMarker();
       fitPlaces(map, maplibre, nextPlaces, nextSelectedId);
+    },
+    setStoryMarkers(items = []) {
+      if (destroyed) return;
+      mountStoryMarkers(items);
+    },
+    setUserLocation(lon, lat, avatarUrl = "") {
+      if (destroyed) return;
+      syncUserLocation(lon, lat, avatarUrl);
+    },
+    flyTo(lon, lat, zoom = 13) {
+      if (destroyed) return;
+      const lng = coordinateNumber(lon);
+      const lt = coordinateNumber(lat);
+      if (!Number.isFinite(lng) || !Number.isFinite(lt)) return;
+      map.flyTo({ center: [lng, lt], zoom, duration: 650, essential: true });
+    },
+    fitPoints(points = [], { padding = 54, maxZoom = 12 } = {}) {
+      if (destroyed || !Array.isArray(points) || !points.length) return;
+      const valid = points.map(coordinates).filter(Boolean);
+      if (!valid.length) return;
+      if (valid.length === 1) {
+        map.flyTo({ center: valid[0], zoom: Math.max(12, maxZoom), duration: 500 });
+        return;
+      }
+      const bounds = new maplibre.LngLatBounds();
+      valid.forEach(pt => bounds.extend(pt));
+      map.fitBounds(bounds, { padding, maxZoom, duration: 550 });
     },
     resize() { if (!destroyed) map.resize(); },
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      clearStoryMarkers();
+      userLocationMarker?.remove();
+      userLocationMarker = null;
       dragMarker?.remove();
       map.remove();
     },

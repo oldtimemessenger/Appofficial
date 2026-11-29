@@ -60,6 +60,13 @@ export function buildHomeStoryGroups({
       };
       groups.set(authorId, group);
     }
+    const isCfStory = Boolean(
+      story?.audience === "close-friends"
+      || story?.visibility === "close-friends"
+      || story?.closeFriendsOnly
+      || story?.closeFriends
+    );
+    if (isCfStory) group.isCloseFriends = true;
     const created = timestamp(story);
     if (group.items.some(item => item.id === storyId)) continue;
     group.items.push({
@@ -67,6 +74,7 @@ export function buildHomeStoryGroups({
       authorId,
       created,
       fresh: created > 0 && now >= created && now - created < DAY_MS,
+      isCloseFriends: isCfStory,
       text: String(story.text || story.caption || "").trim(),
     });
   }
@@ -105,7 +113,7 @@ export function renderHomeStoryRail(groups, {
     const newest = group.items[0];
     const label = `${group.name}, ${group.items.length} ${group.items.length === 1 ? "story" : "stories"}${group.freshCount ? `, ${group.freshCount} new` : ""}. Open newest Story`;
     return `<button type="button" class="home-story-bubble" data-home-story-group="${esc(group.authorId)}" data-home-story-open="${esc(newest?.id || "")}" aria-label="${esc(label)}">
-      <span class="home-story-avatar">${avatarMarkup(group.person)}${group.freshCount ? '<span class="home-story-new">New</span>' : ""}</span>
+      <span class="home-story-avatar">${avatarMarkup(group.person)}</span>
     </button>`;
   }).join("");
   return `<div class="home-stories-inline" aria-label="Stories from people you follow">
@@ -135,9 +143,10 @@ export function renderHomeStoryCarousel(groups, {
     ? `data-home-story-carousel-open="${esc(ownGroup.authorId)}" data-home-story-item="${esc(ownStoryId)}" aria-label="View your story"`
     : `data-home-story-create aria-label="Add to your story"`;
 
+  const ownCount = ownGroup?.items?.length || 0;
   const yourStoryTile = mePerson ? `<div class="home-story-carousel-item is-self" role="listitem">
     <div class="home-story-carousel-avatar-wrap">
-      <button type="button" class="home-story-carousel-trigger ${ownRingClass}" ${ownAvatarAction}>
+      <button type="button" class="home-story-carousel-trigger ${ownRingClass}${ownCount > 1 ? " is-stacked" : ""}" ${ownAvatarAction}>
         <span class="home-story-carousel-ring">
           <span class="home-story-carousel-photo">${avatarMarkup(mePerson)}</span>
         </span>
@@ -149,21 +158,30 @@ export function renderHomeStoryCarousel(groups, {
     <span class="home-story-carousel-name">Your story</span>
   </div>` : "";
 
+  const mapTile = `<div class="home-story-carousel-item is-map-tile" role="listitem">
+    <div class="home-story-carousel-avatar-wrap">
+      <button type="button" class="home-story-carousel-trigger is-map-trigger" data-stories-map aria-label="Open Places Map" title="Places Map">
+        <span class="home-story-map-orb" aria-hidden="true">
+          <span class="home-story-map-cards"><i></i><b></b></span>
+        </span>
+      </button>
+    </div>
+    <span class="home-story-carousel-name">Map</span>
+  </div>`;
+
   const friendTiles = friendGroups.map(group => {
     const newest = group.items[0];
+    const count = group.items.length;
+    const isCf = Boolean(group.isCloseFriends);
     const displayName = String(group.person?.name || group.name || group.person?.username || "Member").trim().split(/\s+/)[0] || "Member";
-    const activeNow = typeof isOnline === "function"
-      ? Boolean(isOnline(group))
-      : Boolean(group.isOnline ?? group.person?.online ?? group.person?.isOnline);
-    const ariaLabel = `${group.name}${activeNow ? ", active now" : ""}, ${group.items.length} ${group.items.length === 1 ? "story" : "stories"}${group.freshCount ? `, ${group.freshCount} new` : ""}. Open story`;
-    return `<div class="home-story-carousel-item${activeNow ? " is-active-now" : ""}" role="listitem">
+    const ariaLabel = `${group.name}, ${count} ${count === 1 ? "story" : "stories"}. Open story`;
+    return `<div class="home-story-carousel-item" role="listitem">
       <div class="home-story-carousel-avatar-wrap">
-        <button type="button" class="home-story-carousel-trigger has-ring${group.freshCount ? " is-fresh" : ""}" data-home-story-carousel-open="${esc(group.authorId)}" data-home-story-item="${esc(newest?.id || "")}" aria-label="${esc(ariaLabel)}">
+        <button type="button" class="home-story-carousel-trigger has-ring${isCf ? " is-close-friends" : ""}${group.freshCount ? " is-fresh" : ""}${count > 1 ? " is-stacked" : ""}" data-home-story-carousel-open="${esc(group.authorId)}" data-home-story-item="${esc(newest?.id || "")}" aria-label="${esc(ariaLabel)}">
           <span class="home-story-carousel-ring">
             <span class="home-story-carousel-photo">${avatarMarkup(group.person)}</span>
           </span>
         </button>
-        ${activeNow ? `<span class="home-story-carousel-status" aria-hidden="true" title="Active now"></span>` : ""}
       </div>
       <span class="home-story-carousel-name">${esc(displayName)}</span>
     </div>`;
@@ -174,6 +192,7 @@ export function renderHomeStoryCarousel(groups, {
   return `<section class="home-story-carousel" aria-label="Stories">
     <div class="home-story-carousel-track" role="list">
       ${yourStoryTile}
+      ${mapTile}
       ${friendTiles}
     </div>
   </section>`;

@@ -1,0 +1,1312 @@
+/* ============================================================================
+   Oldtime Home Header Polish + Editorial Profile Redesign & History Overlay
+   Loads after legacy profile/home stylesheets so it cleanly owns visual layout.
+   ============================================================================ */
+
+/* --------------------------------------------------------------------------
+   1. HOME TOP BAR — Clean centered Following | Interests | Places (no left avatar)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .home-screen .home-discovery-header {
+  padding-inline: 12px !important;
+  padding-top: max(10px, env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: 10px !important;
+  z-index: 30;
+}
+
+#app.oldtime-app .home-screen .home-primary-row {
+  display: grid !important;
+  grid-template-columns: 84px minmax(0, 1fr) 84px !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding-inline: 0 !important;
+  min-height: 44px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+#app.oldtime-app .home-screen .home-primary-row .home-view-tabs {
+  grid-column: 2 !important;
+  justify-self: center !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: clamp(14px, 4vw, 26px) !important;
+  flex: 0 1 auto !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+#app.oldtime-app .home-screen .home-primary-row .home-view-tab {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 40px !important;
+  padding: 4px 2px 6px !important;
+  font-size: 15.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.2 !important;
+  background: transparent !important;
+  border: 0 !important;
+  transition: color 140ms ease, opacity 140ms ease !important;
+}
+
+#app.oldtime-app .home-screen .home-primary-row .home-view-tab.on,
+#app.oldtime-app .home-screen .home-primary-row .home-view-tab[aria-selected="true"] {
+  font-weight: 760 !important;
+}
+
+#app.oldtime-app .home-screen .home-primary-row .home-view-tab.on::after,
+#app.oldtime-app .home-screen .home-primary-row .home-view-tab[aria-selected="true"]::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 50% !important;
+  bottom: 0 !important;
+  transform: translateX(-50%) !important;
+  width: 24px !important;
+  height: 2.5px !important;
+  border-radius: 999px !important;
+}
+
+#app.oldtime-app .home-screen:not([data-home-reference-feed="true"]):not(:has(.clip)) .home-primary-row .home-view-tab.on::after {
+  background: #ff2442 !important;
+}
+
+#app.oldtime-app .home-screen[data-home-reference-feed="true"] .home-primary-row .home-view-tab.on::after,
+#app.oldtime-app .home-screen:has(.clip) .home-primary-row .home-view-tab.on::after {
+  background: #ffffff !important;
+}
+
+#app.oldtime-app .home-screen .home-primary-row .home-header-actions {
+  grid-column: 3 !important;
+  justify-self: end !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 2px !important;
+  position: static !important;
+  transform: none !important;
+}
+
+#app.oldtime-app .home-screen .home-header-actions :is(.home-notifications-button, .home-profile-shortcut) {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 999px !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .home-screen .home-header-actions :is(.home-notifications-button, .home-profile-shortcut) svg {
+  width: 21px !important;
+  height: 21px !important;
+}
+
+@media (max-width: 390px) {
+  #app.oldtime-app .home-screen .home-primary-row {
+    grid-template-columns: 64px minmax(0, 1fr) 76px !important;
+  }
+  #app.oldtime-app .home-screen .home-primary-row .home-view-tabs {
+    gap: 12px !important;
+  }
+  #app.oldtime-app .home-screen .home-primary-row .home-view-tab {
+    font-size: 14.5px !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. EDITORIAL PROFILE SCREEN — Full-Bleed Atmospheric Hero + Curved White Sheet
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .profile-screen.ot-editorial-profile {
+  background: #ffffff !important;
+  color: #111318 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-page {
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  background: #f6f7f9 !important;
+  padding: 0 !important;
+  max-width: 100% !important;
+}
+
+/* Hero container */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-hero {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 16px 36px;
+  color: #ffffff;
+  background: linear-gradient(155deg, #2d2638 0%, #443547 52%, #5e4b5a 100%);
+  overflow: hidden;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-hero-bg img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.04);
+  filter: brightness(0.66) saturate(1.06);
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(19, 17, 25, 0.56) 0%,
+    rgba(28, 22, 33, 0.68) 54%,
+    rgba(36, 27, 39, 0.92) 100%
+  );
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-hero.is-no-cover .ot-ep-hero-scrim {
+  background: radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.08) 0%, transparent 52%),
+    linear-gradient(180deg, rgba(16, 15, 24, 0.18) 0%, rgba(22, 16, 26, 0.34) 100%);
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-hero-inner {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Top bar inside hero */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-icon-btn:active {
+  transform: scale(0.94);
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-icon-btn svg {
+  width: 22px !important;
+  height: 22px !important;
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+  fill: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-icon-btn.is-enabled {
+  background: rgba(255, 36, 66, 0.24) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-edit-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-edit-pill:hover {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-edit-pill:active {
+  transform: scale(0.97);
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-edit-pill svg {
+  width: 14px !important;
+  height: 14px !important;
+  stroke: #ffffff !important;
+  fill: none;
+}
+
+/* Identity Row */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-identity {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 16px !important;
+  min-width: 0 !important;
+  position: relative !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-avatar-wrap {
+  flex: 0 0 auto !important;
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  width: auto !important;
+  height: auto !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-avatar-ring {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 82px !important;
+  height: 82px !important;
+  padding: 3px !important;
+  border-radius: 999px !important;
+  border: 2.5px solid #f6d646 !important;
+  background: transparent !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-avatar-ring.is-close-friends {
+  border-color: #f97316 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-avatar {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  width: 76px !important;
+  height: 76px !important;
+  border-radius: 999px !important;
+  object-fit: cover !important;
+  display: block !important;
+  background: #2f2a38 !important;
+  border: 2px solid rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-avatar-ring .ot-ep-avatar {
+  width: 72px !important;
+  height: 72px !important;
+  border: 2px solid #2d2638 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-identity-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-name {
+  margin: 0;
+  color: #ffffff !important;
+  font-size: 21px !important;
+  font-weight: 760 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.02em !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-handle-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-copy-handle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.76) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-copy-handle:hover {
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-copy-handle svg {
+  width: 13px !important;
+  height: 13px !important;
+  stroke: currentColor !important;
+  opacity: 0.72;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-meta-line {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.66) !important;
+  font-size: 12.5px !important;
+  line-height: 1.35 !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-meta-line small {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* Bio & Note */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-bio-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-bio {
+  margin: 0 !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-size: 14px !important;
+  line-height: 1.48 !important;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-bio-add {
+  align-self: flex-start;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.66) !important;
+  font-size: 14px !important;
+  font-weight: 450 !important;
+  cursor: pointer;
+  text-align: left;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-bio-add:hover {
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-note {
+  margin: 0 !important;
+  color: rgba(255, 255, 255, 0.84) !important;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  font-style: normal;
+}
+
+/* Inline Horizontal Stats Strip */
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-stats.ot-ep-stats {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: wrap !important;
+  gap: 20px !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 5px !important;
+  padding: 4px 0 !important;
+  margin: 0 !important;
+  min-width: 0 !important;
+  min-height: 32px !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-text {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 5px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card b {
+  color: #ffffff !important;
+  font-size: 16.5px !important;
+  font-weight: 760 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.1 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card small {
+  color: rgba(255, 255, 255, 0.72) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.1 !important;
+}
+
+/* Own Profile Frosted Quick-Action Row (History & Settings) */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-quick-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-quick-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 12px 14px !important;
+  min-height: 62px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff !important;
+  text-align: left !important;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-quick-card:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-quick-card:active {
+  transform: scale(0.98);
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-quick-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 660;
+  line-height: 1.2;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-quick-head svg {
+  width: 16px !important;
+  height: 16px !important;
+  stroke: #ffffff !important;
+  fill: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-quick-sub {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.2;
+}
+
+/* Own Profile Collapsible "Recommended for You" Strip */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-box {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.085);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-title {
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 13.5px;
+  font-weight: 660;
+  letter-spacing: -0.01em;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-dismiss {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.64) !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-dismiss:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-track {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-track::-webkit-scrollbar {
+  display: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-item {
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-profile {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-avatar {
+  width: 50px !important;
+  height: 50px !important;
+  border-radius: 999px !important;
+  object-fit: cover !important;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-name {
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: rgba(255, 255, 255, 0.94);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-meta {
+  width: 100%;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-follow {
+  width: 82px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #ff2442 !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 680 !important;
+  cursor: pointer;
+  transition: opacity 120ms ease, transform 120ms ease, background-color 140ms ease;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-follow.is-following {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-rec-follow:active {
+  transform: scale(0.95);
+}
+
+/* Visitor Profile Full-Width Action Bar */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-visitor-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  margin-top: 2px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-visitor-actions #pfollow {
+  flex: 1 1 0 !important;
+  height: 42px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #ff2442 !important;
+  color: #ffffff !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: opacity 140ms ease, transform 120ms ease, background-color 140ms ease;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-visitor-actions #pfollow[aria-pressed="true"],
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-visitor-actions #pfollow.is-following {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-visitor-actions #pmsg {
+  flex: 1 1 0 !important;
+  height: 42px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.13) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff !important;
+  font-size: 14.5px !important;
+  font-weight: 660 !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-visitor-actions #sharep {
+  flex: 0 0 42px !important;
+  width: 42px !important;
+  height: 42px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.13) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-visitor-actions #sharep svg {
+  width: 18px !important;
+  height: 18px !important;
+  stroke: #ffffff !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. CURVED WHITE CONTENT SHEET + LEFT-ALIGNED TABS + 2-COL EDITORIAL GRID
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-sheet {
+  position: relative;
+  z-index: 2;
+  margin-top: -18px;
+  border-radius: 22px 22px 0 0;
+  background: #ffffff;
+  min-height: 60vh;
+  padding-bottom: 108px;
+  box-shadow: 0 -4px 24px rgba(15, 16, 22, 0.08);
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-tabs-bar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: #ffffff;
+  border-radius: 22px 22px 0 0;
+  border-bottom: 1px solid #f0f1f4;
+  padding: 6px 16px 0;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-tabs-inner {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs {
+  display: flex !important;
+  grid-template-columns: none !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: clamp(16px, 4.4vw, 26px) !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  scrollbar-width: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  width: 100% !important;
+  flex: 1 1 auto !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs .profile-section-tab {
+  position: relative !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: max-content !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 44px !important;
+  padding: 0 2px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #7c818c !important;
+  font-size: 14.5px !important;
+  font-weight: 560 !important;
+  letter-spacing: -0.01em !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs .profile-section-label {
+  display: inline-block !important;
+  font-size: 14.5px !important;
+  font-weight: inherit !important;
+  color: inherit !important;
+  line-height: 1.2 !important;
+  overflow: visible !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs .profile-section-tab svg {
+  width: 14px !important;
+  height: 14px !important;
+  stroke: currentColor !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs .profile-section-tab.on,
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs .profile-section-tab[aria-selected="true"] {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: #111318 !important;
+  font-weight: 740 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs .profile-section-tab.on::after,
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-section-tabs.ot-ep-tabs .profile-section-tab[aria-selected="true"]::after {
+  display: block !important;
+  content: "" !important;
+  position: absolute !important;
+  left: 50% !important;
+  bottom: 0 !important;
+  transform: translateX(-50%) !important;
+  width: 24px !important;
+  height: 2.5px !important;
+  border-radius: 999px !important;
+  background: #ff2442 !important;
+}
+
+/* Content body area */
+#app.oldtime-app .profile-screen.ot-editorial-profile #profile-content-grid {
+  background: #f6f7f9;
+  min-height: 46vh;
+  padding: 8px 8px 28px;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile #profile-content-grid.profile-community-timeline {
+  background: #ffffff;
+  padding: 8px 0 28px;
+}
+
+/* 2-Column Editorial Card Grid (expands cleanly on tablet & desktop) */
+#app.oldtime-app .profile-screen.ot-editorial-profile .profile-post-grid.ot-ep-grid,
+.ot-history-overlay .ot-ep-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 1120px !important;
+  margin-inline: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  align-items: start !important;
+}
+
+@media (min-width: 720px) {
+  #app.oldtime-app .profile-screen.ot-editorial-profile .profile-post-grid.ot-ep-grid,
+  .ot-history-overlay .ot-ep-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    padding: 4px 8px !important;
+  }
+}
+
+@media (min-width: 1080px) {
+  #app.oldtime-app .profile-screen.ot-editorial-profile .profile-post-grid.ot-ep-grid,
+  .ot-history-overlay .ot-ep-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+}
+
+/* Individual Editorial Card */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card,
+.ot-history-overlay .ot-ep-card {
+  display: flex !important;
+  flex-direction: column !important;
+  background: #ffffff !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(15, 23, 42, 0.05) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-media,
+.ot-history-overlay .ot-ep-card-media {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  aspect-ratio: 4 / 5 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #eef0f4 !important;
+  overflow: hidden !important;
+  cursor: pointer;
+  text-align: left;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-media.is-text,
+.ot-history-overlay .ot-ep-card-media.is-text {
+  aspect-ratio: 4 / 4.2 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px 14px !important;
+  background: linear-gradient(155deg, #f8f9fc 0%, #eef1f7 100%) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-media .profile-post-text-preview,
+.ot-history-overlay .ot-ep-card-media .profile-post-text-preview {
+  color: #1a1d24 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: left;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-media img,
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-media video,
+.ot-history-overlay .ot-ep-card-media img,
+.ot-history-overlay .ot-ep-card-media video {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-pinned-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #ff2442;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+/* Card Footer Body */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-body,
+.ot-history-overlay .ot-ep-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px 10px;
+  background: #ffffff;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-title,
+.ot-history-overlay .ot-ep-card-title {
+  margin: 0 !important;
+  color: #111318 !important;
+  font-size: 13.5px !important;
+  font-weight: 620 !important;
+  line-height: 1.38 !important;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-foot,
+.ot-history-overlay .ot-ep-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-author,
+.ot-history-overlay .ot-ep-card-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-avatar,
+.ot-history-overlay .ot-ep-card-avatar {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  border-radius: 999px !important;
+  object-fit: cover !important;
+  background: #ebedf2;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-name,
+.ot-history-overlay .ot-ep-card-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #6b717e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-like,
+.ot-history-overlay .ot-ep-card-like {
+  flex: 0 0 auto;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 4px 2px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #6b717e !important;
+  font-size: 12px !important;
+  font-weight: 540 !important;
+  font-variant-numeric: tabular-nums !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-like svg,
+.ot-history-overlay .ot-ep-card-like svg {
+  width: 14px !important;
+  height: 14px !important;
+  stroke: currentColor !important;
+  fill: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-like.is-liked,
+.ot-history-overlay .ot-ep-card-like.is-liked {
+  color: #ff2442 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-card-like.is-liked svg,
+.ot-history-overlay .ot-ep-card-like.is-liked svg {
+  fill: #ff2442 !important;
+  stroke: #ff2442 !important;
+}
+
+/* Clean Empty State (Own & Visitor) */
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 64px 24px 72px;
+  background: #ffffff;
+  border-radius: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-empty-icon {
+  width: 56px;
+  height: 56px;
+  color: #cfd3dc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-empty-icon svg {
+  width: 52px;
+  height: 52px;
+  stroke: currentColor;
+  fill: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-empty p {
+  margin: 0;
+  color: #5c6270;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-empty-cta {
+  height: 38px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid #dcdde4;
+  background: #ffffff;
+  color: #111318;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-empty-cta:hover {
+  background: #f6f7f9;
+  border-color: #c7cad4;
+}
+
+/* --------------------------------------------------------------------------
+   4. FULL-SCREEN HISTORY OVERLAY (2-Column Editorial Feed)
+   -------------------------------------------------------------------------- */
+.ot-history-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  background: #f6f7f9;
+  color: #111318;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+}
+
+.ot-history-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f1f4;
+}
+
+.ot-history-title {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.015em;
+  color: #111318;
+}
+
+.ot-history-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ot-history-icon-btn {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #111318;
+  cursor: pointer;
+}
+
+.ot-history-icon-btn:hover {
+  background: #f3f4f7;
+}
+
+.ot-history-icon-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+}
+
+.ot-history-search-row {
+  padding: 8px 14px 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f1f4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ot-history-search-input {
+  flex: 1 1 auto;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #e4e6ec;
+  background: #f6f7f9;
+  color: #111318;
+  font-size: 14px;
+  outline: none;
+}
+
+.ot-history-search-input:focus {
+  border-color: #ff2442;
+  background: #ffffff;
+}
+
+.ot-history-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 8px 40px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ot-history-section-label {
+  max-width: 1120px;
+  margin: 2px auto 10px;
+  padding-inline: 6px;
+  font-size: 16px;
+  font-weight: 740;
+  color: #111318;
+  letter-spacing: -0.015em;
+}
+
+.ot-history-empty {
+  max-width: 420px;
+  margin: 56px auto;
+  padding: 28px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #6b717e;
+}
+
+.ot-history-empty b {
+  color: #111318;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ot-history-empty p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}

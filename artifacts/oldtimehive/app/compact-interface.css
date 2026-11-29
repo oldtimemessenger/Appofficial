@@ -11,7 +11,7 @@
   --feed-action:#6b6f76; --feed-like:#e0245e; --feed-save:#17191c; --feed-repost:#6b6f76;
   --notification-accent:#17191c; --notification-red:#e02432;
   --story-ring:linear-gradient(145deg,#e0245e,#8e1b24);
-  --verified:#17191c; --close-friends:#536471; --close-friends-ring:#17191c;
+  --verified:#17191c; --close-friends:#f97316; --close-friends-ring:#f97316;
   --fs-page:20px; --fs-section:17px; --fs-body:14px; --fs-caption:12px;
   --fw-heading:700; --fw-strong:700; --fw-control:600;
 }

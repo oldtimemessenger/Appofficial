@@ -23,13 +23,29 @@ import "./page-top-control.css";
 import { bindFeedPullToRefresh } from "./pull-to-refresh.js";
 import "./pull-to-refresh.css";
 import { interestContext } from "./interests.js";
-import { INTEREST_SEARCH_TERMS, PROFILE_INTERESTS } from "./interest-catalog.js";
+import { INTEREST_MAX_DEFAULT, INTEREST_SEARCH_TERMS, PROFILE_INTERESTS, formatInterestDisplay } from "./interest-catalog.js";
 import "./styles.css";
+import "./avatar-studio.css";
+import {
+  openAvatarStudio,
+  getUserAvatarConfig,
+  hasCreatedUserAvatar,
+  getUserAvatarDataUrl,
+  renderUserAvatarCircleHtml,
+  avatarToPngFile,
+} from "./avatar-studio.js";
+import "./pace-studio.css";
+import { openOldTimePace } from "./pace-studio.js";
+import { PACE_ICON_SVG } from "./pace-icon.js";
 import "./create-flow-picker.css";
 import "./profile-editor-refinement.css";
 import "./interest-entry.css";
-import { bindInterestEntry } from "./interest-entry.js";
-import { renderInterestDropdown, updateInterestDropdown } from "./interest-picker.js";
+import {
+  bindInterestPicker,
+  openInterestPickerSheet,
+  renderInterestPicker,
+  renderSelectedInterestPills,
+} from "./interest-picker.js";
 import "./community-screen.css";
 import "./search-discovery.css";
 import "./community-feeds.css";
@@ -120,7 +136,7 @@ import { getRepostView } from "./repost-state.js";
 import { compactRepostSummary } from "./community-repost-attribution.js";
 import { renderRepostAffordance, mountRepostAffordances } from "./repost-affordance.js";
 import "./repost-affordance.css";
-import { renderPlacesBrowse, renderPlaceDetail, renderDiscoveryPlaces, placeFeedCard } from "./places-view.js";
+import { renderPlacesBrowse, renderPlaceDetail, renderDiscoveryPlaces, placeFeedCard, CURATED_SNAP_HOTSPOTS, curatedPlaceReviewsFor } from "./places-view.js";
 import { mappedPlaceSuggestions, mergePlaceResults } from "./place-suggestions.js";
 import "./status-capture.css";
 import { publicNotice } from "../../../lib/public-copy/index.js";
@@ -167,9 +183,68 @@ import "./modern-experience.css";
 import "./modern-redesign.css";
 import "./tiktok-menus.css";
 import "./reference-redesign.css";
+import {
+  OFFICIAL_VIDEO_ICONS,
+  openFacepopsPicker,
+  renderFacepopsStack,
+  renderSoundTile,
+} from "./home-video-rail.js";
+import "./home-video-rail.css";
+import "./ui-details-enhancements.css";
+import { openCollaboratorsSheet, renderCollaboratorsByline } from "./collaborators-sheet.js";
+import { openFindFriendsScreen } from "./find-friends-screen.js";
 import { unreadNotificationCount, notificationBadgeMarkup } from "./notification-badge.js";
+import "./places-snap-redesign.css";
+import "./profile-editorial-redesign.css";
+import "./stickers-picker.css";
+import {
+  formatStickerToken,
+  PEEL_STICKER_ICON_SVG,
+  renderRichTextWithStickers,
+} from "./oldtime-stickers.js";
+import { renderModernEmojiHtml } from "./modern-emoji-art.js";
+import {
+  renderInlineTranslateControl,
+  bindInlineTranslations,
+  openStoryTranslationSheet,
+} from "./translation-service.js";
+import {
+  openAllReviewsOverlay,
+  openWriteReviewModal,
+  toggleReviewHelpful,
+} from "./places-reviews-overlay.js";
+import {
+  openStoryMapOverlay,
+  saveStoryPlaceLocation,
+} from "./story-map-overlay.js";
+import { bindStashedNotesInteractions } from "./stories-notes.js";
 import "./focus-policy.css";
 const dismissedSuggestedAccounts = new Set();
+const PROFILE_VIEW_HISTORY_KEY = "oldtime_view_history_v1";
+let profileRecommendedDismissed = false;
+function readViewHistoryIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROFILE_VIEW_HISTORY_KEY) || "[]");
+    return Array.isArray(raw) ? raw.map(String).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+function recordPostViewHistory(postId) {
+  const id = String(postId || "").trim();
+  if (!id) return;
+  try {
+    const next = [id, ...readViewHistoryIds().filter(item => item !== id)].slice(0, 60);
+    localStorage.setItem(PROFILE_VIEW_HISTORY_KEY, JSON.stringify(next));
+  } catch { /* ignore storage quota errors */ }
+}
+function clearViewHistory() {
+  try {
+    localStorage.removeItem(PROFILE_VIEW_HISTORY_KEY);
+  } catch { /* ignore */ }
+  watchedPosts.clear();
+}
+const FIND_FRIENDS_PERSON_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 19c.9-3.2 3.4-5 6.5-5s5.6 1.8 6.5 5"/><path d="M18.5 8v6M15.5 11h6"/></svg>`;
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -391,6 +466,11 @@ function openPlacePicker(options = {}) {
     options.toast?.(error.message || "The place picker could not be opened.");
   });
 }
+function openPlaceMapModal(place, options = {}) {
+  return loadPlacePicker().then(module => module.openPlaceMap(place, options)).catch(error => {
+    toast(error.message || "The interactive map could not be opened.");
+  });
+}
 function openAudioPanel(options = {}) {
   void loadAudioPanel().then(module => module.openAudioPanel(options)).catch(error => {
     options.toast?.(error.message || "Audio tools could not be opened.");
@@ -507,7 +587,10 @@ let nearbyLocationRequestId = 0;
 let placesBrowse = { status: "idle", places: [], error: "", attribution: null, locationLabel: "" };
 let placesSearch = { query: "", status: "idle", results: [], error: "" };
 let placesFeedQuery = "";
-let placesMapVisible = false;
+let placesMapVisible = true;
+let snapPlaceCategory = "popular";
+let snapDrawerState = "half";
+const snapSavedPlaceIds = new Set();
 let placeMapClickSuppressionUntil = 0;
 let placeReturnTo = "home";
 let selectedPlace = null;
@@ -670,10 +753,11 @@ let drawerEscapeHandler = null;
 let drawerReturnFocus = null;
 const HOME_VIEWS = [
   { id: "following", label: "Following" },
-  { id: "explore", label: "For You" }
+  { id: "explore", label: "Interests" },
+  { id: "nearby", label: "Places" },
 ];
 const HOME_TOPICS = [
-  { id: "all", label: "For You" },
+  { id: "all", label: "Interests" },
   { id: "interests", label: "Interests" },
   { id: "world", label: "Around the World" },
   { id: "culture", label: "Culture" },
@@ -688,7 +772,7 @@ const HOME_TOPICS = [
   { id: "gaming", label: "Gaming" },
   { id: "learning", label: "Learning" }
 ];
-const profileInterestName = id => PROFILE_INTERESTS.find(interest => interest.id === id)?.label || id;
+const profileInterestName = id => formatInterestDisplay(id).label;
 const cityMatchKey = value => String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase();
 const HOME_TOPIC_TERMS = {
   world: ["world", "global", "international", "country", "culture", "language", "travel", "heritage"],
@@ -1021,10 +1105,11 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
   const authorName = author.name || author.displayName || author.username || "Oldtime member";
   const authorHandle = author.username || "member";
   const postId = String(post.id);
-  const homeReferenceHeartIcon = liked ? ic.mediaHeartOn : ic.mediaHeart;
-  const homeReferenceCommentIcon = ic.mediaComment;
-  const homeReferenceBookmarkIcon = saved ? ic.mediaBookmarkOn : ic.mediaBookmark;
-  const homeReferenceShareIcon = ic.mediaShare;
+  const homeReferenceHeartIcon = OFFICIAL_VIDEO_ICONS.heart;
+  const homeReferenceCommentIcon = OFFICIAL_VIDEO_ICONS.comment;
+  const homeReferenceBookmarkIcon = OFFICIAL_VIDEO_ICONS.bookmark;
+  const homeReferenceShareIcon = OFFICIAL_VIDEO_ICONS.share;
+  const homeReferenceCameraIcon = OFFICIAL_VIDEO_ICONS.camera;
   const followMarkup = feedFollowButton({
     author,
     me,
@@ -1064,13 +1149,18 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
     subtitle: optionsSubtitle,
     className: "home-reference-options",
     esc,
-    icons: { ...ic, more: ic.moreHorizontal },
+    icons: { ...ic, more: OFFICIAL_VIDEO_ICONS.moreDots },
   })
     .replace("data-post-actions-menu>", `data-post-actions-menu data-home-feed-options="${esc(postId)}">`)
     .replace(
       '<summary aria-label="Post actions" title="Post actions">',
       '<summary class="home-reference-overflow-trigger" aria-label="More post options" title="More post options">',
     );
+  const isMultiPhotoCarousel = !coverTemplate && !coverUri && !post.creativeProject && postMedia.length > 1 && post.kind !== "video";
+  const activeSlideIndex = isMultiPhotoCarousel
+    ? Math.max(0, Math.min(postMedia.length - 1, Number(carouselIndex[postId]) || 0))
+    : 0;
+  const activeMediaItem = postMedia[activeSlideIndex] || postMedia[0];
   let visual = "";
   if (coverTemplate) {
     visual = `<span class="ot-profile-cover-template is-${esc(coverTemplate)}"><b>${esc(caption || "A moment")}</b><small>OLDTIME · ${coverTemplate === "night" ? "MEMORIES" : "POST"}</small></span>`;
@@ -1078,9 +1168,9 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
     visual = `<img class="fullimg" ${profileMediaSource(coverUri)} alt="" style="${cropStyle}" loading="lazy" decoding="async" />`;
   } else if (post.creativeProject) {
     visual = creativeMediaMarkup(post, esc, false, true);
-  } else if (postMedia[0]) {
+  } else if (activeMediaItem) {
     if (post.kind === "video") {
-      const videoSource = postMedia[0];
+      const videoSource = activeMediaItem;
       const videoSourceAttrs = isLocalMedia(videoSource)
         ? `data-local-media="${esc(videoSource)}" data-local-media-owner="${esc(authorId)}"`
         : `src="${esc(renderMediaUrl(videoSource))}"`;
@@ -1089,49 +1179,109 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
         : poster ? `poster="${esc(renderMediaUrl(poster))}"` : "";
       visual = `<video class="home-reference-video" ${videoSourceAttrs} ${posterAttrs} data-id="${esc(postId)}" data-dbl="${esc(postId)}" loop playsinline preload="none" muted aria-label="Video post by ${esc(authorName)}"></video>`;
     } else {
-      visual = `<img class="fullimg" ${profileMediaSource(postMedia[0])} alt="" style="${cropStyle}" loading="lazy" decoding="async" />`;
+      visual = `<img class="fullimg" ${profileMediaSource(activeMediaItem)} alt="" style="${cropStyle}" loading="lazy" decoding="async" />`;
     }
   } else {
     visual = `<span class="home-reference-text-media">${renderMentionText(caption || "A post")}</span>`;
   }
+  const carouselStageAttrs = isMultiPhotoCarousel
+    ? ` data-post-carousel="${esc(postId)}" data-carousel-count="${postMedia.length}"`
+    : "";
   const mediaAction = openPostOnTap
-    ? `<button type="button" class="home-reference-media profile-post-media"
+    ? `<button type="button" class="home-reference-media profile-post-media"${carouselStageAttrs}
         data-home-feed-open="${esc(postId)}" aria-label="Open ${esc(caption || `${authorName}'s post`)}">${visual}</button>`
-    : `<div class="home-reference-media profile-post-media" role="group" aria-label="Post media">${visual}</div>`;
-  const saveButton = `<button type="button" class="home-reference-action${saved ? " on" : ""}" data-save="${esc(postId)}" aria-label="${saved ? "Remove saved post" : "Save post"}, ${fmt(saveCount)} saves" aria-pressed="${saved}" data-testid="button-home-save-${esc(postId)}">${homeReferenceBookmarkIcon}<span class="act-count">${fmt(saveCount)}</span></button>`;
+    : `<div class="home-reference-media profile-post-media"${carouselStageAttrs} role="group" aria-label="Post media">${visual}</div>`;
+  const homeCarouselDots = "";
+  const homeCollaboratorByline = renderCollaboratorsByline({
+    post,
+    author,
+    api,
+    esc,
+    mediaSource: profileMediaSource,
+  });
+  const saveButton = `<button type="button" class="home-reference-action ot-rail-btn${saved ? " on" : ""}" data-save="${esc(postId)}" aria-label="${saved ? "Remove saved post" : "Save post"}, ${fmt(saveCount)} saves" aria-pressed="${saved}" data-testid="button-home-save-${esc(postId)}">${homeReferenceBookmarkIcon}<span class="act-count">${fmt(saveCount)}</span></button>`;
   const captionExpanded = Boolean(expandedCaptions[postId]);
   const captionMarkup = caption.trim()
     ? `<span class="home-reference-caption-wrap"><span class="home-reference-caption ${captionExpanded ? "is-expanded" : "is-collapsed"}" data-caption-content>${renderMentionText(caption)}</span><button type="button" class="home-reference-caption-toggle" data-caption-toggle="${esc(postId)}" aria-expanded="${captionExpanded}"${captionExpanded ? "" : " hidden"}>${captionExpanded ? "See less" : "See more"}</button></span>`
     : "";
   const identity = `<span class="home-reference-avatar">${avatarMarkup}</span>`;
+  const soundSource = audioSource(post);
+  const soundOwner = soundSource ? (api.user(soundSource.author) || soundSource.authorProfile || author) : author;
+  const soundOwnerAvatar = soundOwner?.avatar || soundOwner?.avatarReference || avatar;
+  const soundOwnerName = soundOwner?.name || soundOwner?.displayName || soundOwner?.username || authorName;
+  const soundOwnerHandle = soundOwner?.username || authorHandle;
+  const rawSoundLabel = audioTitle(post) || `Original Sound - ${soundOwnerHandle}`;
+  const soundLabel = /^original audio(?:\s*[·-]\s*)?@?/i.test(rawSoundLabel)
+    ? rawSoundLabel.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "Original Sound - ")
+    : rawSoundLabel;
+  const soundArtMarkup = soundOwnerAvatar
+    ? `<img ${profileMediaSource(soundOwnerAvatar)} alt="" loading="lazy" decoding="async" />`
+    : `<span aria-hidden="true">${esc(String(soundOwnerName).trim().slice(0, 1).toUpperCase() || "O")}</span>`;
+  const homeFacepopAvatars = [
+    ...(Array.isArray(post.likedBy) ? post.likedBy.map(person => person?.avatarUrl || person?.avatar || "") : []),
+    avatar,
+    me.avatar,
+  ].filter(url => url && !isLocalMedia(url));
+  const homeFacepops = renderFacepopsStack({
+    postId,
+    baseCount: Math.max(2, Math.min(99, (likeCount > 0 ? 1 : 0) + (commentCount > 0 ? 1 : 0) + 2)),
+    avatars: homeFacepopAvatars,
+    esc,
+  });
+  const homeSoundTile = renderSoundTile({
+    postId,
+    avatarHtml: soundArtMarkup,
+    label: `Sound & Remix options: ${soundLabel}`,
+    esc,
+  });
+  const homePlacePill = postPlaceCard(post, { videoOverlay: true });
+  const homeTranslateMarkup = caption.trim()
+    ? renderInlineTranslateControl({
+        id: `home-${postId}`,
+        text: caption.trim(),
+        surface: "overlay",
+        label: "Translate post",
+      })
+    : "";
   return `<article class="clip profile-post-card home-feed-post-card home-reference-post" data-id="${esc(postId)}">
     <header class="home-reference-post-header">
       <div class="home-reference-header-content">
+        ${homePlacePill}
         <div class="home-reference-identity-row">
-          <button type="button" class="home-reference-header-identity" data-profile="${esc(authorId)}" aria-label="Open ${esc(authorName)}'s profile" data-testid="button-home-author-${esc(postId)}">
-            ${identity}<span class="home-reference-header-copy"><b>${esc(authorName)}</b><small>@${esc(authorHandle)}</small></span>
-          </button>
+          ${homeCollaboratorByline || `<button type="button" class="home-reference-header-identity" data-profile="${esc(authorId)}" aria-label="Open ${esc(authorName)}'s profile" data-testid="button-home-author-${esc(postId)}">
+            ${identity}<span class="home-reference-header-copy"><span class="home-reference-header-copy-top"><b>${esc(authorName)}</b></span><small>@${esc(authorHandle)}</small></span>
+          </button>`}
           ${followMarkup}
         </div>
         ${captionMarkup}
+        ${homeTranslateMarkup}
       </div>
     </header>
     ${mediaAction}
+    ${homeCarouselDots}
     <div class="home-reference-shade" aria-hidden="true"></div>
-    <aside class="home-reference-rail" aria-label="Post actions">
-      <button type="button" class="home-reference-action${liked ? " on" : ""}" data-like="${esc(postId)}" aria-label="${liked ? "Unlike post" : "Like post"}, ${fmt(likeCount)}" aria-pressed="${liked}" data-testid="button-home-like-${esc(postId)}">${homeReferenceHeartIcon}<span class="act-count" data-like-count="${esc(postId)}">${fmt(likeCount)}</span></button>
-      <button type="button" class="home-reference-action" data-comment="${esc(postId)}" aria-label="Comments, ${fmt(commentCount)}" data-testid="button-home-comments-${esc(postId)}">${homeReferenceCommentIcon}<span class="act-count">${fmt(commentCount)}</span></button>
+    <aside class="home-reference-rail ot-video-official-rail" aria-label="Post actions">
+      ${homeFacepops}
+      <button type="button" class="home-reference-action ot-rail-btn${liked ? " on" : ""}" data-like="${esc(postId)}" aria-label="${liked ? "Unlike post" : "Like post"}, ${fmt(likeCount)}" aria-pressed="${liked}" data-testid="button-home-like-${esc(postId)}">${homeReferenceHeartIcon}<span class="act-count" data-like-count="${esc(postId)}">${fmt(likeCount)}</span></button>
+      <button type="button" class="home-reference-action ot-rail-btn" data-comment="${esc(postId)}" aria-label="Comments, ${fmt(commentCount)}" data-testid="button-home-comments-${esc(postId)}">${homeReferenceCommentIcon}<span class="act-count">${fmt(commentCount)}</span></button>
       ${saveButton}
-      <button type="button" class="home-reference-action home-reference-share" data-share="${esc(postId)}" aria-label="Share post" data-testid="button-home-share-${esc(postId)}">${homeReferenceShareIcon}</button>
-      ${optionsMenu}
+      <button type="button" class="home-reference-action ot-rail-btn home-reference-share" data-share="${esc(postId)}" aria-label="Share post" data-testid="button-home-share-${esc(postId)}">${homeReferenceShareIcon}</button>
+      <button type="button" class="home-reference-action ot-rail-btn home-reference-camera" data-home-camera-post="${esc(postId)}" aria-label="Shoot with camera or sound">${homeReferenceCameraIcon}</button>
     </aside>
-    <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(searchLabel)}">
-      ${ic.search}<span>${esc(searchLabel)}</span>${ic.chevronRight}
-    </button>
-    <button type="button" class="home-reference-composer" data-comment="${esc(postId)}" aria-label="What's on your mind?">
-      <span class="home-reference-composer-prompt">What's on your mind?</span>
-      <span class="home-reference-composer-reactions" aria-hidden="true">🥭 🥰 ❤️</span>
-    </button>
+    <div class="ot-bottom-dock ot-home-bottom-dock">
+      <div class="ot-dock-row ot-dock-row-search">
+        <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(searchLabel)}">
+          ${ic.search}<span>${esc(searchLabel)}</span>${ic.chevronRight}
+        </button>
+        <div class="ot-dock-right-slot">${optionsMenu}</div>
+      </div>
+      <div class="ot-dock-row ot-dock-row-sound">
+        <button type="button" class="home-reference-sound-line" data-audio-open="${esc(postId)}" aria-label="Sound and remix options: ${esc(soundLabel)}">
+          <span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLabel)}</span>
+        </button>
+        <div class="ot-dock-right-slot">${homeSoundTile}</div>
+      </div>
+    </div>
   </article>`;
 }
 
@@ -1378,6 +1528,7 @@ function placesForDiscoveryMap() {
   const candidates = [
     ...placesBrowse.places.map(item => item?.place ? { ...item.place, postCount: item.postCount } : item),
     ...placeFeed.posts.map(post => post?.place ? { ...post.place, postCount: 1 } : null),
+    ...CURATED_SNAP_HOTSPOTS.map(item => ({ ...item.place, postCount: item.postCount })),
   ];
   const unique = new Map();
   for (const place of candidates) {
@@ -1496,50 +1647,98 @@ function loadPlaceFeed({ append = false } = {}) {
   });
 }
 function openPlacesLanding(query = "") {
-  navigationStack.push(captureNavigationState());
-  tab = "updates";
-  settingsView = "home";
-  profileId = null;
-  viewer = null;
-  viewerSource = "";
-  homeView = "nearby";
-  homeTopic = "all";
-  selectedPlace = null;
-  placesMapVisible = false;
-  placeReturnTo = "places";
-  placesFeedQuery = String(query || "").trim().slice(0, 120);
-  clearTimeout(placesSearchTimer);
-  placesSearchRequestId++;
-  placesSearch = { query: placesFeedQuery, status: "idle", results: [], error: "" };
-  placeFeedRequestId++;
-  placeFeed = { key:"", status:"idle", posts:[], hasMore:false, nextOffset:0, attribution:null, error:"", moreError:false };
-  loadPlacesDiscovery();
-  render();
-  if (placesFeedQuery) void searchPlaces(placesFeedQuery);
-  else loadPlaceFeed();
+  openUnifiedPlacesFor(null, String(query || "").trim().slice(0, 120));
 }
 function openSearchPlaces(query = "") {
-  if (tab === "search" && searchSection !== "places") navigationStack.push(captureNavigationState());
-  searchSection = "places";
-  discoveryPlaceQuery = String(query || "").trim().slice(0, 120);
-  if (discoveryPlaceQuery) saveRecentSearch(discoveryPlaceQuery);
-  discoveryPlaceMapVisible = true;
-  discoveryTopic = "";
-  render();
-  requestAnimationFrame(() => $("#q")?.blur());
+  openPlacesLanding(query);
 }
+function openUnifiedPlacesFor(initialPlace = null, initialQuery = "") {
+  const me = api.me();
+  const followingIds = new Set(Array.isArray(me?.following) ? me.following.map(String) : []);
+  const allPosts = [
+    ...(Array.isArray(api.cloudPosts?.()) ? api.cloudPosts() : []),
+    ...(Array.isArray(api.db?.()?.posts) ? api.db().posts : []),
+  ];
+  const friendsList = (Array.isArray(api.db?.()?.users) ? api.db().users : [])
+    .filter(u => u && u.id !== me?.id && followingIds.has(String(u.id)));
+  const beforeIds = new Set(api.stories().map(s => String(s.id)));
+
+  openStoryMapOverlay({
+    stories: api.stories(),
+    posts: allPosts,
+    friends: friendsList,
+    userById: id => api.user(id),
+    me,
+    initialPlace,
+    initialQuery,
+    onOpenStory: (uid, sid) => openStory(uid, sid, { source: "home" }),
+    onOpenPost: pid => {
+      const post = api.post(pid) || api.cloudPost(pid);
+      if (post) {
+        viewer = { id: pid, from: "home" };
+        render();
+      }
+    },
+    onOpenProfile: uid => navigateToProfile(uid),
+    onFindFriends: () => {
+      openFindFriendsScreen({
+        api,
+        me: api.me(),
+        esc,
+        mediaSource: profileMediaSource,
+        dismissedSet: dismissedSuggestedAccounts,
+        onFollow: id => follow(id, { rerender: false }),
+        onProfile: id => navigateToProfile(id),
+        onOpenPost: (postId, userId) => {
+          const post = api.post(postId);
+          if (post) {
+            viewer = { id: postId, from: "profile", userId };
+            render();
+          } else if (userId) navigateToProfile(userId);
+        },
+        toast,
+        onClose: () => render(),
+      });
+    },
+    onManageCloseFriends: () => {
+      navigationStack.push(captureNavigationState());
+      settingsViewStack.length = 0;
+      tab = "settings";
+      settingsView = "close-friends";
+      profileId = null;
+      chatId = null;
+      viewer = null;
+      render();
+    },
+    onPickPlaceForStory: onPicked => openPlacePicker({
+      eyebrow: "TAG STORY LOCATION",
+      heading: "Pin your Story worldwide",
+      confirmLabel: "Post Story here",
+      onSelect: onPicked,
+      toast,
+    }),
+    onCreateStoryAtPlace: place => {
+      const preIds = new Set([...beforeIds, ...api.stories().map(s => String(s.id))]);
+      void openStoryPageCamera({
+        onPosted: postedStory => {
+          if (place) {
+            const meId = String(api.me()?.id || "");
+            const newest = postedStory?.id ? postedStory
+              : api.stories().find(s => !preIds.has(String(s.id)))
+                || api.stories().find(s => String(s.authorId || s.userId || "") === meId);
+            if (newest?.id) saveStoryPlaceLocation(newest.id, place);
+            toast(`Story pinned to ${place.label} on Places Map`);
+          }
+        },
+      });
+    },
+    toast,
+  });
+}
+
 function selectPlace(place) {
   if (!place?.id || !place?.label) return;
-  disposePlaceDetailMap();
-  discoveryPlaceMapVisible = false;
-  placeReturnTo = isPlacesScreen() ? "places" : "home";
-  placesMapVisible = false;
-  tab = "updates";
-  settingsView = "home";
-  profileId = null;
-  viewer = null;
-  viewerSource = "";
-  selectedPlace = {
+  const normalized = {
     id: String(place.id),
     label: String(place.label),
     source: place.source === "osm" ? "osm" : "custom",
@@ -1549,19 +1748,7 @@ function selectPlace(place) {
     ...(place.address ? { address: String(place.address) } : {}),
     ...(safePlaceCoordinates(place) || {}),
   };
-  homeView = "nearby";
-  placeProfileTab = "top";
-  placeProfile = { key: placeKey(selectedPlace), owner: api.me()?.id, status: "loading", data: null, error: "" };
-  homeTopic = "all";
-  placeFeedRequestId++;
-  placeFeed = {
-    key: activePlaceFeedKey(), status: "loading", posts: [], hasMore: false,
-    nextOffset: 0, attribution: placesBrowse.attribution, error: "", moreError: false,
-  };
-  loadPlacesDiscovery();
-  render();
-  loadPlaceFeed();
-  void loadPlaceProfile();
+  openUnifiedPlacesFor(normalized);
 }
 async function loadPlaceProfile({ more = "" } = {}) {
   if (!selectedPlace) return;
@@ -1667,7 +1854,7 @@ function mountPlaceDetailMap(host) {
       .map(item => item?.place ? { ...item.place, postCount: item.postCount } : item) : placesForDiscoveryMap())
     : place ? [place] : []).filter(item => safePlaceCoordinates(item));
   const selectedId = isDiscoveryMap ? "" : place?.id || "";
-  if (!places.length && !isSearchPlaceMap) {
+  if (!places.length && !isSearchPlaceMap && !isDiscoveryMap) {
     disposePlaceDetailMap();
     return;
   }
@@ -1937,7 +2124,7 @@ function bindPlacesActions() {
   root.querySelector('[data-action="load-more"]')?.addEventListener("click", () => loadPlaceFeed({ append: true }));
   root.querySelector('[data-action="back-to-places"]')?.addEventListener("click", () => {
     selectedPlace = null;
-    placesMapVisible = false;
+    placesMapVisible = true;
     placeFeedRequestId++;
     placeFeed = {
       key: "", status: "idle", posts: [], hasMore: false, nextOffset: 0,
@@ -1945,6 +2132,25 @@ function bindPlacesActions() {
     };
     disposePlaceDetailMap();
     render();
+  });
+  root.querySelectorAll("[data-snap-cat]").forEach(btn => btn.addEventListener("click", () => {
+    const nextCat = btn.dataset.snapCat || "popular";
+    if (nextCat === snapPlaceCategory) return;
+    snapPlaceCategory = nextCat;
+    render();
+  }));
+  root.querySelector("[data-snap-saved-toggle]")?.addEventListener("click", () => {
+    snapPlaceCategory = snapPlaceCategory === "saved" ? "popular" : "saved";
+    render();
+  });
+  root.querySelector("[data-snap-drawer-toggle]")?.addEventListener("click", () => {
+    snapDrawerState = snapDrawerState === "half" ? "full" : snapDrawerState === "full" ? "peek" : "half";
+    const drawer = root.querySelector("[data-snap-drawer]");
+    if (drawer) {
+      drawer.classList.toggle("is-full", snapDrawerState === "full");
+      drawer.classList.toggle("is-peek", snapDrawerState === "peek");
+    }
+    requestAnimationFrame(() => placeDetailMapController?.resize());
   });
   root.querySelector('[data-action="back-to-home"]')?.addEventListener("click", () => {
     selectedPlace = null;
@@ -1969,14 +2175,28 @@ function bindPlacesActions() {
   }));
   root.querySelector("[data-place-save]")?.addEventListener("click",async event=>{
     const button=event.currentTarget,profile=placeProfile.data,owner=api.me()?.id;
-    if(!profile||button.disabled)return;
+    const placeObj=profile?.place||selectedPlace;
+    if(!placeObj||button.disabled)return;
     button.disabled=true;
+    const wasSaved = profile ? Boolean(profile.saved) : snapSavedPlaceIds.has(String(placeObj.id || ""));
     try{
-      const result=await requestCloudApi("/api/places/saved",{method:profile.saved?"DELETE":"PUT",body:{place:profile.place}});
-      if(api.me()?.id!==owner||placeProfile.data!==profile)return;
-      profile.saved=result.saved===true;
-      button.setAttribute("aria-pressed",String(profile.saved));
-      button.textContent=profile.saved?"Saved":"Save place";
+      let nextSaved = !wasSaved;
+      if (profile && api.authMode() === "cloud") {
+        const result=await requestCloudApi("/api/places/saved",{method:wasSaved?"DELETE":"PUT",body:{place:profile.place}});
+        if(api.me()?.id!==owner||placeProfile.data!==profile)return;
+        nextSaved = result.saved===true;
+        profile.saved = nextSaved;
+      } else if (profile) {
+        profile.saved = nextSaved;
+      }
+      if (nextSaved) snapSavedPlaceIds.add(String(placeObj.id || ""));
+      else snapSavedPlaceIds.delete(String(placeObj.id || ""));
+      button.setAttribute("aria-pressed",String(nextSaved));
+      button.classList.toggle("is-saved", nextSaved);
+      const labelSpan = button.querySelector("span");
+      if (labelSpan) labelSpan.textContent = nextSaved ? "Favorited" : "Favorite";
+      else button.textContent = nextSaved ? "Favorited" : "Favorite";
+      toast(nextSaved ? "Added to Favorites" : "Removed from Favorites");
     }catch(error){console.warn("Save place failed",error);toast("We couldn’t save this change. Please try again.");}
     finally{if(button.isConnected)button.disabled=false;}
   });
@@ -1989,14 +2209,59 @@ function bindPlacesActions() {
       :`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
     window.open(url,"_blank","noopener,noreferrer");
   });
-  root.querySelector("[data-place-share]")?.addEventListener("click",async()=>{
+  root.querySelectorAll("[data-place-call]").forEach(btn => btn.addEventListener("click", () => {
+    toast(`Call info for ${btn.dataset.placeLabel || "this place"} is not listed yet.`);
+  }));
+  root.querySelectorAll("[data-place-map-expand]").forEach(btn => btn.addEventListener("click", () => {
+    const placeObj = placeProfile.data?.place || selectedPlace;
+    if (!placeObj) return;
+    void openPlaceMapModal(placeObj, { eyebrow: "PLACE MAP" });
+  }));
+  root.querySelectorAll("[data-place-share]").forEach(btn => btn.addEventListener("click",async()=>{
     const place=selectedPlace;if(!place)return;
     const url=placePublicLink(place);
     try{
       if(navigator.share)await navigator.share({title:place.label,text:`${place.label} on Oldtime`,url:url.href});
       else{await navigator.clipboard.writeText(url.href);toast("Place link copied");}
     }catch(error){if(error.name!=="AbortError")toast("We couldn’t share this place. Please try again.");}
+  }));
+  const submitRichPlaceReview = async ({ rating, tip, tags }) => {
+    if (!selectedPlace) return;
+    if (api.authMode() === "cloud" && placeProfile.data?.canRate) {
+      try {
+        await requestCloudApi("/api/places/reviews", {
+          method: "PUT",
+          body: { placeId: selectedPlace.id, rating, tip, tags },
+        });
+        await loadPlaceProfile();
+      } catch {}
+    }
+    render();
+  };
+  root.querySelector("[data-place-view-all-reviews]")?.addEventListener("click", () => {
+    if (!selectedPlace) return;
+    openAllReviewsOverlay({
+      place: placeProfile.data?.place || selectedPlace,
+      reviews: [...(placeProfile.data?.reviews || []), ...curatedPlaceReviewsFor(selectedPlace.id)],
+      currentUser: api.me(),
+      toast,
+      onReviewsChanged: () => render(),
+      onSubmitReview: submitRichPlaceReview,
+    });
   });
+  root.querySelector("[data-place-write-review]")?.addEventListener("click", () => {
+    if (!selectedPlace) return;
+    openWriteReviewModal({
+      place: placeProfile.data?.place || selectedPlace,
+      currentUser: api.me(),
+      toast,
+      onSubmitReview: submitRichPlaceReview,
+    });
+  });
+  root.querySelectorAll("[data-review-helpful]").forEach(btn => btn.addEventListener("click", () => {
+    toggleReviewHelpful(btn.dataset.reviewHelpful);
+    render();
+  }));
   root.querySelector("[data-place-profile-retry]")?.addEventListener("click", () => void loadPlaceProfile());
   root.querySelector("[data-place-people-more]")?.addEventListener("click", () => void loadPlaceProfile({ more: "people" }));
   root.querySelector("[data-place-tips-more]")?.addEventListener("click", () => void loadPlaceProfile({ more: "tips" }));
@@ -2070,8 +2335,9 @@ function bindPlacesActions() {
       toast(error.message || "That post could not be opened.");
     }
   }));
+  bindInlineTranslations(root, { esc, toast });
   mountPlaceDetailMap(
-    placesMapVisible ? root.querySelector("[data-place-detail-map], [data-place-discovery-map]") : null,
+    root.querySelector("[data-place-detail-map], [data-place-discovery-map]"),
   );
 }
 
@@ -2267,11 +2533,11 @@ function shell(inner, mode, { hideNav = false } = {}) {
   app.innerHTML = `<div class="stage"><div class="phone ${light ? "light" : ""} ${communitiesScreen || storiesLibraryScreen ? "stories-phone" : ""} ${mediaFeedScreen ? "media-feed-phone" : ""} ${blastWorkspace ? "blast-wide-phone" : ""}">
     ${inner}
     <nav class="nav ${light ? "lightnav" : ""} ${profileScreen ? "profile-nav" : ""} ${communitiesScreen ? "community-nav" : ""} ${storiesLibraryScreen ? "stories-nav" : ""} ${hideNav ? "nav-hidden" : ""}" aria-label="Primary navigation">
-      <button type="button" data-tab="updates" class="${tab === "updates" && !profileId ? "on" : ""}" aria-label="Home">${ic.home}</button>
-      <button type="button" data-tab="communities" class="${tab === "communities" ? "on" : ""}" aria-label="Community" data-testid="button-nav-community">${ic.users}</button>
-      <button type="button" class="nav-create-button" id="create-open" aria-label="Create" data-testid="button-nav-create"><span class="nav-create-icon">${ic.camera}</span></button>
-      <button type="button" data-tab="chat" class="${tab === "chat" ? "on" : ""}" aria-label="Messages"><span class="nav-message-frame">${ic.messages}<span class="nav-unread" ${inboxUnreadCount(me) ? "" : "hidden"} aria-label="${inboxUnreadCount(me)} unread messages">${inboxUnreadCount(me) > 99 ? "99+" : inboxUnreadCount(me)}</span></span></button>
-      <button type="button" data-tab="stories" class="${tab === "stories" ? "on" : ""}" aria-label="Stories" data-testid="button-nav-stories">${ic.stories}</button>
+      <button type="button" data-tab="updates" class="${tab === "updates" && !profileId ? "on" : ""}" aria-label="Home">${ic.navHome}</button>
+      <button type="button" data-tab="communities" class="${tab === "communities" ? "on" : ""}" aria-label="Community" data-testid="button-nav-community">${ic.navCommunity}</button>
+      <button type="button" class="nav-create-button" id="create-open" aria-label="Create" data-testid="button-nav-create"><span class="nav-create-icon">${ic.navCamera}</span></button>
+      <button type="button" data-tab="chat" class="${tab === "chat" ? "on" : ""}" aria-label="Messages"><span class="nav-message-frame">${ic.navMessages}<span class="nav-unread" ${inboxUnreadCount(me) ? "" : "hidden"} aria-label="${inboxUnreadCount(me)} unread messages">${inboxUnreadCount(me) > 99 ? "99+" : inboxUnreadCount(me)}</span></span></button>
+      <button type="button" data-tab="stories" class="${tab === "stories" ? "on" : ""}" aria-label="Stories" data-testid="button-nav-stories">${ic.navStories}</button>
     </nav>
     <div class="app-drawer" id="app-drawer" hidden aria-hidden="true">
       <button class="drawer-scrim" id="drawer-scrim" type="button" aria-label="Close menu"></button>
@@ -2286,6 +2552,7 @@ function shell(inner, mode, { hideNav = false } = {}) {
         </header>
         <div class="drawer-links">
           <p class="drawer-label">Oldtime</p>
+          <button type="button" class="drawer-link" data-drawer-route="places" data-testid="button-drawer-places">${ic.location}<span>Places</span></button>
           <button type="button" class="drawer-link" data-drawer-route="notes" data-testid="button-drawer-notifications">${ic.bell}<span>Notifications</span></button>
           <button type="button" class="drawer-link" data-drawer-route="settings" data-testid="button-drawer-settings">${ic.gear}<span>Settings</span></button>
         </div>
@@ -2489,6 +2756,7 @@ function closeAppDrawer() {
 }
 async function navigateFromDrawer(route) {
   closeAppDrawer();
+  if (route === "places") { openPlacesLanding(); return; }
   if (route === "blast") route = "communities";
   if (route === "sports" && !SPORTS_MODE_ENABLED) route = "updates";
   const isSupportRoute = route === "help" || route.startsWith("help-");
@@ -2670,6 +2938,7 @@ function openPostViewer(id, commentId = "", {
   source = "", searchQuery = "", sourcePostIds = [], sourceProfileId = "",
   sourceProfileMode = "", sourceHomeView = "", sourceHomeTopic = "",
 } = {}) {
+  recordPostViewHistory(id);
   const originalPost = api.post(id);
   if (originalPost && !profilePostMedia(originalPost).length && !originalPost.creativeProject) {
     if (commentId) comments(id, commentId);
@@ -2744,7 +3013,7 @@ function homeViewerFollowAvatarStack() {
 
 function homeViewerSwitcherMarkup(source) {
   if (!["home-following", "home-foryou"].includes(source)) return "";
-  const tabs = [["foryou", "For You"], ["following", "Following"]];
+  const tabs = [["foryou", "Interests"], ["following", "Following"]];
   return `<nav class="home-viewer-switcher" aria-label="Home feeds"><div class="home-viewer-switcher-tabs" role="tablist">${tabs.map(([target, label]) => {
     const active = (source === "home-following" && target === "following") ||
       (source === "home-foryou" && target === "foryou");
@@ -3189,7 +3458,7 @@ function openCommunityOriginalPostSheet(post, { focusReply = false } = {}) {
                 ${rAuthorLiked ? `<span class="cpd-author-liked" title="Liked by author"><span class="cpd-author-liked-heart">${ic.heartOn}</span>${postAuthor.avatar ? `<img ${profileMediaSource(postAuthor.avatar)} alt="" />` : `<i>${esc(postAuthor.initial)}</i>`}</span>` : ""}
               </span>
             </div>
-            <p class="cpd-reply-text">${renderMentionText(String(reply.body || ""), { tag: "span" })}</p>
+            <p class="cpd-reply-text">${renderRichTextWithStickers(String(reply.body || ""), chunk => renderMentionText(chunk, { tag: "span" }), { singleSize: "comment" })}</p>
             <div class="cpd-reply-actions">
               <button type="button" class="cpd-act${rLiked ? " is-active" : ""}" data-cpd-clike="${esc(reply.id)}" aria-pressed="${rLiked}">${rLiked ? ic.heartOn : ic.heart}${rLikes.length ? `<span>${fmt(rLikes.length)}</span>` : ""}</button>
               <button type="button" class="cpd-act" data-cpd-reply-to="${esc(comment.id)}" data-cpd-reply-user="${esc(rAuthor.username)}">${ic.comment}</button>
@@ -3220,7 +3489,7 @@ function openCommunityOriginalPostSheet(post, { focusReply = false } = {}) {
                 ${authorLiked ? `<span class="cpd-author-liked" title="Liked by author"><span class="cpd-author-liked-heart">${ic.heartOn}</span>${postAuthor.avatar ? `<img ${profileMediaSource(postAuthor.avatar)} alt="" />` : `<i>${esc(postAuthor.initial)}</i>`}</span>` : ""}
               </span>
             </div>
-            <p class="cpd-reply-text">${renderMentionText(String(comment.body || ""), { tag: "span" })}</p>
+            <p class="cpd-reply-text">${renderRichTextWithStickers(String(comment.body || ""), chunk => renderMentionText(chunk, { tag: "span" }), { singleSize: "comment" })}</p>
             <div class="cpd-reply-actions">
               <button type="button" class="cpd-act${cLiked ? " is-active" : ""}" data-cpd-clike="${esc(comment.id)}" aria-pressed="${cLiked}">${cLiked ? ic.heartOn : ic.heart}${cLikes.length ? `<span>${fmt(cLikes.length)}</span>` : ""}</button>
               <button type="button" class="cpd-act" data-cpd-reply-to="${esc(comment.id)}" data-cpd-reply-user="${esc(cAuthor.username)}">${ic.comment}${nestedCount ? `<span>${fmt(nestedCount)}</span>` : ""}</button>
@@ -3335,7 +3604,7 @@ function openCommunityOriginalPostSheet(post, { focusReply = false } = {}) {
         <div class="cpd-composer-pill">
           <img class="cpd-composer-av" src="${esc(meAvatar)}" alt="" />
           <input type="text" id="cpd-reply-input" autocomplete="off" value="${esc(prevVal)}" placeholder="${replyTarget ? `Reply to @${esc(replyTarget.username)}...` : "Add your reply..."}" aria-label="Add your reply" />
-          <button type="button" class="cpd-composer-tool" data-cpd-emoji aria-label="Add emoji">${ic.smile}</button>
+          <button type="button" class="cpd-composer-tool" data-cpd-emoji aria-label="Stickers and emojis" title="Stickers &amp; Emojis">${PEEL_STICKER_ICON_SVG}</button>
           <button type="submit" class="cpd-composer-send" id="cpd-reply-send" aria-label="Send reply" ${prevVal.trim() ? "" : "hidden"}>${ic.sendUp}</button>
         </div>
       </form>
@@ -3392,7 +3661,27 @@ function openCommunityOriginalPostSheet(post, { focusReply = false } = {}) {
       input.oninput = () => { sendBtn.hidden = !input.value.trim(); };
     }
     sheet.querySelector("[data-cpd-emoji]")?.addEventListener("click", () => {
-      if (input) openEmojiPicker(input, undefined, { chat: true });
+      if (input) {
+        openEmojiPicker(input, () => { if (sendBtn) sendBtn.hidden = !input.value.trim(); }, {
+          chat: true,
+          defaultTab: "stickers",
+          onSticker: async sticker => {
+            if (!sendBtn || sendBtn.disabled) return;
+            sendBtn.disabled = true;
+            try {
+              await api.createCloudPostComment(postId, { body: formatStickerToken(sticker), parentId: replyTarget?.id || null });
+              if (!isCurrent()) return;
+              if (replyTarget?.id) expandedThreads.add(replyTarget.id);
+              replyTarget = null;
+              drawPost();
+            } catch (err) {
+              toast(err?.message || "Couldn’t send your sticker reply.");
+            } finally {
+              if (isCurrent() && sendBtn) sendBtn.disabled = false;
+            }
+          },
+        });
+      }
     });
     sheet.querySelector("#cpd-reply-form")?.addEventListener("submit", async event => {
       event.preventDefault();
@@ -3761,6 +4050,7 @@ function storiesLibrary() {
        groups,
        closeFriendGroups,
        notes,
+       me: api.me(),
        section: storiesLibrarySection,
        esc,
        avatarMarkup: person => profileNavigationAvatarMarkup(person),
@@ -3768,8 +4058,54 @@ function storiesLibrary() {
     ${searchLayer}
   </section>`, "light");
 
-  const createStory = () => openUniversalCreation({ destination: "story", startCamera: true });
+  const openStoryPageCamera = (opts = {}) => {
+    return import("./status-capture.js")
+      .then(({ openStatusCapture }) => openStatusCapture({
+        source: "camera",
+        toast,
+        ...opts,
+        onPosted: (...args) => {
+          opts.onPosted?.(...args);
+          render();
+        },
+      }))
+      .catch(error => {
+        console.warn("Story camera could not open", error);
+        toast("We couldn’t open the Story camera. Please try again.");
+      });
+  };
+  const createStory = () => openStoryPageCamera();
   app.querySelectorAll("[data-stories-create]").forEach(button => { button.onclick = createStory; });
+  const openStoriesFindFriends = () => {
+    openFindFriendsScreen({
+      api,
+      me: api.me(),
+      esc,
+      mediaSource: profileMediaSource,
+      dismissedSet: dismissedSuggestedAccounts,
+      onFollow: id => follow(id, { rerender: false }),
+      onProfile: id => navigateToProfile(id),
+      onOpenPost: (postId, userId) => {
+        const post = api.post(postId);
+        if (post) {
+          viewer = { id: postId, from: "profile", userId };
+          render();
+        } else if (userId) {
+          navigateToProfile(userId);
+        }
+      },
+      toast,
+      onClose: () => render(),
+    });
+  };
+  app.querySelectorAll("[data-stories-map]").forEach(button => {
+    button.onclick = () => {
+      openUnifiedPlacesFor(null);
+    };
+  });
+  app.querySelectorAll("[data-stories-find-friends]").forEach(button => {
+    button.onclick = openStoriesFindFriends;
+  });
   app.querySelectorAll("[data-stories-section]").forEach(button => {
     button.onclick = () => {
       storiesLibrarySection = button.dataset.storiesSection || "stories";
@@ -3792,8 +4128,57 @@ function storiesLibrary() {
   app.querySelectorAll("[data-stories-note-profile]").forEach(button => {
     button.onclick = () => navigateToProfile(button.dataset.storiesNoteProfile);
   });
+  if (storiesLibrarySection === "notes") {
+    bindStashedNotesInteractions(app.querySelector(".stories-library"), {
+      notes,
+      me: api.me(),
+      avatarMarkup: person => profileNavigationAvatarMarkup(person),
+      openVideoNoteCamera: ({ onCaptured, onClose } = {}) => {
+        void openStoryPageCamera({
+          mode: "video-note",
+          maxRecordMs: 20_000,
+          onVideoNoteCaptured: payload => onCaptured?.(payload),
+          onClose: info => { if (!info?.posted) onClose?.(); },
+        });
+      },
+      openPlacePicker,
+      onSyncProfileNote: async text => {
+        if (typeof api.setProfileNote === "function") await api.setProfileNote(text);
+        else if (typeof api.updateProfile === "function") await api.updateProfile({ note: text });
+      },
+      onSendNoteReply: (targetNote, message) => {
+        const myId = api.me()?.id;
+        const targetId = targetNote?.authorId;
+        if (myId && targetId && targetId !== myId) {
+          mutate(db => {
+            let room = db.convos.find(c => !c.group && c.members.length === 2 && c.members.includes(myId) && c.members.includes(targetId));
+            if (!room) {
+              room = { id: "cv" + crypto.randomUUID(), members: [myId, targetId], title: "", messages: [], draft: "", pinnedIds: [], disappear: "off", mutedUntil: 0, wallpaper: "", locked: false, group: null };
+              db.convos.unshift(room);
+            }
+            room.messages.push({
+              id: "m" + crypto.randomUUID(),
+              kind: "text",
+              body: `Replied to your note: "${message}"`,
+              created: Date.now(),
+              author: myId,
+              status: "sent",
+              reactions: {},
+              editHistory: [],
+            });
+          });
+        }
+      },
+      onOpenProfile: uid => navigateToProfile(uid),
+      onChanged: () => render(),
+      toast,
+    });
+  }
   app.querySelectorAll("[data-stories-open]").forEach(button => {
-    button.onclick = () => openStory(button.dataset.storiesOpen, button.dataset.storiesItem || null, { source: "home" });
+    button.onclick = () => {
+      const targetId = button.dataset.storiesStack === "true" ? null : (button.dataset.storiesItem || null);
+      openStory(button.dataset.storiesOpen, targetId, { source: "home" });
+    };
   });
   app.querySelectorAll("[data-stories-search]").forEach(button => {
     button.onclick = () => {
@@ -3975,18 +4360,22 @@ function signup() {
   const signupInterests = new Set();
   const interestCount = $("#su-interest-count");
   const paintInterests = () => {
-    document.querySelectorAll("[data-signup-interest]").forEach(button => {
-      const on = signupInterests.has(button.dataset.signupInterest);
-      button.classList.toggle("selected", on);
-      button.setAttribute("aria-pressed", String(on));
-    });
     interestCount.textContent = signupInterestsCountLabel(signupInterests.size);
     interestCount.classList.toggle("is-ready", signupInterests.size >= SIGNUP_INTERESTS_MIN);
-    updateInterestDropdown($(".signup-interest-dropdown"), signupInterests, PROFILE_INTERESTS, SIGNUP_INTERESTS_MAX);
   };
-  bindInterestEntry({ root: $(".signup-interest-dropdown .interest-dropdown-body"), picker: $(".signup-interest-grid"),
-    selected: signupInterests, catalog: PROFILE_INTERESTS, max: SIGNUP_INTERESTS_MAX,
-    attribute: "data-signup-interest", onChange: () => { paintInterests(); if ($("#err")) $("#err").textContent = ""; } });
+  bindInterestPicker({
+    root: $(".signup-interest-dropdown"),
+    selected: signupInterests,
+    catalog: PROFILE_INTERESTS,
+    max: SIGNUP_INTERESTS_MAX,
+    min: SIGNUP_INTERESTS_MIN,
+    attribute: "data-signup-interest",
+    optionClass: "signup-interest",
+    onChange: () => {
+      paintInterests();
+      if ($("#err")) $("#err").textContent = "";
+    },
+  });
   void mountCognitoAction($("#cognito-sign-in"), { onError: message => { if ($("#err")) $("#err").textContent = message; } });
   $("#back").onclick = auth;
   const error = $("#err");
@@ -4234,8 +4623,11 @@ function updates() {
           searchResults: placesSearch.results,
           searchLoading: placesSearch.status === "loading",
           searchError: placesSearch.status === "error",
-          mapVisible: placesMapVisible,
-          mapAvailable: placesForDiscoveryMap().length > 0,
+          mapVisible: true,
+          mapAvailable: true,
+          activeCategory: snapPlaceCategory,
+          drawerState: snapDrawerState,
+          savedPlaceIds: [...snapSavedPlaceIds],
         })
     : "";
   const homeEmpty = homeTopic === "interests"
@@ -4247,7 +4639,7 @@ function updates() {
      : homeTopic === "all" && homeView === "following"
       ? `<div class="relationship-feed-empty" role="status"><b>Your Following feed starts here</b><p>Follow friends and creators to see their posts here. Public posts from other accounts are in Discovery.</p><button type="button" data-tab="search">Find people to follow</button></div>`
     : homeTopic === "all" && homeView === "explore"
-      ? `<div class="relationship-feed-empty" role="status"><b>Your For You feed is getting started</b><p>Public posts from creators across Oldtime will appear here, ranked around your interests and activity.</p><button type="button" data-tab="search">Browse Discovery</button></div>`
+      ? `<div class="relationship-feed-empty" role="status"><b>Your Interests feed is getting started</b><p>Public posts from creators across Oldtime will appear here, ranked around your interests and activity.</p><button type="button" data-tab="search">Browse Discovery</button></div>`
     : `<div class="empty">${esc(homeEmptyMessage(me))}</div>`;
   const feedContent = homeView === "nearby"
     ? placesMarkup
@@ -4258,7 +4650,6 @@ function updates() {
         <div class="feed" id="feed" data-scroll-preserve="home-feed">${homeStoryCarouselMarkup}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
     ${homeView === "nearby" ? "" : `<header class="home-discovery-header">
       <div class="home-primary-row">
-        <button type="button" class="drawer-menu-trigger home-avatar-drawer-trigger" id="home-drawer-open" aria-label="Open menu" aria-controls="app-drawer" title="Menu" data-testid="button-home-drawer">${profileNavigationAvatarMarkup(me)}</button>
         ${rectangularHomeFeed ? "" : homeStoriesMarkup}
         <nav class="home-view-tabs" role="tablist" aria-label="Home feed views">
            ${HOME_VIEWS.map(view => `<button type="button" role="tab" class="home-view-tab ${homeView === view.id ? "on" : ""}" data-home-view="${view.id}" aria-selected="${homeView === view.id}" title="${view.label}">${view.label}</button>`).join("")}
@@ -4288,8 +4679,13 @@ function updates() {
       button.onclick = event => {
         event.stopPropagation();
         const authorId = button.dataset.homeStoryCarouselOpen || "";
-        const storyId = button.dataset.homeStoryItem || null;
-        if (authorId) openStory(authorId, storyId, { source: "home" });
+        if (authorId) openStory(authorId, null, { source: "home" });
+      };
+    });
+    app.querySelectorAll("[data-stories-map]").forEach(button => {
+      button.onclick = event => {
+        event.stopPropagation();
+        openUnifiedPlacesFor(null);
       };
     });
   };
@@ -4366,19 +4762,13 @@ function updates() {
   app.querySelectorAll("[data-home-view]").forEach(button => button.onclick = () => {
     const nextView = button.dataset.homeView;
     if (nextView === "nearby") {
-      homeView = "nearby";
-      homeTopic = "all";
-      selectedPlace = null;
-      placesFeedQuery = "";
-      placesSearch = { query: "", status: "idle", results: [], error: "" };
-      placesMapVisible = false;
-      placeFeedRequestId++;
-    } else {
-      homeView = nextView;
-      selectedPlace = null;
-      placesMapVisible = false;
-      placeFeedRequestId++;
+      openUnifiedPlacesFor(null);
+      return;
     }
+    homeView = nextView;
+    selectedPlace = null;
+    placesMapVisible = true;
+    placeFeedRequestId++;
     render();
   });
   app.querySelectorAll("[data-nearby-area]").forEach(button => button.onclick = () => {
@@ -4748,11 +5138,12 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
       : ["home-foryou", "explore"].includes(viewerSource)
         ? "Inspired by your recent activity"
         : `Post by @${viewerAuthorHandle}`;
+    const useOfficialVideoRail = !communityPostContext && renderKind !== "text" && (mediaViewer || surface === "main" || (placesViewer && viewerMediaIsVideo));
     const mediaOptionsMenu = !communityPostContext && renderKind !== "text" && surface === "detail"
       ? renderPostActionsMenu({
           postId: p.id,
           archived: p.archivedAt != null,
-          className: "post-viewer-actions-menu media-post-options is-horizontal",
+          className: useOfficialVideoRail ? "ot-rail-options post-viewer-actions-menu" : "post-viewer-actions-menu media-post-options is-horizontal",
           owner: viewerIsOwner,
           allowDelete: viewerIsOwner,
           includeReport: !viewerIsOwner,
@@ -4766,10 +5157,50 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
           subtitle: viewerSubtitle,
           summaryAttrs: `data-testid="button-post-options-${esc(p.id)}"`,
           esc,
-          icons: { ...ic, more: ic.moreHorizontal },
-        })
+          icons: { ...ic, more: useOfficialVideoRail ? OFFICIAL_VIDEO_ICONS.moreDots : ic.moreHorizontal },
+        }).replace(
+          '<summary aria-label="Post actions" title="Post actions"',
+          '<summary class="ot-rail-more-trigger" aria-label="More post options" title="More post options"',
+        )
       : "";
-     const mediaViewerControls = unifiedMediaActions && (mediaViewer || surface === "main")
+     const viewerCommentCount = p.cloud ? (p.commentCount || 0) : (p.comments?.length || 0);
+     const viewerAudioOwnerAvatar = homeViewerAudioOwner?.avatar || u.avatar || "";
+     const viewerSoundArt = viewerAudioOwnerAvatar
+       ? `<img ${profileMediaSource(viewerAudioOwnerAvatar)} alt="" loading="lazy" decoding="async" />`
+       : `<span aria-hidden="true">${esc(String(homeViewerAudioOwner?.name || u.name || "O").trim().slice(0, 1).toUpperCase() || "O")}</span>`;
+     const viewerFacepopAvatars = [
+       ...(Array.isArray(p.likedBy) ? p.likedBy.map(person => person?.avatarUrl || person?.avatar || "") : []),
+       u.avatar || "",
+       me.avatar || "",
+     ].filter(url => url && !isLocalMedia(url));
+     const viewerPlaceLabel = typeof p.place === "string"
+       ? p.place
+       : String(p.place?.label || p.place?.name || p.location || "");
+     const viewerPostTags = (Array.isArray(p.tags) ? p.tags : Array.isArray(p.hashtags) ? p.hashtags : [])
+       .map(tag => typeof tag === "string" ? tag : String(tag?.label || tag?.name || ""))
+       .filter(Boolean)
+       .map(tag => tag.replace(/^#/, ""));
+     const viewerCaptionTerms = String(p.caption || "").replace(/#/g, "").split(/\s+/).filter(Boolean).slice(0, 4).join(" ");
+     const viewerSearchTerms = [viewerPlaceLabel, ...viewerPostTags].filter(Boolean).join(" ").slice(0, 42) || viewerCaptionTerms;
+     const viewerSearchLabel = viewerSearchTerms ? `Search · ${viewerSearchTerms}` : "Search";
+     const viewerOfficialRail = useOfficialVideoRail
+       ? `<aside class="ot-video-official-rail ot-viewer-rail" aria-label="Post actions">
+           ${renderFacepopsStack({
+             postId: p.id,
+             baseCount: Math.max(2, Math.min(99, (likeCount > 0 ? 1 : 0) + (viewerCommentCount > 0 ? 1 : 0) + 2)),
+             avatars: viewerFacepopAvatars,
+             esc,
+           })}
+           <button type="button" class="act ot-rail-btn${liked ? " on" : ""}" data-like="${esc(p.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${OFFICIAL_VIDEO_ICONS.heart}${viewerCanSeeLikeCount ? `<span class="act-count" data-like-count="${esc(p.id)}">${fmt(likeCount)}</span>` : ""}</button>
+           <button type="button" class="act ot-rail-btn" data-comment="${esc(p.id)}" aria-label="Comments">${OFFICIAL_VIDEO_ICONS.comment}<span class="act-count">${fmt(viewerCommentCount)}</span></button>
+           <button type="button" class="act ot-rail-btn${saved ? " on" : ""}" data-save="${esc(p.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${OFFICIAL_VIDEO_ICONS.bookmark}<span class="act-count">${fmt(saveCount)}</span></button>
+           <button type="button" class="act ot-rail-btn" data-share="${esc(p.id)}" aria-label="Share post">${OFFICIAL_VIDEO_ICONS.share}</button>
+           <button type="button" class="act ot-rail-btn" data-home-camera-post="${esc(p.id)}" aria-label="Shoot with camera or sound">${OFFICIAL_VIDEO_ICONS.camera}</button>
+         </aside>`
+       : "";
+     const mediaViewerControls = useOfficialVideoRail
+       ? viewerOfficialRail
+       : unifiedMediaActions && (mediaViewer || surface === "main")
        ? `<div class="post-viewer-media-controls">
            <button type="button" class="post-viewer-media-prompt" data-post-viewer-comment-prompt="${esc(p.id)}" aria-label="Say something">
              <span class="post-viewer-composer-pencil" aria-hidden="true">${ic.compose}</span><span>Say something</span>
@@ -4797,26 +5228,49 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
     const acceptedCollaborators = (p.collaborators || []).filter(item => item.status === "accepted" && item.user?.username);
     const firstCollaborator = acceptedCollaborators[0];
     const collaboratorByline = acceptedCollaborators.length
-      ? `<div class="post-collaborator-byline" aria-label="@${esc(u.username || u.name)} and ${acceptedCollaborators.length} ${acceptedCollaborators.length === 1 ? "other" : "others"}">
+      ? `<div class="post-collaborator-byline is-interactive" role="button" tabindex="0" data-open-collaborators="${esc(p.id)}" aria-label="@${esc(u.username || u.name)} and ${acceptedCollaborators.length} ${acceptedCollaborators.length === 1 ? "other" : "others"}">
           <span class="post-collaborator-avatars">
-            <button type="button" data-profile="${esc(u.id)}" aria-label="Open @${esc(u.username || "member")}'s profile"><img ${profileMediaSource(u.avatar || "")} alt="" /></button>
+            <button type="button" data-open-collaborators="${esc(p.id)}" aria-label="View collaborators for @${esc(u.username || "member")}'s post"><img ${profileMediaSource(u.avatar || "")} alt="" /></button>
             <img ${profileMediaSource(api.user(firstCollaborator.user.id)?.avatar || firstCollaborator.user.avatar || "")} alt="" />
           </span>
-          <span class="post-collaborator-copy"><button type="button" data-profile="${esc(u.id)}">@${esc(u.username || u.name)}</button><span>and ${acceptedCollaborators.length} ${acceptedCollaborators.length === 1 ? "other" : "others"}</span></span>
+          <span class="post-collaborator-copy"><button type="button" data-open-collaborators="${esc(p.id)}">@${esc(u.username || u.name)}</button><span>and ${acceptedCollaborators.length} ${acceptedCollaborators.length === 1 ? "other" : "others"}</span></span>
         </div>`
       : "";
     const soundTitle = audioTitle(p);
     const soundLine = /^original audio(?:\s*[·-]\s*)?@?/i.test(soundTitle)
-      ? soundTitle.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "original sound - ")
+      ? soundTitle.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "Original Sound - ")
       : soundTitle;
-    const homeViewerCreatorMarkup = homeMediaViewer
-      ? `<div class="home-viewer-creator-row">
-          <button type="button" class="home-viewer-creator-avatar" data-avatar-profile="${esc(u.id)}" aria-label="Open @${esc(u.username || "member")}'s profile"><img ${profileMediaSource(u.avatar || "")} alt="" /></button>
-          <div class="home-viewer-creator-copy">
-            <div class="home-viewer-creator-name"><button type="button" class="feed-author-name" data-profile="${esc(u.id)}">${esc(u.name)}</button>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)}</div>
-            ${u.username ? `<span class="home-viewer-creator-handle">@${esc(u.username)}</span>` : ""}
+    const viewerBottomDock = useOfficialVideoRail
+      ? `<div class="ot-bottom-dock ${mediaViewer ? "ot-viewer-bottom-dock" : "ot-home-bottom-dock"}">
+          <div class="ot-dock-row ot-dock-row-search">
+            <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(viewerSearchLabel)}">
+              ${ic.search}<span>${esc(viewerSearchLabel)}</span>${ic.chevronRight}
+            </button>
+            <div class="ot-dock-right-slot">${mediaOptionsMenu}</div>
+          </div>
+          <div class="ot-dock-row ot-dock-row-sound">
+            <button type="button" class="home-reference-sound-line" data-audio-open="${esc(p.id)}" aria-label="Sound and remix options: ${esc(soundLine)}">
+              <span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLine)}</span>
+            </button>
+            <div class="ot-dock-right-slot">${renderSoundTile({
+              postId: p.id,
+              avatarHtml: viewerSoundArt,
+              label: `Sound & Remix options: ${soundLine}`,
+              esc,
+            })}</div>
           </div>
         </div>`
+      : "";
+    const homeViewerCreatorMarkup = homeMediaViewer
+      ? (collaboratorByline
+          ? `<div class="home-viewer-creator-row">${collaboratorByline}</div>`
+          : `<div class="home-viewer-creator-row">
+              <button type="button" class="home-viewer-creator-avatar" data-avatar-profile="${esc(u.id)}" aria-label="Open @${esc(u.username || "member")}'s profile"><img ${profileMediaSource(u.avatar || "")} alt="" /></button>
+              <div class="home-viewer-creator-copy">
+                <div class="home-viewer-creator-name"><button type="button" class="feed-author-name" data-profile="${esc(u.id)}">${esc(u.name)}</button>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)}</div>
+                ${u.username ? `<span class="home-viewer-creator-handle">@${esc(u.username)}</span>` : ""}
+              </div>
+            </div>`)
       : "";
     const rawSoundCreatedAt = homeViewerAudioSource?.createdAt ?? p.createdAt;
     let sourceCreatedAt = Number(rawSoundCreatedAt) || Date.parse(rawSoundCreatedAt || "");
@@ -4825,23 +5279,25 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
     }
     const soundIsNew = homeMediaViewer && Number.isFinite(sourceCreatedAt) &&
       Date.now() >= sourceCreatedAt && Date.now() - sourceCreatedAt <= 7 * 24 * 60 * 60 * 1000;
-    const viewerSoundbar = homeMediaViewer && viewerMediaIsVideo
-      ? `<div class="soundbar home-viewer-soundbar">
-          <div class="home-viewer-sound-chips">
-            ${soundIsNew ? `<span class="home-viewer-new-chip">New</span>` : ""}
-            <button type="button" class="home-viewer-audio-chip" data-audio-open="${esc(p.id)}" aria-label="Open sound details: ${esc(soundLine)}">
-              <span class="home-viewer-audio-chip-icon" aria-hidden="true">${ic.play}</span>
+    const viewerSoundbar = useOfficialVideoRail
+      ? ""
+      : homeMediaViewer && viewerMediaIsVideo
+        ? `<div class="soundbar home-viewer-soundbar">
+            <div class="home-viewer-sound-chips">
+              ${soundIsNew ? `<span class="home-viewer-new-chip">New</span>` : ""}
+              <button type="button" class="home-viewer-audio-chip" data-audio-open="${esc(p.id)}" aria-label="Open sound details: ${esc(soundLine)}">
+                <span class="home-viewer-audio-chip-icon" aria-hidden="true">${ic.play}</span>
+                <span class="soundbar-copy">${esc(soundLine)}</span>
+              </button>
+            </div>
+          </div>`
+        : `<div class="soundbar">
+            <button type="button" class="soundbar-main" data-audio-open="${esc(p.id)}" aria-label="Open sound details: ${esc(soundLine)}">
+              <span class="soundbar-note" aria-hidden="true">♫</span>
               <span class="soundbar-copy">${esc(soundLine)}</span>
             </button>
-          </div>
-        </div>`
-      : `<div class="soundbar">
-          <button type="button" class="soundbar-main" data-audio-open="${esc(p.id)}" aria-label="Open sound details: ${esc(soundLine)}">
-            <span class="soundbar-note" aria-hidden="true">♫</span>
-            <span class="soundbar-copy">${esc(soundLine)}</span>
-          </button>
-        </div>`;
-    const homeViewerSoundControls = homeMediaViewer && viewerMediaIsVideo
+          </div>`;
+    const homeViewerSoundControls = !useOfficialVideoRail && homeMediaViewer && viewerMediaIsVideo
       ? `<div class="home-viewer-sound-actions">
           <button type="button" class="home-viewer-use-sound" data-audio-action="use" data-audio-post="${esc(p.id)}" aria-label="${homeViewerCanReuseAudio ? "Use this sound" : "This sound is unavailable for reuse"}"${homeViewerCanReuseAudio ? "" : " disabled"}>
             ${ic.camera}<span>Use this sound</span>
@@ -4855,7 +5311,7 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
     return `<article class="clip ${communityPostContext ? "community-media-exempt " : ""}${viewer && !p.creativeProject ? "post-detail" : ""}" data-id="${p.id}">${media}<div class="shade"></div>${photoTagLayer}
       ${renderKind === "video" ? `<button type="button" class="clip-float-control" data-video-float="${esc(p.id)}" aria-label="Continue video in a floating player" title="Continue video in a floating player">${videoFloatIcon}</button>` : ""}
     ${mediaViewerControls}
-    ${mediaOptionsMenu}
+    ${useOfficialVideoRail ? "" : mediaOptionsMenu}
     ${rawCarousel ? `<div class="carousel-nav">${postMedia.map((_, i) => `<button data-dot="${p.id}:${i}" aria-label="${communityMediaItems(p, postMedia)[i]?.video ? "Video" : "Photo"} ${i + 1} of ${postMedia.length}" aria-pressed="${i === selectedSlide}" class="${i === selectedSlide ? "on" : ""}"></button>`).join("")}</div>` : ""}
     <div class="meta" tabindex="0" aria-label="Post details">
         ${placesViewer
@@ -4874,14 +5330,16 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
                     ? `${collaboratorByline} ${feedFollowButton({author:u,me:api.me(),following,requests:api.db().requests,className:"followpill",esc})}`
                     : `<div class="handle"><button type="button" class="feed-author-avatar" data-avatar-profile="${esc(u.id)}" aria-label="Open @${esc(u.username)}'s story or profile"><img src="${esc(u.avatar || "")}" alt="" class="avatar" /></button><button type="button" class="feed-author-name" data-profile="${esc(u.id)}">${esc(u.name)}</button>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)} ${feedFollowButton({author:u,me:api.me(),following,requests:api.db().requests,className:"followpill",esc})}</div>`}
              ${captionMarkup}
+             ${!communityPostContext && String(p.caption || p.text || "").trim() ? renderInlineTranslateControl({ id: `viewer-${p.id}`, text: String(p.caption || p.text || "").trim(), surface: "overlay", label: "Translate post" }) : ""}
              ${p.creativeProject ? creativeAttribution(p, esc) : ""}`}
     </div>
      ${viewerSoundbar}
      ${homeViewerSoundControls}
+     ${viewerBottomDock}
   </article>`;
 }
 function postPlaceValue(post) {
-  return String(post?.location || "").trim();
+  return String(post?.location || post?.place?.label || post?.place?.name || "").trim();
 }
 function postPlaceCard(post, { videoOverlay = false } = {}) {
   const place = postPlaceValue(post);
@@ -4895,17 +5353,35 @@ function postPlaceCard(post, { videoOverlay = false } = {}) {
   const rating = ratingCount > 0 && Number.isFinite(ratingAverage) && ratingAverage > 0
     ? `<small><span data-place-rating-id="${esc(placeTag.id)}">★ ${ratingAverage.toFixed(1)} · ${ratingCount}</span></small>`
     : "";
-  const placeCopy = videoOverlay
-    ? `<span class="clip-place-copy place-overlay-copy"><b class="place-overlay-name">${esc(place)}</b>${rating}</span>`
-    : `<span class="clip-place-copy"><b>${esc(place)}</b>${rating || `<small>${hasPin ? "View place" : "Place"}</small>`}</span>`;
+  if (videoOverlay) {
+    const rawCity = String(placeTag.city || "").trim()
+      || (() => {
+        const parts = String(placeTag.address || "").split(",").map(s => s.trim()).filter(Boolean);
+        return parts.length > 1 ? parts[parts.length - 2] || parts[parts.length - 1] : "";
+      })();
+    const showCity = rawCity && rawCity.toLowerCase() !== place.toLowerCase();
+    return `<button type="button" class="ot-place-feed-pill" data-place-explore="${esc(place)}"
+      data-place-id="${esc(placeTag.id)}" data-place-source="${esc(placeTag.source || "custom")}"
+      data-place-category="${esc(placeTag.category || "")}" data-place-address="${esc(placeTag.address || "")}"
+      ${Number.isFinite(placeTag.lat) ? `data-place-lat="${esc(placeTag.lat)}"` : ""}
+      ${Number.isFinite(placeTag.lon) ? `data-place-lon="${esc(placeTag.lon)}"` : ""}
+      aria-label="Open place ${esc(place)}">
+      <span class="ot-place-feed-pill-pin" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1 1 13 0c0 5.2-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>
+      </span>
+      <span class="ot-place-feed-pill-text">${esc(place)}</span>
+      ${showCity ? `<span class="ot-place-feed-pill-city">· ${esc(rawCity)}</span>` : ""}
+    </button>`;
+  }
+  const placeCopy = `<span class="clip-place-copy"><b>${esc(place)}</b>${rating || `<small>${hasPin ? "View place" : "Place"}</small>`}</span>`;
   return `<div class="clip-place">
-    <button type="button" class="clip-place-card${videoOverlay ? " place-video-overlay" : ""}" data-place-explore="${esc(place)}"
+    <button type="button" class="clip-place-card" data-place-explore="${esc(place)}"
       data-place-id="${esc(placeTag.id)}" data-place-source="${esc(placeTag.source || "custom")}"
       data-place-category="${esc(placeTag.category || "")}" data-place-address="${esc(placeTag.address || "")}"
       ${Number.isFinite(placeTag.lat) ? `data-place-lat="${esc(placeTag.lat)}"` : ""}
       ${Number.isFinite(placeTag.lon) ? `data-place-lon="${esc(placeTag.lon)}"` : ""}
       aria-label="${hasPin ? `Show ${esc(place)} on the map` : `View location ${esc(place)}`}">
-      <span class="clip-place-icon${videoOverlay ? " place-overlay-icon" : ""}">${videoOverlay ? ic.locationBadge : ic.location}</span>
+      <span class="clip-place-icon">${ic.location}</span>
       ${placeCopy}
     </button>
   </div>`;
@@ -5370,6 +5846,7 @@ window.addEventListener("resize", measureHomeCaptions, { passive: true });
 
 function bindPosts({ observe = true } = {}) {
   bindCommunityTextPostOpen();
+  bindInlineTranslations(app, { esc, toast });
   mountRepostAffordances(app);
   bindVideoSearchInsights();
   app.querySelectorAll("article.clip").forEach(element=>{
@@ -5411,13 +5888,70 @@ function bindPosts({ observe = true } = {}) {
       onPosted: () => { tab = "updates"; profileId = null; viewer = null; render(); }
     });
   });
+  app.querySelectorAll("[data-home-feed-search]").forEach(button => button.onclick = event => {
+    event.stopPropagation();
+    viewer = null;
+    navigateMainSection("search");
+  });
+  app.querySelectorAll("[data-open-camera-create]").forEach(button => button.onclick = event => {
+    event.stopPropagation();
+    openCameraLanding();
+  });
+  app.querySelectorAll("[data-facepops-open]").forEach(button => button.onclick = event => {
+    event.stopPropagation();
+    openFacepopsPicker({ trigger: button, postId: button.dataset.facepopsOpen });
+  });
+  app.querySelectorAll("[data-home-camera-post]").forEach(button => button.onclick = event => {
+    event.stopPropagation();
+    const postId = button.dataset.homeCameraPost;
+    const post = api.post(postId);
+    if (post && (post.kind === "video" || postHasVideo(post))) {
+      openAudioPanel({
+        postId,
+        initialMode: "use",
+        sheet: $("#sheet"), esc, icons: ic, toast, onClose: render,
+        onUseSound: useAudioInCreate,
+        onPosted: () => { tab = "updates"; profileId = null; viewer = null; render(); },
+      });
+    } else {
+      openCreate();
+    }
+  });
+  app.querySelectorAll("[data-open-collaborators]").forEach(trigger => {
+    trigger.onclick = event => {
+      event.stopPropagation();
+      const postId = trigger.dataset.openCollaborators;
+      const post = api.post(postId);
+      if (!post) return;
+      const authorSource = post.author && typeof post.author === "object" ? post.author : {};
+      const authorId = String(authorSource.id || post.authorId || (typeof post.author === "string" ? post.author : ""));
+      const author = (authorId && api.user(authorId)) || authorSource;
+      openCollaboratorsSheet({
+        post,
+        author,
+        sheet: $("#sheet"),
+        api,
+        esc,
+        mediaSource: profileMediaSource,
+        blueBadgeMarkup,
+        onFollow: async id => {
+          const open = $("#sheet");
+          await follow(id, { rerender: false });
+          const fresh = $("#sheet");
+          if (open && fresh && fresh !== open && open.classList.contains("on")) fresh.replaceWith(open);
+        },
+        onProfile: id => navigateToProfile(id),
+        toast,
+      });
+    };
+  });
   bindPostEditActions();
   app.querySelectorAll("[data-like]").forEach(b => b.onclick = event => {
     event.stopPropagation();
     const id = b.dataset.like;
     const isPlaceViewer = Boolean(b.closest(".post-viewer-place"));
     const isMediaViewer = Boolean(b.closest(".post-viewer-media"));
-    if (b.matches(".home-reference-action")) {
+    if (b.matches(".home-reference-action, .ot-rail-btn")) {
       b.classList.remove("like-bounce");
       void b.offsetWidth;
       b.classList.add("like-bounce");
@@ -5625,7 +6159,8 @@ function syncCloudLikeButtons(id, post, me, pending = false) {
     if (button.dataset.like !== id) return;
     const liked = Boolean(post?.likes?.includes(me.id));
     const isCommunityPost = Boolean(button.closest(".community-post-card"));
-    const isHomeAction = button.matches(".home-reference-action[data-like]");
+    const isOfficialRail = Boolean(button.closest(".ot-video-official-rail"));
+    const isHomeAction = button.matches(".home-reference-action[data-like]") || isOfficialRail;
     button.classList.toggle(isCommunityPost ? "is-active" : "on", liked);
     button.classList.toggle("like-pending", pending && liked);
     if (pending) button.setAttribute("aria-busy", "true");
@@ -5636,7 +6171,9 @@ function syncCloudLikeButtons(id, post, me, pending = false) {
       : liked ? "Unlike post" : "Like post");
     const heartIcon = isCommunityPost
       ? (liked ? ic.heartOn : ic.heart)
-      : (liked ? ic.mediaHeartOn : ic.mediaHeart);
+      : isOfficialRail
+        ? OFFICIAL_VIDEO_ICONS.heart
+        : (liked ? ic.mediaHeartOn : ic.mediaHeart);
     if (isCommunityPost) button.innerHTML = `${heartIcon}<span>${count > 0 ? fmt(count) : ""}</span>`;
     else if (isHomeAction) {
       button.innerHTML = `${heartIcon}<span class="act-count" data-like-count="${esc(id)}">${fmt(count)}</span>`;
@@ -5717,10 +6254,13 @@ async function like(id, forceLike = null, rerender = true) {
       button.setAttribute("aria-pressed", String(liked));
       button.setAttribute("aria-label", liked ? "Unlike post" : "Like post");
       const isCommunityPost = Boolean(button.closest(".community-post-card"));
-      const isHomeAction = button.matches(".home-reference-action[data-like]");
+      const isOfficialRail = Boolean(button.closest(".ot-video-official-rail"));
+      const isHomeAction = button.matches(".home-reference-action[data-like]") || isOfficialRail;
       const heartIcon = isCommunityPost
         ? (liked ? ic.heartOn : ic.heart)
-        : (liked ? ic.mediaHeartOn : ic.mediaHeart);
+        : isOfficialRail
+          ? OFFICIAL_VIDEO_ICONS.heart
+          : (liked ? ic.mediaHeartOn : ic.mediaHeart);
       const localLikeCount = post?.likes.length || 0;
       if (isCommunityPost) button.innerHTML = `${heartIcon}<span>${localLikeCount > 0 ? fmt(localLikeCount) : ""}</span>`;
       else if (isHomeAction) button.innerHTML = `${heartIcon}<span class="act-count" data-like-count="${esc(id)}">${fmt(post?.likes.length || 0)}</span>`;
@@ -5753,13 +6293,16 @@ async function save(id) {
       button.setAttribute("aria-pressed", String(saved));
       button.setAttribute("aria-label", saved ? "Remove saved post" : "Save post");
       const isCommunityPost = Boolean(button.closest(".community-post-card"));
+      const isOfficialRail = Boolean(button.closest(".ot-video-official-rail"));
       const mark = isCommunityPost
         ? (saved ? ic.bookmarkOn : ic.bookmark)
-        : (saved ? ic.mediaBookmarkOn : ic.mediaBookmark);
+        : isOfficialRail
+          ? OFFICIAL_VIDEO_ICONS.bookmark
+          : (saved ? ic.mediaBookmarkOn : ic.mediaBookmark);
       if (isCommunityPost) button.innerHTML = `${mark}<span>${count > 0 ? fmt(count) : ""}</span>`;
       else if (button.closest(".post-viewer-actions-menu")) button.innerHTML = `${mark}<span>${saved ? "Remove saved post" : "Save post"}</span>`;
-      else if (button.closest(".home-reference-action[data-save]")) {
-        button.innerHTML = `${saved ? ic.mediaBookmarkOn : ic.mediaBookmark}<span class="act-count">${fmt(count)}</span>`;
+      else if (isOfficialRail || button.closest(".home-reference-action[data-save]")) {
+        button.innerHTML = `${mark}<span class="act-count">${fmt(count)}</span>`;
         button.setAttribute("aria-label", `${saved ? "Remove saved post" : "Save post"}, ${fmt(count)} saves`);
       } else if (button.closest(".rail")) button.innerHTML = `<span class="bubble">${mark}</span><span class="act-count">${fmt(count)}</span>`;
       else button.innerHTML = `${mark}<span class="act-count">${fmt(count)}</span>`;
@@ -6354,7 +6897,7 @@ function comments(id, focusedCommentId = "") {
           <img ${profileMediaSource(replyAuthor.avatar)} alt="" class="comment-reply-avatar" />
           <div class="comment-reply-content">
             <div class="comment-reply-meta"><b>@${esc(replyAuthor.username)}</b><time class="comment-date">${esc(commentTimeLabel(reply.created))}</time></div>
-            ${displayReplyBody ? `<span>${renderMentionText(displayReplyBody)}</span>` : ""}
+            ${displayReplyBody ? `<span>${renderRichTextWithStickers(displayReplyBody, chunk => renderMentionText(chunk), { singleSize: "comment" })}</span>` : ""}
             ${commentAttachmentMarkup(replyPhoto, "Photo attached to reply")}
             <small>${commentsEnabled ? `<button type="button" class="comment-reply-action" data-reply="${esc(reply.id)}">${ic.reply}<span>Reply</span></button>` : ""}<button type="button" class="comment-more" data-cmore="${esc(reply.id)}" aria-label="Reply actions">${ic.more}</button>${reply.author === api.me().id ? `<button type="button" class="comment-delete" data-rdel="${esc(comment.id)}:${esc(reply.id)}">${ic.trash}<span>Delete</span></button>` : ""}</small>
             ${nested.length ? `<div class="comment-replies comment-replies-nested">${nested.map(renderReply).join("")}</div>` : ""}
@@ -6368,7 +6911,7 @@ function comments(id, focusedCommentId = "") {
           <div class="comment-meta">
             <div class="comment-author-line"><b>${esc(author.name || author.username)}${blueBadgeMarkup(author.cloudAccountId || author.id, esc)}</b><time class="comment-date">${esc(commentTimeLabel(comment.created))}</time></div>
           </div>
-          ${displayCommentBody ? `<div class="comment-body"><span>${renderMentionText(displayCommentBody)}</span></div>` : ""}
+          ${displayCommentBody ? `<div class="comment-body"><span>${renderRichTextWithStickers(displayCommentBody, chunk => renderMentionText(chunk), { singleSize: "comment" })}</span></div>` : ""}
           ${commentAttachmentMarkup(commentPhoto, "Photo attached to comment")}
           <div class="comment-footer">
             ${commentsEnabled ? `<button type="button" class="comment-reply-action" data-reply="${esc(comment.id)}">${ic.reply}<span>Reply</span></button>` : ""}
@@ -6471,7 +7014,7 @@ function comments(id, focusedCommentId = "") {
       <div class="comment-list" id="clist" aria-label="Comments"></div>
       ${commentsEnabled ? `<div class="comment-quick-reactions" role="group" aria-label="Quick reactions">
         ${[["❤️", "Add heart"], ["🙌", "Add raised hands"], ["🔥", "Add fire"], ["👏", "Add applause"], ["😢", "Add crying face"], ["😍", "Add heart eyes"], ["😮", "Add surprised face"], ["😂", "Add laughing face"]]
-          .map(([emoji, label]) => `<button type="button" data-comment-quick="${emoji}" aria-label="${label}">${emoji}</button>`).join("")}
+          .map(([emoji, label]) => `<button type="button" data-comment-quick="${emoji}" aria-label="${label}">${renderModernEmojiHtml(emoji)}</button>`).join("")}
       </div>` : ""}
       ${commentsEnabled ? `<form id="cform" class="comment-composer">
         <div class="comment-photo-preview" id="comment-photo-preview" hidden>
@@ -6483,7 +7026,7 @@ function comments(id, focusedCommentId = "") {
         <div class="comment-composer-pill">
           <input class="comment-input" id="cbody" value="${esc(previousBody)}" data-reply="${esc(previousReply)}" placeholder="${previousReply ? "Reply to…" : "Add a comment..."}" autocomplete="off" aria-label="${previousReply ? "Write a reply" : "Add a comment"}" />
           <button type="button" class="comment-tool comment-photo-action" id="comment-photo-btn" title="Add a photo" aria-label="Add a photo">${ic.image}</button>
-          <button type="button" class="comment-tool" id="comment-emoji" title="Add emoji" aria-label="Add emoji">${ic.smile}</button>
+          <button type="button" class="comment-tool" id="comment-emoji" title="Stickers &amp; Emojis" aria-label="Stickers and emojis">${PEEL_STICKER_ICON_SVG}</button>
           <button class="comment-send" type="submit" aria-label="Send comment" hidden>${ic.sendUp}</button>
         </div>
         <button type="button" class="comment-extra-action comment-facepop-trigger" id="comment-facepop" title="Add a Facepop" aria-label="Add a Facepop">${ic.camera}</button>
@@ -6537,7 +7080,15 @@ function comments(id, focusedCommentId = "") {
           toast(error?.message || "Couldn’t load that picture.");
         }
       };
-      $("#comment-emoji", sheet).onclick = () => openEmojiPicker(commentInput, () => updateSendVisibility(), { chat: true });
+      $("#comment-emoji", sheet).onclick = () => openEmojiPicker(commentInput, () => updateSendVisibility(), {
+        chat: true,
+        defaultTab: "stickers",
+        onSticker: sticker => {
+          commentInput.value = formatStickerToken(sticker);
+          updateSendVisibility();
+          $("#cform", sheet)?.requestSubmit();
+        },
+      });
       $("#comment-facepop", sheet).onclick = () => launchFacepopCapture("😂");
       sheet.querySelectorAll("[data-comment-quick]").forEach(button => button.onclick = () => {
         const input = $("#cbody", sheet);
@@ -6662,7 +7213,13 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
   authorId = String(targetStory?.author?.id || targetStory?.author || authorId?.id || authorId || "");
   const authorIdOf = story => String(story.author?.id || story.author || "");
   const authors = [...new Set(visibleStories.map(authorIdOf))];
-  const groups = authors.map(author => ({ author, stories: visibleStories.filter(story => authorIdOf(story) === author) }));
+  // Snapchat-style stack: each person's stories play chronologically (oldest -> newest) inside their stack.
+  const groups = authors.map(author => ({
+    author,
+    stories: visibleStories
+      .filter(story => authorIdOf(story) === author)
+      .sort((a, b) => (Number(a.createdAt || a.created) || 0) - (Number(b.createdAt || b.created) || 0)),
+  }));
   let groupIndex = groups.findIndex(group => String(group.author?.id || group.author) === String(authorId?.id || authorId));
   if (groupIndex < 0) {
     if (source === "home" && authorId) return navigateToProfile(authorId);
@@ -6778,11 +7335,29 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
        const storyCaption = storyTextIsRenderedInMedia
          ? (s.caption && s.caption !== s.text ? s.caption : "")
          : (s.text || s.caption || "");
+       const storyCreativeTexts = Array.isArray(s.creativeProject?.layers)
+         ? s.creativeProject.layers
+             .filter(layer => layer && (layer.type === "text" || typeof layer.text === "string"))
+             .map(layer => String(layer.text || "").trim())
+             .filter(Boolean)
+         : [];
+       const storyTranslatableText = [
+         storyCaption,
+         !sharedTarget ? (s.text || "") : "",
+         s.caption || "",
+         ...storyCreativeTexts,
+       ]
+         .map(t => String(t || "").trim())
+         .filter((t, idx, arr) => t.length >= 2 && arr.indexOf(t) === idx)
+         .join("\n");
        const avatarMarkup = author.avatar
          ? `<img ${profileMediaSource(author.avatar)} alt="" />`
          : `<span class="story-creator-avatar-fallback" aria-hidden="true">${esc(String(creatorName).trim().slice(0,1).toUpperCase() || "O")}</span>`;
+       const storyTranslateButtonMarkup = storyTranslatableText
+         ? `<button type="button" id="story-see-translation" class="ot-story-see-translation" aria-label="See translation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg><span>See translation</span><span aria-hidden="true">›</span></button>`
+         : "";
        view.innerHTML = `<div class="progress story-progress" role="group" aria-label="Story ${i + 1} of ${list.length}">${list.map((_, index) => `<span class="progress-segment${index < i ? " is-complete" : ""}${index === i ? " is-active" : ""} story-progress-segment" aria-hidden="true"><b${index === i ? ' id="bar"' : ""}></b></span>`).join("")}</div>
-         <div class="story-header"><div class="story-creator-wrap">${isOwnStory ? `<button type="button" id="story-add-own" class="story-creator-avatar-btn" aria-label="Add to your story">${avatarMarkup}<span class="story-creator-plus-badge" aria-hidden="true">${ic.plus}</span></button>` : ""}<button type="button" id="story-profile" class="story-creator" aria-label="Open ${esc(author.username || "member")} profile">${!isOwnStory ? avatarMarkup : ""}<span class="story-creator-copy"><b>${esc(headerTitle)}</b><small>${esc(ageLabel)}</small></span></button></div><div class="story-header-actions"></div></div>
+         <div class="story-header"><div class="story-creator-wrap" style="flex-direction:column;align-items:flex-start;gap:2px;"><div style="display:flex;align-items:center;gap:8px;">${isOwnStory ? `<button type="button" id="story-add-own" class="story-creator-avatar-btn" aria-label="Add to your story">${avatarMarkup}<span class="story-creator-plus-badge" aria-hidden="true">${ic.plus}</span></button>` : ""}<button type="button" id="story-profile" class="story-creator" aria-label="Open ${esc(author.username || "member")} profile">${!isOwnStory ? avatarMarkup : ""}<span class="story-creator-copy"><b>${esc(headerTitle)}</b><small>${esc(ageLabel)}</small></span></button></div>${storyTranslateButtonMarkup}</div><div class="story-header-actions"></div></div>
         <button type="button" id="sclose" aria-label="Close Story">${ic.close}</button>
           <div class="story-stage${stageAppearance.isLight ? " is-light-background" : ""}" style="background:${esc(stageAppearance.color)}">${s.creativeProject ? creativeMediaMarkup(s, esc, true) : mediaSource ? (String(mediaSource).startsWith("data:video") || s.kind === "video" ? `<video class="story-stage-media" src="${esc(mediaSource)}" autoplay muted playsinline></video>` : `<img class="story-stage-media" src="${esc(mediaSource)}" alt="" />`) : needsCloudMedia ? `<div class="story-stage-media-pending" aria-hidden="true"></div>` : `<div class="story-stage-empty" role="status">Text Story</div>`}${sourceHitMarkup}<div class="story-caption">${sharedTarget ? "" : renderMentionText(storyCaption)}${s.creativeProject ? creativeAttribution(s, esc) : ""}</div></div>`;
      $("#story-source", view)?.addEventListener("click", async event => {
@@ -6868,6 +7443,24 @@ function openStory(authorId, storyId = null, { source = "direct" } = {}) {
     trackQualifiedView(s,view.lastElementChild,"content");
     let paused = false;
     const storyVideo = () => view.querySelector("video");
+    $("#story-see-translation", view)?.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      openStoryTranslationSheet({
+        storyText: storyTranslatableText,
+        parent: view,
+        esc,
+        toast,
+        onOpen: () => {
+          view.dataset.stickerOpen = "true";
+          storyVideo()?.pause?.();
+        },
+        onClose: () => {
+          delete view.dataset.stickerOpen;
+          if (!paused) void storyVideo()?.play?.().catch(() => {});
+        },
+      });
+    });
      if (s.cloud && s.author !== api.me()?.id) {
        void api.recordCloudStoryView(s.id).catch(error => {
          if (list[i] === s) toast(error.message || "Story view could not be recorded.");
@@ -7513,8 +8106,8 @@ function openUniversalCreation({startCamera=false,mediaPicker=false,startText=fa
     return import("./status-capture.js").then(({openStatusCapture})=>openStatusCapture({
       source:startText?"text":mediaPicker?"gallery":"landing",background,initialProject,shareText,validateSource,
       sourcePostId,nativeVideoSource,nativeVideoOverlayDataUrl,toast,
-      onClose:()=>{if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});},
-      onPosted:()=>{if(tab===originTab)render();},
+      onClose:()=>{afterClose?.();if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});},
+      onPosted:(...args)=>{afterPosted?.(...args);if(tab===originTab)render();},
     })).catch(error=>{console.warn("Status could not open",error);toast("We couldn’t open status. Please try again.");});
   }
   const storyOverMessages = destination === "story" && tab === "chat";
@@ -7977,23 +8570,24 @@ function profile(id) {
    const visibleReposts = reposts.filter(isProfileSurfacePost);
    const archiveMode = mine && profileMode === "archived";
    const mainPostGrid = [...new Map([...posts, ...visibleReposts]
-     .map(p => [p.id, p])).values()].sort((a, b) => (b.created || b.time || b.createdAt || 0) - (a.created || a.time || a.createdAt || 0));
+     .map(p => [p.id, p])).values()].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.created || b.time || b.createdAt || 0) - (a.created || a.time || a.createdAt || 0));
    const grid = locked ? [] : archiveMode ? archivedPosts : profileMode === "videos" ? videos
      : profileMode === "reposts" ? visibleReposts
       : profileMode === "saved" && mine ? saved : mainPostGrid;
-   const profileModes = ["posts", "videos", "community", "reposts"];
-   const profileModeIcons = { posts: icon("grid"), videos: ic.video, reposts: ic.repost, saved: ic.mediaBookmark, archived: icon("archive"), community: ic.users };
-   const profileModeLabels = { posts: "Posts", videos: "Videos", reposts: "Reposts", saved: "Saved", archived: "Archived", community: "Community" };
+   const profileModes = mine
+     ? (archiveMode ? ["posts", "reposts", "community", "videos", "saved", "archived"] : ["posts", "reposts", "community", "videos", "saved"])
+     : ["posts", "reposts", "community", "videos"];
+   const profileModeLabels = { posts: "Posts", videos: "Videos", reposts: "Reposts", saved: "Saves", archived: "Archived", community: "Community" };
    const gridTitle = archiveMode ? "Archived posts" : profileMode === "saved" ? "Saved posts" : profileMode === "reposts" ? "Reposts" : profileMode === "videos" ? "Videos" : "Posts";
-  const profileGridMarkup = grid.slice(0, profileMoreCount).map(p => {
-    const savedCover = u.profilePostCovers?.[p.id] || {};
-    const coverUri = p.profileCoverUri || savedCover.uri || "";
-    const coverTemplate = p.profileCoverTemplate || savedCover.template || "";
-    const crop = p.profileCoverPosition || savedCover.position || {};
-    const postMedia = profilePostMedia(p);
-    const cropStyle = `object-position:${Math.max(0, Math.min(100, Number(crop.x) || 50))}% ${Math.max(0, Math.min(100, Number(crop.y) || 50))}%;transform:scale(${Math.max(1, Math.min(2, Number(crop.zoom) || 1))})`;
-    const rawPoster = p.mediaPosters?.[0];
-    const mediaPreviewPoster = p.kind === "video" && rawPoster && !isDefaultAvatarMediaReference(rawPoster) ? rawPoster : "";
+   const renderEditorialPostCard = (p, fallbackUser = u) => {
+     const savedCover = fallbackUser?.profilePostCovers?.[p.id] || {};
+     const coverUri = p.profileCoverUri || savedCover.uri || "";
+     const coverTemplate = p.profileCoverTemplate || savedCover.template || "";
+     const crop = p.profileCoverPosition || savedCover.position || {};
+     const postMedia = profilePostMedia(p);
+     const cropStyle = `object-position:${Math.max(0, Math.min(100, Number(crop.x) || 50))}% ${Math.max(0, Math.min(100, Number(crop.y) || 50))}%;transform:scale(${Math.max(1, Math.min(2, Number(crop.zoom) || 1))})`;
+     const rawPoster = p.mediaPosters?.[0];
+     const mediaPreviewPoster = p.kind === "video" && rawPoster && !isDefaultAvatarMediaReference(rawPoster) ? rawPoster : "";
      const postAuthorSource = p.author && typeof p.author === "object" ? p.author : {};
      const postAuthorId = String(postAuthorSource.id || p.authorId || p.authorLocalId || (typeof p.author === "string" ? p.author : ""));
      const postAuthor = (postAuthorId ? api.user(postAuthorId) : null) ||
@@ -8001,244 +8595,474 @@ function profile(id) {
          ? postAuthorSource
          : [p.authorName, p.authorDisplayName, p.authorUsername, p.authorAvatar].some(Boolean)
            ? { id: postAuthorId, name: p.authorName || p.authorDisplayName || "", username: p.authorUsername || "", avatar: p.authorAvatar || "" }
-           : profileMode === "reposts" ? null : u);
-    let visual;
-    if (coverTemplate) {
-      visual = `<span class="ot-profile-cover-template is-${esc(coverTemplate)}"><b>${esc(p.caption || p.text || "A moment")}</b><small>OLDTIME · ${coverTemplate === "night" ? "MEMORIES" : "POST"}</small></span>`;
-    } else if (coverUri) {
-      visual = `<img ${profileMediaSource(coverUri)} alt="" style="width:100%;height:100%;display:block;object-fit:cover;${cropStyle}" />`;
-    } else if (p.creativeProject) {
-      visual = creativeMediaMarkup(p, esc, false, true);
-    } else if (postMedia[0]) {
-      const mediaReference = postMedia[0];
-      const poster = mediaPreviewPoster;
-      visual = p.kind === "video" && !poster
-        ? `<span class="profile-video-preview-fallback" role="img" aria-label="Video preview: ${esc(p.caption || p.text || "Video post")}">
-            <span class="profile-video-preview-icon">${ic.video}</span>
-            <b>${esc((p.caption || p.text || "Video post").slice(0, 72))}</b>
-            <small>Tap to play</small>
-          </span>`
-        : `<img ${profileMediaSource(poster || mediaReference)} alt="" style="width:100%;height:100%;display:block;object-fit:cover" />`;
-    } else {
-      visual = `<span class="profile-post-text-preview">${esc(p.text || p.caption || "A post")}</span>`;
-    }
-    const archived = p.archivedAt != null;
-    const openPostAttributes = archived ? "" : `data-open="${esc(p.id)}"`;
-    const postCaption = String(p.caption || p.text || "Post");
-    const hasInlineMedia = Boolean(postMedia[0] || coverUri || coverTemplate || p.creativeProject);
-    const authorName = postAuthor?.name || postAuthor?.displayName || postAuthor?.username || "";
-    const authorHandle = postAuthor?.username || "";
-    const authorAvatar = postAuthor?.avatar || u.avatar || "";
-    const postDate = p.createdAt || p.created || p.time;
-    const parsedPostDate = postDate ? new Date(postDate) : null;
-    const postTimeLabel = parsedPostDate && Number.isFinite(parsedPostDate.getTime())
-      ? parsedPostDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })
-      : "";
-     const postAuthorMarkup = postAuthor
-        ? `<span class="profile-post-author">${esc(authorName || "Oldtime member")}</span>${authorHandle ? `<span class="profile-post-handle">@${esc(authorHandle)}</span>` : ""}`
-      : profileMode === "reposts" ? `<span class="profile-post-author">${esc(u.name || "You")} reposted</span>` : "";
-    const postCaptionMarkup = hasInlineMedia && String(p.caption || p.text || "").trim()
-      ? `<p class="profile-post-caption">${esc(p.caption || p.text)}</p>`
-      : "";
-    const pinLiked = Array.isArray(p.likes) && p.likes.includes(me.id);
-    const pinLikeCount = Number.isSafeInteger(p.likeCount) ? p.likeCount : (Array.isArray(p.likes) ? p.likes.length : 0);
-    const pinCommentCount = Number.isSafeInteger(p.commentCount) ? p.commentCount : (Array.isArray(p.comments) ? totalCount(p.comments) : 0);
-    return `<article class="profile-post-card profile-pin-card ${!hasInlineMedia ? "is-text-pin" : ""}">
-      <${archived ? "div" : "button"} ${archived ? `role="img" aria-label="Archived post preview: ${esc(postCaption)}"` : `type="button" aria-label="Open ${esc(postCaption)}"`} class="profile-post-media ${archived ? "is-archived" : ""} ${p.kind === "video" ? "is-video-preview" : ""} ${!hasInlineMedia ? "is-text" : ""}" ${openPostAttributes}>
-        ${visual}
-        ${p.kind === "video" ? `<span class="profile-pin-video-badge" aria-hidden="true">${ic.play}</span>` : ""}
-      </${archived ? "div" : "button"}>
-      <div class="profile-post-content profile-pin-footer">
-        ${postCaptionMarkup}
-        <div class="profile-post-detail">
-          <div class="profile-post-timeline-avatar">${authorAvatar ? `<img ${profileMediaSource(authorAvatar)} alt="" />` : ""}</div>
-          <div class="profile-post-byline">
-            ${postAuthorMarkup}${postTimeLabel ? `<time>${esc(postTimeLabel)}</time>` : ""}
+           : fallbackUser);
+     let visual;
+     if (coverTemplate) {
+       visual = `<span class="ot-profile-cover-template is-${esc(coverTemplate)}"><b>${esc(p.caption || p.text || "A moment")}</b><small>OLDTIME</small></span>`;
+     } else if (coverUri) {
+       visual = `<img ${profileMediaSource(coverUri)} alt="" style="${cropStyle}" />`;
+     } else if (p.creativeProject) {
+       visual = creativeMediaMarkup(p, esc, false, true);
+     } else if (postMedia[0]) {
+       const mediaReference = postMedia[0];
+       const poster = mediaPreviewPoster;
+       visual = p.kind === "video" && !poster
+         ? `<video ${profileMediaSource(mediaReference)} muted playsinline preload="metadata"></video>`
+         : `<img ${profileMediaSource(poster || mediaReference)} alt="" loading="lazy" decoding="async" />`;
+     } else {
+       visual = `<span class="profile-post-text-preview">${esc(p.text || p.caption || "A post")}</span>`;
+     }
+     const archived = p.archivedAt != null;
+     const openPostAttributes = archived ? "" : `data-open="${esc(p.id)}"`;
+     const postCaption = String(p.caption || p.text || "").trim();
+     const hasInlineMedia = Boolean(postMedia[0] || coverUri || coverTemplate || p.creativeProject);
+     const authorName = postAuthor?.name || postAuthor?.displayName || postAuthor?.username || "Oldtime member";
+     const authorAvatar = postAuthor?.avatar || fallbackUser?.avatar || "";
+     const pinLiked = Array.isArray(p.likes) && p.likes.includes(me.id);
+     const pinLikeCount = Number.isSafeInteger(p.likeCount) ? p.likeCount : (Array.isArray(p.likes) ? p.likes.length : 0);
+     return `<article class="profile-post-card ot-ep-card ${!hasInlineMedia ? "is-text-pin" : ""}">
+       <${archived ? "div" : "button"} ${archived ? `role="img" aria-label="Archived post preview"` : `type="button" aria-label="Open ${esc(postCaption || "post")}"`} class="profile-post-media ot-ep-card-media ${archived ? "is-archived" : ""} ${!hasInlineMedia ? "is-text" : ""}" ${openPostAttributes}>
+         ${p.pinned ? `<span class="ot-ep-pinned-tag">Pinned</span>` : ""}
+         ${visual}
+       </${archived ? "div" : "button"}>
+       <div class="ot-ep-card-body">
+         ${hasInlineMedia && postCaption ? `<p class="ot-ep-card-title" ${openPostAttributes}>${esc(postCaption)}</p>` : ""}
+         <div class="ot-ep-card-foot">
+           <span class="ot-ep-card-author">
+             ${authorAvatar ? `<img class="ot-ep-card-avatar" ${profileMediaSource(authorAvatar)} alt="" loading="lazy" decoding="async" />` : ""}
+             <span class="ot-ep-card-name">${esc(authorName)}</span>
+           </span>
+           ${!archived ? `<button type="button" class="ot-ep-card-like ${pinLiked ? "is-liked" : ""}" data-pin-like="${esc(p.id)}" aria-pressed="${pinLiked}" aria-label="${pinLiked ? "Unlike" : "Like"} post">${ic.heart}<span>${pinLikeCount > 0 ? fmt(pinLikeCount) : ""}</span></button>` : ""}
+         </div>
+       </div>
+     </article>`;
+   };
+   const profileGridMarkup = grid.slice(0, profileMoreCount).map(p => renderEditorialPostCard(p, u)).join("");
+   const profileGridEmptyMessage = archiveMode
+     ? archiveStatus?.loading ? "Loading archived posts…"
+       : archiveStatus?.error ? "Your archive could not be loaded. Try again."
+         : "Posts you archive will appear here."
+     : profileMode === "reposts"
+       ? profileRepostStatus?.loading ? "Loading reposts…"
+         : profileRepostStatus?.error ? "Reposts could not be loaded. Try again."
+           : mine ? "Posts you repost will appear here." : "No reposts to show yet."
+       : profileMode === "saved" ? "Posts you save stay private and appear here."
+         : profileMode === "videos" ? mine ? "Share your first video moment." : "No videos to show yet."
+           : mine ? "Share your first moment on Oldtime." : "No posts to show yet.";
+   const profileStatsLoading = api.authMode() === "cloud" && !profileStatsComplete && !u.statsError;
+   const profileStatsUnavailable = api.authMode() === "cloud" && !profileStatsComplete && Boolean(u.statsError);
+   const profileCountCard = (kind, label, count) => {
+     const listHidden = !mine && !canSeeProfileList(kind, { visibility: listVisibilityOf(u) });
+     const stateClass = profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : "";
+     const stateLabel = profileStatsLoading ? `Loading ${label.toLowerCase()} count`
+       : profileStatsUnavailable ? `${label} count unavailable` : "";
+     const title = listHidden ? hiddenListMessage(kind, u.name || "This member")
+       : profileStatsUnavailable ? "Profile totals could not be loaded." : "";
+     const ariaLabel = listHidden ? `${count} ${label}. ${hiddenListMessage(kind, u.name || "This member")}` : stateLabel;
+     return `<button type="button" class="profile-count-card${listHidden ? " is-list-private" : ""}${stateClass}" data-profile-list="${kind}" data-testid="profile-count-${kind}"${title ? ` title="${esc(title)}"` : ""}${ariaLabel ? ` aria-label="${esc(ariaLabel)}"` : ""}><span class="profile-count-text"><b>${count}</b><small>${label}</small></span></button>`;
+   };
+   const loadingCount = profileStatsLoading ? "…" : "—";
+   const followerCount = api.authMode() === "cloud" ? (Number.isSafeInteger(u.stats?.followerCount) ? fmt(u.stats.followerCount) : loadingCount) : fmt(u.followers.length);
+   const followingCount = api.authMode() === "cloud" ? (Number.isSafeInteger(u.stats?.followingCount) ? fmt(u.stats.followingCount) : loadingCount) : fmt(u.following.length);
+   const followingCountMarkup = profileCountCard("following", "Following", followingCount);
+   const followerCountMarkup = profileCountCard("followers", "Followers", followerCount);
+   const profileEngagementTotal = api.authMode() === "cloud"
+     ? Number.isSafeInteger(u.stats?.likeCount) && u.stats.likeCount >= 0 &&
+       Number.isSafeInteger(u.stats?.saveCount) && u.stats.saveCount >= 0
+       ? u.stats.likeCount + u.stats.saveCount : null
+     : api.profilePosts(u.id).reduce((total, post) => total
+       + (Number.isSafeInteger(post.likeCount) && post.likeCount >= 0 ? post.likeCount : Array.isArray(post.likes) ? post.likes.length : 0)
+       + (Number.isSafeInteger(post.saveCount) && post.saveCount >= 0 ? post.saveCount : Array.isArray(post.saves) ? post.saves.length : 0), 0);
+   const engagementCount = profileEngagementTotal == null ? loadingCount : fmt(profileEngagementTotal);
+   const profileEngagementMarkup = `<div class="profile-count-card profile-likes-count${profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : ""}" data-testid="profile-like-count" aria-label="${profileStatsLoading ? "Loading Likes and Saves count" : profileStatsUnavailable ? "Likes and Saves count unavailable" : `${engagementCount} Likes and Saves`}"><span class="profile-count-text"><b>${engagementCount}</b><small>Likes &amp; Saves</small></span></div>`;
+   const profileStatsMarkup = followingCountMarkup + followerCountMarkup + profileEngagementMarkup;
+   const requested = api.db().requests.some(r => r.from === me.id && r.to === u.id);
+   const activeProfileStories = api.stories().filter(story =>
+     story.author === u.id && isStoryActive(story) && api.canSeeStory(story)
+   );
+   const hasProfileStory = activeProfileStories.length > 0;
+   const hasCloseFriendsStory = activeProfileStories.some(story => story.audience === "close-friends" || story.closeFriendsOnly);
+   const visibleNote = !locked && Boolean(u.profileNote?.trim());
+   const profileTargetAccountId = api.user(u.id)?.cloudAccountId || u.cloudAccountId || u.id;
+   const profileIsFollowing = me.following.includes(u.id);
+   const profileNotificationSince = Number(me.followNotificationProfiles?.[profileTargetAccountId]) || 0;
+   const profileNotificationsEnabled = profileIsFollowing && profileNotificationSince > 0;
+   const profileStoryRestricted = Array.isArray(me.storyHideFromUserIds) && me.storyHideFromUserIds.includes(profileTargetAccountId);
+   const profileIsBlocked = (api.authMode() === "cloud"
+     ? api.cloudBlocks()
+     : api.db().blocks.filter(block => block.by === me.id).map(block => block.who)).includes(u.id);
+   const visibleCity = !locked && (mine || u.profileVisibility?.city !== false);
+   const suggestedProfiles = mine && !profileRecommendedDismissed
+     ? (api.db().users || [])
+         .filter(candidate =>
+           candidate?.id &&
+           candidate.id !== me.id &&
+           !me.following.includes(candidate.id) &&
+           !api.blocked(me.id, candidate.id) &&
+           !dismissedSuggestedAccounts.has(candidate.id)
+         )
+         .slice(0, 10)
+     : [];
+   const epMenuIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`;
+   const epBackIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`;
+   const epPencilIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+   const epClockIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>`;
+   const epCopyIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+   const epSearchIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+   const epEmptyFramesIcon = `<svg viewBox="0 0 48 48" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="26" height="22" rx="4"/><path d="M6 26l7-6 6 5 5-4 8 6"/><circle cx="15" cy="17" r="2.2"/><path d="M16 32v4a4 4 0 0 0 4 4h18a4 4 0 0 0 4-4V18a4 4 0 0 0-4-4h-6"/></svg>`;
+   const recommendedStripMarkup = suggestedProfiles.length
+     ? `<div class="ot-ep-rec-box" id="profile-rec-box">
+         <div class="ot-ep-rec-head">
+           <span class="ot-ep-rec-title">Recommended for You</span>
+           <button type="button" class="ot-ep-rec-dismiss" id="profile-rec-dismiss" aria-label="Dismiss recommendations">×</button>
+         </div>
+         <div class="ot-ep-rec-track">
+           ${suggestedProfiles.map(person => {
+             const pFollowers = Array.isArray(person.followers) ? person.followers.length : Number(person.stats?.followerCount) || 0;
+             const pFollowing = me.following.includes(person.id);
+             return `<div class="ot-ep-rec-item">
+               <button type="button" class="ot-ep-rec-profile" data-rec-profile="${esc(person.id)}">
+                 <img class="ot-ep-rec-avatar" ${profileMediaSource(person.avatar)} alt="" loading="lazy" decoding="async" />
+                 <span class="ot-ep-rec-name">${esc(person.name || person.username)}</span>
+                 <span class="ot-ep-rec-meta">Followers ${fmt(pFollowers)}</span>
+               </button>
+               <button type="button" class="ot-ep-rec-follow ${pFollowing ? "is-following" : ""}" data-rec-follow="${esc(person.id)}" aria-pressed="${pFollowing}">${pFollowing ? "Following" : "Follow"}</button>
+             </div>`;
+           }).join("")}
+         </div>
+       </div>`
+     : "";
+   shell(`<section class="screen on profile-screen ot-editorial-profile"><div class="scroll profile-page">
+      <div class="ot-ep-hero${coverImage ? "" : " is-no-cover"}">
+        ${coverImage ? `<div class="ot-ep-hero-bg"><img ${profileMediaSource(coverImage)} alt="" aria-hidden="true" /></div>` : ""}
+        <div class="ot-ep-hero-scrim" aria-hidden="true"></div>
+        <div class="ot-ep-hero-inner">
+          <div class="ot-ep-topbar">
+            ${mine
+              ? `<button type="button" class="ot-ep-icon-btn" id="profile-drawer-open" aria-label="Open menu" aria-controls="app-drawer" title="Menu">${epMenuIcon}</button>`
+              : `<button type="button" class="ot-ep-icon-btn" id="back" aria-label="Back">${epBackIcon}</button>`}
+            <div class="ot-ep-topbar-right">
+              ${mine
+                ? `<button type="button" class="ot-ep-edit-pill" id="edit" data-testid="button-edit-profile">${epPencilIcon}<span>Edit Profile</span></button>
+                   <button type="button" class="ot-ep-icon-btn ot-ep-pace-btn" id="profile-pace-open" aria-label="Open New Heights" title="New Heights · 3D Route Studio">${PACE_ICON_SVG}</button>
+                   <button type="button" class="ot-ep-icon-btn" id="profile-find-friends" aria-label="Find friends" title="Find friends">${FIND_FRIENDS_PERSON_ICON}</button>
+                   <button type="button" class="ot-ep-icon-btn" id="sharep" aria-label="Share profile" title="Share profile">${ic.share}</button>`
+                : `<button type="button" class="ot-ep-icon-btn${profileNotificationsEnabled ? " is-enabled" : ""}" id="profile-notifications-open"
+                     aria-label="${profileIsFollowing ? `${profileNotificationsEnabled ? "Turn off" : "Turn on"} notifications for @${esc(u.username)}` : `Follow @${esc(u.username)} to set up notifications`}"
+                     title="${profileNotificationsEnabled ? "Turn off notifications" : "Notifications"}" aria-pressed="${profileNotificationsEnabled}" ${api.blocked(me.id, u.id) ? "disabled" : ""}>${ic.bell}</button>
+                   <button type="button" class="ot-ep-icon-btn" id="profile-actions-open" aria-label="Open profile actions" title="More options" aria-expanded="false">${ic.moreHorizontal}</button>`}
+            </div>
+          </div>
+
+          <div class="ot-ep-identity">
+            <div class="ot-ep-avatar-wrap">
+              ${hasProfileStory
+                ? `<button type="button" class="ot-ep-avatar-ring${hasCloseFriendsStory ? " is-close-friends" : ""}" data-profile-story aria-label="View ${esc(u.username)}'s story"><img class="ot-ep-avatar" ${profileMediaSource(u.avatar)} alt="" /></button>`
+                : `<img class="ot-ep-avatar" ${profileMediaSource(u.avatar)} alt="" />`}
+            </div>
+            <div class="ot-ep-identity-copy">
+              <div class="ot-ep-name-row">
+                <h1 class="ot-ep-name" title="${esc(u.name)}">${esc(u.name)}</h1>
+                ${blueBadgeMarkup(u.cloudAccountId || u.id, esc)}
+              </div>
+              <div class="ot-ep-handle-row">
+                <button type="button" class="ot-ep-copy-handle" id="profile-copy-handle" title="Copy username">
+                  <span>@${esc(u.username)}</span>
+                  ${epCopyIcon}
+                </button>
+              </div>
+              ${u.city && visibleCity ? `<p class="ot-ep-meta-line"><span>${esc(u.city)}</span>${mine && u.profileVisibility?.city === false ? `<small>Only you</small>` : ""}</p>` : ""}
+            </div>
+          </div>
+
+          <div class="ot-ep-bio-wrap">
+            ${u.bio?.trim()
+              ? `<p class="ot-ep-bio">${esc(u.bio)}</p>`
+              : mine ? `<button type="button" class="ot-ep-bio-add" id="profile-bio-add">Tap here to add your bio</button>` : ""}
+            ${visibleNote ? `<p class="ot-ep-note">${renderRichTextWithStickers(u.profileNote.trim(), esc, { singleSize: "sm", inlineSize: "inline", blockClass: "ot-note-sticker-block" })}</p>` : ""}
+          </div>
+
+          <div class="profile-stats ot-ep-stats" aria-live="polite">${profileStatsMarkup}</div>
+
+          ${mine
+            ? `<div class="ot-ep-quick-cards has-avatar-card">
+                 <button type="button" class="ot-ep-quick-card" id="profile-avatar-studio-open">
+                   <span class="ot-ep-quick-head"><svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/><path d="M18.5 4.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>Avatar</span></span>
+                   <span class="ot-ep-quick-sub">${hasCreatedUserAvatar() ? "Studio & stickers" : "Create yours"}</span>
+                 </button>
+                 <button type="button" class="ot-ep-quick-card" id="profile-history-open">
+                   <span class="ot-ep-quick-head">${epClockIcon}<span>History</span></span>
+                   <span class="ot-ep-quick-sub">Recently viewed</span>
+                 </button>
+                 <button type="button" class="ot-ep-quick-card" id="profile-settings-open">
+                   <span class="ot-ep-quick-head">${ic.gear}<span>Settings</span></span>
+                   <span class="ot-ep-quick-sub">Account &amp; privacy</span>
+                 </button>
+               </div>
+               ${recommendedStripMarkup}`
+            : `<div class="ot-ep-visitor-actions">
+                 <button type="button" class="profile-follow-button${profileIsFollowing ? " is-following" : ""}" id="pfollow" aria-pressed="${profileIsFollowing}" ${api.blocked(me.id, u.id) ? "disabled" : ""}><span>${profileIsFollowing ? "Following" : requested ? "Requested" : "Follow"}</span></button>
+                 <button type="button" id="pmsg" aria-label="Message @${esc(u.username)}" title="Message" ${api.blocked(me.id, u.id) ? "disabled" : ""}><span>Message</span></button>
+                 <button type="button" id="sharep" aria-label="Share @${esc(u.username)}" title="Share profile">${ic.share}</button>
+               </div>`}
+        </div>
+      </div>
+
+      <div class="ot-ep-sheet">
+        <div class="ot-ep-tabs-bar">
+          <div class="ot-ep-tabs-inner">
+            <div class="profile-section-tabs ot-ep-tabs" role="tablist" aria-label="Profile sections">
+              ${profileModes.map(mode => `<button type="button" role="tab" id="profile-tab-${mode}" data-m="${mode}" class="profile-section-tab ${profileMode === mode ? "on" : ""}" aria-label="${profileModeLabels[mode]}" title="${profileModeLabels[mode]}" aria-selected="${profileMode === mode}" aria-controls="profile-content-grid" tabindex="${profileMode === mode ? "0" : "-1"}">${mode === "saved" ? ic.lock || "" : ""}<span class="profile-section-label">${profileModeLabels[mode]}</span></button>`).join("")}
+            </div>
           </div>
         </div>
-        ${!archived ? `<div class="profile-pin-actions" role="group" aria-label="Post actions">
-          <button type="button" class="profile-pin-action ${pinLiked ? "is-liked" : ""}" data-pin-like="${esc(p.id)}" aria-pressed="${pinLiked}" aria-label="${pinLiked ? "Unlike" : "Like"} post">${ic.heart}<span>${pinLikeCount > 0 ? fmt(pinLikeCount) : ""}</span></button>
-          <button type="button" class="profile-pin-action" data-pin-comment="${esc(p.id)}" aria-label="Comments">${ic.comment}<span>${pinCommentCount > 0 ? fmt(pinCommentCount) : ""}</span></button>
-          <button type="button" class="profile-pin-action" data-pin-share="${esc(p.id)}" aria-label="Share post">${ic.share}</button>
-        </div>` : ""}
+
+        ${!locked && profileMode === "community" ? (() => {
+          const pc = profileCommunity.userId === u.id && profileCommunity.owner === (api.cloudAccountId() || "") ? profileCommunity : { status: "idle", posts: [], hasMore: false };
+          if (pc.status === "idle") queueMicrotask(() => loadProfileCommunity(u.id));
+          const cards = pc.posts.map(post => communityPostCard(post)).filter(Boolean).join("");
+          return `<div id="profile-content-grid" class="profile-community-timeline" role="tabpanel" aria-labelledby="profile-tab-community">
+            ${(pc.status === "loading" || pc.status === "idle") && !pc.posts.length ? `<div class="profile-community-skeleton" role="status" aria-label="Loading Community posts"><span></span><span></span><span></span></div>` : ""}
+            ${pc.status === "error" ? `<div class="profile-community-state" role="alert">${esc(pc.error)} <button type="button" id="profile-community-retry">Try again</button></div>` : ""}
+            ${pc.status === "success" && !pc.posts.length ? `<div class="ot-ep-empty"><span class="ot-ep-empty-icon">${epEmptyFramesIcon}</span><p>${mine ? "Your Community posts will appear here." : "No Community posts to show yet."}</p></div>` : ""}
+            ${cards}
+            ${profileInfiniteControl("community", pc.hasMore, { loading: pc.status === "loading", error: pc.status === "error", label: "Load more Community posts", fallbackId: "profile-community-more" })}
+          </div>`;
+        })() : locked ? `<div id="profile-content-grid" role="tabpanel" aria-labelledby="profile-tab-${profileMode}"><div class="ot-ep-empty"><span class="ot-ep-empty-icon">${epEmptyFramesIcon}</span><p>This account is private.</p></div></div>` : `<div id="profile-content-grid" role="tabpanel" aria-labelledby="profile-tab-${profileMode}">
+          ${profileGridMarkup
+            ? `<div class="profile-post-grid ot-ep-grid">${profileGridMarkup}</div>`
+            : `<div class="ot-ep-empty">
+                 <span class="ot-ep-empty-icon">${epEmptyFramesIcon}</span>
+                 <p>${["posts","videos"].includes(profileMode) && profilePostStatus?.loading ? "Loading posts…" : ["posts","videos"].includes(profileMode) && profilePostStatus?.error ? "Profile posts could not be loaded. Try again." : profileGridEmptyMessage}</p>
+                 ${mine && ["posts", "videos"].includes(profileMode) && !profilePostStatus?.loading && !profilePostStatus?.error
+                   ? `<button type="button" class="ot-ep-empty-cta" id="profile-empty-create">Create a post</button>` : ""}
+               </div>`}
+          ${["posts","videos"].includes(profileMode) && profilePostStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-posts-retry">Try again</button>` : ""}
+          ${profileMode === "reposts" && profileRepostStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-reposts-retry">Try again</button>` : ""}
+          ${archiveMode && archiveStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-archive-retry">Try again</button>` : ""}
+          ${profileInfiniteControl("grid", grid.length > profileMoreCount, { label: `See more ${gridTitle.toLowerCase()}`, fallbackId: "more" })}
+          ${profileInfiniteControl("posts", ["posts","videos"].includes(profileMode) && profilePostStatus?.hasMore, { loading: profilePostStatus?.loading, error: profilePostStatus?.error, label: "Load more posts", fallbackId: "profile-posts-more" })}
+          ${profileInfiniteControl("reposts", ["posts","reposts"].includes(profileMode) && profileRepostStatus?.hasMore, { loading: profileRepostStatus?.loading, error: profileRepostStatus?.error, label: "Load more reposts", fallbackId: "profile-reposts-more" })}
+          ${profileInfiniteControl("archived", archiveMode && archiveStatus?.hasMore, { loading: archiveStatus?.loading, error: archiveStatus?.error, label: "Load more archived posts", fallbackId: "profile-archive-more" })}
+        </div>`}
       </div>
-    </article>`;
-  }).join("");
-  const profileGridEmptyMessage = archiveMode
-    ? archiveStatus?.loading ? "Loading archived posts…"
-      : archiveStatus?.error ? "Your archive could not be loaded. Try again."
-        : "Posts you archive will appear here."
-    : profileMode === "reposts"
-    ? profileRepostStatus?.loading ? "Loading reposts…"
-      : profileRepostStatus?.error ? "Reposts could not be loaded. Check your connection and try again."
-        : mine ? "Posts you repost will appear here." : "No reposts to show yet."
-    : profileMode === "saved" ? "Posts you save stay private and appear here."
-      : profileMode === "videos" ? mine ? "Your videos will appear here." : "No videos to show yet."
-        : mine ? "Your posts will appear here." : "No posts to show yet.";
-  const profileStatsLoading = api.authMode() === "cloud" && !profileStatsComplete && !u.statsError;
-  const profileStatsUnavailable = api.authMode() === "cloud" && !profileStatsComplete && Boolean(u.statsError);
-  const profileCountCard = (kind, label, count) => {
-    const listHidden = !mine && !canSeeProfileList(kind, { visibility: listVisibilityOf(u) });
-    const stateClass = profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : "";
-    const stateLabel = profileStatsLoading ? `Loading ${label.toLowerCase()} count`
-      : profileStatsUnavailable ? `${label} count unavailable` : "";
-    const title = listHidden ? hiddenListMessage(kind, u.name || "This member")
-      : profileStatsUnavailable ? "Profile totals could not be loaded." : "";
-    const ariaLabel = listHidden ? `${count} ${label}. ${hiddenListMessage(kind, u.name || "This member")}` : stateLabel;
-    return `<button type="button" class="profile-count-card${listHidden ? " is-list-private" : ""}${stateClass}" data-profile-list="${kind}" data-testid="profile-count-${kind}"${title ? ` title="${esc(title)}"` : ""}${ariaLabel ? ` aria-label="${esc(ariaLabel)}"` : ""}><span class="profile-count-text"><b>${count}</b><small>${label}</small></span></button>`;
-  };
-  const loadingCount = profileStatsLoading ? "…" : "—";
-  const followerCount = api.authMode() === "cloud" ? (Number.isSafeInteger(u.stats?.followerCount) ? fmt(u.stats.followerCount) : loadingCount) : fmt(u.followers.length);
-  const followingCount = api.authMode() === "cloud" ? (Number.isSafeInteger(u.stats?.followingCount) ? fmt(u.stats.followingCount) : loadingCount) : fmt(u.following.length);
-  const followingCountMarkup = profileCountCard("following", "Following", followingCount);
-  const followerCountMarkup = profileCountCard("followers", "Followers", followerCount);
-  const profileEngagementTotal = api.authMode() === "cloud"
-    ? Number.isSafeInteger(u.stats?.likeCount) && u.stats.likeCount >= 0 &&
-      Number.isSafeInteger(u.stats?.saveCount) && u.stats.saveCount >= 0
-      ? u.stats.likeCount + u.stats.saveCount : null
-    : api.profilePosts(u.id).reduce((total, post) => total
-      + (Number.isSafeInteger(post.likeCount) && post.likeCount >= 0 ? post.likeCount : Array.isArray(post.likes) ? post.likes.length : 0)
-      + (Number.isSafeInteger(post.saveCount) && post.saveCount >= 0 ? post.saveCount : Array.isArray(post.saves) ? post.saves.length : 0), 0);
-  const engagementCount = profileEngagementTotal == null ? loadingCount : fmt(profileEngagementTotal);
-  const profileEngagementMarkup = `<div class="profile-count-card profile-likes-count${profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : ""}" data-testid="profile-like-count" aria-label="${profileStatsLoading ? "Loading Likes and Saves count" : profileStatsUnavailable ? "Likes and Saves count unavailable" : `${engagementCount} Likes and Saves`}"><span class="profile-count-text"><b>${engagementCount}</b><small>Likes &amp; Saves</small></span></div>`;
-  const profilePostCount = api.authMode() === "cloud"
-    ? Number.isSafeInteger(u.profilePostCount) ? u.profilePostCount
-      : Number.isSafeInteger(u.stats?.postCount) ? u.stats.postCount : null
-    : posts.length;
-  const profileStatsMarkup = followingCountMarkup
-     + followerCountMarkup
-      + profileEngagementMarkup;
-  const requested = api.db().requests.some(r => r.from === me.id && r.to === u.id);
-  const friendRequests = Array.isArray(api.db().friendRequests) ? api.db().friendRequests : [];
-  const friendRequested = friendRequests.some(r => r.from === me.id && r.to === u.id);
-  const friendRequestIncoming = friendRequests.some(r => r.from === u.id && r.to === me.id);
-  const isFriend = api.areFriends(me.id, u.id);
-  const isCloseFriend = (api.authMode() === "cloud" ? api.cloudCloseFriends() : me.closeFriends || []).includes(u.id);
-  const hasProfileStory = api.stories().some(story =>
-    story.author === u.id && isStoryActive(story) && api.canSeeStory(story)
-  );
-  const visibleNote = !locked && Boolean(u.profileNote?.trim());
-  const profileNoteMarkup = visibleNote ? `<p class="profile-note-inline">${esc(u.profileNote.trim())}</p>` : "";
-  const profileTargetAccountId = api.user(u.id)?.cloudAccountId || u.cloudAccountId || u.id;
-  const profileIsFollowing = me.following.includes(u.id);
-  const profileNotificationSince = Number(me.followNotificationProfiles?.[profileTargetAccountId]) || 0;
-  const profileNotificationsEnabled = profileIsFollowing && profileNotificationSince > 0;
-  const profileStoryRestricted = Array.isArray(me.storyHideFromUserIds) && me.storyHideFromUserIds.includes(profileTargetAccountId);
-  const profileIsBlocked = (api.authMode() === "cloud"
-    ? api.cloudBlocks()
-    : api.db().blocks.filter(block => block.by === me.id).map(block => block.who)).includes(u.id);
-  const profileActionsMarkup = mine
-  ? `<div class="row profile-primary-actions profile-owner-actions">
-    <button type="button" class="profile-edit-primary" id="edit" data-testid="button-edit-profile" aria-label="Edit profile"><span>Edit profile</span></button>
-    <button type="button" class="profile-icon-action profile-settings-primary" id="profile-settings-open" aria-label="Settings" title="Settings">${ic.gear}<span>Settings</span></button>
-    <button type="button" class="profile-icon-action profile-share-primary" id="sharep" aria-label="Share profile" title="Share profile">${ic.share}<span>Share</span></button>
-  </div>`
-  : `<div class="row profile-primary-actions profile-visitor-actions">
-    <button type="button" class="profile-follow-button" id="pfollow" aria-pressed="${me.following.includes(u.id)}" ${mine ? 'disabled aria-label="You cannot follow your own profile"' : api.blocked(me.id, u.id) ? "disabled" : ""}><span>${me.following.includes(u.id) ? "Following" : requested ? "Requested" : "Follow"}</span></button>
-    <button type="button" class="profile-icon-action profile-visitor-message" id="pmsg" aria-label="Message @${esc(u.username)}" title="Message" ${mine || api.blocked(me.id, u.id) ? "disabled" : ""}><span>Message</span></button>
-    <button type="button" class="profile-icon-action profile-share-primary" id="sharep" aria-label="Share @${esc(u.username)}" title="Share profile">${ic.share}<span>Share</span></button>
-  </div>`;
-  const visibleCity = !locked && (mine || u.profileVisibility?.city !== false);
-  const cityLine = u.city && visibleCity
-    ? `<p class="sub profile-city" aria-label="City">${esc(u.city)}${mine && u.profileVisibility?.city === false ? `<small>Only you</small>` : ""}</p>`
-    : "";
-    shell(`<section class="screen on profile-screen"><div class="scroll profile-page">
-       <div class="profile-hero profile-simple-hero profile-reference-header${coverImage ? "" : " profile-no-cover"}">
-          <div class="profile-topbar${mine ? " profile-owner-topbar" : ""}">
-            <button id="back" aria-label="Back">←</button>
-            <div class="profile-topbar-title"><b>${esc(u.name)}</b><small>${profilePostCount == null ? "Posts" : `${fmt(profilePostCount)} Posts`}</small></div>
-            ${mine ? "" : `<div class="row profile-topbar-actions">
-              <button type="button" class="icon profile-notification-button${profileNotificationsEnabled ? " is-enabled" : ""}" id="profile-notifications-open"
-                aria-label="${profileIsFollowing ? `${profileNotificationsEnabled ? "Turn off" : "Turn on"} notifications for @${esc(u.username)}` : `Follow @${esc(u.username)} to set up notifications`}"
-                title="${profileNotificationsEnabled ? "Turn off notifications" : "Notifications"}" aria-pressed="${profileNotificationsEnabled}" ${api.blocked(me.id, u.id) ? "disabled" : ""}>${ic.bell}</button>
-              <button type="button" class="icon profile-more" id="profile-actions-open" aria-label="Open profile actions" title="More options" aria-expanded="false">${ic.moreHorizontal}</button>
-            </div>`}
-          </div>
-         <div class="profile-cover"><img class="profile-cover-background" ${profileMediaSource(coverImage)} alt="" aria-hidden="true" /><img class="profile-cover-landscape" ${profileMediaSource(coverImage)} alt="" /></div>
-          <div class="profile-intro">
-            <div class="profile-overview-row">
-           <div class="profile-avatar-wrap">
-             ${hasProfileStory ? `<button type="button" class="profile-story-ring" data-profile-story aria-label="View ${esc(u.username)}'s story"><img class="profile-avatar" ${profileMediaSource(u.avatar)} alt="" /></button>` : `<img class="profile-avatar" ${profileMediaSource(u.avatar)} alt="" />`}
-           </div>
-              <div class="profile-name-row">
-              <div class="profile-details-copy"${mine ? ` aria-label="${esc(u.name)} @${esc(u.username)}"` : ""}>
-                  <b class="profile-name" title="${esc(u.name)}"><span class="profile-display-name">${esc(u.name)}</span>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)}</b><small class="profile-handle">@${esc(u.username)}</small>
-                  ${profileNoteMarkup}
-                 ${cityLine ? `<div class="profile-meta-row">${cityLine}</div>` : ""}
-             </div>
-             </div>
-           </div>
-            <div class="profile-stats" aria-live="polite">${profileStatsMarkup}</div>
-            ${u.bio?.trim() ? `<p class="cap">${esc(u.bio)}</p>` : ""}
-              ${profileActionsMarkup}
-      </div>
-    </div>
-    <div class="profile-body">
-     <div class="profile-section-tabs" role="tablist" aria-label="Profile sections">
-       ${profileModes.map(mode => `<button type="button" role="tab" id="profile-tab-${mode}" data-m="${mode}" class="profile-section-tab ${profileMode === mode ? "on" : ""}" aria-label="${profileModeLabels[mode]}" title="${profileModeLabels[mode]}" aria-selected="${profileMode === mode}" aria-controls="profile-content-grid" tabindex="${profileMode === mode ? "0" : "-1"}">${profileModeIcons[mode]}<span class="profile-section-label">${profileModeLabels[mode]}</span></button>`).join("")}
      </div>
-     ${!locked && profileMode === "community" ? (() => {
-       const pc = profileCommunity.userId === u.id && profileCommunity.owner === (api.cloudAccountId() || "") ? profileCommunity : { status: "idle", posts: [], hasMore: false };
-       if (pc.status === "idle") queueMicrotask(() => loadProfileCommunity(u.id));
-       const cards = pc.posts.map(post => communityPostCard(post)).filter(Boolean).join("");
-       return `<div id="profile-content-grid" class="profile-community-timeline" role="tabpanel" aria-labelledby="profile-tab-community">
-         ${(pc.status === "loading" || pc.status === "idle") && !pc.posts.length ? `<div class="profile-community-skeleton" role="status" aria-label="Loading Community posts"><span></span><span></span><span></span></div>` : ""}
-         ${pc.status === "error" ? `<div class="profile-community-state" role="alert">${esc(pc.error)} <button type="button" id="profile-community-retry">Try again</button></div>` : ""}
-         ${pc.status === "success" && !pc.posts.length ? `<div class="empty">${mine ? "Your Community posts will appear here." : "No Community posts to show yet."}</div>` : ""}
-         ${cards}
-         ${profileInfiniteControl("community", pc.hasMore, { loading: pc.status === "loading", error: pc.status === "error", label: "Load more Community posts", fallbackId: "profile-community-more" })}
-       </div>`;
-     })() : locked ? `<div id="profile-content-grid" role="tabpanel" aria-labelledby="profile-tab-${profileMode}"><div class="empty">This account is private.</div></div>` : `<div id="profile-content-grid" role="tabpanel" aria-labelledby="profile-tab-${profileMode}">
-       ${profileGridMarkup ? `<div class="profile-post-grid">${profileGridMarkup}</div>` : `<div class="empty">${["posts","videos"].includes(profileMode) && profilePostStatus?.loading ? "Loading posts…" : ["posts","videos"].includes(profileMode) && profilePostStatus?.error ? "Profile posts could not be loaded. Try again." : profileGridEmptyMessage}</div>`}
-       ${["posts","videos"].includes(profileMode) && profilePostStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-posts-retry">Try again</button>` : ""}
-       ${profileMode === "reposts" && profileRepostStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-reposts-retry">Try again</button>` : ""}
-        ${archiveMode && archiveStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-archive-retry">Try again</button>` : ""}
-       ${profileInfiniteControl("grid", grid.length > profileMoreCount, { label: `See more ${gridTitle.toLowerCase()}`, fallbackId: "more" })}
-       ${profileInfiniteControl("posts", ["posts","videos"].includes(profileMode) && profilePostStatus?.hasMore, { loading: profilePostStatus?.loading, error: profilePostStatus?.error, label: "Load more posts", fallbackId: "profile-posts-more" })}
-       ${profileInfiniteControl("reposts", ["posts","reposts"].includes(profileMode) && profileRepostStatus?.hasMore, { loading: profileRepostStatus?.loading, error: profileRepostStatus?.error, label: "Load more reposts", fallbackId: "profile-reposts-more" })}
-        ${profileInfiniteControl("archived", archiveMode && archiveStatus?.hasMore, { loading: archiveStatus?.loading, error: archiveStatus?.error, label: "Load more archived posts", fallbackId: "profile-archive-more" })}
-      </div>`}
-    </div>
-   </div>
-   ${mine ? "" : `
-   <div class="profile-action-dropdown" id="profile-actions-sheet" aria-hidden="true">
-    <div class="profile-action-dropdown-panel" role="menu" aria-label="Profile actions" tabindex="-1">
-      <div class="tk-sheet-grab" aria-hidden="true"></div>
-      <div class="tk-sheet-head">
-        <span class="tk-sheet-title">Profile options</span>
-        <button type="button" class="tk-sheet-close" id="profile-actions-close" aria-label="Close profile actions">${ic.close}</button>
+     ${mine ? "" : `
+     <div class="profile-action-dropdown" id="profile-actions-sheet" aria-hidden="true">
+      <div class="profile-action-dropdown-panel" role="menu" aria-label="Profile actions" tabindex="-1">
+        <div class="tk-sheet-grab" aria-hidden="true"></div>
+        <div class="tk-sheet-head">
+          <span class="tk-sheet-title">Profile options</span>
+          <button type="button" class="tk-sheet-close" id="profile-actions-close" aria-label="Close profile actions">${ic.close}</button>
+        </div>
+        <div class="tk-profile-actions-row">
+          <button type="button" class="profile-action-dropdown-item" id="prestrict" role="menuitem" aria-pressed="${profileStoryRestricted}"><span class="tk-action-orb tk-orb-amber" aria-hidden="true">${ic.eyeOff}</span><span class="tk-action-label">Restrict</span>${profileStoryRestricted ? `<span class="profile-action-selected" aria-label="Enabled">${ic.check}</span>` : ""}</button>
+          <button type="button" class="profile-action-dropdown-item is-destructive" id="pblock" role="menuitem" aria-pressed="${profileIsBlocked}" ${cloudBlocksReady ? "" : "disabled"}><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.blocked}</span><span class="tk-action-label">${profileIsBlocked ? "Unblock" : "Block"}</span></button>
+          <button type="button" class="profile-action-dropdown-item is-report is-destructive" id="prep" role="menuitem"><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.flag}</span><span class="tk-action-label">Report</span></button>
+        </div>
+        <button type="button" class="tk-sheet-cancel" id="profile-actions-cancel">Cancel</button>
       </div>
-      <div class="tk-profile-actions-row">
-        <button type="button" class="profile-action-dropdown-item" id="prestrict" role="menuitem" aria-pressed="${profileStoryRestricted}"><span class="tk-action-orb tk-orb-amber" aria-hidden="true">${ic.eyeOff}</span><span class="tk-action-label">Restrict</span>${profileStoryRestricted ? `<span class="profile-action-selected" aria-label="Enabled">${ic.check}</span>` : ""}</button>
-        <button type="button" class="profile-action-dropdown-item is-destructive" id="pblock" role="menuitem" aria-pressed="${profileIsBlocked}" ${cloudBlocksReady ? "" : "disabled"}><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.blocked}</span><span class="tk-action-label">${profileIsBlocked ? "Unblock" : "Block"}</span></button>
-        <button type="button" class="profile-action-dropdown-item is-report is-destructive" id="prep" role="menuitem"><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.flag}</span><span class="tk-action-label">Report</span></button>
-      </div>
-      <button type="button" class="tk-sheet-cancel" id="profile-actions-cancel">Cancel</button>
-    </div>
-   </div>
-   <div class="profile-notification-sheet" id="profile-notifications-sheet" aria-hidden="true">
-    <section class="profile-notification-panel" role="dialog" aria-modal="true" aria-labelledby="profile-notification-title" tabindex="-1">
-      <div class="profile-notification-heading"><b id="profile-notification-title">${esc(u.username)}</b><button type="button" id="profile-notification-close" aria-label="Close">${ic.close}</button></div>
-      <img class="profile-notification-avatar" ${profileMediaSource(u.avatar)} alt="" />
-       <p>${requested ? "Your follow request is pending. You can turn on notifications after it is approved." : `Follow ${esc(u.username)} to set up notifications`}</p>
-      <button type="button" class="profile-notification-follow" id="profile-notification-follow" ${requested ? "disabled" : ""}>${requested ? "Requested" : "Follow"}</button>
-    </section>
-   </div>`}
-   </section>`, "dark");
-  bindPostEditActions(app);
-  $("#back").onclick = () => {
-    if (backFromNotificationDetail()) return;
-    if (navigateBack()) return;
-    profileId = null;
-    if (profileReturnChatId) {
-      const previousChat = profileReturnChatId;
-      profileReturnChatId = null;
-      tab = "chat";
-      chatId = previousChat;
-    }
-    render();
-  };
-  const profileActionSheet = $("#profile-actions-sheet");
+     </div>
+     <div class="profile-notification-sheet" id="profile-notifications-sheet" aria-hidden="true">
+      <section class="profile-notification-panel" role="dialog" aria-modal="true" aria-labelledby="profile-notification-title" tabindex="-1">
+        <div class="profile-notification-heading"><b id="profile-notification-title">${esc(u.username)}</b><button type="button" id="profile-notification-close" aria-label="Close">${ic.close}</button></div>
+        <img class="profile-notification-avatar" ${profileMediaSource(u.avatar)} alt="" />
+         <p>${requested ? "Your follow request is pending. You can turn on notifications after it is approved." : `Follow ${esc(u.username)} to set up notifications`}</p>
+        <button type="button" class="profile-notification-follow" id="profile-notification-follow" ${requested ? "disabled" : ""}>${requested ? "Requested" : "Follow"}</button>
+      </section>
+     </div>`}
+     </section>`, "dark");
+   bindPostEditActions(app);
+   const profileBackBtn = $("#back");
+   if (profileBackBtn) profileBackBtn.onclick = () => {
+     if (backFromNotificationDetail()) return;
+     if (navigateBack()) return;
+     profileId = null;
+     if (profileReturnChatId) {
+       const previousChat = profileReturnChatId;
+       profileReturnChatId = null;
+       tab = "chat";
+       chatId = previousChat;
+     }
+     render();
+   };
+   const profileDrawerBtn = $("#profile-drawer-open");
+   if (profileDrawerBtn) profileDrawerBtn.onclick = openAppDrawer;
+   const copyHandleBtn = $("#profile-copy-handle");
+   if (copyHandleBtn) copyHandleBtn.onclick = async () => {
+     try {
+       await navigator.clipboard?.writeText(`@${u.username}`);
+       toast(`Copied @${u.username}`);
+     } catch {
+       toast(`@${u.username}`);
+     }
+   };
+   const bioAddBtn = $("#profile-bio-add");
+   if (bioAddBtn) bioAddBtn.onclick = openEditProfile;
+   const emptyCreateBtn = $("#profile-empty-create");
+   if (emptyCreateBtn) emptyCreateBtn.onclick = () => openUniversalCreation({ destination: "post" });
+   const recDismissBtn = $("#profile-rec-dismiss");
+   if (recDismissBtn) recDismissBtn.onclick = () => {
+     profileRecommendedDismissed = true;
+     render();
+   };
+   app.querySelectorAll("[data-rec-profile]").forEach(btn => {
+     btn.onclick = () => {
+       const targetId = btn.dataset.recProfile;
+       if (targetId) navigateToProfile(targetId);
+     };
+   });
+   app.querySelectorAll("[data-rec-follow]").forEach(btn => {
+     btn.onclick = async event => {
+       event.stopPropagation();
+       const targetId = btn.dataset.recFollow;
+       if (!targetId) return;
+       await follow(targetId, { rerender: false });
+       const nowFollowing = (api.me()?.following || []).includes(targetId);
+       btn.classList.toggle("is-following", nowFollowing);
+       btn.setAttribute("aria-pressed", String(nowFollowing));
+       btn.textContent = nowFollowing ? "Following" : "Follow";
+     };
+   });
+   const profilePaceBtn = $("#profile-pace-open");
+   if (profilePaceBtn) profilePaceBtn.onclick = () => launchOldTimePace();
+   const avatarStudioBtn = $("#profile-avatar-studio-open");
+   if (avatarStudioBtn) avatarStudioBtn.onclick = () => {
+     openAvatarStudio({
+       onSave: () => {
+         render();
+         toast("Avatar saved");
+       },
+       onApplyProfilePhoto: async (cfg, dataUrl) => {
+         try {
+           const pngFile = await avatarToPngFile(cfg, 512);
+           const uploaded = pngFile ? await putLocalMedia(pngFile) : dataUrl;
+           if (api.cloudAccountId()) {
+             await api.updateCloudAccountProfile({
+               username: me.username,
+               displayName: me.name,
+               email: me.email,
+               profile: {
+                 bio: me.bio || "",
+                 city: me.city || "",
+                 birthday: me.birthday || "",
+                 interests: Array.isArray(me.interests) ? me.interests : [],
+                 avatar: uploaded,
+                 cover: me.cover || null,
+                 profileVisibility: {
+                   city: me.profileVisibility?.city !== false,
+                   interests: me.profileVisibility?.interests !== false,
+                 },
+               },
+             });
+           }
+           render();
+           toast("Avatar set as your profile photo");
+         } catch (err) {
+           toast(err?.message || "Avatar saved");
+         }
+       },
+     });
+   };
+   const historyOpenBtn = $("#profile-history-open");
+   if (historyOpenBtn) historyOpenBtn.onclick = () => {
+     document.querySelector(".ot-history-overlay")?.remove();
+     let historyQuery = "";
+     let historySearchOpen = false;
+     const overlay = document.createElement("div");
+     overlay.className = "ot-history-overlay";
+     overlay.setAttribute("role", "dialog");
+     overlay.setAttribute("aria-modal", "true");
+     overlay.setAttribute("aria-label", "History");
+     const collectHistoryPosts = () => {
+       const storedIds = readViewHistoryIds();
+       const combinedIds = [...new Set([...storedIds, ...watchedPosts])];
+       const resolved = combinedIds
+         .map(id => api.post(id))
+         .filter(p => p && api.canSeePost(p));
+       if (resolved.length) return resolved;
+       return [...api.posts()]
+         .filter(p => api.canSeePost(p) && ((p.likes || []).includes(me.id) || (p.saves || []).includes(me.id)))
+         .slice(0, 24);
+     };
+     const trashIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>`;
+     const renderHistory = () => {
+       const allItems = collectHistoryPosts();
+       const needle = historyQuery.trim().toLowerCase();
+       const visibleItems = needle
+         ? allItems.filter(p => `${p.caption || ""} ${p.text || ""} ${api.user(p.author)?.name || ""}`.toLowerCase().includes(needle))
+         : allItems;
+       overlay.innerHTML = `
+         <header class="ot-history-header">
+           <button type="button" class="ot-history-icon-btn" id="ot-history-close" aria-label="Back">${epBackIcon}</button>
+           <h2 class="ot-history-title">History</h2>
+           <div class="ot-history-actions">
+             <button type="button" class="ot-history-icon-btn" id="ot-history-search-toggle" aria-label="Search history">${epSearchIcon}</button>
+             <button type="button" class="ot-history-icon-btn" id="ot-history-clear" aria-label="Clear history" title="Clear history">${trashIcon}</button>
+           </div>
+         </header>
+         ${historySearchOpen ? `<div class="ot-history-search-row"><input type="search" class="ot-history-search-input" id="ot-history-search-input" placeholder="Search viewed posts…" value="${esc(historyQuery)}" autocomplete="off" /></div>` : ""}
+         <div class="ot-history-scroll">
+           ${visibleItems.length
+             ? `<div class="ot-history-section-label">Today</div><div class="ot-ep-grid">${visibleItems.map(p => renderEditorialPostCard(p, api.user(p.author) || u)).join("")}</div>`
+             : `<div class="ot-history-empty"><span class="ot-ep-empty-icon">${epEmptyFramesIcon}</span><b>${needle ? "No matching history" : "No viewed posts yet"}</b><p>${needle ? "Try a different search term." : "Posts you open across Oldtime will appear here for easy access."}</p></div>`}
+         </div>
+       `;
+       void hydrateLocalMedia(overlay);
+       overlay.querySelector("#ot-history-close").onclick = () => overlay.remove();
+       overlay.querySelector("#ot-history-search-toggle").onclick = () => {
+         historySearchOpen = !historySearchOpen;
+         if (!historySearchOpen) historyQuery = "";
+         renderHistory();
+         if (historySearchOpen) requestAnimationFrame(() => overlay.querySelector("#ot-history-search-input")?.focus());
+       };
+       overlay.querySelector("#ot-history-clear").onclick = () => {
+         clearViewHistory();
+         toast("Viewing history cleared");
+         renderHistory();
+       };
+       const histInput = overlay.querySelector("#ot-history-search-input");
+       if (histInput) {
+         histInput.oninput = () => {
+           historyQuery = histInput.value;
+           const pos = histInput.selectionStart;
+           renderHistory();
+           requestAnimationFrame(() => {
+             const fresh = overlay.querySelector("#ot-history-search-input");
+             if (fresh) {
+               fresh.focus();
+               if (pos != null) fresh.setSelectionRange(pos, pos);
+             }
+           });
+         };
+       }
+       overlay.querySelectorAll("[data-open]").forEach(btn => {
+         btn.onclick = () => {
+           const postId = btn.dataset.open;
+           overlay.remove();
+           if (postId) openPostViewer(postId, "", { source: "explore", sourcePostIds: visibleItems.map(item => String(item.id)) });
+         };
+       });
+       overlay.querySelectorAll("[data-pin-like]").forEach(btn => {
+         btn.onclick = event => {
+           event.stopPropagation();
+           const postId = btn.dataset.pinLike;
+           const wasLiked = btn.classList.contains("is-liked");
+           btn.classList.toggle("is-liked", !wasLiked);
+           btn.setAttribute("aria-pressed", String(!wasLiked));
+           const countEl = btn.querySelector("span");
+           const post = api.post(postId);
+           const currentCount = Number.isSafeInteger(post?.likeCount) ? post.likeCount : (Array.isArray(post?.likes) ? post.likes.length : 0);
+           const nextCount = Math.max(0, currentCount + (wasLiked ? -1 : 1));
+           if (countEl) countEl.textContent = nextCount > 0 ? fmt(nextCount) : "";
+           void like(postId, null, false);
+         };
+       });
+     };
+     document.body.appendChild(overlay);
+     renderHistory();
+   };
+   const profileActionSheet = $("#profile-actions-sheet");
   const profileNotificationsSheet = $("#profile-notifications-sheet");
   let profileActionReturnFocus = null;
   const closeProfileActionSheet = () => {
@@ -8280,6 +9104,29 @@ function profile(id) {
   };
   const ownerSettingsButton = app.querySelector("#profile-settings-open");
   if (ownerSettingsButton) ownerSettingsButton.onclick = openProfileSettings;
+  const profileFindFriendsBtn = app.querySelector("#profile-find-friends");
+  if (profileFindFriendsBtn) profileFindFriendsBtn.onclick = () => {
+    openFindFriendsScreen({
+      api,
+      me: api.me(),
+      esc,
+      mediaSource: profileMediaSource,
+      dismissedSet: dismissedSuggestedAccounts,
+      onFollow: id => follow(id, { rerender: false }),
+      onProfile: id => navigateToProfile(id),
+      onOpenPost: (postId, userId) => {
+        const post = api.post(postId);
+        if (post) {
+          viewer = { id: postId, from: "profile", userId };
+          render();
+        } else if (userId) {
+          navigateToProfile(userId);
+        }
+      },
+      toast,
+      onClose: () => render(),
+    });
+  };
   app.querySelectorAll("#sharep, [data-profile-share]").forEach(profileShareButton => {
     profileShareButton.onclick = () => {
     closeProfileActionSheet();
@@ -8611,6 +9458,8 @@ function editProfilePage() {
   let coverObjectUrl = "";
   let avatarObjectUrl = "", pickedAvatar = null, pickedAvatarPreset = null;
   let pickedAvatarFile = null, pickedCoverFile = null;
+  const initialAvCfg = getUserAvatarConfig();
+  let avatarModeSelected = Boolean(initialAvCfg.created && initialAvCfg.useAsProfilePhoto);
   shell(`<section class="screen on edit-profile-screen ep-redesign">
     <header class="profile-editor-header ep-header">
       <button type="button" id="profile-editor-back" class="profile-editor-back ep-back" data-testid="button-profile-editor-back" aria-label="Back">${ic.back}</button>
@@ -8619,10 +9468,33 @@ function editProfilePage() {
     </header>
     <div class="edit-profile-scroll ep-scroll">
       <section class="profile-editor-avatar-section ep-avatar-hero">
-        <label class="ep-avatar-trigger" data-testid="button-profile-photo-upload" for="avatar-file" aria-label="Change profile photo">
-          <img id="profile-avatar-preview" class="profile-editor-avatar ep-avatar-img" ${profileMediaSource(me.avatar || "")} alt="Profile photo" />
-          <span class="ep-avatar-cam" aria-hidden="true">${ic.camera}</span>
-        </label>
+        <div class="ep-dual-avatar-wrap">
+          <div class="ep-dual-avatar-row">
+            <div class="ep-dual-circle-item${!avatarModeSelected ? " is-active" : ""}" id="ep-dual-photo-item">
+              <label class="ep-dual-circle-btn${!avatarModeSelected ? " is-active" : ""}" id="ep-dual-photo-btn" data-testid="button-profile-photo-upload" for="avatar-file" aria-label="Change profile photo">
+                <span class="ep-dual-circle-inner">
+                  <img id="profile-avatar-preview" class="profile-editor-avatar ep-avatar-img" ${profileMediaSource(me.avatar || "")} alt="Profile photo" />
+                </span>
+                <span class="ep-dual-badge" aria-hidden="true">${ic.camera}</span>
+              </label>
+              <span class="ep-dual-label">Photo</span>
+            </div>
+
+            <div class="ep-dual-circle-item${avatarModeSelected ? " is-active" : ""}" id="ep-dual-avatar-item">
+              <button type="button" class="ep-dual-circle-btn${avatarModeSelected ? " is-active" : ""}" id="ep-dual-avatar-btn" aria-label="${initialAvCfg.created ? "Use or edit Oldtime Avatar" : "Create Oldtime Avatar"}">
+                <span class="ep-dual-circle-inner" id="ep-dual-avatar-render">
+                  ${renderUserAvatarCircleHtml(initialAvCfg, { withBackdrop: true })}
+                </span>
+                <span class="ep-dual-badge is-accent" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+              </button>
+              <span class="ep-dual-label">Avatar</span>
+            </div>
+          </div>
+          <div class="ep-dual-actions">
+            <label class="ep-dual-action-link" for="avatar-file">Change photo</label>
+            <button type="button" class="ep-dual-action-link is-primary" id="ep-open-avatar-studio">${initialAvCfg.created ? "Edit avatar" : "Create avatar"}</button>
+          </div>
+        </div>
         <input id="avatar-file" type="file" accept="image/*" data-testid="input-profile-photo" aria-label="Choose a profile photo" />
         <input id="cover-file" type="file" accept="image/*" data-testid="input-profile-cover" aria-label="Choose a cover photo" />
       </section>
@@ -8681,18 +9553,21 @@ function editProfilePage() {
         </section>
       </div>
 
-      <section class="profile-editor-interests ep-card ep-interests-card">
-        <div class="profile-editor-section-heading ep-interests-head"><b>Interests</b><small>Choose topics, sports &amp; teams</small></div>
-        ${renderInterestDropdown(PROFILE_INTERESTS, {
-          attribute: "data-profile-interest",
-          optionClass: "profile-interest-option",
-          pickerClass: "profile-interest-picker",
-          testIdPrefix: "button-interest-",
-          selected: selectedInterests,
-          max: 12,
-          variantClass: "profile-interest-dropdown",
-          accessibleLabel: "Choose topics",
-        })}
+      <section class="profile-editor-interests ep-card ep-interests-card" aria-label="Interests">
+        <button type="button" class="ep-interests-trigger" id="ep-open-interests" data-testid="button-open-interests">
+          <div class="ep-interests-head">
+            <span class="ep-label">Interests</span>
+            <span class="ep-interests-meta">
+              <span class="ep-interests-count" id="ep-interests-count">${selectedInterests.size} / ${INTEREST_MAX_DEFAULT}</span>
+              <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
+            </span>
+          </div>
+          <div class="ep-interests-preview" id="ep-interests-preview">
+            ${selectedInterests.size
+              ? `<div class="ep-interest-pill-list">${renderSelectedInterestPills(selectedInterests, { maxPreview: INTEREST_MAX_DEFAULT })}</div>`
+              : `<p class="ep-interests-empty">Add what you&rsquo;re into — up to ${INTEREST_MAX_DEFAULT} interests</p>`}
+          </div>
+        </button>
       </section>
     </div>
     <footer class="profile-editor-footer ep-footer">
@@ -8702,11 +9577,29 @@ function editProfilePage() {
   $("#bio-emoji").onclick = () => openEmojiPicker($("#bio"));
   // Explicit email confirmation from Edit profile: opens the send sheet only; editor fields are untouched.
   app.querySelector("[data-ev-editor-open]")?.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); void openEmailVerificationSheet({ sheet: $("#sheet"), toast, esc }); });
-  const profileInterestDropdown = $(".profile-interest-dropdown");
-  updateInterestDropdown(profileInterestDropdown, selectedInterests, PROFILE_INTERESTS, 12);
-  bindInterestEntry({ root: profileInterestDropdown.querySelector(".interest-dropdown-body"), picker: $(".profile-interest-picker"),
-    selected: selectedInterests, catalog: PROFILE_INTERESTS, max: 12, attribute: "data-profile-interest",
-    onChange: () => updateInterestDropdown(profileInterestDropdown, selectedInterests, PROFILE_INTERESTS, 12) });
+  const paintEditProfileInterests = () => {
+    const countNode = $("#ep-interests-count");
+    const previewNode = $("#ep-interests-preview");
+    if (countNode) countNode.textContent = `${selectedInterests.size} / ${INTEREST_MAX_DEFAULT}`;
+    if (previewNode) {
+      previewNode.innerHTML = selectedInterests.size
+        ? `<div class="ep-interest-pill-list">${renderSelectedInterestPills(selectedInterests, { maxPreview: INTEREST_MAX_DEFAULT })}</div>`
+        : `<p class="ep-interests-empty">Add what you&rsquo;re into — up to ${INTEREST_MAX_DEFAULT} interests</p>`;
+    }
+  };
+  $("#ep-open-interests").onclick = () => {
+    openInterestPickerSheet({
+      host: app.querySelector(".phone") || app,
+      selected: selectedInterests,
+      max: INTEREST_MAX_DEFAULT,
+      title: "Interests",
+      onSave: nextList => {
+        selectedInterests.clear();
+        for (const id of nextList.slice(0, INTEREST_MAX_DEFAULT)) selectedInterests.add(id);
+        paintEditProfileInterests();
+      },
+    });
+  };
   const coverInput = $("#cover-file");
   const coverPreview = $("#cover-preview");
   const avatarInput = $("#avatar-file");
@@ -8728,12 +9621,77 @@ function editProfilePage() {
     markAvatarChoice(choice);
     $("#profile-avatar-choices").open=false;
   });
+  const syncDualAvatarCircles = () => {
+    const photoItem = $("#ep-dual-photo-item");
+    const photoBtn = $("#ep-dual-photo-btn");
+    const avItem = $("#ep-dual-avatar-item");
+    const avBtn = $("#ep-dual-avatar-btn");
+    const avRender = $("#ep-dual-avatar-render");
+    const studioBtn = $("#ep-open-avatar-studio");
+    const cfg = getUserAvatarConfig();
+    if (photoItem) photoItem.classList.toggle("is-active", !avatarModeSelected);
+    if (photoBtn) photoBtn.classList.toggle("is-active", !avatarModeSelected);
+    if (avItem) avItem.classList.toggle("is-active", avatarModeSelected);
+    if (avBtn) avBtn.classList.toggle("is-active", avatarModeSelected);
+    if (avRender) avRender.innerHTML = renderUserAvatarCircleHtml(cfg, { withBackdrop: true });
+    if (studioBtn) studioBtn.textContent = cfg.created ? "Edit avatar" : "Create avatar";
+  };
+
+  const selectAvatarAsProfilePic = async cfg => {
+    avatarModeSelected = true;
+    pickedAvatarPreset = null;
+    const pngFile = await avatarToPngFile(cfg, 512);
+    if (pngFile) {
+      pickedAvatarFile = pngFile;
+      pickedAvatar = null;
+      releaseAvatarPreview();
+      avatarObjectUrl = URL.createObjectURL(pngFile);
+    } else {
+      pickedAvatarFile = null;
+      pickedAvatar = getUserAvatarDataUrl(cfg);
+    }
+    syncDualAvatarCircles();
+  };
+
+  const launchEditProfileAvatarStudio = () => {
+    openAvatarStudio({
+      onSave: async cfg => {
+        if (avatarModeSelected) {
+          await selectAvatarAsProfilePic(cfg);
+        } else {
+          syncDualAvatarCircles();
+        }
+        toast("Avatar updated");
+      },
+      onApplyProfilePhoto: async cfg => {
+        await selectAvatarAsProfilePic(cfg);
+        toast("Avatar selected — tap Save changes to apply");
+      },
+    });
+  };
+
+  $("#ep-open-avatar-studio")?.addEventListener("click", launchEditProfileAvatarStudio);
+  $("#ep-dual-avatar-btn")?.addEventListener("click", async () => {
+    const cfg = getUserAvatarConfig();
+    if (!cfg.created) {
+      launchEditProfileAvatarStudio();
+      return;
+    }
+    if (avatarModeSelected) {
+      launchEditProfileAvatarStudio();
+    } else {
+      await selectAvatarAsProfilePic(cfg);
+      toast("Avatar selected — tap Save changes to apply");
+    }
+  });
+
   avatarInput.onchange=async()=>{
     const file=avatarInput.files?.[0];
     if(!file)return;
     try {
       const croppedFile=await openProfileImageCropper(file,"avatar");
       if(!croppedFile)return;
+      avatarModeSelected = false;
       pickedAvatarFile=croppedFile;
       pickedAvatar=null;pickedAvatarPreset=null;
       releaseAvatarPreview();
@@ -8741,6 +9699,7 @@ function editProfilePage() {
       $("#profile-avatar-preview").removeAttribute("data-local-media");
       $("#profile-avatar-preview").src=avatarObjectUrl;
       markAvatarChoice(null);
+      syncDualAvatarCircles();
     } catch(error) {
       toast(error.message);
     } finally {
@@ -9559,6 +10518,89 @@ function postViewer(id) {
     comments(id, commentId);
   }
 }
+function launchOldTimePace({ onShareToChat = null, chatTargetLabel = "" } = {}) {
+  const currentUser = api.me();
+  const friends = (api.db()?.users || []).filter(u => u && u.id && u.id !== currentUser?.id && !api.blocked(currentUser?.id, u.id));
+  return openOldTimePace({
+    userId: currentUser?.id || "guest",
+    displayName: currentUser?.name || currentUser?.username || "",
+    username: currentUser?.username || "",
+    avatarUrl: currentUser?.avatar || "",
+    defaultCity: currentUser?.city || "Miami, Florida",
+    friends,
+    toast,
+    onShareToChat,
+    chatTargetLabel,
+    onShareToStory: async ({ caption, blob, dataUrl }) => {
+      if (api.authMode() === "cloud") {
+        await api.createCloudStory({
+          text: caption,
+          visibility: "public",
+          mediaBlob: blob || undefined,
+          mediaDataUrl: dataUrl || "",
+        });
+      } else {
+        const storedMedia = blob ? await putLocalMedia(blob) : dataUrl;
+        mutate(db => {
+          db.stories.unshift({
+            id: "s" + Date.now(),
+            author: api.me().id,
+            kind: "photo",
+            media: storedMedia,
+            text: caption,
+            visibility: "public",
+            created: Date.now(),
+            color: "#090d14",
+          });
+        });
+      }
+      profileId = null;
+      tab = "updates";
+      render();
+      toast("Route shared to your Story");
+    },
+    onShareToUpdates: async ({ activity, caption, file, blob, dataUrl }) => {
+      const uploadTarget = file || blob;
+      if (api.authMode() === "cloud") {
+        const reference = uploadTarget ? await putLocalMedia(uploadTarget) : "";
+        const uploadedId = String(reference || "").replace(/^oldtime-media:/, "");
+        if (/^[0-9a-f-]{36}$/i.test(uploadedId)) {
+          await api.createCloudPost(caption, { destination: "community", mediaIds: [uploadedId] });
+        } else {
+          await api.createCloudPost(caption);
+        }
+      } else {
+        const storedMedia = uploadTarget ? await putLocalMedia(uploadTarget) : dataUrl;
+        mutate(db => {
+          db.posts.unshift({
+            id: "p" + Date.now(),
+            author: api.me().id,
+            kind: "photo",
+            caption,
+            tags: ["#OldTimePace", "#NewHeights"],
+            media: storedMedia ? [storedMedia] : [],
+            sound: "Original audio",
+            location: activity?.location_name || "",
+            visibility: "public",
+            trim: 0,
+            likes: [],
+            comments: [],
+            saves: [],
+            created: Date.now(),
+            views: 0,
+            shares: 0,
+            color: "linear-gradient(160deg,#090d14,#111a28)",
+          });
+        });
+      }
+      viewer = null;
+      profileId = null;
+      tab = "updates";
+      render();
+      toast("Route shared to Updates");
+    },
+  });
+}
 function chats() {
   const request = chatRenderGeneration;
   const open = module => {
@@ -9571,7 +10613,8 @@ function chats() {
       createStory: ({ source } = {}) => openUniversalCreation({
         destination: "story", startCamera: source !== "gallery" && source !== "text", mediaPicker: source === "gallery", startText: source === "text",
       }),
-      editProfileNote
+      editProfileNote,
+      openPace: launchOldTimePace
     };
     module.openChatList(context);
   };
@@ -9590,7 +10633,8 @@ function thread(id) {
       shell, toast, esc, ago, app, $: (q) => $(q), render,
       setChat: (nextId) => { chatId = nextId; render(); },
       openProfile: uid => navigateToProfile(uid, { fromChat: true }),
-      openSharedPost: openPostViewer
+      openSharedPost: openPostViewer,
+      openPace: launchOldTimePace
     });
   };
   if (loadedChatModule) return open(loadedChatModule);
@@ -10073,23 +11117,24 @@ function communities() {
     toast("Accounts suggested based on your connections and shared interests.");
   });
   $("#sa-view-all")?.addEventListener("click", () => {
-    openProfileListSheet({
-      sheet: $("#sheet"),
-      kind: "suggested",
-      profile: me,
-      isOwner: true,
+    openFindFriendsScreen({
+      api,
+      me,
       esc,
       mediaSource: profileMediaSource,
-      toast,
+      dismissedSet: dismissedSuggestedAccounts,
+      onFollow: id => follow(id, { rerender: false }),
       onProfile: id => navigateToProfile(id),
-      onFollow: async id => {
-        const open = $("#sheet");
-        await follow(id);
-        const fresh = $("#sheet");
-        if (open && fresh && fresh !== open && open.classList.contains("on")) fresh.replaceWith(open);
+      onOpenPost: (postId, userId) => {
+        const post = api.post(postId);
+        if (post) {
+          viewer = { id: postId, from: "communities", userId };
+          render();
+        } else if (userId) {
+          navigateToProfile(userId);
+        }
       },
-      isFollowing: id => (api.me()?.following || []).includes(id),
-      isRequested: id => api.db().requests.some(r => r.from === api.me()?.id && r.to === id),
+      toast,
       onClose: () => render(),
     });
   });
@@ -10402,7 +11447,7 @@ function openCommunityNoteComposer() {
 
 function bindCommunityTextPostOpen() {
   if (app.dataset.communityTextPostOpenBound) return;
-  const ignoredTargets = "button,a,input,textarea,select,summary,[data-profile],[data-thread-open]";
+  const ignoredTargets = "button,a,input,textarea,select,summary,[data-profile],[data-thread-open],.ot-translate-wrap";
   app.addEventListener("click", event => {
     if (!(event.target instanceof Element)) return;
     const replyBtn = event.target.closest("[data-community-reply]");
@@ -10629,6 +11674,14 @@ function communityPostCard(post) {
         ${saveButton}
         ${shareButton}
       </div>`;
+  const communityTranslateMarkup = text
+    ? renderInlineTranslateControl({
+        id: `comm-${post.id}`,
+        text,
+        surface: "community",
+        label: "Translate post",
+      })
+    : "";
   const textOnlyPost = Boolean(text && !items.length && !post.creativeProject);
   if (layout === "video-card") {
     const item = items[0];
@@ -10637,6 +11690,7 @@ function communityPostCard(post) {
       ${headerBar}
       ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
       ${text ? `<p class="community-post-copy">${renderMentionText(text, { tag: "span" })}</p>` : ""}
+      ${communityTranslateMarkup}
       <div class="cvc-stage">
         <button type="button" class="cvc-media" data-stories-post="${esc(post.id)}" data-media-index="0" aria-label="Open video by @${esc(author.username)}">
           <video ${profileMediaSource(item.source)} ${posterAttr(item.poster)} muted loop playsinline preload="metadata" data-community-autoplay aria-hidden="true"></video>
@@ -10657,6 +11711,7 @@ function communityPostCard(post) {
     ${headerBar}
     ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
     ${text ? `<p class="community-post-copy">${renderMentionText(text, { tag: "span" })}</p>` : ""}
+    ${communityTranslateMarkup}
     ${grid}
     ${postPlaceCard(post) ? `<div class="community-post-place">${postPlaceCard(post)}</div>` : ""}
     ${metaLine}
@@ -12577,18 +13632,17 @@ function settings() {
     </div>`;
   } else if (settingsView === "interests") {
     content = `<section class="settings-group settings-interests-card">
-      <h2>Feed personalization</h2>
-      <p class="settings-interests-lede">Pick up to 12 topics, sports, leagues, or teams to tune your For You and Community feeds.</p>
       <div class="settings-interests-body">
-        ${renderInterestDropdown(PROFILE_INTERESTS, {
+        ${renderInterestPicker(PROFILE_INTERESTS, {
           attribute: "data-settings-interest",
           optionClass: "profile-interest-option",
           pickerClass: "settings-interest-picker",
           testIdPrefix: "button-settings-interest-",
           selected: settingsDraft.interests,
-          max: 12,
+          max: INTEREST_MAX_DEFAULT,
+          showHero: true,
+          showFooter: true,
           variantClass: "settings-interest-dropdown",
-          accessibleLabel: "Your topics",
         })}
       </div>
     </section>`;
@@ -12815,19 +13869,21 @@ function settings() {
     }
   }
   if (settingsView === "interests") {
-    const settingsInterestDropdown = $(".settings-interest-dropdown");
-    const settingsInterestPicker = $(".settings-interest-picker");
-    if (settingsInterestDropdown && settingsInterestPicker) {
-      updateInterestDropdown(settingsInterestDropdown, settingsDraft.interests, PROFILE_INTERESTS, 12);
-      bindInterestEntry({
-        root: settingsInterestDropdown.querySelector(".interest-dropdown-body"),
-        picker: settingsInterestPicker,
+    const settingsInterestRoot = $(".settings-interest-dropdown");
+    if (settingsInterestRoot) {
+      let initialized = false;
+      bindInterestPicker({
+        root: settingsInterestRoot,
         selected: settingsDraft.interests,
         catalog: PROFILE_INTERESTS,
-        max: 12,
+        max: INTEREST_MAX_DEFAULT,
         attribute: "data-settings-interest",
+        optionClass: "profile-interest-option",
         onChange: () => {
-          updateInterestDropdown(settingsInterestDropdown, settingsDraft.interests, PROFILE_INTERESTS, 12);
+          if (!initialized) {
+            initialSettingsDraft.interests = new Set(settingsDraft.interests);
+            initialized = true;
+          }
           updateSettingsSaveState();
         },
       });

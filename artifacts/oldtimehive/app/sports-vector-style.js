@@ -13,6 +13,11 @@ const PALETTES = {
     water: "#d8eaf5", waterLine: "#8dbbd3", built: "#eceeeb", road: "#ffffff",
     roadEdge: "#cbd3d9", majorRoad: "#fffdf7", label: "#42515b", boundary: "#b7c3c9",
   },
+  snap: {
+    background: "#d9f3c7", land: "#e7f5d5", park: "#9ee585", forest: "#86dc72",
+    water: "#77c7ff", waterLine: "#5ab9ff", built: "#efe4d6", road: "#ffffff",
+    roadEdge: "#d4dce4", majorRoad: "#e4e8ee", label: "#1d242c", boundary: "#8e7be5",
+  },
   dark: {
     background: "#11171d", land: "#171e24", park: "#1e382d", forest: "#274332",
     water: "#1b3444", waterLine: "#3c6b82", built: "#242b31", road: "#303b44",

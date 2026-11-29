@@ -1,3 +1,21 @@
-<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="og" cx="50%" cy="18%" r="82%">
+      <stop offset="0%" stop-color="#ffa94d"/>
+      <stop offset="48%" stop-color="#f57816"/>
+      <stop offset="100%" stop-color="#e26208"/>
+    </radialGradient>
+    <radialGradient id="oh" cx="50%" cy="8%" r="55%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="cut">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="222" cy="252" r="54" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#og)"/>
+  <ellipse cx="256" cy="54" rx="220" ry="110" fill="url(#oh)"/>
+  <path mask="url(#cut)" d="M222 92 C299 92 349 107 349 181 L349 331 C349 405 299 420 222 420 C145 420 95 405 95 331 L95 181 C95 107 145 92 222 92 Z" fill="#050608"/>
+  <path d="M360 134 C404 138 419 165 419 213 L419 306 C419 354 404 381 360 385 C367 342 367 177 360 134 Z" fill="#050608"/>
 </svg>

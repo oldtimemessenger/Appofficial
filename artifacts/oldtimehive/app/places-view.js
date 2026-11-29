@@ -3,6 +3,7 @@ import "./places-view.css";
 import "./place-profile.css";
 import { isDefaultAvatarMediaReference } from "./story-media.js";
 import { renderIcon } from "./icons.js";
+import { renderRichReviewCard, getLocalReviewsForPlace, getHelpfulState } from "./places-reviews-overlay.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -289,6 +290,249 @@ function landingMarkup(landing, location) {
   </div>`;
 }
 
+const SNAP_PLACE_CATEGORIES = [
+  { id: "popular", label: "🔥 Popular" },
+  { id: "food", label: "🍽️ Food" },
+  { id: "coffee", label: "☕ Coffee" },
+  { id: "nightlife", label: "🎵 Nightlife" },
+  { id: "outdoors", label: "🏖️ Outdoors" },
+  { id: "shopping", label: "🛍️ Shopping" },
+  { id: "saved", label: "❤️ Saved" },
+];
+
+function placeMatchesSnapCategory(item, categoryId, savedIds = new Set()) {
+  if (!categoryId || categoryId === "popular") return true;
+  const place = item?.place || item || {};
+  if (categoryId === "saved") {
+    return savedIds.has(String(place.id || "")) || Boolean(item?.saved);
+  }
+  const haystack = `${place.label || ""} ${place.category || ""} ${place.address || ""}`.toLowerCase();
+  const patterns = {
+    food: /restaurant|food|brunch|diner|pizza|burger|sushi|taco|grill|kitchen|bistro|bakery|steak|seafood|eatery|bbq|deli/,
+    coffee: /coffee|cafe|café|espresso|tea|roast|latte|matcha|bakery|boba/,
+    nightlife: /bar|club|lounge|pub|brewery|night|music|cocktail|tavern|rooftop|live/,
+    outdoors: /park|beach|trail|lake|garden|nature|mountain|view|pier|boardwalk|plaza|square|island|bay|waterfront/,
+    shopping: /mall|shop|store|market|boutique|commons|center|centre|outlet|plaza|gallery/,
+  };
+  const re = patterns[categoryId];
+  return re ? re.test(haystack) : true;
+}
+
+export const CURATED_SNAP_HOTSPOTS = [
+  {
+    place: {
+      id: "osm:first-watch-renaissance",
+      label: "First Watch - Renaissance Commons",
+      source: "osm",
+      category: "Brunch Restaurant",
+      city: "Boynton Beach, FL",
+      address: "1880 N Congress Ave Ste 170, Boynton Beach, FL 33426, United States",
+      lat: 26.5446,
+      lon: -80.0913,
+    },
+    postCount: 18,
+    placeRating: { averageRating: 4.8, ratingCount: 9 },
+    starterReviews: [
+      {
+        id: "curated-rev-fw-1",
+        rating: 5,
+        tip: "Excelente restaurante para ir a Brunch! Comida deliciosa para elegir y un café buenísimo, me encantó el ambiente.",
+        createdAt: "2026-04-05T14:20:00.000Z",
+        author: { id: "rev-yuma", displayName: "Yumavacha", username: "yumavacha" },
+        level: 3,
+        helpfulCount: 4,
+      },
+      {
+        id: "curated-rev-fw-2",
+        rating: 5,
+        tip: "It was a 10/10 everything was top-notch: the food, the atmosphere. I highly recommend paying them a visit.",
+        createdAt: "2026-05-05T15:10:00.000Z",
+        author: { id: "rev-faith", displayName: "faithgodness93-backup", username: "faithgodness93" },
+        level: 1,
+        helpfulCount: 1,
+      },
+      {
+        id: "curated-rev-fw-3",
+        rating: 5,
+        tip: "Fresh avocado toast and iced coffee hit the spot every weekend morning.",
+        createdAt: "2026-11-20T12:00:00.000Z",
+        author: { id: "rev-queen", displayName: "QueenTutsi ~ Just a girl", username: "queentutsi" },
+        level: 1,
+        helpfulCount: 2,
+      },
+    ],
+  },
+  {
+    place: {
+      id: "osm:wynwood-walls-miami",
+      label: "Wynwood Walls",
+      source: "osm",
+      category: "Outdoors & Art District",
+      city: "Miami, FL",
+      address: "2516 NW 2nd Ave, Miami, FL 33127, United States",
+      lat: 25.8011,
+      lon: -80.1994,
+    },
+    postCount: 42,
+    placeRating: { averageRating: 4.7, ratingCount: 24 },
+    starterReviews: [
+      {
+        id: "curated-rev-ww-1",
+        rating: 5,
+        tip: "Incredible murals around every corner and great coffee shops right next door.",
+        createdAt: "2026-10-18T18:30:00.000Z",
+        author: { id: "rev-mia", displayName: "ElenaVibe", username: "elenavibe" },
+        level: 3,
+        helpfulCount: 6,
+      },
+    ],
+  },
+  {
+    place: {
+      id: "osm:blue-bottle-soho",
+      label: "Blue Bottle Coffee",
+      source: "osm",
+      category: "Coffee Roaster",
+      city: "New York, NY",
+      address: "76 N 4th St, Brooklyn, NY 11249, United States",
+      lat: 40.7176,
+      lon: -73.9615,
+    },
+    postCount: 29,
+    placeRating: { averageRating: 4.6, ratingCount: 15 },
+    starterReviews: [
+      {
+        id: "curated-rev-bb-1",
+        rating: 5,
+        tip: "Le meilleur espresso glacé du quartier, service super rapide.",
+        createdAt: "2026-09-22T11:00:00.000Z",
+        author: { id: "rev-leo", displayName: "LeoParis", username: "leoparis" },
+        level: 2,
+        helpfulCount: 3,
+      },
+    ],
+  },
+  {
+    place: {
+      id: "osm:e11even-rooftop-miami",
+      label: "Sugar Rooftop Lounge",
+      source: "osm",
+      category: "Nightlife & Rooftop Bar",
+      city: "Miami, FL",
+      address: "788 Brickell Plaza #40, Miami, FL 33131, United States",
+      lat: 25.7676,
+      lon: -80.1932,
+    },
+    postCount: 35,
+    placeRating: { averageRating: 4.9, ratingCount: 19 },
+    starterReviews: [
+      {
+        id: "curated-rev-sg-1",
+        rating: 5,
+        tip: "Unmatched skyline views at sunset with live DJs and lush garden seating.",
+        createdAt: "2026-11-02T22:15:00.000Z",
+        author: { id: "rev-jay", displayName: "JayC", username: "jayc" },
+        level: 3,
+        helpfulCount: 5,
+      },
+    ],
+  },
+  {
+    place: {
+      id: "osm:ponce-city-market",
+      label: "Ponce City Market",
+      source: "osm",
+      category: "Shopping & Food Hall",
+      city: "Atlanta, GA",
+      address: "675 Ponce De Leon Ave NE, Atlanta, GA 30308, United States",
+      lat: 33.7725,
+      lon: -84.3655,
+    },
+    postCount: 27,
+    placeRating: { averageRating: 4.8, ratingCount: 14 },
+    starterReviews: [],
+  },
+];
+
+export function curatedPlaceReviewsFor(placeId) {
+  const hit = CURATED_SNAP_HOTSPOTS.find(item => item.place.id === String(placeId || ""));
+  return Array.isArray(hit?.starterReviews) ? hit.starterReviews : [];
+}
+
+function collectBrowsePlaces(places, landing, posts) {
+  const seen = new Set();
+  const list = [];
+  const push = item => {
+    const place = item?.place || item;
+    if (!place?.id || !place?.label || seen.has(place.id)) return;
+    seen.add(place.id);
+    list.push(item?.place ? item : { place, postCount: Number(item?.postCount) || 0 });
+  };
+  for (const entry of mixLandingPlaces(landing, 24)) push(entry.item);
+  for (const item of Array.isArray(places) ? places : []) push(item);
+  for (const post of Array.isArray(posts) ? posts : []) {
+    if (post?.place?.id && post?.place?.label) {
+      const firstMedia = Array.isArray(post.media) ? post.media[0] : null;
+      const ref = post.mediaPosters?.[0] || (typeof firstMedia === "string" ? firstMedia : firstMedia?.thumbnailReference || firstMedia?.reference || "");
+      push({
+        place: post.place,
+        postCount: 1,
+        previewReference: ref,
+        previewOwnerId: post.author?.id || "",
+        placeRating: post.placeRating || null,
+      });
+    }
+  }
+  for (const curated of CURATED_SNAP_HOTSPOTS) push(curated);
+  return list;
+}
+
+function snapHotspotBubble(item) {
+  const place = item?.place || {};
+  const previewAttrs = mediaSourceAttributes(item.previewReference, item.previewOwnerId || "");
+  const count = Number(item.postCount) || 0;
+  const coords = placeCoordinateAttributes(place);
+  return `<button type="button" class="snap-hotspot-bubble" data-action="select-place" data-place-id="${esc(place.id)}" data-place-label="${esc(place.label)}" data-place-source="${esc(place.source || "custom")}" ${coords} aria-label="Explore ${esc(place.label)}">
+    <span class="snap-hotspot-ring">
+      <span class="snap-hotspot-ring-inner">
+        ${previewAttrs ? `<img ${previewAttrs} alt="" loading="lazy" decoding="async">` : `<span style="color:#14c38e">${icon("pin")}</span>`}
+      </span>
+      ${count > 0 ? `<span class="snap-hotspot-badge">${count > 99 ? "99+" : count}</span>` : ""}
+    </span>
+    <span class="snap-hotspot-name">${esc(place.label)}</span>
+  </button>`;
+}
+
+function snapPlaceRowCard(item) {
+  const place = item?.place || {};
+  const previewAttrs = mediaSourceAttributes(item.previewReference, item.previewOwnerId || "");
+  const rating = placeRatingInfo(item);
+  const city = placeCity(place);
+  const category = place.category || "Local spot";
+  const count = Number(item.postCount) || 0;
+  const coords = placeCoordinateAttributes(place);
+  const hour = new Date().getHours();
+  const isOpenNow = hour >= 7 && hour < 22;
+
+  return `<button type="button" class="snap-place-row-card" data-testid="button-place-${esc(place.id)}" data-action="select-place" data-place-id="${esc(place.id)}" data-place-label="${esc(place.label)}" data-place-source="${esc(place.source || "custom")}" ${coords} aria-label="Open ${esc(place.label)}">
+    <span class="snap-place-row-thumb">
+      ${previewAttrs ? `<img ${previewAttrs} alt="" loading="lazy" decoding="async">` : `<span style="color:#14c38e">${icon("pin")}</span>`}
+    </span>
+    <span class="snap-place-row-info">
+      <span class="snap-place-row-title">${esc(place.label)}</span>
+      <span class="snap-place-row-rating">
+        <span class="star">★</span>
+        ${rating ? `<span>${esc(rating.avg.toFixed(1))} (${number(rating.count)})</span>` : `<span>New hotspot</span>`}
+        ${count ? `<span>· ${number(count)} ${count === 1 ? "post" : "posts"}</span>` : ""}
+      </span>
+      <span class="snap-place-row-meta">
+        <span class="${isOpenNow ? "is-open" : "is-closed"}">${isOpenNow ? "Open" : "Closed"}</span>
+        · ${esc(category)}${city && city !== place.label ? ` · ${esc(city)}` : ""}
+      </span>
+    </span>
+  </button>`;
+}
+
 export function renderPlacesBrowse({
   places = [],
   posts = [],
@@ -299,55 +543,109 @@ export function renderPlacesBrowse({
   searchResults = [],
   searchLoading = false,
   searchError = false,
-  mapVisible = false,
-  mapAvailable = false,
+  mapVisible = true,
+  mapAvailable = true,
   landing = null,
   location = null,
   personForPost = null,
+  activeCategory = "popular",
+  drawerState = "half",
+  savedPlaceIds = [],
 } = {}) {
   const query = String(searchQuery || "").trim();
+  const savedSet = new Set(Array.isArray(savedPlaceIds) ? savedPlaceIds.map(String) : []);
   const results = Array.isArray(searchResults) ? searchResults.filter(entry => (entry?.place || entry)?.id && (entry?.place || entry)?.label) : [];
-  const searchMarkup = query.length >= 2
-    ? `<div class="places-search-results" aria-label="Place search results">
-        ${searchLoading ? `<p class="places-search-status" role="status">Searching tagged places…</p>` : ""}
+  const allPlaces = collectBrowsePlaces(places, landing, posts);
+  const filteredPlaces = allPlaces.filter(item => placeMatchesSnapCategory(item, activeCategory, savedSet));
+  const hotspots = allPlaces.slice(0, 10);
+  const items = Array.isArray(posts) ? posts.filter(post => post?.id) : [];
+
+  const searchDropdown = query.length >= 2
+    ? `<div class="snap-search-dropdown" aria-label="Place search results">
+        ${searchLoading ? `<p class="places-search-status" role="status">Searching places…</p>` : ""}
         ${searchError ? `<p class="places-search-status" role="alert">Place search is unavailable. Try again.</p>` : ""}
         ${!searchLoading && !searchError && results.length ? results.map(placeSearchCard).join("") : ""}
-        ${!searchLoading && !searchError && !results.length && !query.startsWith("#") ? `<p class="places-search-status">No matching place tags. Matching posts still appear below.</p>` : ""}
+        ${!searchLoading && !searchError && !results.length && !query.startsWith("#") ? `<p class="places-search-status">No matching places yet. Matching posts appear below.</p>` : ""}
       </div>`
     : "";
-  const items = Array.isArray(posts) ? posts.filter(post => post?.id) : [];
+
+  const drawerClass = drawerState === "peek" ? " is-peek" : drawerState === "full" ? " is-full" : "";
+  const headingLabel = activeCategory === "popular"
+    ? (location?.label ? `Hotspots near ${location.label}` : "Hotspots Near You")
+    : (SNAP_PLACE_CATEGORIES.find(c => c.id === activeCategory)?.label.replace(/^[^\w]+/, "") || "Explore Places");
+
   const feedState = statusMarkup({
     loading,
     error,
-    empty: !loading && !items.length
-      ? { title: query ? "No matching tagged posts" : "No tagged posts yet", copy: query ? "Try another place name or hashtag." : "Public photo and video posts tagged with places will appear here." }
+    empty: !loading && !items.length && !filteredPlaces.length
+      ? { title: query ? "No matching spots" : "Explore the map", copy: query ? "Try another neighborhood, venue, or hashtag." : "Tag a place on a photo or video post to light up the map." }
       : null,
-    noun: "tagged posts",
+    noun: "places",
   });
-  const mapMarkup = mapAvailable
-    ? `<div class="places-map-backdrop" aria-hidden="${mapVisible ? "false" : "true"}" ${mapVisible ? "" : "hidden"}>
-        <div class="places-map-card">
-          <div class="places-map" data-place-discovery-map aria-label="Map of places tagged on public posts"></div>
-          <p class="places-map-status" data-place-map-status role="status">Loading map…</p>
-        </div>
-        ${attributionMarkup(attribution)}
-      </div>`
-    : "";
-  return `<section class="places-view places-browse ${mapVisible ? "is-map-revealed" : ""}" aria-labelledby="places-heading">
-    ${mapMarkup}
-    <div class="place-grid-sheet">
-      ${mapAvailable ? `<button type="button" class="place-map-grabber" data-place-map-handle aria-label="${mapVisible ? "Hide map" : "Reveal map"}" aria-expanded="${mapVisible}"><span aria-hidden="true"></span></button>` : ""}
-      <div class="places-browse-scroll">
-        <h1 id="places-heading" class="sr-only">Places</h1>
-        <form class="places-search-form" data-places-search-form>
-          <label class="places-search"><span class="sr-only">Search places or hashtags</span><input id="places-search-input" type="search" enterkeyhint="search" data-action="search" value="${esc(searchQuery)}" placeholder="Search places or #tags" autocomplete="off"></label>
-          <button type="submit" class="places-search-icon" aria-label="Search places">${icon("search")}</button>
+
+  const locStatus = location?.status || "idle";
+  const nearAction = locStatus === "idle" || locStatus === "unavailable"
+    ? `<button type="button" class="snap-hud-orb" data-places-nearby data-testid="button-places-nearby" aria-label="Center on my location" title="Use my location">${icon("locate")}</button>`
+    : `<button type="button" class="snap-hud-orb${locStatus === "granted" ? " is-active" : ""}" data-places-nearby data-testid="button-places-nearby" aria-label="My location" title="${locStatus === "requesting" ? "Locating…" : "Center on my location"}">${icon("locate")}</button>`;
+
+  return `<section class="places-view places-browse snap-places-screen is-map-revealed" aria-labelledby="places-heading">
+    <h1 id="places-heading" class="sr-only">Places</h1>
+
+    <div class="snap-map-stage">
+      <div class="places-map" data-place-discovery-map aria-label="Interactive Snap Map of places"></div>
+      <p class="places-map-status" data-place-map-status role="status">Loading map…</p>
+    </div>
+
+    <div class="snap-map-hud">
+      <div class="snap-map-topbar">
+        <button type="button" class="snap-hud-orb" data-action="back-to-home" aria-label="Back to Home" title="Back to Home">
+          ${renderIcon("back", { className: "places-icon navic lucide" })}
+        </button>
+        <form class="snap-map-search-form" data-places-search-form>
+          ${icon("search")}
+          <label class="sr-only" for="places-search-input">Search places or hashtags</label>
+          <input id="places-search-input" type="search" enterkeyhint="search" data-action="search" value="${esc(searchQuery)}" placeholder="Search places, cafes, cities worldwide…" autocomplete="off">
         </form>
-        ${searchMarkup}
-        ${!query ? landingMarkup(landing, location) : ""}
-        ${!query && landing ? `<h2 class="places-section-title">Latest posts</h2>` : ""}
-        ${feedState || `<div class="place-feed-list" aria-label="Posts tagged at places">${items.map(post => placeFeedCard(post, { personForPost })).join("")}</div>`}
+        ${nearAction}
+        <button type="button" class="snap-hud-orb${activeCategory === "saved" ? " is-active" : ""}" data-snap-saved-toggle aria-label="Saved places" title="Saved places">
+          ${renderIcon("bookmark", { className: "places-icon navic lucide", filled: activeCategory === "saved" })}
+        </button>
+      </div>
+
+      <div class="snap-category-rail" role="tablist" aria-label="Place categories">
+        ${SNAP_PLACE_CATEGORIES.map(cat => `<button type="button" role="tab" class="snap-cat-chip${activeCategory === cat.id ? " is-active" : ""}" data-snap-cat="${esc(cat.id)}" aria-selected="${activeCategory === cat.id}">${esc(cat.label)}</button>`).join("")}
+      </div>
+
+      ${searchDropdown}
+    </div>
+
+    <div class="snap-places-drawer${drawerClass}" data-snap-drawer>
+      <button type="button" class="snap-drawer-handle-btn" data-snap-drawer-toggle aria-label="Resize places sheet">
+        <span class="snap-drawer-handle-bar" aria-hidden="true"></span>
+      </button>
+      <div class="snap-drawer-header">
+        <h2>${esc(headingLabel)}</h2>
+        <span class="snap-drawer-count">${number(filteredPlaces.length || items.length)} spots</span>
+      </div>
+      <div class="snap-drawer-scroll">
+        ${!query && hotspots.length && activeCategory === "popular"
+          ? `<div class="snap-hotspots-strip" aria-label="Trending hotspots">${hotspots.map(snapHotspotBubble).join("")}</div>`
+          : ""}
+
+        ${filteredPlaces.length
+          ? `<h3 class="snap-section-label">Explore Places</h3>
+             <div class="snap-place-list" aria-label="Places list">${filteredPlaces.map(snapPlaceRowCard).join("")}</div>`
+          : activeCategory !== "popular"
+            ? `<div class="places-state"><strong>No ${esc(headingLabel.toLowerCase())} spots yet</strong><p>Search any venue above or switch back to Popular.</p></div>`
+            : ""}
+
+        ${items.length
+          ? `<h3 class="snap-section-label">Latest Tagged Posts</h3>
+             <div class="place-feed-list" aria-label="Posts tagged at places">${items.map(post => placeFeedCard(post, { personForPost })).join("")}</div>`
+          : feedState}
+
         ${error ? `<div class="places-more"><button type="button" data-action="retry-place-feed">Try again</button></div>` : ""}
+        ${attribution ? attributionMarkup(attribution) : ""}
       </div>
     </div>
   </section>`;
@@ -594,11 +892,12 @@ export function placeFeedCard(post, { personForPost = null, showPlace = true, sh
 export function renderPlaceDetail({
   place = null, posts = [], loading = false, loadingMore = false, error = false,
   moreError = false, hasMore = false, attribution = null,
-  mapVisible = false, returnToPlaces = false,
+  mapVisible = true, returnToPlaces = false,
   profile = null, profileLoading = false, profileError = "", profileTab = "top", reviewSaving = false,
   coverPost = null, personForPost = null,
 } = {}) {
-  const label = place?.label || profile?.place?.label || "Place";
+  const p = { ...(place || {}), ...(profile?.place || {}) };
+  const label = p.label || "Place";
   const tab = ["top", "recent", "people", "tips"].includes(profileTab) ? profileTab : "top";
   const rawItems = Array.isArray(posts) ? posts.filter(post => post?.id) : [];
   const items = tab === "recent"
@@ -610,33 +909,157 @@ export function renderPlaceDetail({
     empty: !loading && !items.length ? { title: "Nothing shared here yet", copy: "Posts tagged at this location will appear here." } : null,
     noun: "posts",
   });
-  const hasCoordinates = placeCoordinates(place) !== null;
-  const tabs = [["top", "Top"], ["recent", "Recent"], ["people", "People"], ["tips", "Tips"]];
+
+  const point = placeCoordinates(p);
+  const hasCoordinates = point !== null;
+  const directions = point
+    ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B${encodeURIComponent(`${point.lat},${point.lon}`)}`
+    : `https://www.openstreetmap.org/search?query=${encodeURIComponent(p.address || label)}`;
+
+  const cover = coverMediaMarkup({ profile, coverPost, posts: rawItems, label });
+  const mediaCount = Math.max(
+    rawItems.filter(post => Array.isArray(post.media) && post.media.length > 0).length,
+    cover ? 1 : 0,
+  );
+  const localReviews = getLocalReviewsForPlace(p.id);
+  const remoteReviews = Array.isArray(profile?.reviews) ? profile.reviews.filter(r => r?.id) : [];
+  const curatedReviews = curatedPlaceReviewsFor(p.id);
+  const seenRev = new Set();
+  const mergedReviews = [];
+  for (const r of [...localReviews, ...remoteReviews, ...curatedReviews]) {
+    if (!r?.id || seenRev.has(r.id)) continue;
+    seenRev.add(r.id);
+    mergedReviews.push(r);
+  }
+  const totalReviews = Math.max(mergedReviews.length, Number(profile?.ratingCount) || 0);
+  const avg = ratingValue(profile?.averageRating)
+    ?? (mergedReviews.length
+      ? mergedReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / mergedReviews.length
+      : null);
+
+  const city = placeCity(p);
+  const addressDisplay = String(p.address || (city && city !== label ? `${label}, ${city}` : label)).trim();
+  const categoryDisplay = String(p.category || "Local Destination").trim();
+  const hour = new Date().getHours();
+  const isOpenNow = hour >= 7 && hour < 22;
+  const saved = Boolean(profile?.saved);
+  const helpfulMap = getHelpfulState();
+
+  const tabs = [["top", "Posts"], ["recent", "Recent"], ["people", "People"], ["tips", "Write Tip"]];
   let tabBody;
   if (tab === "people") tabBody = profileLoading && !profile ? statusMarkup({ loading: true, noun: "people" }) : profile ? peopleList(profile) : "";
   else if (tab === "tips") tabBody = tipsPanel(profile, reviewSaving, profileLoading);
   else tabBody = `${postState || `<div class="place-feed-list" aria-label="Posts from ${esc(label)}">${items.map(post => placeFeedCard(post, { personForPost })).join("")}</div>`}
         ${error || moreError ? `<div class="places-more"><button type="button" data-action="retry-place-feed">Try again</button></div>` : ""}
         ${hasMore ? `<div class="places-more"><button type="button" data-action="load-more" ${loadingMore ? "disabled" : ""}>${loadingMore ? "Loading…" : "Load more"}</button></div>` : ""}`;
-  return `<section class="places-view places-detail ${mapVisible ? "is-map-revealed" : ""}" aria-labelledby="place-detail-heading">
-    ${hasCoordinates ? `<div class="places-map-backdrop" aria-hidden="${mapVisible ? "false" : "true"}" ${mapVisible ? "" : "hidden"}>
-      <div class="places-map-card">
-        <div class="places-map" data-place-detail-map data-place-id="${esc(place.id)}" aria-label="Map showing ${esc(label)}"></div>
+
+  const previewReviews = mergedReviews.slice(0, 3);
+  const thumbInitials = label.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w.toUpperCase()).join(" ");
+
+  return `<section class="places-view places-detail ot-place-detail-view is-map-revealed" aria-labelledby="place-detail-heading">
+    <header class="ot-pd-topbar">
+      <button type="button" class="ot-pd-icon-btn" data-action="${returnToPlaces ? "back-to-places" : "back-to-home"}" aria-label="${returnToPlaces ? "Back to Places" : "Back to Home"}">
+        ${renderIcon("back", { className: "places-icon navic lucide" })}
+      </button>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button type="button" class="ot-pd-icon-btn" data-place-post data-testid="button-place-post-here" data-place-id="${esc(p.id || "")}" data-place-label="${esc(label)}" data-place-source="${esc(p.source || "custom")}" ${placeCoordinateAttributes(p)} aria-label="Post at ${esc(label)}" title="Post here">
+          ${renderIcon("plus", { className: "places-icon navic lucide" })}
+        </button>
+        <button type="button" class="ot-pd-icon-btn" data-place-share data-place-id="${esc(p.id || "")}" data-place-label="${esc(label)}" aria-label="Share ${esc(label)}">
+          ${renderIcon("shareUp", { className: "places-icon navic lucide" })}
+        </button>
+      </div>
+    </header>
+
+    <div class="ot-pd-scroll">
+      ${hasCoordinates ? `<div class="ot-pd-map-banner">
+        <div class="places-map" data-place-detail-map data-place-id="${esc(p.id)}" aria-label="Map showing ${esc(label)}"></div>
         <p class="places-map-status" data-place-map-status role="status">Loading map…</p>
+        <button type="button" class="ot-pd-map-expand-btn" data-place-map-expand aria-label="Open interactive map for ${esc(label)}">
+          ${renderIcon("expand", { className: "places-icon navic lucide" })}
+          <span>View map</span>
+        </button>
+      </div>` : ""}
+
+      <div class="ot-pd-hero">
+        <div class="ot-pd-thumb" data-testid="img-place-cover">
+          ${cover || `<span style="font-size:13px;line-height:1.15;letter-spacing:0.03em">${esc(thumbInitials)}</span>`}
+          ${mediaCount > 0 ? `<span class="ot-pd-thumb-count">${renderIcon("image", { className: "places-icon navic lucide" })}<span>${mediaCount}</span></span>` : ""}
+        </div>
+        <div class="ot-pd-hero-copy">
+          <h1 id="place-detail-heading" data-testid="text-place-name">${esc(label)}</h1>
+          <div class="ot-pd-rating-row" data-testid="text-place-rating">
+            ${avg !== null
+              ? `<span class="star-on">★</span><b style="color:#111318">${esc(avg.toFixed(1))}</b><span>(${number(totalReviews)} ${totalReviews === 1 ? "review" : "reviews"})</span>`
+              : `<span class="star-empty">★</span><span>No rating yet</span>`}
+          </div>
+        </div>
       </div>
-      ${attributionMarkup(attribution)}
-    </div>` : ""}
-    <div class="place-grid-sheet">
-      ${hasCoordinates ? `<button type="button" class="place-map-grabber" data-place-map-handle aria-label="${mapVisible ? "Hide map" : "Reveal map"}" aria-expanded="${mapVisible}"><span aria-hidden="true"></span></button>` : ""}
-      <header class="place-detail-heading">
-        <button type="button" class="place-detail-back" data-action="${returnToPlaces ? "back-to-places" : "back-to-home"}" aria-label="${returnToPlaces ? "Back to Places" : "Back to Home"}">${icon("back")}<span class="sr-only">${returnToPlaces ? "Back to Places" : "Back to Home"}</span></button>
-        <span class="place-detail-heading-spacer" aria-hidden="true"></span>
-      </header>
-      <div class="place-detail-scroll">
-        ${profileSummary({ place, profile, profileLoading, profileError, label, coverPost, posts: rawItems })}
-        <div class="place-profile-tabs" role="tablist" aria-label="Place sections">${tabs.map(([key, text]) => `<button type="button" role="tab" class="place-profile-tab" data-place-tab="${key}" aria-selected="${tab === key}" data-testid="tab-place-${key}">${text}</button>`).join("")}</div>
-        <div class="place-profile-panel" role="tabpanel">${tabBody}</div>
+
+      <div class="ot-pd-status-row" data-testid="text-place-category">
+        <span>
+          <span class="${isOpenNow ? "ot-pd-status-open" : "ot-pd-status-closed"}">${isOpenNow ? "Open" : "Closed"}</span>
+          · ${isOpenNow ? "Closes 10:00 PM" : "Opens 7:00 AM"} · $10-20 · ${esc(categoryDisplay)}
+        </span>
+        <span aria-hidden="true" style="color:#9ca3af;font-size:16px">›</span>
       </div>
+
+      <div class="ot-pd-address-bar">
+        <button type="button" class="ot-pd-address-pin-btn" data-place-map-expand aria-label="View ${esc(label)} on map">
+          <span class="ot-pd-address-pin" aria-hidden="true">${renderIcon("location", { className: "places-icon navic lucide" })}</span>
+          <span class="ot-pd-address-text">${esc(addressDisplay)}</span>
+        </button>
+        <div class="ot-pd-address-actions">
+          <a class="ot-pd-circle-act" data-place-directions href="${esc(directions)}" ${point ? `data-place-lat="${esc(point.lat)}" data-place-lon="${esc(point.lon)}"` : ""} target="_blank" rel="noopener noreferrer" data-testid="link-place-directions" aria-label="Directions">
+            ${renderIcon("locationRequest", { className: "places-icon navic lucide" })}
+          </a>
+          <button type="button" class="ot-pd-circle-act" data-place-call data-place-label="${esc(label)}" aria-label="Call ${esc(label)}">
+            ${renderIcon("phone", { className: "places-icon navic lucide" })}
+          </button>
+        </div>
+      </div>
+
+      ${profileError ? `<p class="place-profile-error" role="alert">${esc(profileError)}</p>` : ""}
+
+      <div class="ot-pd-divider" aria-hidden="true"></div>
+
+      <section aria-label="Place reviews">
+        <div class="ot-pd-reviews-head">
+          <h2>Reviews (${number(totalReviews)})</h2>
+          <button type="button" class="ot-pd-view-all" data-place-view-all-reviews>
+            <span>View all</span><span aria-hidden="true">›</span>
+          </button>
+        </div>
+
+        ${previewReviews.length
+          ? previewReviews.map(r => renderRichReviewCard(r, { helpfulMap, showTranslate: true })).join("")
+          : `<div style="padding:14px 12px 18px;background:#f8f9fb;border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+              <div>
+                <strong style="display:block;font-size:14.5px;color:#111318;">Be the first to review</strong>
+                <span style="font-size:13px;color:#6b7280;">Share tips, ratings, and photos for ${esc(label)}.</span>
+              </div>
+              <button type="button" class="ot-ar-write-btn" data-place-write-review>Write</button>
+            </div>`}
+      </section>
+
+      <div class="ot-pd-divider" aria-hidden="true"></div>
+
+      <div class="place-profile-tabs" role="tablist" aria-label="Place sections">
+        ${tabs.map(([key, text]) => `<button type="button" role="tab" class="place-profile-tab" data-place-tab="${key}" aria-selected="${tab === key}" data-testid="tab-place-${key}">${text}</button>`).join("")}
+      </div>
+      <div class="place-profile-panel" role="tabpanel">${tabBody}</div>
+      ${attribution ? attributionMarkup(attribution) : ""}
+    </div>
+
+    <div class="ot-pd-sticky-bar">
+      <button type="button" class="ot-pd-share-cta" data-place-share data-place-id="${esc(p.id || "")}" data-place-label="${esc(label)}" data-testid="button-place-share">
+        ${renderIcon("share", { className: "places-icon navic lucide" })}
+        <span>Share</span>
+      </button>
+      <button type="button" class="ot-pd-fav-cta${saved ? " is-saved" : ""}" data-place-save data-place-id="${esc(p.id || "")}" aria-pressed="${saved}" data-testid="button-place-save">
+        ${renderIcon("bookmark", { className: "places-icon navic lucide", filled: saved })}
+        <span>${saved ? "Favorited" : "Favorite"}</span>
+      </button>
     </div>
   </section>`;
 }

@@ -548,15 +548,28 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
     }
     if(files.length>10)return error("Choose up to 10 photos or videos.");
     if (files.some(file=>!/^(image|video)\//.test(file.type))) return error("Choose supported photos or videos.");
+    const allPhotos = files.every(file => file.type.startsWith("image/"));
     try {
       busy = true; inline.finish(); error(""); refreshControls(); await setBackground(files[0], files[0].type.startsWith("video/") ? "video" : "photo", { adoptFrame: true });
+      const slideUrls = [project.background.media];
       for(const file of files.slice(1)){
         const media=rememberBlob(file),video=file.type.startsWith("video/"),asset=await assets.load(media,video?"video":"image");
         if(!video)strip?.add(media);
+        slideUrls.push(media);
         const scene=createProject(source);scene.background={kind:video?"video":"photo",media,color:project.background.color};
         setProjectDuration(scene,video?asset.creativeDuration||asset.duration:5);pages.append(scene);
       }
       pages.flush();pages.refresh();root.querySelector(".ce-source").classList.add("is-collapsed");q("source-toggle").setAttribute("aria-expanded","false");
+      if (allPhotos && editor.classList.contains("is-create-v2")) {
+        busy = false;
+        if (!closed) changed();
+        void openStudioProFlow({
+          imageUrl: slideUrls[0],
+          initialSlides: slideUrls.length > 1 ? slideUrls : undefined,
+          openDetailsOnApply: true,
+        });
+        return;
+      }
     }
     catch (failure) { error(failure); } finally { busy = false; if (!closed) changed(); }
   };
@@ -570,19 +583,29 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       editor.classList.add("is-camera-pending");
       // Mobile cameras may not open the other lens while the first is active.
       if(live){backgroundVideo()?.pause();live.getTracks().forEach(track=>track.stop());refreshControls();}
-      const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints(facing));
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(cameraConstraints(facing));
+      } catch (primaryErr) {
+        if (primaryErr?.name === "OverconstrainedError" || primaryErr?.name === "NotFoundError") {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } else {
+          throw primaryErr;
+        }
+      }
       if (closed || request!==cameraRequest) { stream.getTracks().forEach(track => track.stop()); return; }
       if(!previousCamera)previousCamera={background:structuredClone(project.background),duration:project.duration};
       stopPlayback(); stopLive(); live = stream;
       const video = document.createElement("video"); video.playsInline = true; video.muted = true;video.setAttribute("playsinline","");video.srcObject = stream;mediaHost.append(video);await video.play();await waitForVideoFrame(video);
       if(closed||request!==cameraRequest){stream.getTracks().forEach(track=>track.stop());video.remove();return;}
       assets.items.set("live-camera", video);
+      const mirrorOn = q("camera-mirror") ? q("camera-mirror").checked : true;
       if(editor.classList.contains("is-create-v2")){
         video.className="cs-live-camera";
-        video.style.transform=facing==="user"?"scaleX(-1)":"none";
+        video.style.transform=facing==="user"&&mirrorOn?"scaleX(-1)":"none";
         root.querySelector(".ce-stage").prepend(video);
       }
-      project.background = { kind: "video", media: "live-camera", color: "#17191d", mirror: facing === "user" };q("zoom").value=1;
+      project.background = { kind: "video", media: "live-camera", color: "#17191d", mirror: facing === "user" && mirrorOn };q("zoom").value=1;
       q("record").disabled = false; q("photo").disabled = false; q("flip").hidden = false; time = 0;
       const caps=stream.getVideoTracks()[0]?.getCapabilities?.()||{};
       q("flash").disabled=!caps.torch;q("zoom").disabled=!caps.zoom;
@@ -645,10 +668,43 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
     syncZoomSelection(value);
     if(track)void track.applyConstraints({advanced:[{zoom:value}]}).catch(()=>error("Zoom is unavailable on this camera."));
   };
+  let holdRecordingActive = false;
+  const closeQuickSnap = () => {
+    const qs = q("quick-snap");
+    if (!qs) return;
+    qs.hidden = true;
+    const vid = q("qs-vid");
+    if (vid) { vid.pause(); vid.removeAttribute("src"); vid.hidden = true; }
+    const img = q("qs-img");
+    if (img) { img.removeAttribute("src"); img.hidden = true; }
+  };
+  const showQuickSnap = (kind, mediaUrlVal) => {
+    const qs = q("quick-snap");
+    if (!qs || !editor.classList.contains("is-create-v2") || closed) return false;
+    const img = q("qs-img"), vid = q("qs-vid"), cap = q("qs-caption");
+    if (cap) cap.value = q("caption")?.value || "";
+    if (kind === "video") {
+      if (img) img.hidden = true;
+      if (vid) { vid.src = mediaUrlVal; vid.hidden = false; vid.play().catch(() => {}); }
+    } else {
+      if (vid) { vid.pause(); vid.hidden = true; }
+      if (img) { img.src = mediaUrlVal; img.hidden = false; }
+    }
+    qs.hidden = false;
+    return true;
+  };
+
   const capturePhoto=async()=>{
     const video=assets.get("live-camera");if(!live||!video?.videoWidth)return;
     try{busy=true;refreshControls();const photo=captureFrame(document.createElement("canvas"),video,project.width,project.height,facing);const blob=await canvasBlob(photo);
       await setBackground(blob,"photo");
+      if (editor.classList.contains("is-create-v2") && !closed) {
+        const photoUrl = project.background.media;
+        busy = false;
+        changed();
+        showQuickSnap("photo", photoUrl);
+        return;
+      }
     }catch(failure){error(failure);}finally{busy=false;if(!closed)changed();}
   };
   q("photo").onclick=()=>{if(recording||busy||captureTimer)return;cameraMode="photo";refreshControls();};
@@ -666,10 +722,10 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       busy=false;
       recording = recorder; recordingStart = performance.now();
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-      recorder.onerror = () => { error("Recording failed. Upload a video or try again."); recording = null; refreshControls(); };
+      recorder.onerror = () => { error("Recording failed. Upload a video or try again."); recording = null; holdRecordingActive = false; refreshControls(); };
       recorder.onstop = async () => {
         const duration = Math.min(MAX_CAPTURE_SECONDS, (performance.now() - recordingStart) / 1000);
-        recording = null; if (closed) return;
+        recording = null; holdRecordingActive = false; if (closed) return;
         busy = true; refreshControls();
         try {
           const blob = new Blob(chunks, { type: recorder.mimeType }); if (!blob.size) throw new Error("The recording was empty.");
@@ -678,12 +734,20 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
           setProjectDuration(project,duration);
           const asset=backgroundVideo();if(asset)asset.creativeDuration=project.duration;
           delete project.background.videoEdit;initVideoEdit(project.background,project.duration);
-          time=0;status("Recording ready. Preview it before sharing.");
+          time=0;
+          if (editor.classList.contains("is-create-v2") && !closed) {
+            const vidUrl = project.background.media;
+            busy = false;
+            changed();
+            showQuickSnap("video", vidUrl);
+            return;
+          }
+          status("Recording ready. Preview it before sharing.");
         } catch (failure) { error(failure); }
         finally { busy = false; if (!closed) changed(); }
       };
-      recorder.start(200);refreshControls();status("Recording underneath your layers…");
-    } catch (failure) { busy=false;error(failure); recording = null; refreshControls(); }
+      recorder.start(200);refreshControls();status("Recording… release or tap stop when done.");
+    } catch (failure) { busy=false; holdRecordingActive = false; error(failure); recording = null; refreshControls(); }
   };
   q("shutter").onclick=()=>{
     if(ignoreNextShutterClick){ignoreNextShutterClick=false;return;}
@@ -693,19 +757,30 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
   };
   q("shutter").addEventListener("pointerdown",event=>{
     if(!cameraOpen||!live||busy||recording||captureTimer||event.button>0)return;
+    try{q("shutter").setPointerCapture?.(event.pointerId);}catch{}
     clearTimeout(shutterHoldTimer);
     shutterHoldTimer=setTimeout(()=>{
       shutterHoldTimer=null;
       if(closed||!live||recording||busy)return;
       ignoreNextShutterClick=true;
-      window.setTimeout(()=>{ignoreNextShutterClick=false;},750);
-      captureModes?.select(cameraMode==="video"?"photo":"video");
-      status("Video mode selected. Tap the shutter to start recording.");
-    },450);
+      holdRecordingActive=true;
+      cameraMode="video";
+      captureModes?.select("video");
+      void recordVideo();
+    },260);
   });
   const cancelShutterHold=event=>{
     clearTimeout(shutterHoldTimer);
     shutterHoldTimer=null;
+    if(holdRecordingActive){
+      holdRecordingActive=false;
+      if(recording&&recording.state!=="inactive"){
+        recording.stop();
+        q("shutter").disabled=true;
+      }
+      window.setTimeout(()=>{ignoreNextShutterClick=false;},350);
+      return;
+    }
     if(event?.type==="pointercancel"||event?.type==="lostpointercapture")ignoreNextShutterClick=false;
   };
   q("shutter").addEventListener("pointerup",cancelShutterHold);
@@ -728,7 +803,7 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       editor.dataset.createMode=mode;
       cameraMode=mode==="video"?"video":"photo";
       captureModes.select(mode==="video"?"video":"photo");
-      status(mode==="video"?"Video mode selected. Tap the shutter to start recording.":"Camera ready. Tap the shutter to take a photo.");
+      status(mode==="video"?"Video mode · Tap shutter to record into Studio One Pro.":"Photo mode · Tap shutter to open in Studio Pro.");
       refreshControls();
       return;
     }
@@ -743,7 +818,22 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
     }
     if(mode==="text"){
       inline?.finish();
-      q("canvas-start").click();
+      void openStudioProFlow({ initialTool: "text", initialBg: "obsidian", openDetailsOnApply: true });
+      return;
+    }
+    if(mode==="templates"){
+      inline?.finish();
+      void openStudioProFlow({ initialTool: "templates", initialBg: "obsidian", openDetailsOnApply: true });
+      return;
+    }
+    if(mode==="studio-one"){
+      inline?.finish();
+      ++cameraRequest; stopLive(); cameraOpen = false; previousCamera = null;
+      if (!project.background.media || project.background.media === "live-camera") {
+        project.background = { kind: "color", color: "#0d0f14" };
+      }
+      changed();
+      status("Studio One Pro ready. Add clips, text, audio, or stickers.");
       return;
     }
     if(mode!=="thread")return;
@@ -1517,8 +1607,9 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       q("feed-audience").hidden=active!=="post";
       q("story-audience").hidden=active!=="story";
       q("details").dataset.ceKind=active;
-      q("details-title").textContent=active==="story"?"Share to Story":"New post";
-      q("caption").placeholder=active==="story"?"Add a caption":"Write a caption";
+      q("details-title").textContent=active==="story"?"Share to Story":"Post to Feed";
+      q("details-publish").textContent=active==="story"?"Share to Story":"Post to Feed";
+      q("caption").placeholder=active==="story"?"Add a quick note (optional)":"Write a caption";
       place.hidden=active==="story";
       root.querySelectorAll("[data-ce-destination]").forEach(button=>
         button.setAttribute("aria-pressed",String(button.dataset.ceDestination===active||button.dataset.ceDestination==="post"&&active==="post")));
@@ -1545,14 +1636,14 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       if(active==="story")storyVisibility=v==="story"?defaultStoryVisibility:v;
       else feedVisibility=v;
       q("visibility").value=active==="story"?storyVisibility:feedVisibility;
-      error("");q("details-publish").textContent="Publish";syncAudience();
+      error("");syncAudience();
     });
     q("publish").onclick=()=>{
       if(busy||q("publish").disabled)return;
       inline.finish();pages.flush();detailsOpen=true;q("details").hidden=false;editor.classList.add("is-details");
       setDetailsInert(true);
       syncDestinationChoice();syncAudience();
-      q("details-publish").textContent="Publish";error("");status("");
+      error("");status("");
       q("details-back").focus({preventScroll:true});
     };
     closeDetails=()=>{detailsOpen=false;q("details").hidden=true;editor.classList.remove("is-details");setDetailsInert(false);q("next-action").focus({preventScroll:true});};
@@ -1571,6 +1662,225 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
   const textBar=bindTextBar({root,editor,q,layer,duplicate:()=>{
     inline.finish();q("duplicate").click();if(layer()?.kind==="text")inline.edit(layer());
   },remove,record:()=>history.record(),changed});
+
+  // Unified Studio Pro launcher + streamlined camera & Studio One Pro quick actions
+  async function openStudioProFlow({ imageUrl = "", initialSlides = null, initialTool = null, initialBg = null, openDetailsOnApply = true } = {}) {
+    if (busy || recording || closed) return;
+    inline.finish();
+    pages.flush();
+    root.querySelectorAll("details[open]").forEach(d => { d.open = false; });
+    const applyStudioResult = async ({ blob, slidesExported, openPublish }) => {
+      if (!blob || closed) return;
+      try {
+        busy = true;
+        refreshControls();
+        if (cameraOpen) {
+          ++cameraRequest;
+          cameraOpen = false;
+          stopLive();
+          previousCamera = null;
+        }
+        history.record();
+        project.layers = [];
+        selectedId = null;
+        const allBlobs = Array.isArray(slidesExported) && slidesExported.length > 1
+          ? slidesExported.map(s => s?.blob).filter(Boolean)
+          : [blob];
+        await setBackground(allBlobs[0], "photo", { adoptFrame: true });
+        if (allBlobs.length > 1) {
+          project.pages = [project.pages?.[0] || project];
+          for (const extraBlob of allBlobs.slice(1)) {
+            const media = rememberBlob(extraBlob);
+            await assets.load(media, "image");
+            strip?.add(media);
+            const scene = createProject(source);
+            scene.background = { kind: "photo", media, color: project.background.color };
+            setProjectDuration(scene, 5);
+            pages.append(scene);
+          }
+          pages.flush();
+          pages.refresh();
+        }
+      } catch (err) {
+        error(err);
+      } finally {
+        busy = false;
+        if (!closed) changed();
+      }
+      if (openPublish && !closed && !q("publish").disabled) {
+        q("publish").click();
+      }
+    };
+    try {
+      const { openProStudioEditor } = await import("./pro-studio-editor.js");
+      openProStudioEditor({
+        imageUrl,
+        initialSlides,
+        initialTool,
+        initialBg,
+        title: "Studio Pro",
+        confirmLabel: openDetailsOnApply ? "Next" : "Done",
+        toast,
+        onSwitchToStudioOne: async (result) => {
+          await applyStudioResult({ ...result, openPublish: false });
+          toast("Switched to Studio One Pro");
+        },
+        onApply: async (result) => {
+          await applyStudioResult({ ...result, openPublish: openDetailsOnApply });
+        },
+      });
+    } catch (err) {
+      error(err);
+    }
+  }
+
+  {
+    const gridEl = root.querySelector(".cs-grid");
+    const gridInput = q("camera-grid");
+    const quickGridBtn = root.querySelector("[data-cs-quick-grid]");
+    const setGridVisible = on => {
+      gridEl?.classList.toggle("is-hidden", !on);
+      if (gridInput) gridInput.checked = Boolean(on);
+      quickGridBtn?.setAttribute("aria-pressed", String(Boolean(on)));
+    };
+    setGridVisible(Boolean(gridInput?.checked));
+    if (gridInput) gridInput.onchange = () => setGridVisible(gridInput.checked);
+    if (quickGridBtn) quickGridBtn.onclick = () => setGridVisible(gridEl?.classList.contains("is-hidden") ?? true);
+
+    const mirrorInput = q("camera-mirror");
+    if (mirrorInput) {
+      mirrorInput.onchange = () => {
+        const next = mirrorInput.checked;
+        const liveVid = assets.get("live-camera");
+        if (liveVid?.classList?.contains("cs-live-camera")) {
+          liveVid.style.transform = facing === "user" && next ? "scaleX(-1)" : "none";
+        }
+        if (project.background.media === "live-camera") {
+          project.background.mirror = facing === "user" && next;
+        }
+        toast(next ? "Front camera mirrored" : "Front camera mirror off");
+      };
+    }
+
+    const qualitySel = q("camera-quality");
+    if (qualitySel) {
+      qualitySel.onchange = () => {
+        toast(`Camera quality: ${qualitySel.value === "4k" ? "4K Crisp" : "1080p HD"}`);
+      };
+    }
+
+    const quickFlip = root.querySelector("[data-cs-quick-flip]");
+    if (quickFlip) quickFlip.onclick = () => { if (!q("flip").disabled) q("flip").click(); };
+    const quickFlash = root.querySelector("[data-cs-quick-flash]");
+    if (quickFlash) {
+      quickFlash.onclick = () => {
+        if (q("flash").disabled) { toast("Flash is unavailable on this lens."); return; }
+        q("flash").click();
+        setTimeout(() => quickFlash.setAttribute("aria-pressed", q("flash").getAttribute("aria-pressed") || "false"), 50);
+      };
+    }
+
+    // Simplified camera landing quickstart + bottom shortcuts
+    const triggerMediaUpload = () => {
+      if (busy || recording || captureTimer) return;
+      q("upload").accept = "image/*,video/*";
+      q("upload").multiple = true;
+      q("upload").click();
+    };
+    root.querySelectorAll("[data-cs-qs-upload], [data-cs-cam-upload]").forEach(btn => {
+      btn.onclick = triggerMediaUpload;
+    });
+    root.querySelectorAll("[data-cs-quick-canvas], [data-cs-qs-canvas]").forEach(btn => {
+      btn.onclick = () => { void openStudioProFlow({ initialTool: "text", initialBg: "obsidian", openDetailsOnApply: true }); };
+    });
+    root.querySelectorAll("[data-cs-qs-templates]").forEach(btn => {
+      btn.onclick = () => { void openStudioProFlow({ initialTool: "templates", initialBg: "obsidian", openDetailsOnApply: true }); };
+    });
+    root.querySelectorAll("[data-cs-qs-studio-one]").forEach(btn => {
+      btn.onclick = () => {
+        if (busy || recording || captureTimer) return;
+        inline.finish();
+        ++cameraRequest; stopLive(); cameraOpen = false; previousCamera = null;
+        if (!project.background.media || project.background.media === "live-camera") {
+          project.background = { kind: "color", color: "#0d0f14" };
+        }
+        changed();
+        status("Studio One Pro ready.");
+      };
+    });
+
+    const launchProStudio = async () => {
+      if (busy || recording) return;
+      let seedUrl = "";
+      try {
+        if (live && assets.get("live-camera")?.videoWidth) {
+          const liveVid = assets.get("live-camera");
+          const snap = captureFrame(document.createElement("canvas"), liveVid, project.width, project.height, facing);
+          seedUrl = snap.toDataURL("image/png", 0.94);
+        } else if (project.background?.media || project.layers?.length) {
+          render(time);
+          seedUrl = canvas.toDataURL("image/png", 0.94);
+        }
+      } catch {}
+      await openStudioProFlow({ imageUrl: seedUrl, openDetailsOnApply: true });
+    };
+    // Snapchat-style Quick Snap instant send & editor jump controls
+    const qsRetake = q("qs-retake");
+    if (qsRetake) {
+      qsRetake.onclick = () => {
+        if (busy) return;
+        closeQuickSnap();
+        void camera();
+      };
+    }
+    const qsEditPro = q("qs-edit-pro");
+    if (qsEditPro) {
+      qsEditPro.onclick = () => {
+        if (busy) return;
+        closeQuickSnap();
+        const seed = project.background.kind === "photo" ? project.background.media : "";
+        if (seed) {
+          void openStudioProFlow({ imageUrl: seed, openDetailsOnApply: true });
+        } else {
+          void launchProStudio();
+        }
+      };
+    }
+    const qsEditOne = q("qs-edit-one");
+    if (qsEditOne) {
+      qsEditOne.onclick = () => {
+        if (busy) return;
+        closeQuickSnap();
+        status("Studio One Pro ready.");
+      };
+    }
+    const triggerInstantSend = dest => {
+      if (busy) return;
+      const capEl = q("qs-caption");
+      if (capEl && q("caption")) q("caption").value = capEl.value.trim();
+      if (q("destination")) {
+        q("destination").value = dest;
+        q("destination").dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      const destBtn = root.querySelector(`[data-ce-destination="${dest}"]`);
+      if (destBtn) destBtn.click();
+      closeQuickSnap();
+      if (q("details-publish")) {
+        q("details-publish").click();
+      } else if (q("publish")) {
+        q("publish").click();
+      }
+    };
+    const qsSendStory = q("qs-send-story");
+    if (qsSendStory) qsSendStory.onclick = () => triggerInstantSend("story");
+    const qsSendFeed = q("qs-send-feed");
+    if (qsSendFeed) qsSendFeed.onclick = () => triggerInstantSend("post");
+
+    root.querySelectorAll("#ce-open-pro-studio, [data-ce-open-pro-studio], [data-cs-open-pro-studio]").forEach(btn => {
+      btn.onclick = () => { void launchProStudio(); };
+    });
+  }
+
   textBar.refresh();changed(); void loadSources(); raf = requestAnimationFrame(tick);
   (startCamera ? root.querySelector('[data-ce-create-mode="camera"]') : q("close"))?.focus({ preventScroll: true });
   if (startShare) q("share-toggle").click();

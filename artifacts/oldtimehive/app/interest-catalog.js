@@ -1,144 +1,249 @@
-const baseInterests = [
-  ["sports", "Sports"], ["fitness", "Fitness"], ["music", "Music"], ["fashion", "Fashion"],
-  ["food", "Food"], ["travel", "Travel"], ["tech", "Tech"], ["gaming", "Gaming"],
-  ["art", "Art & design"], ["photography", "Photography"], ["beauty", "Beauty"], ["cars", "Cars"],
-  ["pets", "Pets"], ["college", "College life"], ["wellness", "Wellness"], ["entertainment", "Entertainment"],
-  ["running", "Running"], ["yoga", "Yoga"], ["basketball", "Basketball"],
-  ["nursing", "Nursing"], ["cybersecurity", "Cybersecurity"], ["study-groups", "Study groups"],
-];
+export const INTEREST_MAX_DEFAULT = 10;
 
-export const MAIN_INTEREST_TOPICS = [
-  { id: "sports", label: "Sports", icon: "basketball" },
-  { id: "music", label: "Music", icon: "music" },
-  { id: "fashion", label: "Fashion", icon: "hanger" },
-  { id: "food", label: "Food", icon: "food" },
-  { id: "travel", label: "Travel", icon: "location" },
-  { id: "fitness", label: "Fitness", icon: "activity" },
-  { id: "gaming", label: "Gaming", icon: "video" },
-  { id: "tech", label: "Tech", icon: "grid" },
-  { id: "art", label: "Art & design", icon: "filters" },
-  { id: "photography", label: "Photography", icon: "camera" },
-  { id: "beauty", label: "Beauty", icon: "sparkles" },
-  { id: "cars", label: "Cars", icon: "car" },
-  { id: "pets", label: "Pets", icon: "pet" },
-  { id: "college", label: "College life", icon: "document" },
-  { id: "wellness", label: "Wellness", icon: "heart" },
-  { id: "entertainment", label: "Entertainment", icon: "play" },
-  { id: "running", label: "Running", icon: "runner" },
-  { id: "study-groups", label: "Study groups", icon: "users" },
-];
-
-export const MAIN_INTEREST_IDS = MAIN_INTEREST_TOPICS.map(topic => topic.id);
-
-export const NBA_TEAMS = [
-  ["atlanta-hawks","Atlanta Hawks","ATL","#C8102E"], ["boston-celtics","Boston Celtics","BOS","#007A33"],
-  ["brooklyn-nets","Brooklyn Nets","BKN","#111111"], ["charlotte-hornets","Charlotte Hornets","CHA","#00788C"],
-  ["chicago-bulls","Chicago Bulls","CHI","#CE1141"], ["cleveland-cavaliers","Cleveland Cavaliers","CLE","#6F263D"],
-  ["dallas-mavericks","Dallas Mavericks","DAL","#00538C"], ["denver-nuggets","Denver Nuggets","DEN","#0E2240"],
-  ["detroit-pistons","Detroit Pistons","DET","#C8102E"], ["golden-state-warriors","Golden State Warriors","GSW","#1D428A"],
-  ["houston-rockets","Houston Rockets","HOU","#CE1141"], ["indiana-pacers","Indiana Pacers","IND","#002D62"],
-  ["la-clippers","LA Clippers","LAC","#C8102E"], ["los-angeles-lakers","Los Angeles Lakers","LAL","#552583"],
-  ["memphis-grizzlies","Memphis Grizzlies","MEM","#5D76A9"], ["miami-heat","Miami Heat","MIA","#98002E"],
-  ["milwaukee-bucks","Milwaukee Bucks","MIL","#00471B"], ["minnesota-timberwolves","Minnesota Timberwolves","MIN","#0C2340"],
-  ["new-orleans-pelicans","New Orleans Pelicans","NOP","#0C2340"], ["new-york-knicks","New York Knicks","NYK","#006BB6"],
-  ["oklahoma-city-thunder","Oklahoma City Thunder","OKC","#007AC1"], ["orlando-magic","Orlando Magic","ORL","#0077C0"],
-  ["philadelphia-76ers","Philadelphia 76ers","PHI","#006BB6"], ["phoenix-suns","Phoenix Suns","PHX","#1D1160"],
-  ["portland-trail-blazers","Portland Trail Blazers","POR","#E03A3E"], ["sacramento-kings","Sacramento Kings","SAC","#5A2D81"],
-  ["san-antonio-spurs","San Antonio Spurs","SAS","#111111"], ["toronto-raptors","Toronto Raptors","TOR","#CE1141"],
-  ["utah-jazz","Utah Jazz","UTA","#002B5C"], ["washington-wizards","Washington Wizards","WAS","#002B5C"],
-];
-
-export const NFL_TEAMS = [
-  ["arizona-cardinals","Arizona Cardinals","ARI","#97233F"], ["atlanta-falcons","Atlanta Falcons","ATL","#A71930"],
-  ["baltimore-ravens","Baltimore Ravens","BAL","#241773"], ["buffalo-bills","Buffalo Bills","BUF","#00338D"],
-  ["carolina-panthers","Carolina Panthers","CAR","#0085CA"], ["chicago-bears","Chicago Bears","CHI","#0B162A"],
-  ["cincinnati-bengals","Cincinnati Bengals","CIN","#FB4F14"], ["cleveland-browns","Cleveland Browns","CLE","#311D00"],
-  ["dallas-cowboys","Dallas Cowboys","DAL","#003594"], ["denver-broncos","Denver Broncos","DEN","#FB4F14"],
-  ["detroit-lions","Detroit Lions","DET","#0076B6"], ["green-bay-packers","Green Bay Packers","GB","#203731"],
-  ["houston-texans","Houston Texans","HOU","#03202F"], ["indianapolis-colts","Indianapolis Colts","IND","#002C5F"],
-  ["jacksonville-jaguars","Jacksonville Jaguars","JAX","#006778"], ["kansas-city-chiefs","Kansas City Chiefs","KC","#E31837"],
-  ["las-vegas-raiders","Las Vegas Raiders","LV","#111111"], ["los-angeles-chargers","Los Angeles Chargers","LAC","#0080C6"],
-  ["los-angeles-rams","Los Angeles Rams","LAR","#003594"], ["miami-dolphins","Miami Dolphins","MIA","#008E97"],
-  ["minnesota-vikings","Minnesota Vikings","MIN","#4F2683"], ["new-england-patriots","New England Patriots","NE","#002244"],
-  ["new-orleans-saints","New Orleans Saints","NO","#D3BC8D"], ["new-york-giants","New York Giants","NYG","#0B2265"],
-  ["new-york-jets","New York Jets","NYJ","#125740"], ["philadelphia-eagles","Philadelphia Eagles","PHI","#004C54"],
-  ["pittsburgh-steelers","Pittsburgh Steelers","PIT","#FFB612"], ["san-francisco-49ers","San Francisco 49ers","SF","#AA0000"],
-  ["seattle-seahawks","Seattle Seahawks","SEA","#002244"], ["tampa-bay-buccaneers","Tampa Bay Buccaneers","TB","#D50A0A"],
-  ["tennessee-titans","Tennessee Titans","TEN","#0C2340"], ["washington-commanders","Washington Commanders","WAS","#5A1414"],
-];
-
-export const SOCCER_CLUBS = [
-  ["fc-barcelona","FC Barcelona","FCB","#A50044"], ["real-madrid","Real Madrid","RMA","#00529F"],
-  ["atletico-madrid","Atlético Madrid","ATM","#CB3524"], ["manchester-city","Manchester City","MCI","#6CABDD"],
-  ["manchester-united","Manchester United","MUN","#DA291C"], ["arsenal","Arsenal","ARS","#EF0107"],
-  ["liverpool","Liverpool","LIV","#C8102E"], ["chelsea","Chelsea","CHE","#034694"],
-  ["tottenham-hotspur","Tottenham Hotspur","TOT","#132257"], ["bayern-munich","Bayern Munich","BAY","#DC052D"],
-  ["borussia-dortmund","Borussia Dortmund","BVB","#FDE100"], ["paris-saint-germain","Paris Saint-Germain","PSG","#004170"],
-  ["juventus","Juventus","JUV","#111111"], ["ac-milan","AC Milan","ACM","#FB090B"],
-  ["inter-milan","Inter Milan","INT","#0068A8"], ["ajax","Ajax","AJA","#D2122E"],
-  ["benfica","Benfica","BEN","#E83030"], ["porto","Porto","FCP","#0033A0"],
-  ["inter-miami","Inter Miami CF","IMCF","#F7B5CD"], ["la-galaxy","LA Galaxy","LAG","#00245D"],
-  ["club-america","Club América","AME","#FFCD00"],
-];
-
-const sportInterests = [
-  ["american-football","American football"], ["nfl","NFL"], ["nba","NBA"], ["wnba","WNBA"],
-  ["college-basketball","College basketball"], ["ncaa-football","College football"], ["soccer","Soccer"],
-  ["premier-league","Premier League"], ["laliga","LaLiga"], ["champions-league","UEFA Champions League"],
-  ["mls","MLS"], ["nwsl","NWSL"], ["fifa-world-cup","FIFA World Cup"],
-  ["baseball","Baseball"], ["mlb","MLB"], ["hockey","Hockey"], ["nhl","NHL"], ["tennis","Tennis"],
-  ["formula-1","Formula 1"], ["golf","Golf"], ["ufc","UFC"], ["volleyball","Volleyball"],
-  ["swimming","Swimming"], ["cycling","Cycling"], ["cricket","Cricket"], ["rugby","Rugby"],
-];
-
-export const PROFILE_INTERESTS = [
-  ...baseInterests.map(([id, label]) => ({ id, label })),
-  ...sportInterests.map(([id, label]) => ({ id, label })),
-  ...NBA_TEAMS.map(([id, label]) => ({ id, label })),
-  ...NFL_TEAMS.map(([id, label]) => ({ id, label })),
-  ...SOCCER_CLUBS.map(([id, label]) => ({ id, label })),
-];
-
-const teamMarkRows = [...NBA_TEAMS, ...NFL_TEAMS, ...SOCCER_CLUBS];
-export const INTEREST_TEAM_MARKS = Object.fromEntries(teamMarkRows.map(([id, , abbr, color]) => [id, { abbr, color }]));
-
-const terms = {
-  sports: ["sports", "basketball", "football", "soccer", "nba", "nfl", "baseball", "tennis", "f1", "athletics"],
-  entertainment: ["entertainment", "movies", "film", "tv", "shows", "comedy", "pop culture", "celebrity"],
-  wellness: ["wellness", "mindfulness", "self care", "yoga", "mental health", "meditation"],
-  fitness: ["fitness", "workout", "gym", "exercise"], running: ["running", "run", "runner"],
-  basketball: ["basketball", "hoops", "nba"], "american-football": ["american football", "football", "nfl"],
-  nba: ["nba", "basketball", "hoops"], wnba: ["wnba", "women's basketball", "women basketball"],
-  "college-basketball": ["college basketball", "ncaa basketball"], "ncaa-football": ["college football", "ncaa football"],
-  soccer: ["soccer", "football"], "premier-league": ["premier league", "epl"],
-  laliga: ["laliga", "la liga"], "champions-league": ["champions league", "uefa"],
-  mls: ["mls", "major league soccer"], nwsl: ["nwsl", "women's soccer"],
-  "fifa-world-cup": ["world cup", "fifa world cup"], baseball: ["baseball", "mlb"],
-  mlb: ["mlb", "baseball"], hockey: ["hockey", "nhl"], nhl: ["nhl", "hockey"],
-  tennis: ["tennis"], "formula-1": ["formula 1", "formula one", "f1"], golf: ["golf"],
-  ufc: ["ufc", "mma", "mixed martial arts"], volleyball: ["volleyball"],
-  swimming: ["swimming", "swim"], cycling: ["cycling", "bike"],
-  cricket: ["cricket"], rugby: ["rugby"],
-  yoga: ["yoga"], college: ["college", "campus", "university", "school"],
-  nursing: ["nursing", "nurse"], cybersecurity: ["cybersecurity", "cyber security", "infosec"],
-  "study-groups": ["study group", "study", "learning", "learn"], gaming: ["gaming", "game", "gamer"],
-  cars: ["cars", "car", "drive", "driving", "automotive"], music: ["music", "song", "singer", "band", "concert"],
-  photography: ["photography", "photo", "camera"], fashion: ["fashion", "style", "outfit"],
-  food: ["food", "recipe", "cooking", "restaurant", "cafe"], tech: ["tech", "technology", "software", "gadgets"],
-  travel: ["travel", "trip", "roadtrip", "vacation"], art: ["art", "design", "drawing", "illustration"],
-  pets: ["pets", "pet", "dog", "cat", "animal"], beauty: ["beauty", "makeup", "skincare", "hair"],
-};
-for (const [id, label, abbr] of teamMarkRows) {
-  const words = label.toLowerCase().split(/\s+/);
-  terms[id] = [...new Set([label.toLowerCase(), words.at(-1), abbr.toLowerCase()])];
-}
-export const INTEREST_SEARCH_TERMS = terms;
-
-export const INTEREST_GROUPS = [
+export const INTEREST_CATEGORIES = [
   {
-    id: "main-topics",
-    label: "Main topics",
-    icon: "sparkles",
-    items: MAIN_INTEREST_IDS,
+    id: "animals",
+    label: "Animals",
+    items: [
+      { id: "animal-husbandry", label: "Animal Husbandry", emoji: "👩‍🌾" },
+      { id: "cats", label: "Cats", emoji: "🐱" },
+      { id: "dogs", label: "Dogs", emoji: "🐶" },
+    ],
+  },
+  {
+    id: "arts-hobbies",
+    label: "Arts & Hobbies",
+    items: [
+      { id: "art", label: "Art", emoji: "🎨" },
+      { id: "book-collection", label: "Book Collection", emoji: "📚" },
+      { id: "dance", label: "Dance", emoji: "💃" },
+      { id: "embroidery", label: "Embroidery", emoji: "🧵" },
+      { id: "guitar", label: "Guitar", emoji: "🎸" },
+      { id: "k-pop", label: "K-Pop", emoji: "🎤" },
+      { id: "legos", label: "Legos", emoji: "🧱" },
+      { id: "music-arts", label: "Music & Arts", emoji: "🎶" },
+      { id: "musical-instrument", label: "Musical Instrument", emoji: "🎼" },
+      { id: "piano", label: "Piano", emoji: "🎹" },
+      { id: "singing", label: "Singing", emoji: "🎤" },
+      { id: "theater", label: "Theater", emoji: "🎭" },
+    ],
+  },
+  {
+    id: "entertainment-media",
+    label: "Entertainment & Media",
+    items: [
+      { id: "anime", label: "Anime", emoji: "🎌" },
+      { id: "cinema", label: "Cinema", emoji: "🍿" },
+      { id: "film-critiques", label: "Film Critiques", emoji: "📝" },
+      { id: "gilmore-girls", label: "Gilmore Girls", emoji: "☕" },
+      { id: "ginny-and-georgia", label: "Ginny And Georgia", emoji: "👤" },
+      { id: "gossip-girl", label: "Gossip Girl", emoji: "💋" },
+      { id: "greys-anatomy", label: "Grey's Anatomy", emoji: "🏥" },
+      { id: "love-island", label: "Love Island", emoji: "💘" },
+      { id: "marvel", label: "Marvel", emoji: "🦸" },
+      { id: "memes", label: "Memes", emoji: "😂" },
+      { id: "movies", label: "Movies", emoji: "🎬" },
+      { id: "netflix", label: "Netflix", emoji: "", badge: "N" },
+      { id: "outer-banks", label: "Outer Banks", emoji: "🏖️" },
+      { id: "series", label: "Series", emoji: "📺" },
+      { id: "squid-game", label: "Squid Game", emoji: "🦑" },
+      { id: "stranger-things", label: "Stranger Things", emoji: "🧇" },
+      { id: "supernatural", label: "Supernatural", emoji: "👻" },
+      { id: "the-office", label: "The Office", emoji: "🏢" },
+      { id: "the-rookie", label: "The Rookie", emoji: "👮" },
+      { id: "the-summer-i-turned-pretty", label: "The Summer I Turned Pretty", emoji: "☀️" },
+    ],
+  },
+  {
+    id: "food-drink",
+    label: "Food & Drink",
+    items: [
+      { id: "brewing-beer", label: "Brewing Beer", emoji: "🍺" },
+      { id: "cheese-making", label: "Cheese Making", emoji: "🧀" },
+      { id: "coffee", label: "Coffee", emoji: "☕" },
+      { id: "eating", label: "Eating", emoji: "🍽️" },
+      { id: "food", label: "Food", emoji: "🍜" },
+      { id: "patisserie", label: "Patisserie", emoji: "🍰" },
+    ],
+  },
+  {
+    id: "lifestyle-wellbeing",
+    label: "Lifestyle & Well-being",
+    items: [
+      { id: "beach", label: "Beach", emoji: "🏖️" },
+      { id: "family", label: "Family", emoji: "👥" },
+      { id: "friends", label: "Friends", emoji: "👫" },
+      { id: "makeup", label: "Makeup", emoji: "💄" },
+      { id: "meditation", label: "Meditation", emoji: "🧘" },
+      { id: "nails", label: "Nails", emoji: "💅" },
+      { id: "shopping", label: "Shopping", emoji: "🛍️" },
+      { id: "summer", label: "Summer", emoji: "☀️" },
+      { id: "sunsets", label: "Sunsets", emoji: "🌅" },
+      { id: "tanning", label: "Tanning", emoji: "🧴" },
+      { id: "travel-tourism", label: "Travel & Tourism", emoji: "✈️" },
+      { id: "yoga", label: "Yoga", emoji: "🧘" },
+    ],
+  },
+  {
+    id: "motorsports-vehicles",
+    label: "Motorsports & Vehicles",
+    items: [
+      { id: "car-photography", label: "Car Photography", emoji: "📸" },
+      { id: "cars", label: "Cars", emoji: "🚗" },
+      { id: "driving-course", label: "Driving Course", emoji: "🛣️" },
+      { id: "f1-formula-1", label: "F1 / Formula 1", emoji: "🏎️" },
+      { id: "motorcycles", label: "Motorcycles", emoji: "🏍️" },
+      { id: "motorsports", label: "Motorsports", emoji: "🏁" },
+    ],
+  },
+  {
+    id: "other",
+    label: "Other",
+    items: [
+      { id: "hunting", label: "Hunting", emoji: "🏹" },
+      { id: "investment", label: "Investment", emoji: "📈" },
+    ],
+  },
+  {
+    id: "spirituality-beliefs",
+    label: "Spirituality & Beliefs",
+    items: [
+      { id: "agnosticism", label: "Agnosticism", emoji: "❓" },
+      { id: "atheism", label: "Atheism", emoji: "🚫" },
+      { id: "bahai-faith", label: "Bahá'í Faith", emoji: "🕊️" },
+      { id: "buddhism", label: "Buddhism", emoji: "☸️" },
+      { id: "christianity", label: "Christianity", emoji: "✝️" },
+      { id: "church", label: "Church", emoji: "⛪" },
+      { id: "confucianism", label: "Confucianism", emoji: "🎎" },
+      { id: "god", label: "God", emoji: "✨" },
+      { id: "gurdwara", label: "Gurdwara", emoji: "🛕" },
+      { id: "hinduism", label: "Hinduism", emoji: "🕉️" },
+      { id: "indigenous-spirituality", label: "Indigenous Spirituality", emoji: "🪶" },
+      { id: "islam", label: "Islam", emoji: "🕌" },
+      { id: "jainism", label: "Jainism", emoji: "🙏" },
+      { id: "jesus", label: "Jesus", emoji: "🙏" },
+      { id: "judaism", label: "Judaism", emoji: "✡️" },
+      { id: "mosque", label: "Mosque", emoji: "🕌" },
+      { id: "paganism", label: "Paganism", emoji: "🌿" },
+      { id: "secular-humanism", label: "Secular Humanism", emoji: "🌍" },
+      { id: "shinto", label: "Shinto", emoji: "⛩️" },
+      { id: "shrine", label: "Shrine", emoji: "⛩️" },
+      { id: "sikhism", label: "Sikhism", emoji: "🪔" },
+      { id: "synagogue", label: "Synagogue", emoji: "🏛️" },
+      { id: "taoism", label: "Taoism", emoji: "☯️" },
+      { id: "temple", label: "Temple", emoji: "⛩️" },
+    ],
+  },
+  {
+    id: "sports-fitness",
+    label: "Sports & Fitness",
+    items: [
+      { id: "baseball", label: "Baseball", emoji: "⚾" },
+      { id: "basketball", label: "Basketball", emoji: "🏀" },
+      { id: "cheerleading", label: "Cheerleading", emoji: "📣" },
+      { id: "climbing", label: "Climbing", emoji: "🧗" },
+      { id: "equestrianism", label: "Equestrianism", emoji: "🏇" },
+      { id: "football", label: "Football", emoji: "⚽" },
+      { id: "gymnastics", label: "Gymnastics", emoji: "🤸" },
+      { id: "skiing", label: "Skiing", emoji: "⛷️" },
+      { id: "softball", label: "Softball", emoji: "🥎" },
+      { id: "tennis", label: "Tennis", emoji: "🎾" },
+      { id: "weightlifting", label: "Weightlifting", emoji: "🏋️" },
+      { id: "working-out", label: "Working Out", emoji: "💪" },
+      { id: "wrestling", label: "Wrestling", emoji: "🤼" },
+    ],
+  },
+  {
+    id: "technology",
+    label: "Technology",
+    items: [
+      { id: "roblox", label: "Roblox", emoji: "🎮" },
+      { id: "technology", label: "Technology", emoji: "💻" },
+      { id: "tiktok", label: "Tiktok", emoji: "🎵" },
+    ],
   },
 ];
+
+export const PROFILE_INTERESTS = INTEREST_CATEGORIES.flatMap(category =>
+  category.items.map(item => ({
+    ...item,
+    categoryId: category.id,
+    categoryLabel: category.label,
+  }))
+);
+
+export const MAIN_INTEREST_TOPICS = PROFILE_INTERESTS;
+export const MAIN_INTEREST_IDS = PROFILE_INTERESTS.map(item => item.id);
+export const INTEREST_GROUPS = INTEREST_CATEGORIES.map(category => ({
+  id: category.id,
+  label: category.label,
+  items: category.items.map(item => item.id),
+}));
+
+const INTEREST_BY_KEY = new Map();
+for (const item of PROFILE_INTERESTS) {
+  INTEREST_BY_KEY.set(item.id.toLowerCase(), item);
+  INTEREST_BY_KEY.set(item.label.toLowerCase(), item);
+}
+
+const LEGACY_ALIASES = {
+  music: "music-arts",
+  fitness: "working-out",
+  travel: "travel-tourism",
+  tech: "technology",
+  gaming: "roblox",
+  pets: "dogs",
+  beauty: "makeup",
+  wellness: "meditation",
+  entertainment: "movies",
+  sports: "basketball",
+  "formula-1": "f1-formula-1",
+  fashion: "shopping",
+  photography: "car-photography",
+  soccer: "football",
+  "american-football": "football",
+};
+
+export function findInterestMeta(rawValue) {
+  const clean = String(rawValue ?? "").trim();
+  if (!clean) return null;
+  const key = clean.toLowerCase();
+  if (INTEREST_BY_KEY.has(key)) return INTEREST_BY_KEY.get(key);
+  const alias = LEGACY_ALIASES[key];
+  if (alias && INTEREST_BY_KEY.has(alias)) return INTEREST_BY_KEY.get(alias);
+  return null;
+}
+
+export function formatInterestDisplay(rawValue) {
+  const clean = String(rawValue ?? "").trim();
+  const meta = findInterestMeta(clean);
+  if (meta) return meta;
+  const label = clean
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, ch => ch.toUpperCase());
+  return {
+    id: clean,
+    label: label || clean,
+    emoji: "✨",
+    badge: "",
+    custom: true,
+  };
+}
+
+const terms = {};
+for (const item of PROFILE_INTERESTS) {
+  const labelLower = item.label.toLowerCase();
+  const words = labelLower.split(/[^a-z0-9]+/).filter(word => word.length > 2);
+  terms[item.id] = [...new Set([labelLower, item.id, ...words])];
+}
+terms.food = ["food", "recipe", "cooking", "restaurant", "cafe", "dining", "eating"];
+terms.coffee = ["coffee", "cafe", "espresso", "latte", "matcha"];
+terms["music-arts"] = ["music", "song", "singer", "band", "concert", "arts"];
+terms["travel-tourism"] = ["travel", "tourism", "trip", "vacation", "roadtrip", "flight"];
+terms["working-out"] = ["working out", "workout", "fitness", "gym", "exercise"];
+terms["f1-formula-1"] = ["f1", "formula 1", "formula one", "racing", "motorsport"];
+terms.cars = ["cars", "car", "automotive", "drive", "driving"];
+terms.technology = ["technology", "tech", "software", "gadgets", "ai", "coding"];
+terms.movies = ["movies", "movie", "film", "cinema", "shows"];
+terms.memes = ["memes", "meme", "funny", "comedy", "humor"];
+export const INTEREST_SEARCH_TERMS = terms;

@@ -1,5 +1,21 @@
 import { icon } from "./icons.js";
 import { api } from "./store.js";
+import {
+  STICKER_PACKS,
+  getPersonalAvatarStickers,
+  getRecentStickers,
+  rememberRecentSticker,
+  searchStickers,
+  renderStickerMarkup,
+  formatStickerToken,
+} from "./oldtime-stickers.js";
+import { renderModernEmojiHtml } from "./modern-emoji-art.js";
+import {
+  hasCreatedUserAvatar,
+  getUserAvatarConfig,
+  renderUserAvatarCircleHtml,
+  openAvatarStudio,
+} from "./avatar-studio.js";
 
 const groups = [
   ["Smileys", "Faces and feelings", "😀 😃 😄 😁 😆 😅 😂 🤣 🥲 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫣 🤭 🫢 🫡 🤫 🫠 🤥 😶 😶‍🌫️ 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😮‍💨 😵 😵‍💫 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👻 💀 ☠️ 👽 🤖 💩"],
@@ -52,7 +68,24 @@ entries.push(...[["England", "gbeng"], ["Scotland", "gbsct"], ["Wales", "gbwls"]
   category: "Flags", name: `${name} flag`
 })));
 export const emojiFlags = Object.freeze(entries.filter(entry => entry.category === "Flags").map(entry => entry.emoji));
-const categoryMarks = { Favorites: "☆", Recent: "◷", Smileys: "☺", People: "👋", Nature: "🌿", Food: "🍎", Activities: "🎉", Travel: "🚗", Objects: "💡", Symbols: "❤️", Flags: "🏳️" };
+
+const CLOCK_ICON_SVG = `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>`;
+const STAR_ICON_SVG = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2.5 15 8.6 21.7 9.6 16.8 14.3 18 21 12 17.8 6 21 7.2 14.3 2.3 9.6 9 8.6 12 2.5"/></svg>`;
+
+const categoryIconMarkup = {
+  Favorites: STAR_ICON_SVG,
+  Recent: CLOCK_ICON_SVG,
+  Smileys: renderModernEmojiHtml("😀"),
+  People: renderModernEmojiHtml("👋"),
+  Nature: renderModernEmojiHtml("🔥"),
+  Food: "☕",
+  Activities: renderModernEmojiHtml("🎉"),
+  Travel: "🚀",
+  Objects: "💡",
+  Symbols: renderModernEmojiHtml("❤️"),
+  Flags: renderModernEmojiHtml("🇺🇸"),
+};
+
 let closePicker = null;
 export const RECENT_DEFAULT_MIN = 16;
 
@@ -89,35 +122,31 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
   };
   const chat = !!options.chat;
   const selectOnly = !!options.selectOnly;
+  const stickersEnabled = !selectOnly && options.stickers !== false;
+  let activeView = stickersEnabled && options.defaultTab === "stickers" ? "stickers" : "emojis";
+  let activePackId = options.packId || STICKER_PACKS[0].id;
+
   const layer = document.createElement("div");
-  layer.className = `emoji-overlay${chat ? " chat-emoji-overlay" : ""}`;
-  layer.innerHTML = chat
-    ? `<section class="emoji-panel chat-emoji-panel" role="dialog" aria-modal="true" aria-label="Emoji picker">
-        <div class="chat-emoji-grab"></div>
-        <div class="emoji-search-row chat-emoji-search-row">
-          ${icon("search")}
-          <input class="emoji-search chat-emoji-search" type="search" aria-label="Search emoji" placeholder="Search Emoji" />
-          <button type="button" class="emoji-close chat-emoji-close" aria-label="Close emoji picker">${icon("close")}</button>
-        </div>
-        <div class="emoji-grid chat-emoji-grid" aria-live="polite"></div>
-        <div class="emoji-picker-footer">
-          <div class="emoji-categories chat-emoji-categories" role="tablist" aria-label="Emoji categories"></div>
-        </div>
-      </section>`
-    : `<section class="emoji-panel" role="dialog" aria-modal="true" aria-label="Emoji picker">
-        <div class="chat-emoji-grab"></div>
-        <div class="emoji-search-row">
-          ${icon("search")}
-          <input class="emoji-search" type="search" aria-label="Search emoji" placeholder="Search Emoji" />
-          <button type="button" class="emoji-close chat-emoji-close" aria-label="Close emoji picker">${icon("close")}</button>
-        </div>
-        <div class="emoji-grid" aria-live="polite"></div>
-        <div class="emoji-picker-footer">
-          <div class="emoji-categories" role="tablist" aria-label="Emoji categories"></div>
-        </div>
-      </section>`;
+  layer.className = `emoji-overlay ot-stk-overlay${chat ? " chat-emoji-overlay" : ""}`;
+  layer.innerHTML = `<section class="emoji-panel ot-stk-panel${chat ? " chat-emoji-panel" : ""}" role="dialog" aria-modal="true" aria-label="Stickers and emoji picker">
+    <div class="ot-stk-grab-wrap"><div class="ot-stk-grab"></div></div>
+    <div class="ot-stk-search-bar emoji-search-row${chat ? " chat-emoji-search-row" : ""}">
+      <span class="ot-stk-search-ic" aria-hidden="true">${icon("search")}</span>
+      <input class="ot-stk-search-input emoji-search${chat ? " chat-emoji-search" : ""}" type="search" aria-label="Search stickers and emojis" placeholder="${activeView === "stickers" ? "Search stickers" : "Search emojis"}" />
+      <button type="button" class="ot-stk-close-btn emoji-close chat-emoji-close" aria-label="Close picker">${icon("close")}</button>
+    </div>
+    ${stickersEnabled ? `<div class="ot-stk-pack-bar" role="tablist" aria-label="Sticker packs and emojis"></div>` : ""}
+    <div class="ot-stk-pack-meta" hidden>
+      <span class="ot-stk-pack-title"></span>
+      <span class="ot-stk-pack-count"></span>
+    </div>
+    <div class="emoji-grid${chat ? " chat-emoji-grid" : ""}" aria-live="polite"></div>
+    <div class="emoji-picker-footer">
+      <div class="emoji-categories${chat ? " chat-emoji-categories" : ""}" role="tablist" aria-label="Emoji categories"></div>
+    </div>
+  </section>`;
+
   (options.container || document.body).appendChild(layer);
-  // Keep picker swipes (category tabs, grid) from reaching app-level tab swipes.
   for (const type of ["touchstart", "touchmove", "touchend", "pointerdown", "pointermove", "pointerup"]) {
     layer.addEventListener(type, event => event.stopPropagation(), { passive: true });
   }
@@ -131,6 +160,7 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
   viewport?.addEventListener("resize", fitViewport);
   viewport?.addEventListener("scroll", fitViewport);
   fitViewport();
+
   const previous = document.activeElement;
   const targetFocused = Boolean(target && document.activeElement === target);
   const valueLen = target?.value?.length ?? 0;
@@ -141,15 +171,22 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
   let favoriteHold = null;
   let suppressClickUntil = 0;
   const cancelFavoriteHold = () => { clearTimeout(favoriteHold); favoriteHold = null; };
-  // Recent opens first only when it is full enough to be useful; it stays one tab away.
+
   let category = options.category === "Smileys" ? "Smileys" : recent.length >= RECENT_DEFAULT_MIN ? "Recent" : "Smileys";
-  const search = layer.querySelector("input");
+  const search = layer.querySelector(".ot-stk-search-input");
+  const packBar = layer.querySelector(".ot-stk-pack-bar");
+  const packMeta = layer.querySelector(".ot-stk-pack-meta");
+  const packTitle = layer.querySelector(".ot-stk-pack-title");
+  const packCount = layer.querySelector(".ot-stk-pack-count");
   const grid = layer.querySelector(".emoji-grid");
+  const footer = layer.querySelector(".emoji-picker-footer");
   const tabs = layer.querySelector(".emoji-categories");
+
   const remember = emoji => {
     recent = [emoji, ...recent.filter(e => e !== emoji)].slice(0, 32);
     saveEmojiPreferences();
   };
+
   const close = () => {
     cancelFavoriteHold();
     layer.remove();
@@ -161,34 +198,57 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     else if (previous?.isConnected) previous.focus();
     queueMicrotask(() => window.dispatchEvent(new Event("oldtime-emoji-closed")));
   };
-  const choose = emoji => {
-    emoji = defaultEmoji(emoji);
-    remember(emoji);
-    if (selectOnly) { close(); onChange(emoji); return; }
+
+  const insertIntoTarget = text => {
     if (target && "value" in target) {
       const currentVal = String(target.value || "");
       const safeStart = Math.max(0, Math.min(cursor, currentVal.length));
       const safeEnd = Math.max(safeStart, Math.min(replaceEnd, currentVal.length));
       try {
         if (typeof target.setRangeText === "function") {
-          target.setRangeText(emoji, safeStart, safeEnd, "end");
-          cursor = typeof target.selectionEnd === "number" ? target.selectionEnd : safeStart + emoji.length;
+          target.setRangeText(text, safeStart, safeEnd, "end");
+          cursor = typeof target.selectionEnd === "number" ? target.selectionEnd : safeStart + text.length;
         } else {
-          target.value = currentVal.slice(0, safeStart) + emoji + currentVal.slice(safeEnd);
-          cursor = safeStart + emoji.length;
+          target.value = currentVal.slice(0, safeStart) + text + currentVal.slice(safeEnd);
+          cursor = safeStart + text.length;
         }
       } catch {
-        target.value = currentVal.slice(0, safeStart) + emoji + currentVal.slice(safeEnd);
-        cursor = safeStart + emoji.length;
+        target.value = currentVal.slice(0, safeStart) + text + currentVal.slice(safeEnd);
+        cursor = safeStart + text.length;
       }
       replaceEnd = cursor;
       target.dispatchEvent(new Event("input", { bubbles: true }));
       target.dispatchEvent(new Event("change", { bubbles: true }));
       onChange(target.value);
+      return true;
+    }
+    return false;
+  };
+
+  const chooseEmoji = emoji => {
+    emoji = defaultEmoji(emoji);
+    remember(emoji);
+    if (selectOnly) { close(); onChange(emoji); return; }
+    if (!insertIntoTarget(emoji)) onChange(emoji);
+  };
+
+  const chooseSticker = sticker => {
+    if (!sticker) return;
+    rememberRecentSticker(sticker.key);
+    if (typeof options.onSticker === "function") {
+      close();
+      options.onSticker(sticker);
       return;
     }
-    onChange(emoji);
+    const token = formatStickerToken(sticker);
+    if (insertIntoTarget(token)) {
+      close();
+    } else {
+      close();
+      onChange(token);
+    }
   };
+
   const keydown = e => {
     if (e.key === "Escape") { e.preventDefault(); close(); }
     if (e.key === "Tab") {
@@ -199,13 +259,180 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     }
   };
   closePicker = close;
-  const draw = () => {
+
+  const drawPackBar = () => {
+    if (!packBar) return;
+    packBar.replaceChildren();
+
+    // 1. Modern Emojis tab
+    const emojiTab = document.createElement("button");
+    emojiTab.type = "button";
+    emojiTab.className = "ot-stk-pack-tab";
+    emojiTab.title = "Emojis";
+    emojiTab.setAttribute("aria-label", "Emojis");
+    emojiTab.setAttribute("role", "tab");
+    emojiTab.setAttribute("aria-selected", String(activeView === "emojis"));
+    emojiTab.innerHTML = renderModernEmojiHtml("😀");
+    emojiTab.onclick = () => {
+      activeView = "emojis";
+      search.value = "";
+      search.placeholder = "Search emojis";
+      draw();
+    };
+    packBar.appendChild(emojiTab);
+
+    const divider = document.createElement("span");
+    divider.className = "ot-stk-pack-divider";
+    divider.setAttribute("aria-hidden", "true");
+    packBar.appendChild(divider);
+
+    // 2. Recent stickers tab
+    const recentTab = document.createElement("button");
+    recentTab.type = "button";
+    recentTab.className = "ot-stk-pack-tab";
+    recentTab.title = "Recent stickers";
+    recentTab.setAttribute("aria-label", "Recent stickers");
+    recentTab.setAttribute("role", "tab");
+    recentTab.setAttribute("aria-selected", String(activeView === "stickers" && activePackId === "recent"));
+    recentTab.innerHTML = CLOCK_ICON_SVG;
+    recentTab.onclick = () => {
+      activeView = "stickers";
+      activePackId = "recent";
+      search.value = "";
+      search.placeholder = "Search stickers";
+      draw();
+    };
+    packBar.appendChild(recentTab);
+
+    // 2.5. Personal Avatar Stickers tab
+    const avatarTab = document.createElement("button");
+    avatarTab.type = "button";
+    avatarTab.className = "ot-stk-pack-tab";
+    avatarTab.title = "My Avatar Stickers";
+    avatarTab.setAttribute("aria-label", "My Avatar stickers");
+    avatarTab.setAttribute("role", "tab");
+    avatarTab.setAttribute("aria-selected", String(activeView === "stickers" && activePackId === "avatar"));
+    avatarTab.innerHTML = `<span class="ot-stk-pack-tab-avatar">${renderUserAvatarCircleHtml(getUserAvatarConfig(), { withBackdrop: true })}</span>`;
+    avatarTab.onclick = () => {
+      activeView = "stickers";
+      activePackId = "avatar";
+      search.value = "";
+      search.placeholder = "Search stickers";
+      draw();
+      avatarTab.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    };
+    packBar.appendChild(avatarTab);
+
+    // 3. All 9 individual Oldtime sticker packs (with real miniature die-cut previews)
+    for (const pack of STICKER_PACKS) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "ot-stk-pack-tab";
+      tab.title = pack.name;
+      tab.setAttribute("aria-label", `${pack.name} stickers`);
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(activeView === "stickers" && activePackId === pack.id));
+      tab.innerHTML = `<img src="${pack.iconUrl}" alt="" loading="lazy" decoding="async" draggable="false" />`;
+      tab.onclick = () => {
+        activeView = "stickers";
+        activePackId = pack.id;
+        search.value = "";
+        search.placeholder = "Search stickers";
+        draw();
+        tab.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+      };
+      packBar.appendChild(tab);
+    }
+  };
+
+  const drawStickersGrid = q => {
+    grid.classList.add("is-stickers-mode");
+    grid.classList.remove("is-emojis-mode");
+    footer.hidden = true;
+
+    let list = [];
+    let label = "";
+    if (q) {
+      list = searchStickers(q);
+      label = "Search results";
+    } else if (activePackId === "recent") {
+      list = getRecentStickers();
+      label = "Recent stickers";
+    } else if (activePackId === "avatar") {
+      list = getPersonalAvatarStickers();
+      label = "My Avatar";
+    } else {
+      const pack = STICKER_PACKS.find(p => p.id === activePackId) || STICKER_PACKS[0];
+      list = pack.stickers;
+      label = pack.name;
+    }
+
+    packMeta.hidden = false;
+    packTitle.textContent = label;
+    packCount.textContent = list.length ? `${list.length}` : "";
+
+    grid.replaceChildren();
+
+    if (!q && activePackId === "avatar") {
+      if (!hasCreatedUserAvatar()) {
+        const cta = document.createElement("div");
+        cta.className = "ot-stk-avatar-cta-card";
+        cta.innerHTML = `
+          <div class="ot-stk-avatar-cta-preview">${renderUserAvatarCircleHtml(getUserAvatarConfig(), { withBackdrop: true })}</div>
+          <b>Create your Oldtime Avatar</b>
+          <p>Customize your look with 120 outfits and unlock 12 animated personal stickers.</p>
+          <button type="button" class="ot-stk-avatar-cta-btn">Open Avatar Studio</button>
+        `;
+        cta.querySelector(".ot-stk-avatar-cta-btn").onclick = () => {
+          openAvatarStudio({ onSave: () => draw() });
+        };
+        grid.appendChild(cta);
+      } else {
+        const editRow = document.createElement("div");
+        editRow.className = "ot-stk-avatar-edit-row";
+        editRow.innerHTML = `<span style="font-size:12px;font-weight:700;color:#64748b;">Tap any sticker to send frameless</span><button type="button" class="ot-stk-avatar-edit-btn">Edit Avatar</button>`;
+        editRow.querySelector(".ot-stk-avatar-edit-btn").onclick = () => {
+          openAvatarStudio({ initialMode: "editor", onSave: () => draw() });
+        };
+        grid.appendChild(editRow);
+      }
+    }
+
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "ot-stk-empty";
+      empty.textContent = activePackId === "recent" && !q
+        ? "Stickers you send will show up here for quick access."
+        : "No stickers match that search yet.";
+      grid.appendChild(empty);
+      return;
+    }
+
+    for (const sticker of list) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ot-stk-cell";
+      btn.title = sticker.label;
+      btn.setAttribute("aria-label", `${sticker.label} sticker`);
+      btn.innerHTML = renderStickerMarkup(sticker, { size: "md", decorative: true });
+      btn.onclick = () => chooseSticker(sticker);
+      grid.appendChild(btn);
+    }
+  };
+
+  const drawEmojisGrid = q => {
+    grid.classList.add("is-emojis-mode");
+    grid.classList.remove("is-stickers-mode");
+    packMeta.hidden = true;
+    footer.hidden = false;
+
     tabs.replaceChildren();
     tabs.hidden = false;
     const categoryNames = [...(chat ? ["Favorites"] : []), "Recent", ...groups.map(g => g[0]), "Flags"];
     categoryNames.forEach(label => {
       const button = document.createElement("button");
-      button.textContent = chat ? (categoryMarks[label] || "•") : label;
+      button.type = "button";
+      button.innerHTML = categoryIconMarkup[label] || label;
       button.title = label;
       button.setAttribute("aria-label", label);
       button.setAttribute("role", "tab");
@@ -213,7 +440,7 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
       button.onclick = () => { category = label; search.value = ""; draw(); };
       tabs.appendChild(button);
     });
-    const q = search.value.trim().toLowerCase();
+
     const favoriteEntries = favorites.map(emoji => entries.find(e => e.emoji === emoji) || { emoji, name: emoji, category: "Favorites" });
     const source = q
       ? (chat && category === "Favorites" ? favoriteEntries : entries).filter(e => e.name.toLowerCase().includes(q) || e.category.toLowerCase().includes(q))
@@ -222,18 +449,20 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
         : category === "Recent"
           ? recent.map(emoji => entries.find(e => e.emoji === emoji) || { emoji, name: emoji, category: "Recent" })
           : entries.filter(e => e.category === category);
+
     grid.replaceChildren();
     source.forEach(entry => {
       const emoji = entry.emoji;
       const button = document.createElement("button");
       button.type = "button";
       button.className = entry.category === "Flags" ? "emoji emoji-flag" : "emoji";
-      button.textContent = emoji;
+      button.dataset.emoji = emoji;
+      button.innerHTML = renderModernEmojiHtml(emoji);
       button.title = entry.name;
       button.setAttribute("aria-label", entry.name);
       button.onclick = () => {
         if (Date.now() < suppressClickUntil) return;
-        choose(emoji);
+        chooseEmoji(emoji);
       };
       if (chat) {
         const tile = document.createElement("div");
@@ -262,13 +491,31 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
           if (Date.now() >= suppressClickUntil) toggleFavorite();
         };
         grid.appendChild(tile);
-      } else grid.appendChild(button);
+      } else {
+        grid.appendChild(button);
+      }
     });
+
     if (!source.length) {
-      if (chat && category === "Favorites" && !q) grid.textContent = "Touch and hold an emoji to save it here.";
-      else grid.textContent = category === "Recent" && !q ? "Your recently used emoji will appear here." : "No emoji found.";
+      const empty = document.createElement("div");
+      empty.className = "ot-stk-empty";
+      if (chat && category === "Favorites" && !q) empty.textContent = "Touch and hold an emoji to save it here.";
+      else empty.textContent = category === "Recent" && !q ? "Your recently used emoji will appear here." : "No emoji found.";
+      grid.appendChild(empty);
     }
   };
+
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    search.placeholder = activeView === "stickers" ? "Search stickers" : "Search emojis";
+    drawPackBar();
+    if (activeView === "stickers" && stickersEnabled) {
+      drawStickersGrid(q);
+    } else {
+      drawEmojisGrid(q);
+    }
+  };
+
   let gridTouchStart = null;
   grid.addEventListener("touchstart", event => {
     if (event.touches.length !== 1) { gridTouchStart = null; return; }
@@ -281,6 +528,17 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     const dy = touch.clientY - gridTouchStart.y;
     gridTouchStart = null;
     if (Math.abs(dx) < 64 || Math.abs(dy) > 56) return;
+
+    if (activeView === "stickers" && stickersEnabled) {
+      const packOrder = ["recent", "avatar", ...STICKER_PACKS.map(p => p.id)];
+      const idx = packOrder.indexOf(activePackId);
+      const nextIdx = Math.max(0, Math.min(packOrder.length - 1, idx + (dx < 0 ? 1 : -1)));
+      if (nextIdx === idx) return;
+      activePackId = packOrder[nextIdx];
+      draw();
+      return;
+    }
+
     const categories = [...(chat ? ["Favorites"] : []), "Recent", ...groups.map(group => group[0]), "Flags"];
     const index = categories.indexOf(category);
     const nextIndex = Math.max(0, Math.min(categories.length - 1, index + (dx < 0 ? 1 : -1)));
@@ -289,10 +547,11 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     draw();
     [...tabs.querySelectorAll("button")].find(button => button.getAttribute("aria-label") === category)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, { passive: true });
+
   search.oninput = draw;
   layer.querySelector(".emoji-close").onclick = close;
   layer.onclick = e => { if (e.target === layer) close(); };
   document.addEventListener("keydown", keydown);
   draw();
-  if (!chat) search.focus();
+  if (!chat && activeView !== "stickers") search.focus();
 }

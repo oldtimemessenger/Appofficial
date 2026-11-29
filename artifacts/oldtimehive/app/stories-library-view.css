@@ -32,6 +32,14 @@
   letter-spacing: -.035em;
 }
 
+.stories-library-actions-left {
+  position: absolute;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .stories-library-actions {
   position: absolute;
   right: 12px;
@@ -44,28 +52,47 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 22px;
-  min-height: 45px;
-  padding: 0 16px;
-  border-bottom: 1px solid #eff0f1;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 14px 10px;
+  border-bottom: 1px solid #eff0f3;
   background: var(--stories-paper);
 }
 
 .stories-library-sections button {
   position: relative;
-  display: grid;
-  height: 45px;
-  place-items: center;
-  padding: 0 1px;
-  color: #74777d;
-  background: transparent;
-  font: 600 13px/1 var(--font, system-ui);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #e6e7ee;
+  border-radius: 999px;
+  color: #4b5563;
+  background: #f5f6fa;
+  font: 650 13px/1 var(--font, system-ui);
   white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.stories-library-sections button:active {
+  transform: scale(0.97);
 }
 
 .stories-library-sections button[aria-selected="true"] {
-  color: var(--stories-ink);
-  font-weight: 700;
+  background: #17191c;
+  border-color: #17191c;
+  color: #ffffff;
+  font-weight: 750;
+  box-shadow: 0 4px 12px rgba(17, 19, 24, 0.16);
+}
+
+.stories-library-sections button[data-stories-section="close-friends"][aria-selected="true"] {
+  background: #f97316;
+  border-color: #f97316;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.32);
 }
 
 .stories-library-sections button[aria-selected="true"]::after {
@@ -120,7 +147,7 @@
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 13px;
+  border-radius: 14px;
   isolation: isolate;
   text-align: center;
   -webkit-tap-highlight-color: transparent;
@@ -129,13 +156,45 @@
 .stories-library-card {
   color: #fff;
   background: #34373c;
-  box-shadow: 0 1px 2px rgba(22, 24, 28, .1);
+  box-shadow: 0 2px 6px rgba(22, 24, 28, .12);
   transition: transform 170ms cubic-bezier(.2,.7,.2,1), box-shadow 170ms ease;
+}
+
+.stories-library-card.is-stacked {
+  box-shadow: 0 2px 8px rgba(22, 24, 28, .15);
+}
+
+.stories-library-card.is-close-friends {
+  box-shadow: 0 0 0 2px #f97316, 0 4px 12px rgba(249, 115, 22, .22);
 }
 
 .stories-library-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 5px 14px rgba(22, 24, 28, .16);
+  box-shadow: 0 5px 14px rgba(22, 24, 28, .18);
+}
+
+.stories-stack-bars {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  right: 34px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.stories-stack-bars i {
+  flex: 1 1 0;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .42);
+  display: block;
+}
+
+.stories-stack-bars i.is-lead {
+  background: #ffffff;
 }
 
 .stories-library-photo {
@@ -157,7 +216,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(13, 14, 16, .02) 38%, rgba(13, 14, 16, .18) 56%, rgba(13, 14, 16, .78) 100%);
+  background: linear-gradient(180deg, rgba(13, 14, 16, .16) 0%, rgba(13, 14, 16, .04) 36%, rgba(13, 14, 16, .22) 58%, rgba(13, 14, 16, .82) 100%);
 }
 
 .stories-library-card-copy {
@@ -166,22 +225,26 @@
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  padding: 0 5px 10px;
-  text-shadow: 0 1px 5px rgba(0, 0, 0, .45);
+  padding: 0 6px 10px;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .48);
 }
 
 .stories-library-avatar-ring {
   display: grid;
-  width: clamp(38px, 12vw, 50px);
-  height: clamp(38px, 12vw, 50px);
+  width: clamp(36px, 11vw, 46px);
+  height: clamp(36px, 11vw, 46px);
   flex: 0 0 auto;
   place-items: center;
   overflow: hidden;
   margin-bottom: 6px;
-  padding: 3px;
+  padding: 2.5px;
   border-radius: 50%;
-  background: conic-gradient(from -32deg, #f04456 0deg, #ff9b42 72deg, #f4ce49 135deg, #54c77e 205deg, #38a9c6 260deg, #a64dc5 315deg, #f04456 360deg);
-  box-shadow: 0 1px 5px rgba(0, 0, 0, .2);
+  background: linear-gradient(135deg, #8b5cf6, #a855f7, #ec4899);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .28);
+}
+
+.stories-library-avatar-ring.is-stacked-ring {
+  background: repeating-conic-gradient(from -15deg, #a855f7 0deg 46deg, #ec4899 46deg 82deg, rgba(255, 255, 255, .9) 82deg 90deg);
 }
 
 .stories-library-avatar-ring > * {
@@ -196,37 +259,40 @@
   object-fit: cover;
 }
 
-.stories-library-avatar-ring img { display: block; }
+.stories-library-avatar-ring img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .stories-library-name {
   display: block;
   width: 100%;
   overflow: hidden;
-  font: 650 clamp(11px, 3.5vw, 14px)/1.2 var(--font, system-ui);
+  font: 650 clamp(11px, 3.4vw, 13.5px)/1.2 var(--font, system-ui);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .stories-library-age {
   display: block;
-  margin-top: 3px;
-  color: rgba(255, 255, 255, .82);
+  margin-top: 2px;
+  color: rgba(255, 255, 255, .85);
   font: 500 10px/1.15 var(--font, system-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 .stories-library-count {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  display: grid;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: inline-grid;
   min-width: 22px;
-  height: 22px;
+  height: 20px;
   place-items: center;
-  padding: 0 5px;
-  border: 1px solid rgba(255, 255, 255, .78);
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, .65);
   border-radius: 999px;
-  background: rgba(22, 24, 28, .46);
+  background: rgba(15, 17, 23, .64);
   color: #fff;
-  font: 650 10px/1 var(--font, system-ui);
+  font: 700 10px/1 var(--font, system-ui);
+  font-variant-numeric: tabular-nums;
   backdrop-filter: blur(6px);
 }
 
@@ -294,6 +360,11 @@
 
 .stories-library-empty-action:hover { background: #35383d; }
 .stories-library-empty-action:active { transform: scale(.97); }
+.stories-library.is-close-friends-theme .stories-library-empty-action {
+  background: #f97316;
+  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.28);
+}
+.stories-library.is-close-friends-theme .stories-library-empty-action:hover { background: #ea580c; }
 
 .stories-notes-list {
   display: grid;

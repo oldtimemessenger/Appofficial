@@ -220,13 +220,12 @@ export class ReplayVectorRenderer {
     if (!host?.isConnected) throw new Error("The replay map has no visible container.");
     let ml;
     try {
-      const [module, , worker] = await Promise.all([
+      const [module] = await Promise.all([
         import("maplibre-gl"),
         import("maplibre-gl/dist/maplibre-gl.css"),
-        import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
       ]);
       ml = module.default || module;
-      if (worker?.default && ml.setWorkerUrl) ml.setWorkerUrl(worker.default);
+      if (ml.setWorkerUrl) ml.setWorkerUrl(new URL("/maplibre-gl-worker.mjs", window.location.origin).href);
     } catch {
       throw new Error("The live vector-map renderer could not be loaded.");
     }

@@ -1,0 +1,718 @@
+/* ==========================================================================
+   Oldtime Stickers Picker, Animated Die-Cut Stickers & Modern Original Emojis
+   ========================================================================== */
+
+/* --- Sticker Wrapper & Sizes --- */
+.ot-sticker-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  line-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+
+.ot-sticker-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.1));
+}
+
+.ot-stk-size-xs { width: 28px; height: 28px; }
+.ot-stk-size-inline { width: 32px; height: 32px; margin: 0 2px; }
+.ot-stk-size-cloud { width: 40px; height: 40px; }
+.ot-stk-size-sm { width: 52px; height: 52px; }
+.ot-stk-size-md { width: 74px; height: 74px; }
+.ot-stk-size-comment { width: 92px; height: 92px; margin: 4px 0 2px; }
+.ot-stk-size-note { width: 96px; height: 96px; margin: 2px auto; }
+.ot-stk-size-viewer { width: 132px; height: 132px; margin: 4px auto; }
+.ot-stk-size-lg { width: 138px; height: 138px; }
+
+/* --- Light Expressive Micro-Animations --- */
+@keyframes otStkFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes otStkBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-4.5px) scale(1.03); }
+  70% { transform: translateY(0.5px) scale(0.985); }
+}
+
+@keyframes otStkWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}
+
+@keyframes otStkPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.055); }
+}
+
+@keyframes otStkShake {
+  0%, 72%, 100% { transform: translateX(0) rotate(0deg); }
+  77% { transform: translateX(-2px) rotate(-2deg); }
+  82% { transform: translateX(2px) rotate(2deg); }
+  87% { transform: translateX(-1.5px) rotate(-1.5deg); }
+  92% { transform: translateX(1.5px) rotate(1.5deg); }
+}
+
+.ot-stk-anim-float { animation: otStkFloat 3.1s ease-in-out infinite; }
+.ot-stk-anim-bounce { animation: otStkBounce 2.6s ease-in-out infinite; }
+.ot-stk-anim-wiggle { animation: otStkWiggle 2.9s ease-in-out infinite; transform-origin: 50% 65%; }
+.ot-stk-anim-pulse { animation: otStkPulse 2.7s ease-in-out infinite; }
+.ot-stk-anim-shake { animation: otStkShake 3.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-stk-anim-float,
+  .ot-stk-anim-bounce,
+  .ot-stk-anim-wiggle,
+  .ot-stk-anim-pulse,
+  .ot-stk-anim-shake {
+    animation: none !important;
+  }
+}
+
+/* --- Modern Original Non-Copyrighted Emojis & Rounded Glossy Flags --- */
+.ot-mod-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.18em;
+  line-height: 1;
+  width: 1.32em;
+  height: 1.32em;
+  flex-shrink: 0;
+}
+
+.ot-mod-emoji.is-flag {
+  width: 1.48em;
+  height: 1.12em;
+  vertical-align: -0.12em;
+}
+
+.ot-mod-emoji.is-glyph {
+  width: auto;
+  height: auto;
+  vertical-align: baseline;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.ot-me-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ot-me-flag-svg {
+  border-radius: 4px;
+  filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, 0.14));
+}
+
+/* --- Unified Stickers & Emojis Drawer Sheet (Sleek Light Sheet) --- */
+.emoji-overlay.ot-stk-overlay {
+  position: fixed !important;
+  inset: 0;
+  z-index: 12000;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  background: rgba(15, 23, 42, 0.24) !important;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.emoji-panel.ot-stk-panel {
+  width: 100% !important;
+  max-width: 540px !important;
+  height: min(56vh, 456px) !important;
+  min-height: 332px;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-radius: 24px 24px 0 0 !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  border-bottom: none !important;
+  box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.16) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  animation: otStkSheetIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes otStkSheetIn {
+  from { transform: translateY(24px); opacity: 0.72; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.ot-stk-grab-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 6px;
+  flex-shrink: 0;
+}
+
+.ot-stk-grab {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: #6b7280;
+  opacity: 0.65;
+}
+
+/* Pill Search Bar */
+.ot-stk-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 14px 8px;
+  padding: 0 10px 0 14px;
+  height: 42px;
+  background: #eff2f6;
+  border-radius: 999px;
+  flex-shrink: 0;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ot-stk-search-bar:focus-within {
+  background: #e8ecf2;
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+}
+
+.ot-stk-search-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.ot-stk-search-ic svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ot-stk-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  font-size: 15px !important;
+  font-weight: 500;
+  color: #0f172a !important;
+  padding: 0 !important;
+  height: 100%;
+}
+
+.ot-stk-search-input::placeholder {
+  color: #64748b;
+  font-weight: 450;
+}
+
+.ot-stk-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.ot-stk-close-btn:hover {
+  background: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
+.ot-stk-close-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Top Horizontal Pack Icon Bar (Directly Under Search) */
+.ot-stk-pack-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 9px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  flex-shrink: 0;
+  scroll-snap-type: x proximity;
+}
+
+.ot-stk-pack-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-stk-pack-tab {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 40px;
+  border-radius: 13px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 4px;
+  scroll-snap-align: center;
+  transition: background 0.16s ease, transform 0.14s ease, color 0.16s ease;
+}
+
+.ot-stk-pack-tab:hover {
+  background: #f3f5f8;
+}
+
+.ot-stk-pack-tab:active {
+  transform: scale(0.92);
+}
+
+.ot-stk-pack-tab[aria-selected="true"] {
+  background: #ebeff5;
+  color: #0f172a;
+  box-shadow: inset 0 0 0 1.5px rgba(15, 23, 42, 0.08);
+}
+
+.ot-stk-pack-tab img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.ot-stk-pack-tab .ot-mod-emoji {
+  width: 26px;
+  height: 26px;
+}
+
+.ot-stk-pack-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(15, 23, 42, 0.1);
+  flex: 0 0 auto;
+  margin: 0 2px;
+}
+
+/* Pack Subheader Label */
+.ot-stk-pack-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 4px;
+  flex-shrink: 0;
+}
+
+.ot-stk-pack-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.ot-stk-pack-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+/* Main Scrollable Grid */
+.ot-stk-panel .emoji-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 6px 12px 14px !important;
+  background: transparent !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Stickers Grid Mode */
+.ot-stk-panel .emoji-grid.is-stickers-mode {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  align-content: start !important;
+}
+
+@media (min-width: 480px) {
+  .ot-stk-panel .emoji-grid.is-stickers-mode {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+}
+
+.ot-stk-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  padding: 6px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ot-stk-cell:hover {
+  background: #f4f6fa;
+  transform: scale(1.06);
+}
+
+.ot-stk-cell:active {
+  transform: scale(0.93);
+  background: #eaedf3;
+}
+
+.ot-stk-cell .ot-sticker-wrap {
+  width: 100%;
+  height: 100%;
+  max-width: 78px;
+  max-height: 78px;
+}
+
+/* Modern Emojis Grid Mode */
+.ot-stk-panel .emoji-grid.is-emojis-mode {
+  display: grid !important;
+  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  align-content: start !important;
+}
+
+@media (min-width: 460px) {
+  .ot-stk-panel .emoji-grid.is-emojis-mode {
+    grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+  }
+}
+
+.ot-stk-panel .emoji-grid.is-emojis-mode .emoji-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-stk-panel .emoji-grid.is-emojis-mode button.emoji {
+  width: 100% !important;
+  height: 40px !important;
+  border: none !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  font-size: 25px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+
+.ot-stk-panel .emoji-grid.is-emojis-mode button.emoji:hover {
+  background: #f1f5f9 !important;
+  transform: scale(1.14);
+}
+
+.ot-stk-panel .emoji-grid.is-emojis-mode button.emoji:active {
+  transform: scale(0.92);
+}
+
+.ot-stk-panel .emoji-grid.is-emojis-mode button.emoji .ot-mod-emoji {
+  width: 30px;
+  height: 30px;
+}
+
+.ot-stk-panel .emoji-grid.is-emojis-mode button.emoji.emoji-flag .ot-mod-emoji.is-flag {
+  width: 32px;
+  height: 23px;
+}
+
+.ot-stk-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #64748b;
+  font-size: 13.5px;
+  padding: 36px 16px;
+  line-height: 1.45;
+}
+
+/* Emoji Category Footer (only visible in Emoji mode) */
+.ot-stk-panel .emoji-picker-footer {
+  border-top: 1px solid rgba(15, 23, 42, 0.07) !important;
+  background: #fafbfc !important;
+  padding: 6px 8px !important;
+  flex-shrink: 0;
+}
+
+.ot-stk-panel .emoji-picker-footer[hidden] {
+  display: none !important;
+}
+
+.ot-stk-panel .emoji-categories {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ot-stk-panel .emoji-categories::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-stk-panel .emoji-categories button {
+  flex: 1 0 auto;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 10px !important;
+  border: none !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 16px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  padding: 0 6px !important;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.ot-stk-panel .emoji-categories button[aria-selected="true"] {
+  background: #e9edf3 !important;
+  color: #0f172a !important;
+}
+
+.ot-stk-panel .emoji-categories button .ot-mod-emoji {
+  width: 20px;
+  height: 20px;
+}
+
+.ot-stk-panel .emoji-categories button .ot-mod-emoji.is-flag {
+  width: 22px;
+  height: 16px;
+}
+
+/* --- Chat Sticker Bubbles & Composer Button (Frameless like Media!) --- */
+#app.oldtime-app .conversation-screen .bubble-msg.ot-sticker-bubble,
+#app .conversation-screen .bubble-msg.ot-sticker-bubble,
+#app .conversation-screen .bubble-msg.mine.ot-sticker-bubble,
+#app .conversation-screen .bubble-msg.theirs.ot-sticker-bubble,
+.bubble-msg.ot-sticker-bubble {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+#app.oldtime-app .conversation-screen .bubble-msg.ot-sticker-bubble::before,
+#app.oldtime-app .conversation-screen .bubble-msg.ot-sticker-bubble::after,
+.bubble-msg.ot-sticker-bubble::before,
+.bubble-msg.ot-sticker-bubble::after {
+  display: none !important;
+}
+
+#app.oldtime-app .conversation-screen .bubble-msg.ot-sticker-bubble .message-body,
+.bubble-msg.ot-sticker-bubble .message-body {
+  padding: 0 !important;
+  background: transparent !important;
+  line-height: 0 !important;
+}
+
+#app.oldtime-app .conversation-screen .bubble-msg.ot-sticker-bubble .quote,
+.bubble-msg.ot-sticker-bubble .quote {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #334155 !important;
+  border-left: 2.5px solid #94a3b8 !important;
+  border-radius: 8px !important;
+  padding: 4px 8px !important;
+  margin-bottom: 6px !important;
+}
+
+#app.oldtime-app .conversation-screen .bubble-msg.plain-emoji-message,
+#app .conversation-screen .bubble-msg.mine.plain-emoji-message,
+#app .conversation-screen .bubble-msg.theirs.plain-emoji-message {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+}
+
+.bubble-msg.plain-emoji-message .ot-mod-emoji {
+  width: 44px;
+  height: 44px;
+  margin: 0 2px;
+}
+
+.bubble-msg.plain-emoji-message .ot-mod-emoji.is-flag {
+  width: 48px;
+  height: 35px;
+}
+
+.ot-avatar-sticker-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.16));
+}
+
+.ot-avatar-sticker-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.chat-hello-sticker.is-ot-sticker {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  width: 108px !important;
+  height: 108px !important;
+  padding: 4px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.chat-hello-sticker.is-ot-sticker:hover {
+  transform: scale(1.06);
+}
+
+.chat-hello-sticker.is-ot-sticker:active {
+  transform: scale(0.94);
+}
+
+.chat-hello-sticker.is-ot-sticker .ot-sticker-wrap {
+  width: 96px;
+  height: 96px;
+}
+
+/* Direct Peeled-Sticker Button in Chat Composer */
+#chat-sticker-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+#chat-sticker-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+
+#chat-sticker-btn:active {
+  transform: scale(0.92);
+}
+
+/* --- Comments Sticker & Modern Emoji Styling --- */
+.ot-comment-sticker-block {
+  display: block;
+  margin: 4px 0 2px;
+  line-height: 0;
+}
+
+.comment-quick-reactions button .ot-mod-emoji {
+  width: 24px;
+  height: 24px;
+}
+
+/* --- Notes / Status Sticker & Modern Emoji Styling --- */
+.ot-note-thought-cloud.is-sticker {
+  padding: 3px 6px !important;
+  min-height: 44px;
+}
+
+.ot-note-thought-cloud .ot-sticker-wrap.ot-stk-size-cloud {
+  width: 38px;
+  height: 38px;
+}
+
+.ot-own-note-body.is-sticker-note {
+  margin: 4px 0 6px !important;
+  line-height: 0 !important;
+}
+
+.ot-rn-bubble.is-sticker {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.ot-rn-bubble.is-sticker .ot-sticker-wrap {
+  width: 68px;
+  height: 68px;
+}
+
+.ot-nsv-text.is-sticker-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 6px 0 !important;
+}
+
+.ot-nic-tool-btn.is-sticker,
+.ot-ig-tool-tile.is-sticker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-ig-emoji-btn .ot-mod-emoji,
+.ot-nsv-react-pill .ot-mod-emoji,
+.ot-note-react-chip .ot-mod-emoji,
+.ot-ig-reply-inline-emojis button .ot-mod-emoji {
+  width: 21px;
+  height: 21px;
+}
+
+.ot-ig-sticker-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px auto;
+}

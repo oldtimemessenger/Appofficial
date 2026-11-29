@@ -1,0 +1,634 @@
+/* Modern Luminous Chat Call UI Redesign
+ * Inspired by clean iOS tile-grid video calls: luminous soft neutral backdrop,
+ * rounded active-speaker stage with speaking border, side-by-side self & participants cards,
+ * floating reaction pill, circular control dock, and frosted More action sheet.
+ */
+
+#ot-call.ot-call:not(.min):not(.ot-call-post) {
+  position: fixed;
+  inset: 0;
+  z-index: 9800;
+  background: #f3f5f9;
+  color: #0f172a;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+}
+
+.ot-call-modern {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  background: #f4f6fa;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  gap: 12px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16);
+}
+
+/* Header */
+.ot-cm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  flex-shrink: 0;
+}
+
+.ot-cm-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, transform 110ms ease;
+}
+
+.ot-cm-icon-btn:hover {
+  background: rgba(15, 23, 42, 0.11);
+}
+
+.ot-cm-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.ot-cm-icon-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ot-cm-title-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.ot-cm-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ot-cm-timer {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-cm-rec-pill {
+  border: none;
+  background: #fee2e2;
+  color: #dc2626;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.ot-cm-rec-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dc2626;
+}
+
+.ot-cm-share-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ot-cm-share-bar button {
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+/* Main Video / Speaker Grid */
+.ot-cm-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Featured Active Speaker Tile */
+.ot-cm-hero-tile {
+  position: relative;
+  flex: 1 1 64%;
+  min-height: 220px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #dbeafe 0%, #e2e8f0 48%, #cbd5e1 100%);
+  border: 3px solid #22c55e;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-cm-hero-tile.is-ringing {
+  border-color: #2563eb;
+}
+
+.ot-cm-hero-tile > #ot-remote {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.ot-cm-hero-tile > #ot-remote[hidden] {
+  display: none;
+}
+
+.ot-cm-hero-avatar-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 20px;
+}
+
+.ot-cm-hero-avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid #ffffff;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  background: #e2e8f0;
+}
+
+.ot-cm-hero-avatar[hidden] {
+  display: none;
+}
+
+.ot-cm-hero-status {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.84);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.ot-call-modern.has-remote-video .ot-cm-hero-avatar-stage {
+  display: none;
+}
+
+.ot-cm-name-pill {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+.ot-cm-tile-badges {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ot-cm-tile-orb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.ot-cm-tile-orb svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Floating live captions overlay */
+.ot-cm-captions {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 12px;
+  z-index: 5;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Floating Animated Emoji Reactions */
+.ot-cm-react-float-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 6;
+}
+
+.ot-cm-float-emoji {
+  position: absolute;
+  bottom: 20px;
+  font-size: 32px;
+  animation: otCmFloatUp 1.8s ease-out forwards;
+}
+
+@keyframes otCmFloatUp {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  15% { opacity: 1; transform: translateY(-24px) scale(1.12); }
+  100% { transform: translateY(-210px) scale(0.95); opacity: 0; }
+}
+
+/* Secondary 2-Column Tile Row (You + Call Info/Participants) */
+.ot-cm-sub-row {
+  flex: 0 0 132px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ot-cm-sub-tile {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #e8edf5;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-cm-sub-tile.is-dark {
+  background: #101726;
+  color: #ffffff;
+}
+
+.ot-cm-sub-tile video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ot-cm-sub-tile video[hidden] {
+  display: none;
+}
+
+.ot-cm-self-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+}
+
+.ot-cm-sub-label {
+  position: absolute;
+  left: 9px;
+  bottom: 9px;
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ot-cm-sub-mic {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-cm-sub-mic.is-muted {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.ot-cm-sub-mic svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ot-cm-party-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.ot-cm-avatars-row {
+  display: flex;
+  align-items: center;
+}
+
+.ot-cm-avatars-row img,
+.ot-cm-avatars-row span {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #101726;
+  margin-left: -8px;
+  background: #2563eb;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ot-cm-avatars-row img:first-child,
+.ot-cm-avatars-row span:first-child {
+  margin-left: 0;
+}
+
+.ot-cm-party-caption {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+/* Floating Emoji Reaction Tray */
+.ot-cm-reaction-tray {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+}
+
+.ot-cm-reaction-tray[hidden] {
+  display: none;
+}
+
+.ot-cm-reaction-tray button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.ot-cm-reaction-tray button:hover {
+  transform: scale(1.24);
+}
+
+/* Circular Bottom Call Dock */
+.ot-cm-dock {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 6px 2px;
+}
+
+.ot-cm-ctl {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: #e6ebf4;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, transform 110ms ease, color 140ms ease;
+}
+
+.ot-cm-ctl:hover {
+  background: #dbe3f0;
+}
+
+.ot-cm-ctl:active {
+  transform: scale(0.94);
+}
+
+.ot-cm-ctl svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ot-cm-ctl.is-selected {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.ot-cm-ctl.is-end {
+  width: 68px;
+  border-radius: 999px;
+  background: #f94124;
+  color: #ffffff;
+}
+
+.ot-cm-ctl.is-end svg {
+  transform: rotate(135deg);
+}
+
+.ot-cm-ctl.is-accept {
+  flex: 1 1 50%;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #ffffff;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.ot-cm-ctl.is-decline {
+  flex: 1 1 50%;
+  border-radius: 999px;
+  background: #f94124;
+  color: #ffffff;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* Frosted More Options Bottom Sheet (IMG_6791) */
+.ot-cm-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  background: rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px;
+}
+
+.ot-cm-sheet-backdrop[hidden] {
+  display: none;
+}
+
+.ot-cm-sheet {
+  background: rgba(246, 248, 252, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 26px;
+  padding: 10px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.22);
+}
+
+.ot-cm-sheet-grab {
+  width: 40px;
+  height: 4px;
+  border-radius: 99px;
+  background: #cbd5e1;
+  align-self: center;
+  margin-bottom: 4px;
+}
+
+.ot-cm-sheet-group {
+  background: #ffffff;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.ot-cm-sheet-row {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: none;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: transparent;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ot-cm-sheet-row:last-child {
+  border-bottom: none;
+}
+
+.ot-cm-sheet-row:hover {
+  background: #f8fafc;
+}
+
+.ot-cm-sheet-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ot-cm-sheet-row-left svg {
+  width: 19px;
+  height: 19px;
+  color: #334155;
+}
+
+.ot-cm-sheet-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.ot-call-audio-enable {
+  margin-top: 8px;
+  border: none;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 14px;
+  cursor: pointer;
+}

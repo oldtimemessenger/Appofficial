@@ -3,9 +3,19 @@ import { conversationUnreadCount } from "./inbox-unread.js";
 import { isPlainEmojiMessage } from "./chat-emoji.js";
 import { reconcileChildren } from "./keyed-ui.js";
 import { isStoryActive } from "./story-lifecycle.js";
-import { openVoiceNote, voiceBody, bindVoice, placeCall } from "./comms/index.js";
+import { openVoiceNote, voiceBody, bindVoice, placeCall, joinActiveCall, currentCall, onCallChange } from "./comms/index.js";
 import { messageIcons as ic } from "./icons.js";
 import { openEmojiPicker } from "./emoji.js";
+import {
+  parseSingleStickerToken,
+  renderStickerMarkup,
+  formatStickerToken,
+  stripStickerTokensForPreview,
+  getStickerByKey,
+  PEEL_STICKER_ICON_SVG,
+  renderRichTextWithStickers,
+} from "./oldtime-stickers.js";
+import { renderModernEmojiHtml } from "./modern-emoji-art.js";
 import { isGroupMembers, inboxLoadState } from "./inbox-helpers.js";
 import { renderSharedMessage } from "./shared-content.js";
 import { toggleMessageSaved, messageIsSaved } from "./message-saves.js";
@@ -17,17 +27,20 @@ import { subscribeChatUpdates } from "./comms/signaling.js";
 import { openChatSettings } from "./chat-settings.js";
 import { bindMentionAutocomplete, renderMentionText } from "./mention-autocomplete.js";
 import { encodeSharedCoordinates, isLocationRequest, LOCATION_REQUEST_BODY, mountChatLocationMaps, parseSharedCoordinates } from "./chat-location.js";
+import { REDNOTE_GROUP_CATEGORIES, getDiscoverableGroups, publishDiscoverableGroup, getJoinRequestMap, setJoinRequestState, categoryLabelFor } from "./rednote-groups.js";
 import "./chat-story-console.css";
 import "./chat-inbox-console.css";
 import "./chat-conversation-refinement.css";
 import "./chat-reference-refinement.css";
+import { PACE_ICON_SVG } from "./pace-icon.js";
 
 const REACTS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
-let ui = { reply: null, screen: "thread", q: "", call: null, filter: "all", inboxTab: "inbox", inboxUnreadOnly: false, inboxQuery: "", inboxSearchOpen: false, dismissedSuggested: new Set(), pendingLocation: null };
+let ui = { reply: null, screen: "thread", q: "", call: null, filter: "all", inboxTab: "inbox", groupsView: "mine", plazaCategory: "all", inboxUnreadOnly: false, inboxQuery: "", inboxSearchOpen: false, dismissedSuggested: new Set(), pendingLocation: null };
 let pendingBottomChatId = null;
 let expiryTimer = null;
 let stopMentionAutocomplete = () => {};
 let stopChatSync = () => {}, typingTimer = null, lastTyping = 0;
+let stopCallUiSync = () => {};
 const stateSyncs = new Map();
 const stateTimers = new Map();
 let activeChatView = null;
@@ -146,8 +159,25 @@ export function ensureConvo(ids) {
 function blankConvo(members, title) {
   return { id: "cv" + crypto.randomUUID(), members, title: title || "", messages: [], draft: "", cloudPending: api.authMode() === "cloud", pinnedIds: [], disappear: "off", mutedUntil: 0, wallpaper: "", locked: false, group: members.length > 2 ? groupMeta(title || "Group", members[0]) : null };
 }
-function groupMeta(name, admin) {
-  return { name, description: "", admins: [admin], permissions: { send: "everyone", info: "admins", add: "admins", pin: "admins", calls: "everyone", polls: "everyone", all: "admins" }, invite: "join-" + Date.now(), approval: false, requests: [], tags: {}, history: "off" };
+function groupMeta(name, admin, extra = {}) {
+  return {
+    name,
+    description: extra.description || "",
+    notice: extra.notice || "",
+    discoverable: Boolean(extra.discoverable),
+    category: extra.category || "local",
+    joinMode: extra.joinMode === "approval" ? "approval" : "open",
+    tags: Array.isArray(extra.tags) ? extra.tags : [],
+    plazaId: extra.plazaId || "",
+    hostId: admin,
+    admins: [admin],
+    permissions: { send: "everyone", info: "admins", add: "admins", pin: "admins", calls: "everyone", polls: "everyone", all: "admins" },
+    invite: "join-" + Date.now(),
+    approval: extra.joinMode === "approval",
+    requests: [],
+    tagsMap: {},
+    history: "off",
+  };
 }
 function ready(id) {
   const room = convo(id), state = api.db(), now = Date.now();
@@ -216,8 +246,11 @@ function preview(m) {
   if (m.kind === "contact") return "Contact";
   if (m.kind === "call") return m.body || "Call";
   if (m.kind === "gif") return "GIF";
-  if (m.kind === "sticker") return "Sticker";
-  return m.body || "";
+  if (m.kind === "sticker") {
+    const stk = parseSingleStickerToken(m.body);
+    return stk ? `Sticker · ${stk.label}` : "Sticker";
+  }
+  return stripStickerTokensForPreview(m.body || "");
 }
 function receiptText(m, me) {
   if (m.author !== me.id) return "";
@@ -268,6 +301,9 @@ function pushMsg(id, msg, ownerId = api.me()?.id) {
   if (!current?.members.includes(me.id) || me.id !== ownerId) throw new Error("Chat unavailable. Reopen the conversation and try again.");
   if (current.members.some(uid => api.blocked(me.id, uid))) throw new Error("You can no longer message this account.");
   if (current.legacyArchive) throw new Error("This private archive is read-only.");
+  if (current.group?.permissions?.send === "admins" && !(current.group.admins || []).includes(me.id)) {
+    throw new Error("Only group admins can send messages in this group.");
+  }
   msg.id = msg.id || "m" + crypto.randomUUID();
   msg.kind = msg.kind || "text";
   msg.created = Date.now();
@@ -397,11 +433,14 @@ export function openChatList(ctx) {
     const iSent = (c.messages || []).some(m => m.author === me.id);
     return !iSent && !meFollowing.has(otherId);
   };
+  const isGroupConvo = c => Boolean(c && (c.group || isGroupMembers(c.members)));
   const getFilteredConvos = () => {
     const q = (ui.inboxQuery || "").trim().toLowerCase();
     return allVisibleConvos.filter(c => {
       const req = isRequestConvo(c);
+      const grp = isGroupConvo(c);
       if (ui.inboxTab === "requests" && !req) return false;
+      if (ui.inboxTab === "groups" && !grp) return false;
       if (ui.inboxTab === "inbox" && req) return false;
       if (ui.inboxUnreadOnly && !unreadCount(c, me)) return false;
       if (q) {
@@ -466,6 +505,7 @@ export function openChatList(ctx) {
   };
   ui.inboxUnreadOnly = false;
   const requestCount = allVisibleConvos.filter(isRequestConvo).length;
+  const groupUnreadCount = allVisibleConvos.filter(isGroupConvo).reduce((sum, c) => sum + unreadCount(c, me), 0);
   const searchOpen = Boolean(ui.inboxSearchOpen || (ui.inboxQuery || "").trim());
   const rows = getFilteredConvos();
   ctx.shell(`<section class="screen on light chat-list-screen chat-threads-inbox" data-chat-view="inbox"><div class="scroll page">
@@ -477,12 +517,17 @@ export function openChatList(ctx) {
             <button type="button" role="tab" class="chat-top-icon-btn${ui.inboxTab === "inbox" ? " is-on" : ""}" data-inbox-tab="inbox" aria-selected="${ui.inboxTab === "inbox"}" aria-label="Inbox" title="Inbox">
               ${ic.inbox}
             </button>
+            <button type="button" role="tab" class="chat-top-icon-btn${ui.inboxTab === "groups" ? " is-on" : ""}" data-inbox-tab="groups" aria-selected="${ui.inboxTab === "groups"}" aria-label="Group chats${groupUnreadCount ? ` (${groupUnreadCount} unread)` : ""}" title="Group chats">
+              ${ic.officialFriendsGroup}
+              ${groupUnreadCount ? `<span class="chat-top-icon-badge" aria-hidden="true">${groupUnreadCount > 9 ? "9+" : groupUnreadCount}</span>` : ""}
+            </button>
             <button type="button" role="tab" class="chat-top-icon-btn${ui.inboxTab === "requests" ? " is-on" : ""}" data-inbox-tab="requests" aria-selected="${ui.inboxTab === "requests"}" aria-label="Requests${requestCount ? ` (${requestCount})` : ""}" title="Requests">
               ${ic.mail}
               ${requestCount ? `<span class="chat-top-icon-badge" aria-hidden="true">${requestCount > 9 ? "9+" : requestCount}</span>` : ""}
             </button>
           </div>
           <span class="chat-top-actions-sep" aria-hidden="true"></span>
+          <button type="button" class="chat-top-icon-btn chat-pace-top-btn" id="chat-inbox-pace-open" aria-label="Open New Heights" title="New Heights · 3D Routes">${PACE_ICON_SVG}</button>
           <button type="button" class="chat-top-icon-btn${searchOpen ? " is-on" : ""}" id="chat-inbox-search-toggle" aria-label="Search messages" aria-expanded="${searchOpen}" aria-controls="chat-inbox-search-bar" title="Search">${ic.search}</button>
           <button type="button" class="chat-list-picker-trigger chat-top-icon-btn" id="chat-list-picker-toggle" aria-label="New message" aria-expanded="false" title="New message">${ic.messagePlus}</button>
         </div>
@@ -496,6 +541,21 @@ export function openChatList(ctx) {
       </div>
     </div>
     <div class="chat-list-body">
+      <div class="chat-groups-quick-bar rn-groups-bar" id="chat-groups-quick-bar"${ui.inboxTab === "groups" ? "" : " hidden"}>
+        <div class="rn-groups-bar-top">
+          <div class="rn-groups-seg" role="tablist" aria-label="Group chat views">
+            <button type="button" role="tab" class="rn-groups-subtab${ui.groupsView === "mine" ? " is-active" : ""}" data-rn-groups-view="mine" aria-selected="${ui.groupsView === "mine"}">My Groups</button>
+            <button type="button" role="tab" class="rn-groups-subtab${ui.groupsView === "plaza" ? " is-active" : ""}" data-rn-groups-view="plaza" aria-selected="${ui.groupsView === "plaza"}">Discover Plaza</button>
+          </div>
+          <button type="button" class="chat-groups-quick-btn" id="chat-groups-create-btn">
+            ${ic.officialFriendsGroup}
+            <span>New group</span>
+          </button>
+        </div>
+        <div class="rn-plaza-cats" id="rn-plaza-cats"${ui.groupsView === "plaza" ? "" : " hidden"}>
+          ${REDNOTE_GROUP_CATEGORIES.map(cat => `<button type="button" class="rn-plaza-cat${ui.plazaCategory === cat.id ? " is-active" : ""}" data-rn-cat="${ctxEsc(cat.id)}">${ctxEsc(cat.label)}</button>`).join("")}
+        </div>
+      </div>
       <div class="chat-options">
         <button type="button" class="chat-options-backdrop" id="chat-options-backdrop" aria-label="Close message actions" hidden></button>
         <div class="chat-options-menu chat-compose-menu-redesign" id="chat-more-menu" role="dialog" aria-modal="true" aria-label="Message actions" hidden>
@@ -507,8 +567,8 @@ export function openChatList(ctx) {
               <span class="chat-picker-chev" aria-hidden="true">${ic.chevronRight}</span>
             </button>
             <button type="button" class="chat-picker-action" id="newgroup" aria-label="New group">
-              <span class="chat-picker-icon" aria-hidden="true">${ic.groupPlus}</span>
-              <span class="chat-picker-copy"><b>New group</b><small>Start a chat with multiple people</small></span>
+              <span class="chat-picker-icon" aria-hidden="true">${ic.officialFriendsGroup}</span>
+              <span class="chat-picker-copy"><b>New group chat</b><small>Create a private or discoverable group</small></span>
               <span class="chat-picker-chev" aria-hidden="true">${ic.chevronRight}</span>
             </button>
             <button type="button" class="chat-picker-action" id="chat-more" aria-label="Message settings">
@@ -521,12 +581,162 @@ export function openChatList(ctx) {
       </div>
       ${locked.map(c => `<button class="listbtn" data-unlock="${c.id}">Show hidden chat · ${ctxEsc(nameOf(c, me))}</button>`).join("")}
       <div id="crows">${rows.map(c => row(c, me)).join("") || pendingInbox()}</div>
+      <div id="rn-plaza-host"${ui.inboxTab === "groups" && ui.groupsView === "plaza" ? "" : " hidden"}></div>
       <div id="chat-suggested-host">${renderSuggestedMarkup()}</div>
     </div>
   </div></section>`, "light");
   void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(ctx.app)).catch(() => {});
   ctx.$("#newchat").onclick = () => { setMenu(false); pick(ctx, false); };
+  if (ctx.$("#chat-inbox-pace-open")) ctx.$("#chat-inbox-pace-open").onclick = () => ctx.openPace?.();
   if (ctx.$("#newgroup")) ctx.$("#newgroup").onclick = () => { setMenu(false); pick(ctx, true); };
+  if (ctx.$("#chat-groups-create-btn")) ctx.$("#chat-groups-create-btn").onclick = () => pick(ctx, true);
+  const joinOrOpenPlazaGroup = (entry) => {
+    const existing = api.db().convos.find(c =>
+      c.members?.includes(me.id) &&
+      (c.id === entry.convoId || c.group?.plazaId === entry.id)
+    );
+    if (existing) {
+      ui.screen = "thread";
+      ctx.setChat(existing.id);
+      return;
+    }
+    if (entry.joinMode === "approval") {
+      const reqMap = getJoinRequestMap();
+      if (reqMap[entry.id]?.status === "pending") {
+        setJoinRequestState(entry.id, null);
+        ctx.toast("Join request withdrawn");
+        renderPlaza();
+        return;
+      }
+      setJoinRequestState(entry.id, "pending");
+      ctx.toast(`Request sent to ${entry.hostName}`);
+      renderPlaza();
+      return;
+    }
+    const now = Date.now();
+    const otherUsers = (api.db().users || []).filter(u => u.id !== me.id).slice(0, 2);
+    const memberIds = [me.id, ...otherUsers.map(u => u.id)];
+    const created = blankConvo(memberIds, entry.name);
+    created.group = groupMeta(entry.name, otherUsers[0]?.id || me.id, {
+      description: entry.description || "",
+      notice: entry.notice || "",
+      discoverable: true,
+      category: entry.category || "local",
+      joinMode: entry.joinMode || "open",
+      tags: entry.tags || [],
+      plazaId: entry.id,
+    });
+    created.messages.push({
+      id: "m" + crypto.randomUUID(),
+      kind: "system",
+      body: `You joined ${entry.name} from Group Plaza`,
+      created: now - 45000,
+      author: me.id,
+      status: "read",
+      reactions: {},
+      editHistory: [],
+    });
+    (entry.sampleMessages || []).forEach((sample, idx) => {
+      const authorId = otherUsers[idx % Math.max(1, otherUsers.length)]?.id || me.id;
+      created.messages.push({
+        id: "m" + crypto.randomUUID(),
+        kind: "text",
+        body: sample.body,
+        senderName: sample.sender,
+        senderRole: sample.role || "",
+        created: now - (30000 - idx * 8000),
+        author: authorId === me.id ? `plaza-host-${entry.id}` : authorId,
+        status: "read",
+        reactions: {},
+        editHistory: [],
+      });
+    });
+    mutate(db => db.convos.unshift(created));
+    ctx.toast(`Joined ${entry.name}`);
+    ui.screen = "thread";
+    ctx.setChat(created.id);
+  };
+  const renderPlaza = () => {
+    const host = ctx.$("#rn-plaza-host");
+    const catsEl = ctx.$("#rn-plaza-cats");
+    if (catsEl) catsEl.hidden = !(ui.inboxTab === "groups" && ui.groupsView === "plaza");
+    if (!host) return;
+    const showingPlaza = ui.inboxTab === "groups" && ui.groupsView === "plaza";
+    host.hidden = !showingPlaza;
+    if (!showingPlaza) return;
+    const q = (ui.inboxQuery || "").trim().toLowerCase();
+    const reqMap = getJoinRequestMap();
+    const myConvos = api.db().convos.filter(c => c.members?.includes(me.id));
+    const list = getDiscoverableGroups().filter(g => {
+      if (ui.plazaCategory !== "all" && g.category !== ui.plazaCategory) return false;
+      if (!q) return true;
+      return `${g.name} ${g.description} ${g.notice} ${(g.tags || []).join(" ")} ${g.hostName}`.toLowerCase().includes(q);
+    });
+    host.innerHTML = `<div class="rn-plaza-wrap">
+      <div class="rn-plaza-banner">
+        <div class="rn-plaza-banner-copy">
+          <b>Group Chat Plaza</b>
+          <span>Discover public circles, local clubs, and interest chats to join.</span>
+        </div>
+      </div>
+      ${list.length ? `<div class="rn-plaza-grid">${list.map(g => {
+        const joined = myConvos.some(c => c.id === g.convoId || c.group?.plazaId === g.id);
+        const pending = !joined && reqMap[g.id]?.status === "pending";
+        const ctaLabel = joined ? "Open" : pending ? "Requested" : g.joinMode === "approval" ? "Request" : "Join";
+        const ctaClass = joined ? "is-open" : pending ? "is-pending" : g.joinMode === "approval" ? "is-approval" : "is-join";
+        return `<article class="rn-plaza-card" data-rn-card="${ctxEsc(g.id)}">
+          <div class="rn-plaza-head">
+            <div class="rn-plaza-avatar" style="background:${ctxEsc(g.accent || "linear-gradient(135deg,#111318,#334155)")}">
+              <span>${ctxEsc((g.initials?.[0] || g.name.charAt(0) || "G").toUpperCase())}</span>
+            </div>
+            <div class="rn-plaza-title-wrap">
+              <h3>${ctxEsc(g.name)}</h3>
+              <p class="rn-plaza-meta">${ctxEsc(categoryLabelFor(g.category))} · ${g.memberCount}/${g.maxMembers} · ${g.joinMode === "approval" ? "Host approval" : "Open join"}</p>
+            </div>
+            <button type="button" class="rn-plaza-join-btn ${ctaClass}" data-rn-join="${ctxEsc(g.id)}">${ctaLabel}</button>
+          </div>
+          ${g.notice ? `<div class="rn-plaza-notice"><b>Notice</b><span>${ctxEsc(g.notice)}</span></div>` : ""}
+          <div class="rn-plaza-foot">
+            <span class="rn-plaza-host">Hosted by ${ctxEsc(g.hostName)}</span>
+            <span class="rn-plaza-tags">${(g.tags || []).slice(0, 3).map(t => `#${ctxEsc(t)}`).join(" ")}</span>
+          </div>
+        </article>`;
+      }).join("")}</div>` : `<div class="chat-inbox-empty">No discoverable groups match this filter yet. Tap New group to launch one!</div>`}
+    </div>`;
+    host.querySelectorAll("[data-rn-join]").forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const found = getDiscoverableGroups().find(x => x.id === btn.dataset.rnJoin);
+        if (found) joinOrOpenPlazaGroup(found);
+      };
+    });
+    host.querySelectorAll("[data-rn-card]").forEach(card => {
+      card.onclick = () => {
+        const found = getDiscoverableGroups().find(x => x.id === card.dataset.rnCard);
+        if (found) joinOrOpenPlazaGroup(found);
+      };
+    });
+  };
+  ctx.app.querySelectorAll("[data-rn-groups-view]").forEach(btn => {
+    btn.onclick = () => {
+      ui.groupsView = btn.dataset.rnGroupsView === "plaza" ? "plaza" : "mine";
+      ctx.app.querySelectorAll("[data-rn-groups-view]").forEach(el => {
+        const active = el.dataset.rnGroupsView === ui.groupsView;
+        el.classList.toggle("is-active", active);
+        el.setAttribute("aria-selected", String(active));
+      });
+      renderRows();
+    };
+  });
+  ctx.app.querySelectorAll("[data-rn-cat]").forEach(btn => {
+    btn.onclick = () => {
+      ui.plazaCategory = btn.dataset.rnCat || "all";
+      ctx.app.querySelectorAll("[data-rn-cat]").forEach(el => {
+        el.classList.toggle("is-active", el.dataset.rnCat === ui.plazaCategory);
+      });
+      renderPlaza();
+    };
+  });
   const bindSuggested = () => {
     const host = ctx.$("#chat-suggested-host");
     if (!host) return;
@@ -552,30 +762,53 @@ export function openChatList(ctx) {
   };
   const renderRows = () => {
     const filtered = getFilteredConvos();
-    const hasSearch = Boolean((ui.inboxQuery || "").trim() || ui.inboxUnreadOnly || ui.inboxTab === "requests");
-    const emptyMarkup = !allVisibleConvos.length && !hasSearch
-      ? pendingInbox()
-      : emptyInboxState(hasSearch, ui.inboxTab === "requests");
-    reconcileChildren(ctx.$("#crows"), filtered.map(conversation => row(conversation, me)).join("") || emptyMarkup);
-    const emptyNewChat = ctx.$("#empty-newchat");
-    const retry = ctx.$("#inbox-retry");
-    if (retry) retry.onclick = () => {
-      inboxError = false;
-      const refresh = api.refreshCloudChats({force:true});
-      renderRows();
-      void refresh.then(() => refreshActiveChat({conversationId:null})).catch(() => {
-        if (api.cloudAccountId() !== inboxOwner) return;
-        inboxError = true;
-        if (!api.cloudChatsReady() && ctx.$("#crows") && !ctx.$("#crows").querySelector("[data-inbox-row]")) renderRows();
-      });
-    };
-    if (emptyNewChat) emptyNewChat.onclick = () => pick(ctx, false);
-    bindRows(ctx);
+    const hasSearch = Boolean((ui.inboxQuery || "").trim() || ui.inboxUnreadOnly);
+    const groupsQuickBar = ctx.$("#chat-groups-quick-bar");
+    if (groupsQuickBar) groupsQuickBar.hidden = ui.inboxTab !== "groups";
+    const showingPlaza = ui.inboxTab === "groups" && ui.groupsView === "plaza";
+    const crowsEl = ctx.$("#crows");
+    if (crowsEl) crowsEl.hidden = showingPlaza;
+    renderPlaza();
+    if (!showingPlaza) {
+      const emptyMarkup = !allVisibleConvos.length && !hasSearch && ui.inboxTab === "inbox"
+        ? pendingInbox()
+        : emptyInboxState(hasSearch, ui.inboxTab);
+      reconcileChildren(crowsEl, filtered.map(conversation => row(conversation, me)).join("") || emptyMarkup);
+      const emptyNewChat = ctx.$("#empty-newchat");
+      const emptyNewGroup = ctx.$("#empty-newgroup");
+      const emptyOpenPlaza = ctx.$("#empty-open-plaza");
+      const retry = ctx.$("#inbox-retry");
+      if (retry) retry.onclick = () => {
+        inboxError = false;
+        const refresh = api.refreshCloudChats({force:true});
+        renderRows();
+        void refresh.then(() => refreshActiveChat({conversationId:null})).catch(() => {
+          if (api.cloudAccountId() !== inboxOwner) return;
+          inboxError = true;
+          if (!api.cloudChatsReady() && ctx.$("#crows") && !ctx.$("#crows").querySelector("[data-inbox-row]")) renderRows();
+        });
+      };
+      if (emptyNewChat) emptyNewChat.onclick = () => pick(ctx, false);
+      if (emptyNewGroup) emptyNewGroup.onclick = () => pick(ctx, true);
+      if (emptyOpenPlaza) emptyOpenPlaza.onclick = () => {
+        ui.groupsView = "plaza";
+        ctx.app.querySelectorAll("[data-rn-groups-view]").forEach(el => {
+          const active = el.dataset.rnGroupsView === "plaza";
+          el.classList.toggle("is-active", active);
+          el.setAttribute("aria-selected", String(active));
+        });
+        renderRows();
+      };
+      bindRows(ctx);
+    }
     const host = ctx.$("#chat-suggested-host");
     if (host) {
-      host.innerHTML = renderSuggestedMarkup();
-      bindSuggested();
-      void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(host)).catch(() => {});
+      host.hidden = ui.inboxTab === "groups";
+      host.innerHTML = ui.inboxTab === "groups" ? "" : renderSuggestedMarkup();
+      if (ui.inboxTab !== "groups") {
+        bindSuggested();
+        void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(host)).catch(() => {});
+      }
     }
   };
   const searchBar = ctx.$("#chat-inbox-search-bar");
@@ -620,7 +853,8 @@ export function openChatList(ctx) {
   }
   ctx.app.querySelectorAll("[data-inbox-tab]").forEach(btn => {
     btn.onclick = () => {
-      const next = btn.dataset.inboxTab === "requests" ? "requests" : "inbox";
+      const rawTab = btn.dataset.inboxTab;
+      const next = rawTab === "requests" ? "requests" : rawTab === "groups" ? "groups" : "inbox";
       if (ui.inboxTab === next) return;
       ui.inboxTab = next;
       ctx.app.querySelectorAll("[data-inbox-tab]").forEach(item => {
@@ -708,27 +942,57 @@ export function openChatList(ctx) {
 function unreadCount(c, me) {
   return conversationUnreadCount(c, me);
 }
-function emptyInboxState(hasConversations = false, isRequests = false) {
-  if (isRequests) {
+function emptyInboxState(hasConversations = false, tab = "inbox") {
+  if (tab === "requests" || tab === true) {
     return `<div class="chat-inbox-empty chat-threads-empty">
       <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.mail}</span>
       <h3>No message requests</h3>
       <p>Messages from people you don’t follow yet will appear here.</p>
     </div>`;
   }
+  if (tab === "groups") {
+    if (hasConversations) return `<p class="chat-inbox-empty">No group chats match your search.</p>`;
+    return `<div class="chat-inbox-empty chat-threads-empty">
+      <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.officialFriendsGroup}</span>
+      <h3>No group chats yet</h3>
+      <p>Create your own circle or browse public interest groups in Discover Plaza.</p>
+      <div class="chat-inbox-empty-actions">
+        <button type="button" class="chat-inbox-empty-cta" id="empty-open-plaza"><span>Explore Plaza</span></button>
+        <button type="button" class="chat-inbox-empty-cta is-secondary" id="empty-newgroup">${ic.officialFriendsGroup}<span>New group</span></button>
+      </div>
+    </div>`;
+  }
   if (hasConversations) return `<p class="chat-inbox-empty">No conversations match your filter.</p>`;
   return `<div class="chat-inbox-empty chat-threads-empty">
     <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.messages}</span>
     <h3>Keep it real in direct messages</h3>
-    <p>Start a side conversation, send posts and more. Your chats will show up here.</p>
-    <button type="button" class="chat-inbox-empty-cta" id="empty-newchat"><span>Send a message</span></button>
+    <p>Start a side conversation, create a group chat, or share posts. Your chats will show up here.</p>
+    <div class="chat-inbox-empty-actions">
+      <button type="button" class="chat-inbox-empty-cta" id="empty-newchat"><span>Send a message</span></button>
+      <button type="button" class="chat-inbox-empty-cta is-secondary" id="empty-newgroup">${ic.officialFriendsGroup}<span>New group</span></button>
+    </div>
   </div>`;
+}
+
+function renderGroupAvatarCluster(members, fallbackLabel = "G") {
+  const list = members.slice(0, 2);
+  if (list.length < 2) {
+    const person = list[0];
+    const initial = String(person?.name || person?.username || fallbackLabel).trim().slice(0, 1).toUpperCase() || "G";
+    return `<span class="chat-avatar-initial" aria-hidden="true">${ctxEsc(initial)}</span>${person?.avatar || person?.avatarUrl ? `<img ${mediaSource({ media: person.avatar || person.avatarUrl, author: person.id })} alt="" />` : ""}`;
+  }
+  return `<span class="chat-group-avatar-cluster" aria-hidden="true">${list.map((person, index) => {
+    const initial = String(person?.name || person?.username || "M").trim().slice(0, 1).toUpperCase();
+    const photo = person?.avatar || person?.avatarUrl || "";
+    return `<span class="chat-group-avatar-slot is-slot-${index}"><span class="chat-group-avatar-initial">${ctxEsc(initial)}</span>${photo ? `<img ${mediaSource({ media: photo, author: person.id })} alt="" loading="lazy" decoding="async" />` : ""}</span>`;
+  }).join("")}</span>`;
 }
 
 function row(c, me, query = "", match = null) {
   const visible = c.messages.filter(m => !m.hiddenFor?.includes(me.id));
   const last = visible.at(-1);
   const unread = unreadCount(c, me);
+  const isGroup = Boolean(c.group || isGroupMembers(c.members));
   const matchedMessage = match?.message || null;
   const shownMessage = matchedMessage || last;
   const time = shownMessage ? inboxTime(shownMessage.created) : "";
@@ -739,7 +1003,13 @@ function row(c, me, query = "", match = null) {
     if (matchedMessage) text = match.text;
   } else if (matchedMessage) text = match.text;
   else if (!c.draft && unread) text = `${unread} new message${unread === 1 ? "" : "s"}`;
-  else if (!c.draft && last?.author === me.id) {
+  else if (!c.draft && last?.kind === "system") text = last.body || "Group created";
+  else if (!c.draft && isGroup && last) {
+    const senderName = last.author === me.id
+      ? "You"
+      : String(api.user(last.author)?.name || api.user(last.author)?.username || "Member").split(/\s+/)[0];
+    text = `${senderName}: ${preview(last)}`;
+  } else if (!c.draft && last?.author === me.id) {
     const state = last.status === "read" ? "Seen" : "Sent";
     text = time === "now" ? `${state} just now` : `${state} ${time} ago`;
   } else if (!c.draft) text = preview(last);
@@ -748,23 +1018,26 @@ function row(c, me, query = "", match = null) {
   const conversationName = nameOf(c, me);
   const storyName = storyPerson?.name || storyPerson?.username || conversationName;
   const muted = c.mutedUntil > Date.now();
-  const hasStory = Boolean(storyPerson && api.stories().some(story =>
+  const hasStory = Boolean(!isGroup && storyPerson && api.stories().some(story =>
     story.author === storyPerson.id &&
     isStoryActive(story) &&
     api.canSeeStory(story)
   ));
-  const age = matchedMessage || (last && (unread || last.author !== me.id)) ? ` · ${time}` : "";
-  return `<div class="chat-inbox-row" data-inbox-row="${ctxEsc(c.id)}">
-    <button type="button" class="chat-inbox-avatar ${hasStory ? "has-story" : ""}" ${hasStory
+  const age = matchedMessage || (last && (unread || last.author !== me.id || isGroup)) ? ` · ${time}` : "";
+  const avatarInner = isGroup
+    ? renderGroupAvatarCluster(others.length ? others : [me], conversationName)
+    : `<span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((storyName || conversationName || "O").trim().slice(0, 1).toUpperCase())}</span><img ${mediaSource({ media: storyPerson?.avatar || storyPerson?.avatarUrl || "", author: storyPerson?.id })} alt="${ctxEsc(storyName)}" />`;
+  return `<div class="chat-inbox-row${isGroup ? " is-group-row" : ""}" data-inbox-row="${ctxEsc(c.id)}">
+    <button type="button" class="chat-inbox-avatar${isGroup ? " is-group-avatar" : ""}${hasStory ? " has-story" : ""}" ${hasStory
       ? `data-inbox-story="${ctxEsc(storyPerson.id)}" aria-label="View ${ctxEsc(storyName)}'s story"`
-      : storyPerson && !isGroupMembers(c.members)
+      : storyPerson && !isGroup
         ? `data-inbox-profile="${ctxEsc(storyPerson.id)}" aria-label="Open ${ctxEsc(storyName)}'s profile"`
-        : `data-cv="${ctxEsc(c.id)}" aria-label="Open chat with ${ctxEsc(conversationName)}"`}>
-      <span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((storyName || conversationName || "O").trim().slice(0,1).toUpperCase())}</span><img ${mediaSource({media:storyPerson?.avatar || storyPerson?.avatarUrl || "", author:storyPerson?.id})} alt="${ctxEsc(storyName)}" />
+        : `data-cv="${ctxEsc(c.id)}" aria-label="Open group chat ${ctxEsc(conversationName)}"`}>
+      ${avatarInner}
     </button>
     <button type="button" class="chat-inbox-main" data-cv="${ctxEsc(c.id)}"${matchedMessage ? ` data-cv-msg="${ctxEsc(matchedMessage.id)}"` : ""}>
       <span class="chat-inbox-copy">
-        <b>${ctxEsc(conversationName)}</b>
+        <b class="chat-inbox-title-row"><span>${ctxEsc(conversationName)}</span>${isGroup ? `<span class="chat-inbox-group-pill" aria-label="${c.members.length} members">${c.members.length}</span>` : ""}</b>
         <span class="chat-inbox-preview ${unread ? "is-unread" : ""}">${ctxEsc(text)}${age ? `<span class="chat-inbox-age">${ctxEsc(age)}</span>` : ""}${muted ? `<span class="chat-inbox-muted"> · Muted</span>` : ""}</span>
       </span>
       ${unread ? `<span class="chat-inbox-unread-dot" aria-label="${unread} unread messages"></span>` : ""}
@@ -858,7 +1131,7 @@ export function openThread(id, ctx) {
             : `<p class="chat-empty-handle">@${ctxEsc(other.username)}</p>
                <button type="button" id="empty-chat-follow" class="chat-empty-follow ${emptyChatFollowing ? "following" : ""}" aria-pressed="${emptyChatFollowing}">${emptyChatFollowLabel}</button>`}
         </div>
-        <div class="chat-empty-greeting"><span>Say hi by sending a sticker</span><button type="button" id="send-hi-sticker" class="chat-hello-sticker" aria-label="Send waving hand sticker"><span class="emoji">👋</span></button></div>
+        <div class="chat-empty-greeting"><span>Say hi by sending a sticker</span><button type="button" id="send-hi-sticker" class="chat-hello-sticker is-ot-sticker" aria-label="Send waving sticker">${renderStickerMarkup(getStickerByKey("oldtime/wave"), { size: "md", decorative: true }) || `<span class="emoji">${renderModernEmojiHtml("👋")}</span>`}</button></div>
         ${emptyChatDate ? `<p class="chat-empty-date">${ctxEsc(emptyChatDate)}</p>` : ""}
       </section>`
     : "";
@@ -881,6 +1154,35 @@ export function openThread(id, ctx) {
             : `<div class="chat-location-map-canvas chat-compose-loc-map" data-chat-location-map data-latitude="${pendingLoc.latitude}" data-longitude="${pendingLoc.longitude}" role="img" aria-label="Preview of your location to share"><span>Loading map…</span></div>`}
         </div>`
     : "";
+  const activeThreadCall = (() => {
+    const active = currentCall();
+    if (!active || active.convoId !== id || active.phase === "ended") return null;
+    return active;
+  })();
+  const liveJoinHeaderButton = !c.legacyArchive && activeThreadCall
+    ? `<button type="button" id="chat-join-call" class="chat-header-join-call" aria-label="Join active ${activeThreadCall.video ? "video" : "audio"} call">
+        ${activeThreadCall.video
+          ? `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13.5" height="12" rx="2.8"/><path d="M17 10.2l4.5-2.7v9L17 13.8z"/></svg>`
+          : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24c1.12.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.27.2 2.48.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z"/></svg>`}
+        <span>Join</span>
+      </button>`
+    : "";
+  const liveCallInlineCard = !c.legacyArchive && activeThreadCall
+    ? `<div class="chat-call-card chat-call-card-live" role="region" aria-label="Active call">
+        <div class="chat-call-card-head">
+          <span class="chat-call-card-icon is-ongoing" aria-hidden="true">
+            ${activeThreadCall.video
+              ? `<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13.5" height="12" rx="2.8"/><path d="M17 10.2l4.5-2.7v9L17 13.8z"/></svg>`
+              : `<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24c1.12.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.27.2 2.48.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z"/></svg>`}
+          </span>
+          <span class="chat-call-card-copy">
+            <b>${activeThreadCall.video ? "Video call" : "Audio call"}</b>
+            <small>${activeThreadCall.phase === "incoming" ? "Incoming call" : "Ongoing call"}</small>
+          </span>
+        </div>
+        <button type="button" class="chat-call-card-cta" data-chat-join-call="true">Join</button>
+      </div>`
+    : "";
   ctx.shell(`<section class="screen on conversation-screen chat-liquid-thread" data-chat-view="thread" data-convo="${ctxEsc(id)}">
     <div class="chat-header chat-liquid-header">
       <button id="back" class="chat-back chat-glass-pill" aria-label="Back to chats">
@@ -888,33 +1190,49 @@ export function openThread(id, ctx) {
         ${totalOtherUnread > 0 ? `<span class="chat-back-unread-pill">${totalOtherUnread > 999 ? "999+" : totalOtherUnread}</span>` : ""}
       </button>
       <button id="info" class="chat-identity chat-liquid-identity" aria-label="${c.legacyArchive ? "Archived conversation" : "Open chat details"}"${c.legacyArchive ? " disabled" : ""}>
-        <span class="chat-avatar-wrap"><span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((c.group ? nameOf(c, me) : other.name || other.username || "O").trim().slice(0, 1).toUpperCase())}</span><img class="chat-avatar" ${mediaSource({media:c.group ? (api.user(c.members.find(x => x !== me.id))?.avatar || other.avatar) : other.avatar, author:other.id})} alt="${ctxEsc(other.name || other.username || "Profile photo")}" /></span>
+        <span class="chat-avatar-wrap${c.group ? " is-group-avatar-wrap" : ""}">
+          ${c.group
+            ? renderGroupAvatarCluster(c.members.filter(x => x !== me.id).map(api.user).filter(Boolean), nameOf(c, me))
+            : `<span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((other.name || other.username || "O").trim().slice(0, 1).toUpperCase())}</span><img class="chat-avatar" ${mediaSource({media:other.avatar, author:other.id})} alt="${ctxEsc(other.name || other.username || "Profile photo")}" />`}
+        </span>
         <span class="chat-identity-copy chat-glass-name-pill"><b><span class="chat-identity-name">${ctxEsc(c.group ? nameOf(c, me) : (other.name || other.username))}</span>${other.verified && !c.group ? `<span class="verified" aria-label="Verified">${ic.check}</span>` : ""}<span class="chat-name-chevron" aria-hidden="true">›</span></b><span class="chat-subtitle">${c.legacyArchive ? "Private archive" : c.group ? presence : "@" + ctxEsc(other.username)}</span></span>
       </button>
       ${!c.legacyArchive ? `<div class="chat-actions chat-liquid-actions" aria-label="Chat actions">
-        ${!c.group && c.members.length === 2 ? `<button type="button" id="fcall" class="chat-action chat-action--facetime chat-glass-circle" aria-label="Start FaceTime video call" title="Video call">${ic.videoCall}</button>` : ""}
+        <button type="button" id="chat-thread-pace-open" class="chat-action chat-glass-circle chat-pace-top-btn" aria-label="Open New Heights" title="New Heights · Share 3D route">${PACE_ICON_SVG}</button>
+        ${liveJoinHeaderButton || (c.group
+          ? `<button type="button" id="chat-header-add-members" class="chat-action chat-glass-circle" aria-label="Add people to group" title="Add people">${ic.officialFriendsGroup}</button>`
+          : c.members.length === 2
+            ? `<button type="button" id="fcall" class="chat-action chat-action--video chat-glass-circle" aria-label="Start video call" title="Video call">${ic.videoCall}</button>`
+            : "")}
         <details class="post-actions-menu chat-thread-actions-menu" data-post-actions-menu>
           <summary id="chat-more" class="chat-action chat-glass-circle chat-glass-more" aria-label="More chat actions" title="More">${ic.more}</summary>
           <div class="post-actions-menu-items tk-sheet-tray" role="menu" aria-label="Chat actions">
             <div class="tk-sheet-grab" aria-hidden="true"></div>
             <div class="tk-sheet-head">
-              <span class="tk-sheet-title">Chat options</span>
+              <span class="tk-sheet-title">${c.group ? "Group options" : "Chat options"}</span>
               <button type="button" class="tk-sheet-close" data-post-menu-close aria-label="Close menu">${ic.close}</button>
             </div>
             <div class="post-actions-menu-group tk-action-row" role="group" aria-label="Chat actions">
               ${!c.group && c.members.length === 2 ? `<button type="button" id="vcall" role="menuitem" class="tk-action-tile"><span class="tk-action-orb tk-orb-neutral" aria-hidden="true">${ic.phone}</span><span class="tk-action-label">Voice call</span></button>` : ""}
+              ${c.group ? `<button type="button" role="menuitem" class="tk-action-tile" data-chat-thread-add-people><span class="tk-action-orb tk-orb-blue" aria-hidden="true">${ic.officialFriendsGroup}</span><span class="tk-action-label">Add people</span></button>` : ""}
               <button type="button" role="menuitem" class="tk-action-tile" data-chat-thread-details><span class="tk-action-orb tk-orb-neutral" aria-hidden="true">${ic.info}</span><span class="tk-action-label">Details</span></button>
               <button type="button" role="menuitem" class="tk-action-tile" data-chat-thread-mute><span class="tk-action-orb tk-orb-neutral" aria-hidden="true">${ic.mute}</span><span class="tk-action-label">${c.mutedUntil > Date.now() ? "Unmute" : "Mute"}</span></button>
-              ${!c.group ? `<button type="button" class="tk-action-tile is-destructive" role="menuitem" data-chat-thread-block><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.blocked}</span><span class="tk-action-label">Block</span></button>` : ""}
+              ${!c.group
+                ? `<button type="button" class="tk-action-tile is-destructive" role="menuitem" data-chat-thread-block><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.blocked}</span><span class="tk-action-label">Block</span></button>`
+                : `<button type="button" class="tk-action-tile is-destructive" role="menuitem" data-chat-thread-leave><span class="tk-action-orb tk-orb-danger" aria-hidden="true">${ic.logout}</span><span class="tk-action-label">Leave</span></button>`}
             </div>
             <button type="button" class="tk-sheet-cancel" data-post-menu-close>Cancel</button>
           </div>
         </details>
       </div>` : `<span class="chat-liquid-spacer" aria-hidden="true"></span>`}
     </div>
+    ${c.group && (c.group.notice || c.group.description) ? `<button type="button" class="rn-thread-notice-banner" id="rn-thread-notice-btn">
+      <span class="rn-notice-label">Group Notice</span>
+      <span class="rn-notice-text">${ctxEsc(c.group.notice || c.group.description)}</span>
+    </button>` : ""}
     ${pin ? `<button class="pinbar" id="pinjump">${ic.pin}<span>Pinned · ${ctxEsc(preview(pin))}</span></button>` : ""}
      ${c.legacyArchive && c.draft ? `<aside class="chat-archive-draft"><b>Unsent draft</b><span>${ctxEsc(c.draft)}</span></aside>` : ""}
-    <div class="scroll conversation-messages" id="msgs" data-convo="${id}" data-scroll-preserve="chat-thread">${threadMessageMarkup}${firstMessagePrompt}</div>
+    <div class="scroll conversation-messages" id="msgs" data-convo="${id}" data-scroll-preserve="chat-thread">${threadMessageMarkup}${liveCallInlineCard}${firstMessagePrompt}</div>
     ${ui.reply ? `<div class="replybar">${ic.reply}<span>Reply · ${ctxEsc(preview(c.messages.find(m => m.id === ui.reply) || {}))}</span><button id="clearrep" aria-label="Cancel reply">${ic.close}</button></div>` : ""}
      ${c.legacyArchive
         ? `<aside class="chat-archive-notice" role="note"><b>Private archive</b><span>This old conversation is saved to your account and is visible only to you. It is read-only.</span><button type="button" class="chat-archive-new" id="new-chat-from-archive">Start a new chat</button></aside>`
@@ -922,15 +1240,17 @@ export function openThread(id, ctx) {
             <button type="button" id="chat-add" aria-label="Open message actions" aria-expanded="false" aria-controls="chat-compose-tools">${ic.plus}</button>
             <div id="chat-compose-tools" class="chat-compose-tools" hidden>
               <button type="button" id="attach">${ic.image}<span>Photos and attachments</span></button>
+              <button type="button" id="chat-tool-pace">${PACE_ICON_SVG}<span>New Heights · 3D Route</span></button>
               <button type="button" id="chat-tool-share-location">${ic.location}<span>Share location</span></button>
               <button type="button" id="chat-tool-request-location">${ic.location}<span>Request location</span></button>
-              <button type="button" id="emoji">${ic.smile}<span>Emoji</span></button>
+              <button type="button" id="emoji">${PEEL_STICKER_ICON_SVG}<span>Stickers &amp; Emojis</span></button>
               <button type="button" id="chat-compose-settings">${ic.gear}<span>Message settings</span></button>
             </div>
             <div class="chat-compose-shell${pendingLoc ? " has-card" : ""}">
               ${pendingLocationCard}
               <div class="chat-compose-input-row">
                 <textarea id="msg" rows="1" aria-label="Message" placeholder="${pendingLoc ? "Add comment or Send" : "Message"}">${ctxEsc(c.draft || "")}</textarea>
+                <button type="button" id="chat-sticker-btn" aria-label="Stickers and emojis" title="Stickers &amp; Emojis">${PEEL_STICKER_ICON_SVG}</button>
                 <button type="button" id="mic" aria-label="Record voice note">${ic.mic}</button>
                 <button type="submit" aria-label="Send message">${ic.sendUp}</button>
               </div>
@@ -942,7 +1262,7 @@ export function openThread(id, ctx) {
   if (pendingLoc && !pendingLoc.loading) mountChatLocationMaps(ctx.$("#send"));
   ctx.$("#back").onclick = () => { ui.screen = "list"; ui.reply = null; ui.pendingLocation = null; ctx.setChat(null); };
   if (!c.legacyArchive && ctx.$("#send-hi-sticker")) ctx.$("#send-hi-sticker").onclick = () => {
-    try { pushMsg(id, { kind: "sticker", body: "👋" }, ownerId); ctx.render(); }
+    try { pushMsg(id, { kind: "sticker", body: formatStickerToken("oldtime/wave") || "👋" }, ownerId); ctx.render(); }
     catch (error) { ctx.toast(error.message || "Sticker could not be sent. Try again."); }
   };
   if (!c.legacyArchive && ctx.$("#empty-chat-follow")) ctx.$("#empty-chat-follow").onclick = () => toggleContactFollow(ctx, other, me);
@@ -950,9 +1270,21 @@ export function openThread(id, ctx) {
    if (!c.legacyArchive) {
      const threadActions = ctx.$(".chat-thread-actions-menu");
      const searchAction = threadActions?.querySelector("[data-chat-thread-search]");
+     const addPeopleAction = threadActions?.querySelector("[data-chat-thread-add-people]");
      const infoAction = threadActions?.querySelector("[data-chat-thread-details],[data-chat-thread-info]");
      const muteAction = threadActions?.querySelector("[data-chat-thread-mute]");
      const blockAction = threadActions?.querySelector("[data-chat-thread-block]");
+     const leaveAction = threadActions?.querySelector("[data-chat-thread-leave]");
+     const headerAddMembers = ctx.$("#chat-header-add-members");
+     if (headerAddMembers) headerAddMembers.onclick = () => pick(ctx, true, { existingId: id });
+     const noticeBtn = ctx.$("#rn-thread-notice-btn");
+     if (noticeBtn) noticeBtn.onclick = () => noticeBtn.classList.toggle("is-expanded");
+     ctx.app.querySelectorAll("[data-group-sender-profile]").forEach(btn => {
+       btn.onclick = event => {
+         event.stopPropagation();
+         ctx.openProfile?.(btn.dataset.groupSenderProfile);
+       };
+     });
      threadActions?.querySelectorAll("[data-post-menu-close]").forEach(closeBtn => {
        closeBtn.onclick = event => {
          event.preventDefault();
@@ -966,6 +1298,12 @@ export function openThread(id, ctx) {
        threadActions.open = false;
        ui.screen = "search";
        ctx.render();
+     };
+     if (addPeopleAction) addPeopleAction.onclick = event => {
+       event.preventDefault();
+       event.stopPropagation();
+       threadActions.open = false;
+       pick(ctx, true, { existingId: id });
      };
      if (infoAction) infoAction.onclick = event => {
        event.preventDefault();
@@ -986,6 +1324,12 @@ export function openThread(id, ctx) {
        threadActions.open = false;
        void blockContact(ctx, other, me);
      };
+     if (leaveAction) leaveAction.onclick = event => {
+       event.preventDefault();
+       event.stopPropagation();
+       threadActions.open = false;
+       leaveGroupChat(ctx, id);
+     };
    }
   if (!c.legacyArchive && !c.group && c.members.length === 2) {
     if (ctx.$("#fcall")) ctx.$("#fcall").onclick = () => placeCall(ctx, id, true);
@@ -995,6 +1339,34 @@ export function openThread(id, ctx) {
       placeCall(ctx, id, false);
     };
   }
+  const handleJoinActiveCall = event => {
+    event?.stopPropagation?.();
+    if (!joinActiveCall(id)) placeCall(ctx, id, true);
+  };
+  if (ctx.$("#chat-join-call")) ctx.$("#chat-join-call").onclick = handleJoinActiveCall;
+  ctx.app.querySelectorAll("[data-chat-join-call]").forEach(btn => { btn.onclick = handleJoinActiveCall; });
+  ctx.app.querySelectorAll("[data-call-back]").forEach(btn => {
+    btn.onclick = event => {
+      event.stopPropagation();
+      placeCall(ctx, id, btn.dataset.callBack === "video");
+    };
+  });
+  stopCallUiSync();
+  let lastCallKey = activeThreadCall ? `${activeThreadCall.id}:${activeThreadCall.phase}:${activeThreadCall.minimized}` : "";
+  stopCallUiSync = onCallChange(() => {
+    if (activeChatView?.conversationId !== id) {
+      stopCallUiSync();
+      return;
+    }
+    const live = currentCall();
+    const nextKey = live && live.convoId === id && live.phase !== "ended"
+      ? `${live.id}:${live.phase}:${live.minimized}`
+      : "";
+    if (nextKey !== lastCallKey) {
+      lastCallKey = nextKey;
+      ctx.render();
+    }
+  });
   if (ctx.$("#pinjump")) ctx.$("#pinjump").onclick = () => jump(c.pinnedIds[0]);
   if (ctx.$("#clearrep")) ctx.$("#clearrep").onclick = () => { ui.reply = null; ctx.render(); };
   if (ctx.$("#chat-clear-loc")) ctx.$("#chat-clear-loc").onclick = () => { ui.pendingLocation = null; ctx.render(); };
@@ -1003,7 +1375,21 @@ export function openThread(id, ctx) {
       initialId: other?.cloudAccountId ? other.id : "",
       initialQuery: other?.username || "",
     });
-  } else ctx.$("#emoji").onclick = () => openEmojiPicker(ctx.$("#msg"), () => {}, { chat: true });
+  } else {
+    const sendStickerToThread = sticker => {
+      try {
+        pushMsg(id, { kind: "sticker", body: formatStickerToken(sticker), replyTo: ui.reply }, ownerId);
+        ui.reply = null;
+        ctx.render();
+      } catch (error) {
+        ctx.toast(error.message || "Sticker could not be sent. Try again.");
+      }
+    };
+    ctx.$("#emoji").onclick = () => openEmojiPicker(ctx.$("#msg"), () => {}, { chat: true, defaultTab: "emojis", onSticker: sendStickerToThread });
+    if (ctx.$("#chat-sticker-btn")) {
+      ctx.$("#chat-sticker-btn").onclick = () => openEmojiPicker(ctx.$("#msg"), () => {}, { chat: true, defaultTab: "stickers", onSticker: sendStickerToThread });
+    }
+  }
   if (!c.legacyArchive) {
     const add = ctx.$("#chat-add"), tools = ctx.$("#chat-compose-tools");
     add.onclick = () => {
@@ -1015,6 +1401,34 @@ export function openThread(id, ctx) {
       if (event.key === "Escape") { tools.hidden = true; add.setAttribute("aria-expanded", "false"); add.focus({ preventScroll: true }); }
     };
     ctx.$("#attach").onclick = () => attach(ctx, id);
+    const openThreadPace = () => {
+      const targetName = c.group ? nameOf(c, me) : (other.name || other.username || "Chat");
+      ctx.openPace?.({
+        chatTargetLabel: targetName,
+        onShareToChat: async ({ caption, file, blob, dataUrl }) => {
+          const { putLocalMedia } = await import("./local-media.js");
+          const uploadFile = file || blob;
+          const media = uploadFile
+            ? await putLocalMedia(uploadFile, undefined, undefined, { scope: "message" })
+            : dataUrl;
+          pushMsg(
+            id,
+            {
+              kind: "photo",
+              media,
+              body: caption,
+              fileName: file?.name || "oldtime-pace-route.png",
+              fileSize: uploadFile ? `${Math.ceil(uploadFile.size / 1024)} KB` : "",
+            },
+            ownerId
+          );
+          ctx.render();
+          ctx.toast(`Route sent to ${targetName}`);
+        },
+      });
+    };
+    if (ctx.$("#chat-thread-pace-open")) ctx.$("#chat-thread-pace-open").onclick = openThreadPace;
+    if (ctx.$("#chat-tool-pace")) ctx.$("#chat-tool-pace").onclick = openThreadPace;
     ctx.$("#chat-tool-request-location").onclick = () => {
       ui.pendingLocation = { convoId: id, kind: "request" };
       ctx.render();
@@ -1286,8 +1700,8 @@ function bubble(m, c, me, cluster = {}) {
   const clusterPosition = cluster.startsCluster && cluster.endsCluster ? "single" : cluster.startsCluster ? "start" : cluster.endsCluster ? "end" : "middle";
   const reply = m.replyTo ? c.messages.find(x => x.id === m.replyTo) : null;
   const reacts = Object.entries(m.reactions || {}).filter(([, ids]) => ids.length).map(([e, ids]) => c.legacyArchive
-    ? `<span class="reaction-chip ${ids.includes(me.id) ? "mine" : ""}" aria-label="${ctxEsc(e)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${ctxEsc(e)}<span>${ids.length}</span></span>`
-    : `<button type="button" class="reaction-chip ${ids.includes(me.id) ? "mine" : ""}" data-react-msg="${ctxEsc(m.id)}" data-react-emoji="${ctxEsc(e)}" aria-label="React with ${ctxEsc(e)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${ctxEsc(e)}<span>${ids.length}</span></button>`).join("");
+    ? `<span class="reaction-chip ${ids.includes(me.id) ? "mine" : ""}" aria-label="${ctxEsc(e)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${renderModernEmojiHtml(e)}<span>${ids.length}</span></span>`
+    : `<button type="button" class="reaction-chip ${ids.includes(me.id) ? "mine" : ""}" data-react-msg="${ctxEsc(m.id)}" data-react-emoji="${ctxEsc(e)}" aria-label="React with ${ctxEsc(e)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${renderModernEmojiHtml(e)}<span>${ids.length}</span></button>`).join("");
   const saved = messageIsSaved(m, me.id);
   const flags = [m.edited ? "edited" : "", m.forwarded ? "Forwarded" : "", saved ? "Saved" : "", (c.pinnedIds || []).includes(m.id) ? "Pinned" : ""].filter(Boolean).join(" · ");
   const status = cluster.endsCluster ? receiptText(m, me) : "";
@@ -1295,13 +1709,70 @@ function bubble(m, c, me, cluster = {}) {
   const receipt = cluster.endsCluster && mine ? `<span class="message-status">${status}</span>` : "";
   const footer = `${time}${receipt}`;
   const metadata = flags || footer ? `<div class="meta-line"><span class="message-flags">${flags}</span>${footer ? `<span class="message-footer">${footer}</span>` : ""}</div>` : "";
-  const messageRow = `data-message-key="${ctxEsc(m.id)}" class="message-row ${mine ? "mine" : "theirs"} cluster-${clusterPosition}"`;
+   const messageRow = `data-message-key="${ctxEsc(m.id)}" class="message-row ${mine ? "mine" : "theirs"} cluster-${clusterPosition}${c.group && !mine ? " is-group-incoming" : ""}"`;
    const shareableLocation = m.kind === "location" && parseSharedCoordinates(m.body);
    const locationRequest = m.kind === "location" && isLocationRequest(m.body);
    const locationCard = Boolean(shareableLocation || locationRequest);
    const messageOptions = c.legacyArchive ? `aria-label="Archived message"` : `data-msg="${ctxEsc(m.id)}" role="${locationCard ? "group" : "button"}"${locationCard ? "" : ` tabindex="0"`} aria-label="${locationCard ? (locationRequest ? "Location request message" : "Shared location message") : "Message options"}"`;
    const isFramelessMedia = !m.expired && !m.viewOnce && Boolean(m.media) && ["photo", "gif", "video"].includes(m.kind);
-   return `<div ${messageRow}><div class="bubble-msg ${mine ? "mine" : "theirs"} cluster-${clusterPosition}${isPlainEmojiMessage(m) ? " plain-emoji-message" : ""}${isFramelessMedia ? " is-media-bubble" : ""}" ${messageOptions}>${c.group && !mine ? `<div class="sub">${ctxEsc(api.user(m.author)?.name || "")}</div>` : ""}${reply ? `<div class="quote">${ctxEsc(preview(reply))}</div>` : ""}<div class="message-body">${body(m, c.legacyArchive, mine)}</div>${reacts ? `<div class="reacts">${reacts}</div>` : ""}${!c.legacyArchive && m.status === "failed" ? `<button type="button" class="sub message-retry" data-retry="${m.id}" aria-label="Retry sending message">Not sent · Retry</button>` : ""}</div>${metadata}</div>`;
+   const isStickerBubble = !m.expired && Boolean(parseSingleStickerToken(m.body));
+   const isCallCard = m.kind === "call";
+   const sender = c.group && !mine ? api.user(m.author) : null;
+   const senderLabel = sender ? (sender.name || sender.username || "Member") : (m.senderName || "");
+   const senderRole = c.group && !mine
+     ? (m.senderRole || (c.group.hostId === m.author ? "Host" : (c.group.admins || []).includes(m.author) ? "Admin" : ""))
+     : "";
+   const showGroupSenderName = Boolean(c.group && !mine && cluster.startsCluster && senderLabel);
+   const groupSenderAvatar = c.group && !mine
+     ? (cluster.endsCluster && (sender || m.senderName)
+       ? `<button type="button" class="chat-group-sender-avatar" ${sender ? `data-group-sender-profile="${ctxEsc(sender.id)}"` : ""} aria-label="View ${ctxEsc(senderLabel)}'s profile"><span class="chat-group-avatar-initial" aria-hidden="true">${ctxEsc(senderLabel.trim().slice(0, 1).toUpperCase())}</span>${sender && (sender.avatar || sender.avatarUrl) ? `<img ${mediaSource({ media: sender.avatar || sender.avatarUrl, author: sender.id })} alt="" loading="lazy" decoding="async" />` : ""}</button>`
+       : `<span class="chat-group-sender-spacer" aria-hidden="true"></span>`)
+     : "";
+   const bubbleMarkup = `<div class="bubble-msg ${mine ? "mine" : "theirs"} cluster-${clusterPosition}${isPlainEmojiMessage(m) ? " plain-emoji-message" : ""}${isStickerBubble ? " ot-sticker-bubble" : ""}${isFramelessMedia ? " is-media-bubble" : ""}${isCallCard ? " is-call-bubble" : ""}" ${messageOptions}>${reply ? `<div class="quote">${ctxEsc(preview(reply))}</div>` : ""}<div class="message-body">${body(m, c.legacyArchive, mine)}</div>${reacts ? `<div class="reacts">${reacts}</div>` : ""}${!c.legacyArchive && m.status === "failed" ? `<button type="button" class="sub message-retry" data-retry="${m.id}" aria-label="Retry sending message">Not sent · Retry</button>` : ""}</div>`;
+   if (c.group && !mine) {
+     return `<div ${messageRow}>${showGroupSenderName ? `<span class="chat-group-sender-name">${ctxEsc(senderLabel)}${senderRole ? ` <em class="rn-role-badge">${ctxEsc(senderRole)}</em>` : ""}</span>` : ""}<div class="chat-group-msg-wrap">${groupSenderAvatar}<div class="chat-group-msg-col">${bubbleMarkup}${metadata}</div></div></div>`;
+   }
+   return `<div ${messageRow}>${bubbleMarkup}${metadata}</div>`;
+}
+function renderChatCallCard(m, readOnly = false) {
+  const raw = String(m.body || "Call").trim();
+  const lower = raw.toLowerCase();
+  const isAudio = lower.includes("voice") || lower.includes("audio");
+  const isVideo = !isAudio;
+  const isMissed = lower.includes("missed") || lower.includes("no answer") || lower.includes("declined") || lower.includes("busy");
+  const isOngoing = lower.includes("ongoing") || lower.includes("started") || lower.includes("ringing");
+  const timeStr = m.created
+    ? new Date(m.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : "";
+  const durationMatch = raw.match(/\b(\d+:\d{2})\b/);
+  const subtitle = isMissed
+    ? timeStr
+    : [durationMatch?.[1], timeStr].filter(Boolean).join(" · ");
+  const title = isMissed
+    ? (isVideo ? "Missed video call" : "Missed audio call")
+    : isOngoing
+      ? (isVideo ? "Video call" : "Audio call")
+      : (isVideo ? "Video call ended" : "Audio call ended");
+  const iconClass = isMissed ? "is-missed" : isOngoing ? "is-ongoing" : "is-ended";
+  const videoSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13.5" height="12" rx="2.8"/><path d="M17 10.2l4.5-2.7v9L17 13.8z"/></svg>`;
+  const videoOffSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M10.6 6H13.5A2.5 2.5 0 0 1 16 8.5v2.3l4.5-2.7v8.2l-3.6-2.2M14.5 18H5.3A2.8 2.8 0 0 1 2.5 15.2V8.8c0-.9.4-1.7 1.1-2.2"/></svg>`;
+  const phoneSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24c1.12.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.27.2 2.48.57 3.6a1 1 0 0 1-.25 1l-2.22 2.2z"/></svg>`;
+  const iconSvg = isVideo ? (isMissed ? videoOffSvg : videoSvg) : phoneSvg;
+  const ctaMarkup = !readOnly && isMissed
+    ? `<button type="button" class="chat-call-card-cta" data-call-back="${isVideo ? "video" : "audio"}">Call back</button>`
+    : !readOnly && isOngoing
+      ? `<button type="button" class="chat-call-card-cta" data-chat-join-call="true">Join</button>`
+      : "";
+  return `<div class="chat-call-card">
+    <div class="chat-call-card-head">
+      <span class="chat-call-card-icon ${iconClass}" aria-hidden="true">${iconSvg}</span>
+      <span class="chat-call-card-copy">
+        <b>${ctxEsc(title)}</b>
+        ${subtitle ? `<small>${ctxEsc(subtitle)}</small>` : ""}
+      </span>
+    </div>
+    ${ctaMarkup}
+  </div>`;
 }
 function body(m, readOnly = false, mine = false) {
   const text = String(m.body || "").replace(/\r\n?/g, "\n").trim();
@@ -1311,7 +1782,11 @@ function body(m, readOnly = false, mine = false) {
   if (m.kind === "video") return m.media ? `<video class="message-media" ${mediaSource(m)} controls playsinline preload="none"></video>` : "Video unavailable";
   if (m.kind === "voice") return voiceBody(m);
   if (m.kind === "file") return m.media ? `<a class="message-file" ${mediaSource(m, "href")} download="${ctxEsc(m.fileName || "download")}">${ctxEsc(m.fileName || "File")}</a> · ${ctxEsc(m.fileSize || "")}` : "File unavailable";
-  if (m.kind === "sticker") return `<span class="${isPlainEmojiMessage(m) ? "emoji" : "greeting-text"}">${ctxEsc(m.body || "")}</span>`;
+  const singleSticker = parseSingleStickerToken(text);
+  if (singleSticker) return renderStickerMarkup(singleSticker, { size: "lg" });
+  if (m.kind === "sticker") {
+    return `<span class="${isPlainEmojiMessage(m) ? "emoji" : "greeting-text"}">${isPlainEmojiMessage(m) ? renderModernEmojiHtml(text) : ctxEsc(m.body || "")}</span>`;
+  }
   if (m.kind === "location") {
     if (isLocationRequest(text)) {
       const action = !readOnly && !mine
@@ -1327,10 +1802,19 @@ function body(m, readOnly = false, mine = false) {
     return `<div class="chat-location-message"><article class="chat-location-card"><button type="button" class="chat-location-map-link" data-open-chat-location="true" data-latitude="${location.latitude}" data-longitude="${location.longitude}" aria-label="View shared location in Oldtime"><div class="chat-location-map-canvas" data-chat-location-map data-latitude="${location.latitude}" data-longitude="${location.longitude}" role="img" aria-label="Map preview of shared location"><span>Loading map…</span></div><span class="chat-location-map-open">View map <span aria-hidden="true">↗</span></span></button><div class="chat-location-card-footer">${locationAvatar(sender)}<span class="chat-location-copy"><b>Shared location</b><small>One-time share in this chat</small></span></div><div class="chat-location-map-credit"><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div></article>${readOnly ? "" : `<button type="button" class="chat-location-options" data-location-options="${ctxEsc(m.id)}" aria-label="Location message options">${ic.menu}</button>`}</div>`;
   }
   if (m.kind === "contact") return "Contact · " + ctxEsc(m.body || "");
-  if (m.kind === "call") return ctxEsc(text || "Call");
+  if (m.kind === "call") return renderChatCallCard(m, readOnly);
   if (m.kind === "poll") return poll(m, readOnly);
-  const linked = renderMentionText(text, { tag: "span" }).replace(/(https?:\/\/[^\s]+)/g, '<span class="sub">$1</span>');
-  return linked.replace(/\*([^*]+)\*/g, "<b>$1</b>").replace(/_([^_]+)_/g, "<i>$1</i>").replace(/~([^~]+)~/g, "<s>$1</s>");
+  if (isPlainEmojiMessage(m)) {
+    const segs = typeof Intl?.Segmenter === "function"
+      ? [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)].map(s => s.segment).filter(s => s.trim())
+      : [...text].filter(s => s.trim());
+    return `<span class="emoji">${segs.map(renderModernEmojiHtml).join("")}</span>`;
+  }
+  const formatTextChunk = chunk => {
+    const linked = renderMentionText(chunk, { tag: "span" }).replace(/(https?:\/\/[^\s]+)/g, '<span class="sub">$1</span>');
+    return linked.replace(/\*([^*]+)\*/g, "<b>$1</b>").replace(/_([^_]+)_/g, "<i>$1</i>").replace(/~([^~]+)~/g, "<s>$1</s>");
+  };
+  return renderRichTextWithStickers(text, formatTextChunk, { singleSize: "lg", inlineSize: "inline", blockClass: "ot-chat-sticker-block" });
 }
 function mediaSource(message, attribute = "src") {
   const reference = String(message.media || "");
@@ -1442,7 +1926,7 @@ function openMessageQuickActions(ctx, cid, id) {
 
     overlay.innerHTML = `<div class="chat-msg-focus-stack">
       <div class="chat-message-quick-actions chat-msg-reaction-pill" role="toolbar" aria-label="Quick reactions">
-        ${REACTS.map(emoji => `<button type="button" data-chat-quick-reaction="${ctxEsc(emoji)}" aria-label="React with ${ctxEsc(emoji)}">${ctxEsc(emoji)}</button>`).join("")}
+        ${REACTS.map(emoji => `<button type="button" data-chat-quick-reaction="${ctxEsc(emoji)}" aria-label="React with ${ctxEsc(emoji)}">${renderModernEmojiHtml(emoji)}</button>`).join("")}
         <button type="button" class="chat-msg-react-plus" data-pop-action="sticker" aria-label="More reactions">${POP_ICONS.plus}</button>
       </div>
       <div class="chat-msg-spotlight-bubble ${mine ? "is-mine" : "is-theirs"}">${ctxEsc(previewText)}</div>
@@ -1880,17 +2364,81 @@ function shareLocationFromDetails(ctx, id) {
   ctx.render();
   openLocationShareSheet(ctx, id);
 }
+function leaveGroupChat(ctx, id) {
+  const me = api.me();
+  const c = convo(id);
+  if (!c || !c.group || !me) return;
+  menu(ctx, ["Leave group", "Cancel"], choice => {
+    if (choice !== "Leave group") return;
+    mutate(db => {
+      const chat = db.convos.find(x => x.id === id);
+      if (!chat) return;
+      chat.members = chat.members.filter(uid => uid !== me.id);
+      if (chat.group?.admins) {
+        chat.group.admins = chat.group.admins.filter(uid => uid !== me.id);
+        if (!chat.group.admins.length && chat.members.length) chat.group.admins = [chat.members[0]];
+      }
+      chat.messages.push({
+        id: "m" + crypto.randomUUID(),
+        kind: "system",
+        body: `${me.name || me.username || "Member"} left the group`,
+        created: Date.now(),
+        author: me.id,
+        status: "sent",
+        reactions: {},
+        editHistory: [],
+      });
+    });
+    ui.screen = "list";
+    ctx.setChat(null);
+    ctx.toast("You left the group");
+    ctx.render();
+  }, `You’ll stop receiving messages from "${nameOf(c, me)}".`);
+}
 function info(ctx, id) {
   const c = convo(id);
   const me = api.me();
   if (!c.group) return contactInfo(ctx, id, c, me);
   const members = c.members.map(uid => api.user(uid)).filter(Boolean);
+  const admins = Array.isArray(c.group.admins) ? c.group.admins : [];
+  const isAdmin = admins.includes(me.id);
+  const description = String(c.group.description || "").trim();
   ctx.shell(`<section class="screen on light chat-details-screen" data-chat-view="details"><div class="scroll details-scroll">
-    <div class="details-topbar"><button id="back" class="detail-back" aria-label="Back to conversation">${ic.back}</button><span>Chat details</span><button id="details-more" class="details-more" type="button" aria-label="More chat actions">${ic.more}</button></div>
+    <div class="details-topbar"><button id="back" class="detail-back" aria-label="Back to conversation">${ic.back}</button><span>Group details</span><button id="details-more" class="details-more" type="button" aria-label="More chat actions">${ic.more}</button></div>
     <header class="details-hero">
-      <div class="group-avatar-stack">${members.slice(0, 3).map((u, i) => `<img class="stack-${i}" src="${ctxEsc(u.avatar)}" alt="" />`).join("")}</div>
-      <h1>${ctxEsc(nameOf(c, me))}</h1><p>${members.length} people · Group conversation</p>
+      <div class="group-avatar-stack">${members.slice(0, 3).map((u, i) => `<img class="stack-${i}" ${mediaSource({ media: u.avatar || u.avatarUrl || "", author: u.id })} alt="" />`).join("")}</div>
+      <h1>${ctxEsc(nameOf(c, me))}</h1>
+      <p>${members.length} ${members.length === 1 ? "member" : "members"} · Group chat</p>
+      ${description ? `<p class="chat-group-details-bio">${ctxEsc(description)}</p>` : ""}
+      <div class="details-shortcuts contact-shortcuts">
+        <button type="button" class="shortcut contact-shortcut" id="group-add-shortcut"><span class="contact-shortcut-icon">${ic.officialFriendsGroup}</span><span>Add people</span></button>
+        <button type="button" class="shortcut contact-shortcut" id="group-search-shortcut"><span class="contact-shortcut-icon">${ic.search}</span><span>Search</span></button>
+        <button type="button" class="shortcut contact-shortcut" id="group-mute-shortcut"><span class="contact-shortcut-icon">${ic.mute}</span><span>${c.mutedUntil > Date.now() ? "Unmute" : "Mute"}</span></button>
+      </div>
     </header>
+    <section class="details-section">
+      <div class="section-heading"><b>Members (${members.length})</b><button type="button" id="group-members-add" class="section-link">Add ${ic.plus}</button></div>
+      <div class="chat-group-members-list">
+        ${members.map(member => {
+          const memberIsMe = member.id === me.id;
+          const memberIsAdmin = admins.includes(member.id);
+          const initial = String(member.name || member.username || "M").trim().slice(0, 1).toUpperCase();
+          return `<div class="chat-group-member-row">
+            <button type="button" class="chat-group-member-main" data-group-member-profile="${ctxEsc(member.id)}">
+              <span class="chat-group-member-avatar">
+                <span class="chat-avatar-initial" aria-hidden="true">${ctxEsc(initial)}</span>
+                ${member.avatar || member.avatarUrl ? `<img ${mediaSource({ media: member.avatar || member.avatarUrl, author: member.id })} alt="" loading="lazy" />` : ""}
+              </span>
+              <span class="chat-group-member-copy">
+                <b>${ctxEsc(memberIsMe ? "You" : (member.name || member.username || "Member"))}${memberIsAdmin ? `<span class="chat-group-admin-tag">Admin</span>` : ""}</b>
+                <small>@${ctxEsc(member.username || "member")}</small>
+              </span>
+            </button>
+            ${isAdmin && !memberIsMe ? `<button type="button" class="chat-group-member-more" data-group-member-manage="${ctxEsc(member.id)}" aria-label="Manage ${ctxEsc(member.name || member.username)}">${ic.more}</button>` : ""}
+          </div>`;
+        }).join("")}
+      </div>
+    </section>
     <section class="details-section">
       <div class="section-heading"><b>Shared media</b><button id="media" class="section-link">See all ${ic.arrowRight}</button></div>
       ${sharedPreview(c)}
@@ -1899,21 +2447,37 @@ function info(ctx, id) {
       <h2>Conversation</h2>
       <button type="button" class="detail-row" id="group-mute"><span class="row-icon">${ic.mute}</span><span><b>Mute notifications</b><small>${c.mutedUntil > Date.now() ? "Muted" : "Off"}</small></span>${ic.chevronRight}</button>
       <button class="detail-row" id="dis"><span class="row-icon">${ic.disappear}</span><span><b>Disappearing messages</b><small>${ctxEsc(c.disappear)}</small></span>${ic.chevronRight}</button>
+      <button type="button" class="detail-row" id="group-invite-link"><span class="row-icon">${ic.link}</span><span><b>Copy group invite link</b><small>Share to invite friends</small></span>${ic.chevronRight}</button>
       <button type="button" class="detail-row" id="location-share"><span class="row-icon">${ic.location}</span><span><b>Share location</b><small>Share once after you review</small></span>${ic.chevronRight}</button>
       <button type="button" class="detail-row" id="location-request"><span class="row-icon">${ic.locationRequest}</span><span><b>Request location</b><small>Ask someone in this chat to share once</small></span>${ic.chevronRight}</button>
       <button class="detail-row" id="hide"><span class="row-icon">${ic.chatHide}</span><span><b>Hide chat</b><small>Move this conversation to hidden chats</small></span>${ic.chevronRight}</button>
-      <button class="detail-row" id="group"><span class="row-icon">${ic.user}</span><span><b>Group settings</b><small>Members, name and permissions</small></span>${ic.chevronRight}</button>
+      <button class="detail-row" id="group"><span class="row-icon">${ic.officialFriendsGroup}</span><span><b>Group settings</b><small>Name, description, and permissions</small></span>${ic.chevronRight}</button>
     </section>
     <section class="details-section safety-section">
       <h2>Safety</h2>
+      <button type="button" class="detail-row danger-row" id="group-leave"><span class="row-icon">${ic.logout}</span><span><b>Leave group</b><small>Remove yourself from this group chat</small></span>${ic.chevronRight}</button>
       <button class="detail-row danger-row" id="report"><span class="row-icon">${ic.flag}</span><span><b>Report group</b><small>Tell us about a concern</small></span>${ic.chevronRight}</button>
     </section>
   </div></section>`, "light", { hideNav: true });
+  void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(ctx.app)).catch(() => {});
   ctx.$("#back").onclick = () => { ui.screen = "thread"; ctx.render(); };
   ctx.$("#details-more").onclick = () => groupOptions(ctx, id);
+  ctx.$("#group-add-shortcut").onclick = () => pick(ctx, true, { existingId: id });
+  ctx.$("#group-members-add").onclick = () => pick(ctx, true, { existingId: id });
+  ctx.$("#group-search-shortcut").onclick = () => { ui.screen = "search"; ctx.render(); };
+  ctx.$("#group-mute-shortcut").onclick = () => mute(ctx, id);
   ctx.$("#media").onclick = () => { ui.screen = "media"; ctx.render(); };
   ctx.$("#group-mute").onclick = () => mute(ctx, id);
   ctx.$("#dis").onclick = () => disappear(ctx, id);
+  ctx.$("#group-invite-link").onclick = () => {
+    const code = c.group.invite || `join-${c.id.slice(0, 8)}`;
+    const link = `${location.origin}/?group=${encodeURIComponent(code)}`;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(link).then(() => ctx.toast("Group invite link copied")).catch(() => ctx.toast(`Invite code: ${code}`));
+    } else {
+      ctx.toast(`Invite code: ${code}`);
+    }
+  };
   ctx.$("#location-share").onclick = () => shareLocationFromDetails(ctx, id);
   ctx.$("#location-request").onclick = () => { ui.screen = "thread"; requestLocation(ctx, id); };
   ctx.$("#hide").onclick = () => {
@@ -1924,7 +2488,62 @@ function info(ctx, id) {
     ctx.toast("Chat hidden");
   };
   ctx.$("#group").onclick = () => { ui.screen = "group"; ctx.render(); };
-  ctx.$("#report").onclick = () => { mutate(db => db.reports.push({ id: "r" + Date.now(), by: me.id, target: id, reason: "chat", at: Date.now() })); ctx.toast("Report saved. Moderation unavailable."); };
+  ctx.$("#group-leave").onclick = () => leaveGroupChat(ctx, id);
+  ctx.$("#report").onclick = () => { mutate(db => db.reports.push({ id: "r" + Date.now(), by: me.id, target: id, reason: "chat", at: Date.now() })); ctx.toast("Report saved."); };
+  ctx.app.querySelectorAll("[data-group-member-profile]").forEach(btn => {
+    btn.onclick = () => ctx.openProfile?.(btn.dataset.groupMemberProfile);
+  });
+  ctx.app.querySelectorAll("[data-group-member-manage]").forEach(btn => {
+    btn.onclick = () => {
+      const targetId = btn.dataset.groupMemberManage;
+      const targetUser = api.user(targetId);
+      if (!targetUser) return;
+      const targetIsAdmin = (c.group.admins || []).includes(targetId);
+      menu(ctx, [
+        "View profile",
+        targetIsAdmin ? "Remove admin" : "Make admin",
+        "Remove from group",
+        "Cancel",
+      ], choice => {
+        if (choice === "View profile") { ctx.openProfile?.(targetId); return; }
+        if (choice === "Make admin" || choice === "Remove admin") {
+          mutate(db => {
+            const chat = db.convos.find(x => x.id === id);
+            if (!chat?.group) return;
+            chat.group.admins = Array.isArray(chat.group.admins) ? chat.group.admins : [];
+            if (choice === "Make admin") {
+              if (!chat.group.admins.includes(targetId)) chat.group.admins.push(targetId);
+            } else {
+              chat.group.admins = chat.group.admins.filter(uid => uid !== targetId);
+            }
+          });
+          ctx.toast(choice === "Make admin" ? `${targetUser.name || targetUser.username} is now an admin` : "Admin status removed");
+          ctx.render();
+          return;
+        }
+        if (choice === "Remove from group") {
+          mutate(db => {
+            const chat = db.convos.find(x => x.id === id);
+            if (!chat) return;
+            chat.members = chat.members.filter(uid => uid !== targetId);
+            if (chat.group?.admins) chat.group.admins = chat.group.admins.filter(uid => uid !== targetId);
+            chat.messages.push({
+              id: "m" + crypto.randomUUID(),
+              kind: "system",
+              body: `${targetUser.name || targetUser.username} was removed from the group`,
+              created: Date.now(),
+              author: me.id,
+              status: "sent",
+              reactions: {},
+              editHistory: [],
+            });
+          });
+          ctx.toast(`Removed ${targetUser.name || targetUser.username}`);
+          ctx.render();
+        }
+      }, `${targetUser.name || targetUser.username} (@${targetUser.username || "member"})`);
+    };
+  });
   bindShared(ctx);
 }
 function contactInfo(ctx, id, c, me) {
@@ -1937,7 +2556,7 @@ function contactInfo(ctx, id, c, me) {
       <h1>${ctxEsc(other.name)} ${other.verified ? `<span class="verified" aria-label="Verified">${ic.check}</span>` : ""}</h1>
       <p class="detail-handle">@${ctxEsc(other.username)}</p>
       <div class="details-shortcuts contact-shortcuts">
-        <button type="button" class="shortcut contact-shortcut" id="contact-create-group-shortcut"><span class="contact-shortcut-icon">${ic.groupPlus}</span><span>Create group</span></button>
+        <button type="button" class="shortcut contact-shortcut" id="contact-create-group-shortcut"><span class="contact-shortcut-icon">${ic.officialFriendsGroup}</span><span>Create group</span></button>
         <button type="button" class="shortcut contact-shortcut" id="contact-profile-shortcut"><span class="contact-shortcut-icon">${ic.user}</span><span>View profile</span></button>
         <button type="button" class="shortcut contact-shortcut" id="contact-search-shortcut"><span class="contact-shortcut-icon">${ic.search}</span><span>Search</span></button>
       </div>
@@ -2161,27 +2780,171 @@ function media(ctx, id) {
 function group(ctx, id) {
   const c = convo(id);
   const g = c.group;
-  ctx.shell(`<section class="screen on light chat-subview-screen" data-chat-view="group"><div class="scroll page">
-    <div class="topbar"><button id="back" class="detail-back" aria-label="Back to chat details">${ic.back}</button><b>Group</b><span></span></div>
-    <input class="field" id="gname" value="${ctxEsc(g.name)}" />
-    ${c.members.map(uid => `<div class="listbtn">${ctxEsc(api.user(uid)?.name || uid)} ${g.admins.includes(uid) ? "· Admin" : ""}</div>`).join("")}
-    <button class="btn chat-group-save" id="gsave"${g.admins.includes(api.me().id) ? "" : " disabled"}>Save name</button>
-    ${g.admins.includes(api.me().id) ? `<button class="listbtn" id="group-add-people">Add people</button>` : ""}
-    <button class="listbtn" id="from">New group from these people</button>
-  </div></section>`, "light");
+  const me = api.me();
+  const isAdmin = (g.admins || []).includes(me.id);
+  const sendPerm = g.permissions?.send || "everyone";
+  ctx.shell(`<section class="screen on light chat-subview-screen chat-group-settings-screen" data-chat-view="group"><div class="scroll page">
+    <div class="topbar"><button id="back" class="detail-back" aria-label="Back to chat details">${ic.back}</button><b>Group settings</b><span></span></div>
+    <div class="chat-group-settings-card">
+      <label class="chat-group-settings-field">
+        <span>Group name</span>
+        <input class="field" id="gname" maxlength="60" placeholder="Name this group" value="${ctxEsc(g.name || c.title || "")}"${isAdmin ? "" : " disabled"} />
+      </label>
+      <label class="chat-group-settings-field">
+        <span>Pinned group notice</span>
+        <textarea class="field" id="gnotice" rows="2" maxlength="200" placeholder="Announcement pinned at the top of the chat"${isAdmin ? "" : " disabled"}>${ctxEsc(g.notice || "")}</textarea>
+      </label>
+      <label class="chat-group-settings-field">
+        <span>Description</span>
+        <textarea class="field" id="gdesc" rows="2" maxlength="160" placeholder="Add a short group description"${isAdmin ? "" : " disabled"}>${ctxEsc(g.description || "")}</textarea>
+      </label>
+      <button type="button" class="btn chat-group-save" id="gsave"${isAdmin ? "" : " disabled"}>Save group info</button>
+    </div>
+    <div class="chat-group-settings-card">
+      <div class="chat-group-settings-row">
+        <div>
+          <b>Discoverable in Group Plaza</b>
+          <small>${g.discoverable ? "Public · People can find & join" : "Private · Invite only"}</small>
+        </div>
+        ${isAdmin ? `<button type="button" class="chat-group-perm-toggle" id="gperm-discover">${g.discoverable ? "Make private" : "Publish"}</button>` : ""}
+      </div>
+      <div class="chat-group-settings-row">
+        <div>
+          <b>Join access</b>
+          <small>${g.joinMode === "approval" ? "Host approval required" : "Open instant join"}</small>
+        </div>
+        ${isAdmin ? `<button type="button" class="chat-group-perm-toggle" id="gperm-join">${g.joinMode === "approval" ? "Switch to open" : "Require approval"}</button>` : ""}
+      </div>
+      <div class="chat-group-settings-row">
+        <div>
+          <b>Who can send messages</b>
+          <small>${sendPerm === "admins" ? "Admins only" : "All members"}</small>
+        </div>
+        ${isAdmin ? `<button type="button" class="chat-group-perm-toggle" id="gperm-send">${sendPerm === "admins" ? "Switch to all" : "Admins only"}</button>` : ""}
+      </div>
+    </div>
+    <div class="chat-group-settings-actions">
+      ${isAdmin ? `<button type="button" class="listbtn" id="group-add-people">${ic.officialFriendsGroup}<span>Add people to group</span></button>` : ""}
+      <button type="button" class="listbtn" id="from">${ic.officialFriendsGroup}<span>Duplicate group with these members</span></button>
+      <button type="button" class="listbtn is-danger" id="gsettings-leave">${ic.logout}<span>Leave group</span></button>
+    </div>
+  </div></section>`, "light", { hideNav: true });
   ctx.$("#back").onclick = () => { ui.screen = "info"; ctx.render(); };
   ctx.$("#gsave").onclick = async () => {
-    if (!g.admins.includes(api.me().id)) return ctx.toast("Only the group creator can change the name");
-    const name = ctx.$("#gname").value.trim(), button = ctx.$("#gsave");
+    if (!isAdmin) return ctx.toast("Only a group admin can edit group info");
+    const name = ctx.$("#gname").value.trim();
+    const desc = ctx.$("#gdesc").value.trim();
+    const notice = (ctx.$("#gnotice")?.value || "").trim();
+    const button = ctx.$("#gsave");
     if (!name) return ctx.toast("Enter a group name");
     button.disabled = true;
-    try { await api.ensureCloudChat(c); await api.updateCloudChatGroup(id, {title:name}); ctx.toast("Group name saved"); ctx.render(); }
-    catch (error) { ctx.toast(error.message || "Couldn’t save the group name. Try again."); }
-    finally { if (button.isConnected) button.disabled = false; }
+    try {
+      mutate(db => {
+        const chat = db.convos.find(x => x.id === id);
+        if (!chat?.group) return;
+        chat.title = name;
+        chat.group.name = name;
+        chat.group.description = desc;
+        chat.group.notice = notice;
+      });
+      const updated = convo(id);
+      if (updated?.group?.discoverable) {
+        publishDiscoverableGroup({
+          id: updated.group.plazaId || `plaza-${updated.id}`,
+          convoId: updated.id,
+          name,
+          category: updated.group.category || "local",
+          notice: notice || desc,
+          description: desc,
+          joinMode: updated.group.joinMode || "open",
+          memberCount: updated.members.length,
+          hostName: me.name || me.username || "Host",
+          tags: updated.group.tags?.length ? updated.group.tags : [categoryLabelFor(updated.group.category || "local")],
+        });
+      }
+      if (api.authMode() === "cloud") {
+        await api.ensureCloudChat(c);
+        await api.updateCloudChatGroup(id, { title: name });
+      }
+      ctx.toast("Group settings saved");
+      ctx.render();
+    } catch (error) {
+      ctx.toast(error.message || "Couldn’t save the group name. Try again.");
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
+  };
+  const discoverBtn = ctx.$("#gperm-discover");
+  if (discoverBtn) discoverBtn.onclick = () => {
+    mutate(db => {
+      const chat = db.convos.find(x => x.id === id);
+      if (!chat?.group) return;
+      chat.group.discoverable = !chat.group.discoverable;
+      if (chat.group.discoverable && !chat.group.plazaId) chat.group.plazaId = `plaza-${chat.id}`;
+    });
+    const updated = convo(id);
+    if (updated?.group?.discoverable) {
+      publishDiscoverableGroup({
+        id: updated.group.plazaId || `plaza-${updated.id}`,
+        convoId: updated.id,
+        name: updated.group.name || updated.title || "Group",
+        category: updated.group.category || "local",
+        notice: updated.group.notice || updated.group.description || "Welcome to our group!",
+        description: updated.group.description || "",
+        joinMode: updated.group.joinMode || "open",
+        memberCount: updated.members.length,
+        hostName: me.name || me.username || "Host",
+      });
+      ctx.toast("Published to Group Plaza");
+    } else {
+      ctx.toast("Group is now private");
+    }
+    ctx.render();
+  };
+  const joinBtn = ctx.$("#gperm-join");
+  if (joinBtn) joinBtn.onclick = () => {
+    mutate(db => {
+      const chat = db.convos.find(x => x.id === id);
+      if (!chat?.group) return;
+      chat.group.joinMode = chat.group.joinMode === "approval" ? "open" : "approval";
+      chat.group.approval = chat.group.joinMode === "approval";
+    });
+    ctx.toast("Join access updated");
+    ctx.render();
+  };
+  const permBtn = ctx.$("#gperm-send");
+  if (permBtn) permBtn.onclick = () => {
+    mutate(db => {
+      const chat = db.convos.find(x => x.id === id);
+      if (!chat?.group) return;
+      chat.group.permissions = chat.group.permissions || {};
+      chat.group.permissions.send = chat.group.permissions.send === "admins" ? "everyone" : "admins";
+    });
+    ctx.toast("Group messaging permission updated");
+    ctx.render();
   };
   const addPeople = ctx.$("#group-add-people");
-  if (addPeople) addPeople.onclick = () => pick(ctx, true, {existingId:id});
-  ctx.$("#from").onclick = () => { const title = prompt("Group name", "New group"); if (!title) return; const c2 = blankConvo(c.members.slice(0, 8), title); c2.group = groupMeta(title, api.me().id); mutate(db => db.convos.unshift(c2)); ui.screen = "thread"; ctx.setChat(c2.id); };
+  if (addPeople) addPeople.onclick = () => pick(ctx, true, { existingId: id });
+  ctx.$("#from").onclick = () => {
+    const baseName = `${nameOf(c, me)} (Copy)`;
+    const c2 = blankConvo(c.members.slice(0, 12), baseName);
+    c2.group = groupMeta(baseName, me.id);
+    c2.messages.push({
+      id: "m" + crypto.randomUUID(),
+      kind: "system",
+      body: "You created this group",
+      created: Date.now(),
+      author: me.id,
+      status: "sent",
+      reactions: {},
+      editHistory: [],
+    });
+    mutate(db => db.convos.unshift(c2));
+    ui.screen = "thread";
+    ctx.setChat(c2.id);
+    ctx.toast("New group created");
+  };
+  ctx.$("#gsettings-leave").onclick = () => leaveGroupChat(ctx, id);
 }
 function saved(ctx) {
   const me = api.me(), items = [];
@@ -2218,11 +2981,13 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
     sheet.onclick = null;
   };
   const me = api.me();
+  const isCloudMode = api.authMode() === "cloud";
   const isOnlinePerson = person => {
+    if (!person || person.id === me?.id || api.blocked(me.id, person.id)) return false;
+    if (!isCloudMode) return true;
     const accountId = String(person?.cloudAccountId || "");
-    return !!person && person.id !== me?.id &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId) &&
-      !api.blocked(me.id, person.id);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)) return true;
+    return !person.legacyArchiveProfile;
   };
   const picked = new Set(isOnlinePerson(api.user(initialId)) ? [initialId] : []);
   let query = String(initialQuery || "").slice(0, 80);
@@ -2231,34 +2996,78 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
   let searchTimer = null;
   let searchStatus = "";
   let title = "";
+  let discoverable = false;
+  let joinMode = "open";
+  let category = "local";
+  let groupNotice = "";
   group = !!group;
   sheet.classList.add("on");
   const draw = () => {
     sheet.innerHTML = `<div class="panel chat-compose-panel ${group ? "is-group-mode" : "is-message-mode"}">
       <div class="chat-compose-header">
-        <h2>${existingId ? "Add people" : group ? "New group" : "Direct message"}</h2>
         <button type="button" class="chat-compose-cancel" id="chat-compose-cancel" aria-label="Cancel">${ic.close}</button>
+        <h2>${existingId ? "Add people" : group ? "New group chat" : "Direct message"}</h2>
+        ${!existingId ? `<button type="button" class="chat-compose-switch" id="chat-compose-mode-switch">${group ? "Direct" : "Group"}</button>` : `<span></span>`}
       </div>
       <label class="chat-compose-search">${ic.search}<input id="chat-contact-search" type="text" inputmode="search" autocomplete="off" spellcheck="false" placeholder="Search people" aria-label="Search people" value="${ctxEsc(query)}" /></label>
-      ${group && !existingId ? `<label class="chat-compose-group-name"><span>Group name</span><input class="field" id="gtitle" placeholder="Name this group" value="${ctxEsc(title)}" /></label>` : ""}
+      ${group && !existingId ? `<label class="chat-compose-group-name"><span>Group name${discoverable ? "" : " (optional)"}</span><input class="field" id="gtitle" maxlength="60" placeholder="e.g. Weekend Espresso Club, Crew…" value="${ctxEsc(title)}" /></label>
+      <div class="rn-compose-opts">
+        <div class="rn-compose-row">
+          <div class="rn-compose-copy">
+            <b>Discoverable in Plaza</b>
+            <small>${discoverable ? "Anyone can find this group & join" : "Private invite-only group"}</small>
+          </div>
+          <button type="button" class="rn-toggle-pill${discoverable ? " is-on" : ""}" id="rn-toggle-discover" aria-pressed="${discoverable}">${discoverable ? "Public" : "Private"}</button>
+        </div>
+        ${discoverable ? `<div class="rn-compose-extra">
+          <div class="rn-compose-row">
+            <span class="rn-compose-mini-label">Join access</span>
+            <div class="rn-join-seg">
+              <button type="button" class="rn-join-opt${joinMode === "open" ? " is-on" : ""}" data-rn-jmode="open">Open</button>
+              <button type="button" class="rn-join-opt${joinMode === "approval" ? " is-on" : ""}" data-rn-jmode="approval">Approval</button>
+            </div>
+          </div>
+          <div class="rn-compose-cats">${REDNOTE_GROUP_CATEGORIES.filter(c => c.id !== "all").map(cat => `<button type="button" class="rn-compose-cat${category === cat.id ? " is-on" : ""}" data-rn-new-cat="${ctxEsc(cat.id)}">${ctxEsc(cat.label)}</button>`).join("")}</div>
+          <input class="rn-compose-notice-input" id="rn-new-notice" maxlength="160" placeholder="Pinned group notice (optional)" value="${ctxEsc(groupNotice)}" />
+        </div>` : ""}
+      </div>` : ""}
       <p class="chat-compose-status" id="chat-contact-status" role="status"></p>
       ${group ? `<div class="chat-compose-selected" id="chat-compose-selected" aria-label="Selected group members"></div>` : ""}
       <div class="chat-compose-people" id="chat-contact-results"></div>
       ${group ? `<div id="chat-compose-action"></div>` : ""}</div>`;
     ctx.$("#chat-compose-cancel").onclick = closePick;
-    if (group && !existingId) ctx.$("#gtitle").oninput = (e) => { title = e.target.value; };
+    const modeSwitch = ctx.$("#chat-compose-mode-switch");
+    if (modeSwitch) modeSwitch.onclick = () => { group = !group; draw(); };
+    if (group && !existingId) {
+      ctx.$("#gtitle").oninput = (e) => { title = e.target.value; renderPeople(); };
+      const discBtn = ctx.$("#rn-toggle-discover");
+      if (discBtn) discBtn.onclick = () => { discoverable = !discoverable; draw(); };
+      sheet.querySelectorAll("[data-rn-jmode]").forEach(b => {
+        b.onclick = () => { joinMode = b.dataset.rnJmode === "approval" ? "approval" : "open"; draw(); };
+      });
+      sheet.querySelectorAll("[data-rn-new-cat]").forEach(b => {
+        b.onclick = () => { category = b.dataset.rnNewCat || "local"; draw(); };
+      });
+      const noticeIn = ctx.$("#rn-new-notice");
+      if (noticeIn) noticeIn.oninput = (e) => { groupNotice = e.target.value; };
+    }
     const input = ctx.$("#chat-contact-search");
     input.oninput = () => {
       query = input.value;
       onlinePeople = [];
       const request = ++searchVersion;
       clearTimeout(searchTimer);
-      if (query.trim().length < 2) {
-        searchStatus = "Enter at least 2 characters to search online accounts.";
+      if (!isCloudMode) {
+        searchStatus = "";
         renderPeople();
         return;
       }
-      searchStatus = "Searching online accounts…";
+      if (query.trim().length < 2) {
+        searchStatus = "Type at least 2 letters to search online accounts.";
+        renderPeople();
+        return;
+      }
+      searchStatus = "Searching accounts…";
       renderPeople();
       searchTimer = setTimeout(() => {
         void api.searchCloudUsers(query).then(profiles => {
@@ -2290,19 +3099,20 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
         });
       }
       const candidates = new Map();
-      for (const person of [...api.db().users, api.user(initialId), ...onlinePeople]) {
+      for (const person of [...(api.db().users || []), api.user(initialId), ...onlinePeople]) {
         if (isOnlinePerson(person)) candidates.set(person.id, person);
       }
-    const recent = new Map(api.db().convos.flatMap(room => room.members.filter(id => id !== api.me().id).map(id => [id, Math.max(0, ...(room.messages || []).map(message => Number(message.created) || 0))])));
-    const rows = [...candidates.values()].sort((a, b) => (recent.get(b.id) || 0) - (recent.get(a.id) || 0))
+      const recent = new Map(api.db().convos.flatMap(room => room.members.filter(id => id !== api.me().id).map(id => [id, Math.max(0, ...(room.messages || []).map(message => Number(message.created) || 0))])));
+      const rows = [...candidates.values()].sort((a, b) => (recent.get(b.id) || 0) - (recent.get(a.id) || 0))
         .filter(person => !query.trim() || onlinePeople.some(item => item.id === person.id) ||
           `${person.name || ""} ${person.username || ""}`.toLowerCase().includes(query.trim().toLowerCase()))
-        .slice(0, 20);
+        .slice(0, 30);
       list.innerHTML = rows.filter(person => !existingId || !convo(existingId)?.members.includes(person.id)).map(person => `<button type="button" class="listbtn chat-compose-person ${picked.has(person.id) ? "is-selected" : ""}" data-pick="${ctxEsc(person.id)}" aria-pressed="${picked.has(person.id)}">
-        <span class="chat-compose-avatar"><span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((person.name || person.username || "O").trim().slice(0,1).toUpperCase())}</span><img ${mediaSource({media:person.avatar || "", author:person.id})} alt="" /></span>
+        <span class="chat-compose-avatar"><span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((person.name || person.username || "O").trim().slice(0, 1).toUpperCase())}</span><img ${mediaSource({ media: person.avatar || person.avatarUrl || "", author: person.id })} alt="" /></span>
         <span><b>${ctxEsc(person.name || person.username)}</b><small>@${ctxEsc(person.username || "")}</small></span>
-        <span class="chat-compose-person-state">${group ? (picked.has(person.id) ? "Remove" : "Add") : "Message"}</span>
-      </button>`).join("") || `<div class="chat-compose-empty">${query.trim().length < 2 ? "Search by name or username to find people with an Oldtime account." : "No matching online accounts."}</div>`;
+        <span class="chat-compose-person-state">${group ? (picked.has(person.id) ? "Added" : "Add") : "Message"}</span>
+      </button>`).join("") || `<div class="chat-compose-empty">${query.trim().length < 2 ? "Search by name or username to find people." : "No matching accounts found."}</div>`;
+      void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(list)).catch(() => {});
       list.querySelectorAll("[data-pick]").forEach(button => button.onclick = () => {
         const personId = button.dataset.pick;
         if (group) {
@@ -2324,34 +3134,111 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
         }
       });
       const status = ctx.$("#chat-contact-status");
-      if (status) status.textContent = searchStatus;
+      if (status) {
+        status.textContent = searchStatus || (group && !existingId && !discoverable && picked.size === 1
+          ? "Select at least 1 more person (or switch to Public Plaza)."
+          : "");
+      }
       const action = ctx.$("#chat-compose-action");
       if (action) {
-        action.innerHTML = picked.size
-          ? `<button type="button" class="chat-compose-start" id="start">${ic.groupPlus}<span>Create group</span></button>`
+        const canLaunchPublic = Boolean(!existingId && discoverable && title.trim().length >= 2);
+        const readyToStart = existingId ? picked.size >= 1 : (picked.size >= 2 || canLaunchPublic);
+        const ctaLabel = existingId
+          ? `Add ${picked.size} ${picked.size === 1 ? "person" : "people"}`
+          : canLaunchPublic && picked.size < 2
+            ? "Launch public group"
+            : picked.size >= 2
+              ? `Create group (${picked.size + 1})`
+              : discoverable
+                ? "Enter a group name to launch"
+                : "Select 2+ people";
+        action.innerHTML = (picked.size || discoverable)
+          ? `<button type="button" class="chat-compose-start" id="start"${readyToStart ? "" : " disabled"}>${ic.officialFriendsGroup}<span>${ctaLabel}</span></button>`
           : "";
         const start = ctx.$("#start");
-        if (start) {
-          start.querySelector("span").textContent = existingId ? "Add people" : "Create group";
-          if (!existingId && picked.size < 2) start.disabled = true;
-        }
         if (start) start.onclick = async () => {
+          if (!readyToStart) return;
           if ([...picked].some(id => !isOnlinePerson(api.user(id)))) {
             return ctx.toast("Choose people with active Oldtime accounts.");
           }
           try {
             if (existingId) {
               start.disabled = true;
-              await api.ensureCloudChat(convo(existingId));
-              await api.updateCloudChatGroup(existingId, {addMemberIds:[...picked].map(id => api.user(id)?.cloudAccountId || id)});
+              const addedNames = [...picked].map(uid => api.user(uid)?.name || api.user(uid)?.username || "Member");
+              if (isCloudMode) {
+                try {
+                  await api.ensureCloudChat(convo(existingId));
+                  await api.updateCloudChatGroup(existingId, { addMemberIds: [...picked].map(id => api.user(id)?.cloudAccountId || id) });
+                } catch {
+                  // Fall back to local membership update if offline/demo
+                }
+              }
+              mutate(db => {
+                const chat = db.convos.find(x => x.id === existingId);
+                if (!chat) return;
+                for (const uid of picked) {
+                  if (!chat.members.includes(uid)) chat.members.push(uid);
+                }
+                chat.messages.push({
+                  id: "m" + crypto.randomUUID(),
+                  kind: "system",
+                  body: `You added ${addedNames.join(", ")}`,
+                  created: Date.now(),
+                  author: me.id,
+                  status: "sent",
+                  reactions: {},
+                  editHistory: [],
+                });
+              });
               closePick();
-              ctx.toast("People added");
+              ctx.toast(picked.size === 1 ? "Person added to group" : `${picked.size} people added to group`);
               ctx.render();
               return;
             }
-            const conversation = blankConvo([api.me().id, ...picked], title.trim() || "Group");
-            conversation.group = groupMeta(conversation.title, api.me().id);
+            const pickedNames = [...picked].map(uid => String(api.user(uid)?.name || api.user(uid)?.username || "Friend").split(/\s+/)[0]);
+            const fallbackTitle = pickedNames.length <= 3
+              ? pickedNames.join(", ")
+              : `${pickedNames.slice(0, 2).join(", ")} +${pickedNames.length - 2}`;
+            const finalTitle = title.trim() || fallbackTitle || "Group chat";
+            const conversation = blankConvo([api.me().id, ...picked], finalTitle);
+            const plazaId = discoverable ? `plaza-${conversation.id}` : "";
+            conversation.group = groupMeta(finalTitle, api.me().id, {
+              discoverable,
+              joinMode,
+              category,
+              notice: groupNotice.trim(),
+              tags: discoverable ? [categoryLabelFor(category), joinMode === "approval" ? "Approval" : "Open"] : [],
+              plazaId,
+            });
+            conversation.messages.push({
+              id: "m" + crypto.randomUUID(),
+              kind: "system",
+              body: discoverable
+                ? `You launched "${finalTitle}" in Group Plaza`
+                : `You created "${finalTitle}"`,
+              created: Date.now(),
+              author: api.me().id,
+              status: "sent",
+              reactions: {},
+              editHistory: [],
+            });
             mutate(db => db.convos.unshift(conversation));
+            if (discoverable) {
+              publishDiscoverableGroup({
+                id: plazaId,
+                convoId: conversation.id,
+                name: finalTitle,
+                category,
+                notice: groupNotice.trim() || "Welcome in! Introduce yourself when you join.",
+                joinMode,
+                memberCount: conversation.members.length,
+                hostName: api.me()?.name || api.me()?.username || "Host",
+                tags: [categoryLabelFor(category), joinMode === "approval" ? "Approval" : "Open"],
+              });
+            }
+            if (isCloudMode && picked.size >= 1) {
+              void api.ensureCloudChat(conversation).catch(() => {});
+            }
             closePick();
             ui.screen = "thread";
             ctx.setChat(conversation.id);

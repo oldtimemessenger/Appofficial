@@ -41,11 +41,10 @@ async function locationMapRuntime() {
     mapRuntimePromise = Promise.all([
       import("maplibre-gl"),
       import("maplibre-gl/dist/maplibre-gl.css"),
-      import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
       import("./sports-vector-style.js"),
-    ]).then(([module, , worker, { openFreeMapProvider }]) => {
+    ]).then(([module, , { openFreeMapProvider }]) => {
       const maplibre = module.default || module;
-      if (worker?.default && maplibre.setWorkerUrl) maplibre.setWorkerUrl(worker.default);
+      if (maplibre.setWorkerUrl) maplibre.setWorkerUrl(new URL("/maplibre-gl-worker.mjs", window.location.origin).href);
       return Promise.all([maplibre, openFreeMapProvider.load("light")]);
     }).catch(error => {
       mapRuntimePromise = null;

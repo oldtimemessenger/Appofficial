@@ -1,0 +1,5318 @@
+/* ==========================================================================
+   OLDTIME UI DETAILS ENHANCEMENTS
+   1. Call Ended Quality Rating & No Answer Dark Full-Screen Overlays
+   2. Chat Header Green "Join" Pill & Rich Rounded In-Chat Call Cards
+   3. Collaborators Overlapping Avatars Byline & Crisp White Collaborators Sheet
+   4. Photo Post Badge & Multi-Photo Carousel Pagination Dots (Non-Community)
+   5. Full-Screen White "Find friends" Discovery & Rich 4-Photo Suggested Cards
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. CALL ENDED QUALITY RATING & NO ANSWER SCREENS (IMG_6595, IMG_6590)
+   -------------------------------------------------------------------------- */
+#ot-call.ot-call-post {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 6200 !important;
+  background: #121212 !important;
+  color: #ffffff !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+
+.ot-call-ended-screen,
+.ot-call-noanswer-screen {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100dvh;
+  background: #121212;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+}
+
+.ot-call-screen-close {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: 18px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ot-call-screen-close svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+
+.ot-call-screen-close:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ot-call-ended-hero,
+.ot-call-noanswer-hero {
+  margin-top: clamp(54px, 11dvh, 108px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.ot-call-ended-avatar,
+.ot-call-noanswer-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #24262b;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.ot-call-ended-avatar img,
+.ot-call-noanswer-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-call-ended-avatar span,
+.ot-call-noanswer-avatar span {
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ot-call-ended-hero h2,
+.ot-call-noanswer-hero h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.ot-call-ended-status,
+.ot-call-noanswer-status {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.ot-call-ended-duration {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.ot-call-quality-block {
+  margin: auto 0;
+  padding-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+}
+
+.ot-call-quality-prompt {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.ot-call-quality-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 64px;
+}
+
+.ot-call-quality-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ot-call-quality-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #55575b;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  transition: transform 140ms cubic-bezier(0.22, 1.2, 0.36, 1), background-color 140ms ease;
+}
+
+.ot-call-quality-circle svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.ot-call-quality-btn:active .ot-call-quality-circle,
+.ot-call-quality-btn.is-picked .ot-call-quality-circle {
+  transform: scale(0.93);
+  background: #3b5bff;
+}
+
+.ot-call-quality-btn span:last-child {
+  font-size: 14.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ot-call-ended-footer {
+  margin: 0;
+  max-width: 310px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ot-call-ended-footer button {
+  border: 0;
+  background: transparent;
+  color: #4f78ff;
+  font: inherit;
+  font-weight: 500;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* No Answer screen actions */
+.ot-call-report-btn {
+  margin-top: 10px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ot-call-report-btn:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ot-call-noanswer-actions {
+  width: 100%;
+  max-width: 300px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0 12px 18px;
+}
+
+.ot-call-noanswer-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ot-call-noanswer-orb {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: transform 140ms cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.ot-call-noanswer-btn:active .ot-call-noanswer-orb {
+  transform: scale(0.92);
+}
+
+.ot-call-noanswer-btn.is-close .ot-call-noanswer-orb {
+  background: #ffffff;
+  color: #111318;
+}
+
+.ot-call-noanswer-btn.is-retry .ot-call-noanswer-orb {
+  background: #3b5bff;
+  color: #ffffff;
+}
+
+.ot-call-noanswer-orb svg {
+  width: 28px;
+  height: 28px;
+}
+
+.ot-call-noanswer-btn span:last-child {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* --------------------------------------------------------------------------
+   2. CHAT HEADER GREEN "JOIN" PILL & RICH IN-CHAT CALL CARDS (IMG_6589, IMG_6591)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .chat-header-join-call {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #19c347 !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+  cursor: pointer !important;
+  box-shadow: 0 3px 10px rgba(25, 195, 71, 0.3) !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#app.oldtime-app .chat-header-join-call svg {
+  width: 16px !important;
+  height: 16px !important;
+  fill: currentColor !important;
+  stroke: none !important;
+}
+
+#app.oldtime-app .chat-header-join-call:active {
+  transform: scale(0.95);
+  background: #14aa3d !important;
+}
+
+/* Frameless call card bubble container */
+#app.oldtime-app .bubble-msg.is-call-bubble {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  max-width: min(268px, 78vw) !important;
+}
+
+#app.oldtime-app .bubble-msg.is-call-bubble .message-body {
+  padding: 0 !important;
+}
+
+.chat-call-card {
+  width: min(244px, 72vw);
+  background: #f2f3f5;
+  color: #111318;
+  border-radius: 18px;
+  padding: 13px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  box-sizing: border-box;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+.chat-call-card-live {
+  margin: 6px 14px 10px auto;
+  align-self: flex-end;
+}
+
+.chat-call-card-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.chat-call-card-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+}
+
+.chat-call-card-icon.is-ongoing {
+  background: #19c347;
+}
+
+.chat-call-card-icon.is-missed {
+  background: #ff2d20;
+}
+
+.chat-call-card-icon.is-ended {
+  background: #91969e;
+}
+
+.chat-call-card-icon svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+}
+
+.chat-call-card-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.chat-call-card-copy b {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #111318;
+  letter-spacing: -0.01em;
+}
+
+.chat-call-card-copy small {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-call-card-cta {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111318;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: background-color 120ms ease, transform 100ms ease;
+}
+
+.chat-call-card-cta:active {
+  background: #e9ebee;
+  transform: scale(0.98);
+}
+
+/* --------------------------------------------------------------------------
+   3. COLLABORATORS OVERLAPPING AVATARS BYLINE & WHITE SHEET (IMG_6585, IMG_6584)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-collab-byline,
+#app.oldtime-app .post-collaborator-byline.is-interactive {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 2px 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  max-width: 100% !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+#app.oldtime-app .ot-collab-avatars,
+#app.oldtime-app .post-collaborator-byline.is-interactive .post-collaborator-avatars {
+  position: relative !important;
+  display: inline-block !important;
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+}
+
+#app.oldtime-app .ot-collab-av-back,
+#app.oldtime-app .post-collaborator-byline.is-interactive .post-collaborator-avatars > img:last-child {
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  width: 25px !important;
+  height: 25px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.6) !important;
+  background: #23262d !important;
+  z-index: 1 !important;
+}
+
+#app.oldtime-app .ot-collab-av-front,
+#app.oldtime-app .post-collaborator-byline.is-interactive .post-collaborator-avatars > button,
+#app.oldtime-app .post-collaborator-byline.is-interactive .post-collaborator-avatars > img:first-child {
+  position: absolute !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  border: 2px solid rgba(18, 20, 26, 0.72) !important;
+  background: #23262d !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  z-index: 2 !important;
+}
+
+#app.oldtime-app .ot-collab-av-front img,
+#app.oldtime-app .post-collaborator-byline.is-interactive .post-collaborator-avatars > button img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-collab-copy,
+#app.oldtime-app .post-collaborator-byline.is-interactive .post-collaborator-copy {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
+  font-size: 15px !important;
+  line-height: 1.25 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72) !important;
+}
+
+#app.oldtime-app .ot-collab-copy strong,
+#app.oldtime-app .post-collaborator-byline.is-interactive .post-collaborator-copy button {
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  font-size: inherit !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-collab-copy .ot-collab-and {
+  font-weight: 400 !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* Crisp White Collaborators Bottom Sheet (IMG_6584) */
+#sheet .panel.ot-collab-sheet {
+  background: #ffffff !important;
+  color: #111318 !important;
+  border-radius: 24px 24px 0 0 !important;
+  padding: 10px 0 calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  max-height: min(72dvh, 520px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-shadow: 0 -10px 36px rgba(10, 14, 24, 0.22) !important;
+}
+
+.ot-collab-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 99px;
+  background: #d1d5db;
+  margin: 0 auto 12px;
+  flex-shrink: 0;
+}
+
+.ot-collab-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 2px 20px 14px;
+  border-bottom: 1px solid #f0f1f4;
+  flex-shrink: 0;
+}
+
+.ot-collab-sheet-head h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #111318;
+}
+
+.ot-collab-sheet-list {
+  overflow-y: auto;
+  padding: 8px 18px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ot-collab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ot-collab-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ot-collab-person-avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #eef0f4;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.ot-collab-person-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-collab-person-avatar span {
+  font-size: 17px;
+  font-weight: 700;
+  color: #4b5563;
+}
+
+.ot-collab-person-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ot-collab-person-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #111318;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-collab-person-name {
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #6b7280;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-collab-follow-btn {
+  flex: 0 0 auto;
+  min-width: 96px;
+  height: 34px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #4355f9;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 120ms ease, transform 100ms ease, background-color 140ms ease;
+}
+
+.ot-collab-follow-btn.is-following {
+  background: #eef0f3;
+  color: #111318;
+}
+
+.ot-collab-follow-btn:active {
+  transform: scale(0.96);
+}
+
+/* --------------------------------------------------------------------------
+   4. PHOTO POST BADGE & CAROUSEL PAGINATION DOTS (IMG_6552, IMG_6553)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-photo-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 22px !important;
+  padding: 0 8px 0 6px !important;
+  border-radius: 6px !important;
+  background: rgba(18, 20, 26, 0.54) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.01em !important;
+  vertical-align: middle !important;
+  flex-shrink: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+#app.oldtime-app .ot-photo-badge svg {
+  width: 13px !important;
+  height: 13px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+
+#app.oldtime-app .home-reference-header-copy-top {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  flex-wrap: nowrap !important;
+  min-width: 0 !important;
+}
+
+/* Centered Carousel Pagination Dots (IMG_6552, IMG_6553) */
+#app.oldtime-app .home-reference-post .ot-carousel-dots {
+  position: absolute !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  bottom: calc(256px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 12 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 5px 10px !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  pointer-events: auto !important;
+}
+
+#app.oldtime-app .home-reference-post .ot-carousel-dot {
+  width: 6.5px !important;
+  height: 6.5px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.44) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease, background-color 140ms ease !important;
+}
+
+#app.oldtime-app .home-reference-post .ot-carousel-dot.on {
+  background: #ffffff !important;
+  transform: scale(1.16) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. FIND FRIENDS FULL-SCREEN DISCOVERY & RICH 4-PHOTO CARDS (IMG_6529, IMG_6530)
+   -------------------------------------------------------------------------- */
+.ot-ff-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5400;
+  background: #ffffff;
+  color: #111318;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  animation: otFfSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes otFfSlideIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ot-ff-header {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.ot-ff-header h1 {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #111318;
+}
+
+.ot-ff-icon-btn {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #111318;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ot-ff-icon-btn:active {
+  background: #f2f3f5;
+}
+
+.ot-ff-icon-btn svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ot-ff-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px calc(32px + env(safe-area-inset-bottom, 0px));
+}
+
+.ot-ff-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #f2f3f5;
+  margin-bottom: 14px;
+}
+
+.ot-ff-search-wrap svg {
+  width: 17px;
+  height: 17px;
+  color: #6b7280;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  flex-shrink: 0;
+}
+
+.ot-ff-search-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #111318;
+  font-size: 15px;
+  outline: none;
+}
+
+.ot-ff-search-wrap input::placeholder {
+  color: #8b909a;
+}
+
+.ot-ff-search-clear {
+  border: 0;
+  background: #d5d8de;
+  color: #ffffff;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ot-ff-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 16px;
+}
+
+.ot-ff-action-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 2px;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 12px;
+  transition: background-color 110ms ease;
+}
+
+.ot-ff-action-row:active {
+  background: #f6f7f9;
+}
+
+.ot-ff-action-orb {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+}
+
+.ot-ff-action-orb svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ot-ff-action-orb.is-purple { background: #8c52ff; }
+.ot-ff-action-orb.is-pink   { background: #f03888; }
+.ot-ff-action-orb.is-orange { background: #f26522; }
+.ot-ff-action-orb.is-amber  { background: #f5a623; }
+.ot-ff-action-orb.is-green  { background: #2ecc40; }
+.ot-ff-action-orb.is-blue   { background: #1877f2; }
+
+.ot-ff-action-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ot-ff-action-copy b {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #111318;
+  line-height: 1.2;
+}
+
+.ot-ff-action-copy small {
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.25;
+}
+
+.ot-ff-chevron {
+  width: 18px;
+  height: 18px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.ot-ff-filter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f6fa;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #111318;
+}
+
+.ot-ff-filter-banner button {
+  border: 0;
+  background: #ffffff;
+  color: #111318;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ot-ff-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 12px;
+}
+
+.ot-ff-section-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.ot-ff-info-btn {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: transparent;
+  color: #8b909a;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ot-ff-suggested-list {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ot-ff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-ff-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ot-ff-card-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ot-ff-card-avatar {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #eef0f4;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.ot-ff-card-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-ff-card-avatar span {
+  font-size: 20px;
+  font-weight: 700;
+  color: #4b5563;
+}
+
+.ot-ff-card-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ot-ff-card-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #111318;
+  line-height: 1.22;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-ff-card-handle {
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-ff-card-reason {
+  font-size: 12.5px;
+  color: #6b7280;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-ff-card-more {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b7280;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ot-ff-card-more:active {
+  background: #f2f3f5;
+}
+
+/* 4-Column Post Preview Thumbnail Strip (IMG_6529, IMG_6530) */
+.ot-ff-thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f2f3f5;
+}
+
+.ot-ff-thumb {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: #e5e7eb;
+  overflow: hidden;
+  cursor: pointer;
+  display: block;
+}
+
+.ot-ff-thumb img,
+.ot-ff-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-ff-thumb-text {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: linear-gradient(155deg, #272b36 0%, #151820 100%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.ot-ff-thumb-new {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(17, 19, 24, 0.72);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Remove / Follow Side-by-Side Buttons (IMG_6529, IMG_6530) */
+.ot-ff-card-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ot-ff-btn-remove,
+.ot-ff-btn-follow {
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 100ms ease, background-color 140ms ease;
+}
+
+.ot-ff-btn-remove {
+  background: #f1f1f2;
+  color: #111318;
+}
+
+.ot-ff-btn-follow {
+  background: #fe2c55;
+  color: #ffffff;
+}
+
+.ot-ff-btn-follow.is-following {
+  background: #f1f1f2;
+  color: #111318;
+}
+
+.ot-ff-btn-remove:active,
+.ot-ff-btn-follow:active {
+  transform: scale(0.97);
+}
+
+.ot-ff-empty {
+  text-align: center;
+  padding: 32px 16px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* Find Friends Sub-Modal (QR Code, Connect Now, My College, Contacts) */
+.ot-ff-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5600;
+  background: rgba(10, 14, 24, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.ot-ff-modal {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  color: #111318;
+  border-radius: 24px 24px 0 0;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 36px rgba(10, 14, 24, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 82dvh;
+  overflow-y: auto;
+}
+
+.ot-ff-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 20px;
+  background: #f8f9fb;
+  border: 1px solid #eceef2;
+}
+
+.ot-ff-qr-box {
+  width: 196px;
+  height: 196px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+  display: grid;
+  place-items: center;
+}
+
+.ot-ff-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ot-ff-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ot-ff-modal-btn {
+  height: 42px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ot-ff-modal-btn.is-primary {
+  background: #111318;
+  color: #ffffff;
+}
+
+.ot-ff-modal-btn.is-secondary {
+  background: #f1f1f2;
+  color: #111318;
+}
+
+.ot-ff-college-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e2e5ec;
+  border-radius: 12px;
+  font-size: 15px;
+  color: #111318;
+  background: #f8f9fb;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.ot-ff-college-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ot-ff-college-chip {
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #111318;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ot-ff-college-chip:active {
+  background: #f2f3f5;
+}
+
+/* Profile owner topbar Find Friends button */
+#app.oldtime-app .profile-topbar-find-friends {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #111318;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+#app.oldtime-app .profile-topbar-find-friends svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ==========================================================================
+   Global Professional Surface, Unified Bottom Sheets & Anti-Spill Guardrails
+   ========================================================================== */
+
+/* 1. Uniform crisp white global canvas on all light surfaces (never altering dark video/camera/story/map) */
+html,
+body,
+#app.oldtime-app,
+#app.oldtime-app .stage,
+#app.oldtime-app .phone {
+  background-color: #ffffff;
+}
+
+#app.oldtime-app .screen:not(.home-screen):not(.camera-screen):not(.story-viewer):not(.reel-screen) {
+  background-color: #ffffff;
+}
+
+/* 2. Unified crisp white bottom sheets & clean backdrop scrim */
+#app.oldtime-app #sheet.on {
+  background: rgba(11, 13, 18, 0.46) !important;
+  backdrop-filter: blur(2px);
+}
+
+#app.oldtime-app #sheet.on > .panel,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel,
+#app.oldtime-app #sheet.on > .panel.chat-action-sheet-panel,
+#app.oldtime-app #sheet.on > .panel.chat-attachment-panel,
+#app.oldtime-app #sheet.on > .panel.chat-location-share-panel,
+#app.oldtime-app #sheet.on > .panel.engagement-panel,
+#app.oldtime-app #sheet.on > .panel.share-recipient-panel,
+#app.oldtime-app .comment-action-panel,
+#app.oldtime-app details.post-actions-menu[open] > .post-actions-menu-items,
+#app.oldtime-app .conversation-screen .chat-thread-actions-menu[open] > .post-actions-menu-items,
+#app.oldtime-app .chat-options-menu.chat-compose-menu-redesign:not([hidden]) {
+  background: #ffffff !important;
+  color: #111318 !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 -16px 44px rgba(15, 23, 42, 0.16) !important;
+}
+
+#app.oldtime-app .comment-action-list,
+#app.oldtime-app .post-actions-menu-items .tk-sheet-grid,
+#app.oldtime-app .chat-compose-menu-redesign .chat-picker-actions {
+  background: #f7f8fa !important;
+  border: 1px solid #eceef2 !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .chat-compose-menu-redesign .chat-picker-action {
+  background: transparent !important;
+}
+
+#app.oldtime-app .chat-compose-menu-redesign .chat-picker-action:active,
+#app.oldtime-app .chat-compose-menu-redesign .chat-picker-action:hover {
+  background: #eef0f4 !important;
+}
+
+#app.oldtime-app .tk-sheet-cancel {
+  background: #f3f4f6 !important;
+  color: #111318 !important;
+  border: 1px solid #e6e8ec !important;
+  box-shadow: none !important;
+}
+
+/* 3. Pixel-aligned New Group / New Message Compose Sheet */
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel {
+  padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 12px !important;
+  overflow-x: hidden !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-header {
+  display: grid !important;
+  grid-template-columns: 76px minmax(0, 1fr) 76px !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 58px !important;
+  padding: 14px 0 12px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid #eef0f3 !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-header h2 {
+  grid-column: 2 !important;
+  justify-self: center !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  text-align: center !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-cancel {
+  grid-column: 1 !important;
+  justify-self: start !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-switch {
+  grid-column: 3 !important;
+  justify-self: end !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  background: #f1f2f5 !important;
+  color: #111318 !important;
+  font-size: 13.5px !important;
+  font-weight: 650 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-search,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-group-name,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-selected,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-people,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-create-group,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-start {
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-search,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-group-name {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  background: #f3f4f6 !important;
+  border: 1px solid #e6e8ec !important;
+  border-radius: 13px !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-group-name {
+  padding: 11px 14px !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-group-name input.field {
+  min-height: 24px !important;
+  padding: 2px 0 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-selected:empty,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-status:empty {
+  display: none !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-selected {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-people {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-person {
+  width: 100% !important;
+  min-height: 62px !important;
+  padding: 8px 4px !important;
+  gap: 12px !important;
+  border-bottom: 1px solid #f1f2f5 !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-avatar {
+  width: 44px !important;
+  height: 44px !important;
+  flex: 0 0 44px !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-avatar .chat-avatar-initial {
+  font-size: 16px !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-person-meta {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-person-meta > b,
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-person-meta > span {
+  display: block !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#app.oldtime-app #sheet.on > .panel.chat-compose-panel .chat-compose-empty {
+  padding: 22px 12px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: #7c818b !important;
+  font-size: 13.5px !important;
+  line-height: 1.45 !important;
+  text-align: center !important;
+}
+
+/* 4. Global Anti-Spill Text Guardrails across screens, sheets, cards & rows */
+#app.oldtime-app,
+#app.oldtime-app .screen,
+#app.oldtime-app .scroll,
+#app.oldtime-app #sheet.on > .panel,
+#app.oldtime-app .card,
+#app.oldtime-app .listbtn,
+#app.oldtime-app .detail-row,
+#app.oldtime-app .chat-inbox,
+#app.oldtime-app .chat-thread {
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+#app.oldtime-app #sheet.on > .panel *,
+#app.oldtime-app .screen .card *,
+#app.oldtime-app .screen .listbtn *,
+#app.oldtime-app .chat-row * {
+  box-sizing: border-box;
+}
+
+/* Wrap long multi-line text safely without breaking outside containers */
+#app.oldtime-app p,
+#app.oldtime-app .bio,
+#app.oldtime-app .caption,
+#app.oldtime-app .comment-body,
+#app.oldtime-app .chat-msg-text,
+#app.oldtime-app .chat-bubble-body,
+#app.oldtime-app .chat-empty-copy,
+#app.oldtime-app .chat-compose-empty,
+#app.oldtime-app .chat-compose-status,
+#app.oldtime-app .ot-ff-modal-desc,
+#app.oldtime-app .empty {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Single-line titles, handles, row labels & buttons truncate cleanly instead of spilling */
+#app.oldtime-app .topbar h1,
+#app.oldtime-app .topbar h2,
+#app.oldtime-app .sheet-head h2,
+#app.oldtime-app .chat-filter-sheet-heading h2,
+#app.oldtime-app .chat-thread-title,
+#app.oldtime-app .chat-row-name,
+#app.oldtime-app .chat-row-preview,
+#app.oldtime-app .chat-picker-action b,
+#app.oldtime-app .chat-picker-action span,
+#app.oldtime-app .listbtn b,
+#app.oldtime-app .listbtn small {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   STASHED NOTES & 20s WHATSAPP-STYLE CIRCULAR VIDEO NOTES (CLEAN LIGHT UI)
+   ========================================================================== */
+.ot-stashed-notes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 0 28px;
+  background: #ffffff;
+  color: #111318;
+}
+
+.ot-notes-bubbles {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 14px 2px 4px;
+}
+
+.ot-notes-bubbles::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-note-bubble-item {
+  position: relative;
+  flex: 0 0 74px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: #111318;
+}
+
+.ot-note-thought-pill {
+  position: relative;
+  max-width: 82px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  color: #111318;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: -8px;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.ot-note-thought-pill.is-self {
+  background: #ffffff;
+  color: #4b5563;
+}
+
+.ot-note-bubble-ring {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  padding: 2.5px;
+  background: #e5e7eb;
+  display: grid;
+  place-items: center;
+}
+
+.ot-note-bubble-ring.has-note {
+  background: linear-gradient(135deg, #111318, #0f766e);
+}
+
+.ot-note-bubble-ring.is-video {
+  background: linear-gradient(135deg, #059669, #10b981, #0ea5e9);
+}
+
+.ot-note-bubble-av {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ffffff;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 18px;
+  color: #334155;
+}
+
+.ot-note-bubble-plus {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #111318;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.ot-note-video-dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 8.5px;
+  display: grid;
+  place-items: center;
+}
+
+.ot-note-bubble-name {
+  max-width: 72px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-notes-quick-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ot-notes-quick-btn {
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: #f8fafc;
+  color: #111318;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ot-notes-quick-btn.is-video {
+  background: #111318;
+  color: #ffffff;
+  border-color: #111318;
+}
+
+.ot-notes-quick-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 2-Column Stashed Masonry Grid */
+.ot-stashed-masonry {
+  column-count: 2;
+  column-gap: 10px;
+}
+
+.ot-stashed-card {
+  break-inside: avoid;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  background: #f8f9fb;
+  border: 1px solid #e9ecf1;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: transform 110ms ease;
+}
+
+.ot-stashed-card.is-video-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+
+.ot-stashed-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ot-stashed-av {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #e5e7eb;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #374151;
+}
+
+.ot-stashed-author {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.ot-stashed-author b {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #111318;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-stashed-author small {
+  font-size: 10.5px;
+  color: #6b7280;
+}
+
+.ot-stashed-mood {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.ot-stashed-del {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ot-stashed-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.42;
+  font-weight: 500;
+  color: #111318;
+  overflow-wrap: anywhere;
+}
+
+.ot-stashed-text.is-centered {
+  text-align: center;
+  font-size: 12.5px;
+  color: #374151;
+}
+
+/* Music Jam Waveform Row */
+.ot-note-jam-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #eceef2;
+}
+
+.ot-note-jam-play {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  border: 0;
+  background: #111318;
+  color: #ffffff;
+  font-size: 9px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-note-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.ot-note-wave i {
+  width: 2.5px;
+  height: 6px;
+  border-radius: 99px;
+  background: #0f766e;
+  display: block;
+}
+
+.ot-note-wave i:nth-child(2) { height: 12px; }
+.ot-note-wave i:nth-child(3) { height: 9px; }
+.ot-note-wave i:nth-child(4) { height: 14px; }
+
+.ot-note-jam-row.is-playing .ot-note-wave i {
+  animation: otNoteWave 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes otNoteWave {
+  from { transform: scaleY(0.45); }
+  to   { transform: scaleY(1.15); }
+}
+
+.ot-note-jam-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 650;
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Circular WhatsApp-Style Video Note Player */
+.ot-vnote-circle-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.ot-vnote-circle-btn {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  padding: 5px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ot-vnote-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.ot-vnote-ring-track {
+  fill: none;
+  stroke: #e2e8f0;
+  stroke-width: 3.5;
+}
+
+.ot-vnote-ring-progress {
+  fill: none;
+  stroke: #10b981;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 120ms linear;
+}
+
+.ot-vnote-media,
+.ot-vnote-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-vnote-placeholder {
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.ot-vnote-play-badge {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(17, 19, 24, 0.62);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  backdrop-filter: blur(4px);
+  transition: opacity 150ms ease;
+}
+
+.ot-vnote-circle-btn.is-playing .ot-vnote-play-badge {
+  opacity: 0;
+}
+
+.ot-vnote-timer {
+  font-size: 11px;
+  font-weight: 700;
+  color: #059669;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stashed Note Reactions */
+.ot-stashed-reactions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ot-stashed-react-btn {
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  border-radius: 999px;
+  height: 25px;
+  padding: 0 7px;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-stashed-react-btn.is-active {
+  background: #111318;
+  border-color: #111318;
+}
+
+.ot-stashed-react-total {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+.ot-stashed-empty {
+  text-align: center;
+  padding: 28px 16px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* Note & 20s Circular Video Composer Modal */
+.ot-note-composer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5700;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.ot-nc-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.ot-nc-sheet {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  color: #111318;
+  border-radius: 26px 26px 0 0;
+  padding: 16px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -14px 44px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+
+.ot-nc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ot-nc-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #111318;
+}
+
+.ot-nc-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: #f3f4f6;
+  color: #111318;
+  font-size: 20px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ot-nc-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f1f3f5;
+}
+
+.ot-nc-seg-btn {
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-nc-seg-btn.is-active {
+  background: #ffffff;
+  color: #111318;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.ot-nc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ot-nc-mood-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ot-nc-mood-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: #f8fafc;
+  font-size: 18px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ot-nc-mood-btn.is-active {
+  background: #111318;
+  border-color: #111318;
+}
+
+.ot-nc-textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #111318;
+  font-size: 15px;
+  font-family: inherit;
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ot-nc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ot-nc-field span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.ot-nc-field input,
+.ot-nc-caption-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #111318;
+  font-size: 14px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.ot-nc-video-body {
+  align-items: center;
+}
+
+.ot-nc-circle-stage {
+  position: relative;
+  width: 214px;
+  height: 214px;
+  display: grid;
+  place-items: center;
+}
+
+.ot-nc-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.ot-nc-ring-bg {
+  fill: none;
+  stroke: #e2e8f0;
+  stroke-width: 5;
+}
+
+.ot-nc-ring-fg {
+  fill: none;
+  stroke: #10b981;
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 100ms linear;
+}
+
+.ot-nc-circle-mask {
+  width: 194px;
+  height: 194px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #0f172a;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ot-nc-live-video,
+.ot-nc-preview-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-nc-cam-status {
+  position: absolute;
+  bottom: 12px;
+  left: 10px;
+  right: 10px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.ot-nc-timer-line {
+  font-size: 13px;
+  font-weight: 700;
+  color: #059669;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-nc-video-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.ot-nc-tool-btn,
+.ot-nc-upload-lbl {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #111318;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ot-nc-rec-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 4px solid #111318;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-nc-rec-btn::after {
+  content: "";
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ef4444;
+  transition: border-radius 160ms ease, transform 160ms ease;
+}
+
+.ot-nc-rec-btn.is-recording::after {
+  border-radius: 8px;
+  transform: scale(0.62);
+}
+
+.ot-nc-submit {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: #111318;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.ot-nc-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   STORY FACEPOPS — Floating Circular Reaction Bubbles & Dock Trigger
+   ========================================================================== */
+.story-facepop-tray {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.story-facepop-tray::-webkit-scrollbar {
+  display: none;
+}
+
+.story-fp-bubble {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  padding: 0;
+  overflow: visible;
+  background: #1e293b;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.story-fp-bubble img,
+.story-fp-bubble video {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.story-fp-emoji {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  font-size: 14px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+}
+
+.story-fp-add-chip {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(17, 19, 24, 0.56);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.story-facepop-btn {
+  position: relative;
+}
+
+.story-facepop-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #fe2c55;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.story-comments-facepop-slot {
+  padding: 4px 16px 8px;
+}
+
+/* ==========================================================================
+   INTERACTIVE FULL-SCREEN QR PROFILE CARD (Tappable Themes, Overlapping Avatar)
+   ========================================================================== */
+.ot-qr-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 5800;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  color: #ffffff;
+  transition: background 280ms ease;
+  user-select: none;
+  cursor: pointer;
+}
+
+.ot-qr-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ot-qr-top-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.ot-qr-top-btn svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
+.ot-qr-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+  cursor: default;
+}
+
+.ot-qr-card-wrap {
+  position: relative;
+  width: 100%;
+  padding-top: 38px;
+}
+
+.ot-qr-avatar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 4px solid #ffffff;
+  background: #e5e7eb;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  z-index: 2;
+}
+
+.ot-qr-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-qr-avatar span {
+  font-size: 28px;
+  font-weight: 800;
+  color: #111318;
+}
+
+.ot-qr-card {
+  background: #ffffff;
+  color: #111318;
+  border-radius: 26px;
+  padding: 50px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.28);
+}
+
+.ot-qr-name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #111318;
+}
+
+.ot-qr-handle {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.ot-qr-matrix {
+  width: 212px;
+  height: 212px;
+  display: grid;
+  place-items: center;
+}
+
+.ot-qr-matrix svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ot-qr-brand {
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: #111318;
+}
+
+.ot-qr-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ot-qr-pill-btn {
+  height: 62px;
+  border: 0;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #111318;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+}
+
+.ot-qr-pill-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
+.ot-qr-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ==========================================================================
+   REDNOTE-STYLE DISCOVERABLE GROUP PLAZA & GROUP NOTICE UI
+   ========================================================================== */
+.rn-groups-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0 6px;
+}
+
+.rn-groups-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rn-groups-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: #f1f2f5;
+  gap: 2px;
+}
+
+.rn-groups-subtab {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rn-groups-subtab.is-active {
+  background: #ffffff;
+  color: #111318;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.rn-plaza-cats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.rn-plaza-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.rn-plaza-cat {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #4b5563;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rn-plaza-cat.is-active {
+  background: #111318;
+  color: #ffffff;
+  border-color: #111318;
+}
+
+.rn-plaza-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 28px;
+}
+
+.rn-plaza-banner {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #f8f9fb;
+  border: 1px solid #eceef2;
+}
+
+.rn-plaza-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rn-plaza-banner-copy b {
+  font-size: 15px;
+  font-weight: 800;
+  color: #111318;
+}
+
+.rn-plaza-banner-copy span {
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+.rn-plaza-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rn-plaza-card {
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #e8ebf0;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.rn-plaza-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.rn-plaza-avatar {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: 14px;
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.rn-plaza-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.rn-plaza-title-wrap h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #111318;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn-plaza-meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn-plaza-join-btn {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.rn-plaza-join-btn.is-join {
+  background: #fe2c55;
+  color: #ffffff;
+}
+
+.rn-plaza-join-btn.is-approval {
+  background: #111318;
+  color: #ffffff;
+}
+
+.rn-plaza-join-btn.is-open,
+.rn-plaza-join-btn.is-pending {
+  background: #f1f2f5;
+  color: #111318;
+}
+
+.rn-plaza-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #f8fafc;
+  border: 1px solid #eef0f4;
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: #334155;
+}
+
+.rn-plaza-notice b {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fe2c55;
+}
+
+.rn-plaza-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.rn-plaza-tags {
+  color: #4b5563;
+  font-weight: 600;
+}
+
+/* Thread Pinned Group Notice Banner */
+.rn-thread-notice-banner {
+  width: calc(100% - 24px);
+  margin: 6px 12px 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid #eceef2;
+  background: #f8f9fb;
+  color: #111318;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rn-notice-label {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fe2c55;
+}
+
+.rn-notice-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn-thread-notice-banner.is-expanded .rn-notice-text {
+  white-space: normal;
+}
+
+.rn-role-badge {
+  display: inline-block;
+  margin-left: 4px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fe2c55;
+}
+
+/* New Group Compose RedNote Options */
+.rn-compose-opts {
+  width: 100%;
+  border-radius: 14px;
+  background: #f8f9fb;
+  border: 1px solid #e6e8ec;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rn-compose-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rn-compose-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rn-compose-copy b {
+  font-size: 13.5px;
+  font-weight: 750;
+  color: #111318;
+}
+
+.rn-compose-copy small {
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.rn-toggle-pill {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.rn-toggle-pill.is-on {
+  background: #fe2c55;
+  color: #ffffff;
+  border-color: #fe2c55;
+}
+
+.rn-compose-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #e9ecf1;
+}
+
+.rn-compose-mini-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4b5563;
+}
+
+.rn-join-seg {
+  display: inline-flex;
+  background: #e9ecf1;
+  padding: 2px;
+  border-radius: 9px;
+}
+
+.rn-join-opt {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rn-join-opt.is-on {
+  background: #ffffff;
+  color: #111318;
+}
+
+.rn-compose-cats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rn-compose-cat {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e5ec;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rn-compose-cat.is-on {
+  background: #111318;
+  color: #ffffff;
+  border-color: #111318;
+}
+
+.rn-compose-notice-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid #e2e5ec;
+  background: #ffffff;
+  color: #111318;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+/* ============================================================================
+   INSTAGRAM-INSPIRED NOTES: TAP-TO-VIEW REPLY SHEET + FULL-SCREEN COMPOSER
+   ============================================================================ */
+.ot-stashed-card {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ot-stashed-card:active {
+  transform: scale(0.985);
+}
+
+.ot-stashed-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: #0f766e;
+  max-width: 100%;
+}
+
+.ot-stashed-loc svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.ot-stashed-loc span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Tap-to-View & Reply Bottom Sheet --- */
+.ot-ig-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  background: rgba(15, 23, 42, 0.44);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: otIgFadeIn 0.18s ease-out;
+}
+
+.ot-ig-note-sheet {
+  width: min(100%, 460px);
+  background: #ffffff;
+  color: #111318;
+  border-radius: 26px 26px 0 0;
+  padding: 10px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -16px 48px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: otIgSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ot-ig-sheet-grab {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: #d5d9e2;
+  margin: 0 auto 2px;
+}
+
+.ot-ig-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-ig-sheet-author-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  cursor: pointer;
+  color: #111318;
+}
+
+.ot-ig-sheet-author-btn strong {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.ot-ig-sheet-author-btn span {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.ot-ig-sheet-showcase {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 4px;
+}
+
+.ot-ig-sheet-avatar {
+  width: 78px;
+  height: 78px;
+  flex: 0 0 78px;
+  border-radius: 50%;
+  border: 2px solid #f1f3f7;
+  padding: 0;
+  overflow: hidden;
+  background: #f3f4f6;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+.ot-ig-sheet-avatar img,
+.ot-ig-sheet-avatar .av {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.ot-ig-sheet-vnote-btn {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  flex: 0 0 86px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ot-ig-sheet-vring {
+  position: absolute;
+  inset: 0;
+  width: 86px;
+  height: 86px;
+  transform: rotate(-90deg);
+}
+
+.ot-ig-sheet-vmedia {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #111318;
+  display: grid;
+  place-items: center;
+}
+
+.ot-ig-sheet-vmedia video,
+.ot-ig-sheet-vmedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-ig-sheet-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: 20px;
+  border: 1px solid #e7e9ee;
+  padding: 13px 15px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ot-ig-sheet-bubble p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.ot-ig-sheet-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4f46e5;
+}
+
+.ot-ig-sheet-meta-pill.is-loc {
+  color: #0f766e;
+}
+
+.ot-ig-sheet-meta-pill svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.ot-ig-sheet-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f6f7f9;
+}
+
+.ot-ig-sheet-reply-item {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #374151;
+  display: flex;
+  gap: 6px;
+}
+
+.ot-ig-sheet-reply-item b {
+  color: #111318;
+  font-weight: 750;
+  flex-shrink: 0;
+}
+
+.ot-ig-sheet-owner-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ot-ig-owner-btn {
+  height: 46px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 14.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.ot-ig-owner-btn.is-primary {
+  background: #111318;
+  color: #ffffff;
+}
+
+.ot-ig-owner-btn.is-danger {
+  background: #fff1f2;
+  color: #e11d48;
+  border: 1px solid #fecdd3;
+}
+
+.ot-ig-emoji-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 2px;
+}
+
+.ot-ig-emoji-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.ot-ig-emoji-btn:hover,
+.ot-ig-emoji-btn.is-picked {
+  background: #f1f3f7;
+  transform: scale(1.12);
+}
+
+.ot-ig-reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ot-ig-reply-pill {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border-radius: 999px;
+  border: 1px solid #e2e5ec;
+  background: #f6f7f9;
+  padding: 0 10px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ot-ig-reply-pill:focus-within {
+  background: #ffffff;
+  border-color: #111318;
+}
+
+.ot-ig-reply-pill input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #111318;
+  font-size: 14.5px;
+  outline: none;
+}
+
+.ot-ig-reply-pill input::placeholder {
+  color: #6b7280;
+}
+
+.ot-ig-reply-inline-emojis {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ot-ig-reply-inline-emojis button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ot-ig-reply-inline-emojis button:hover {
+  background: rgba(17, 19, 24, 0.07);
+}
+
+.ot-ig-heart-btn {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: 50%;
+  border: 1px solid #e2e5ec;
+  background: #ffffff;
+  color: #111318;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ot-ig-heart-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ot-ig-heart-btn.is-liked {
+  color: #fe2c55;
+  border-color: #fecdd3;
+  background: #fff1f2;
+  transform: scale(1.06);
+}
+
+/* --- Full-Screen Instagram-Style Note Composer --- */
+.ot-ig-composer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2650;
+  background: #ffffff;
+  color: #111318;
+  display: flex;
+  justify-content: center;
+  animation: otIgFadeIn 0.16s ease-out;
+}
+
+.ot-ig-composer-stage {
+  width: min(100%, 460px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.ot-ig-composer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.ot-ig-close-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #e7e9ee;
+  background: #f6f7f9;
+  color: #111318;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-ig-close-circle svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ot-ig-composer-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #111318;
+}
+
+.ot-ig-clear-video {
+  border: 0;
+  background: #fff1f2;
+  color: #e11d48;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.ot-ig-composer-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px 0;
+}
+
+.ot-ig-bubble-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 280px;
+  margin-bottom: -14px;
+  z-index: 3;
+}
+
+.ot-ig-thought-editor {
+  width: 100%;
+  border-radius: 26px;
+  border: 1.5px solid #e7e9ee;
+  padding: 15px 18px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.ot-ig-thought-editor textarea {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  resize: none;
+  outline: none;
+  min-height: 46px;
+}
+
+.ot-ig-thought-editor textarea::placeholder {
+  color: #9ca3af;
+  font-weight: 600;
+}
+
+.ot-ig-inline-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(17, 19, 24, 0.06);
+  color: #111318;
+}
+
+.ot-ig-inline-chip.is-music {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.ot-ig-inline-chip.is-loc {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.ot-ig-inline-chip svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.ot-ig-inline-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-ig-inline-chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.ot-ig-thought-dot {
+  display: block;
+  border-radius: 50%;
+  border: 1.5px solid #e7e9ee;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+}
+
+.ot-ig-thought-dot.is-lg {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  margin-right: 44px;
+}
+
+.ot-ig-thought-dot.is-sm {
+  width: 9px;
+  height: 9px;
+  margin-top: 3px;
+  margin-right: 26px;
+}
+
+.ot-ig-avatar-stage {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: grid;
+  place-items: center;
+}
+
+.ot-ig-avatar-circle {
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  border: 3px solid #f1f3f7;
+  padding: 0;
+  overflow: hidden;
+  background: #f3f4f6;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+}
+
+.ot-ig-avatar-circle.has-video {
+  border-color: #10b981;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18), 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.ot-ig-avatar-circle img,
+.ot-ig-avatar-circle .av,
+.ot-ig-avatar-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.ot-ig-avatar-badge {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+
+.ot-ig-avatar-badge.is-camera {
+  left: 2px;
+  bottom: 4px;
+  background: #111318;
+  color: #ffffff;
+}
+
+.ot-ig-avatar-badge.is-camera svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ot-ig-avatar-badge.is-palette {
+  right: 2px;
+  bottom: 4px;
+  background: #ffffff;
+}
+
+.ot-ig-palette-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: block;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.65);
+}
+
+.ot-ig-video-pill {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.ot-ig-tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.ot-ig-tool-tile {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid #e7e9ee;
+  background: #f6f7f9;
+  color: #111318;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.ot-ig-tool-tile svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ot-ig-tool-tile.is-active {
+  background: #111318;
+  color: #ffffff;
+  border-color: #111318;
+}
+
+.ot-ig-tool-tile:active {
+  transform: scale(0.95);
+}
+
+.ot-ig-tray-card {
+  width: 100%;
+  max-width: 340px;
+  background: #f6f7f9;
+  border: 1px solid #e7e9ee;
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.ot-ig-tray-card input {
+  width: 100%;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #dde1e9;
+  background: #ffffff;
+  color: #111318;
+  padding: 0 12px;
+  font-size: 13.5px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ot-ig-tray-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ot-ig-tray-pick {
+  border: 1px solid #e2e5ec;
+  background: #ffffff;
+  color: #111318;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ot-ig-tray-loc-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ot-ig-tray-map-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 0;
+  background: #111318;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ot-ig-composer-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #f0f2f6;
+}
+
+.ot-ig-share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ot-ig-audience-btn {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: #111318;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ot-ig-audience-btn:hover {
+  background: #f6f7f9;
+}
+
+.ot-ig-audience-btn svg {
+  width: 18px;
+  height: 18px;
+  color: #4b5563;
+}
+
+.ot-ig-chev {
+  color: #9ca3af;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ot-ig-share-btn {
+  height: 44px;
+  min-width: 96px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 0;
+  background: #111318;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.ot-ig-share-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@keyframes otIgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes otIgSlideUp {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* ==========================================================================
+   UNIFIED BOTTOM NAV BAR — HIGH-CONTRAST, EXACT SAME SIZE (24px) & COLOR
+   Explicitly pairs bar background + icon color so dark icons can NEVER land
+   on a black nav bar.
+   ========================================================================== */
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden),
+#app.oldtime-app .media-feed-phone > nav.nav:not(.nav-hidden) {
+  background: #090a0c !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) > button,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) > button.on,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) > button.nav-create-button,
+#app.oldtime-app .phone > nav.nav.lightnav:not(.nav-hidden) > button,
+#app.oldtime-app .phone > nav.nav.lightnav:not(.nav-hidden) > button.on,
+#app.oldtime-app .phone > nav.nav.lightnav:not(.nav-hidden) > button.nav-create-button,
+#app.oldtime-app .phone > nav.nav.profile-nav:not(.nav-hidden) > button,
+#app.oldtime-app .phone > nav.nav.profile-nav:not(.nav-hidden) > button.on,
+#app.oldtime-app .phone > nav.nav.profile-nav:not(.nav-hidden) > button.nav-create-button,
+#app.oldtime-app .media-feed-phone > nav.nav:not(.nav-hidden) > button,
+#app.oldtime-app .media-feed-phone > nav.nav:not(.nav-hidden) > button.on,
+#app.oldtime-app .media-feed-phone > nav.nav:not(.nav-hidden) > button.nav-create-button {
+  position: relative !important;
+  color: #ffffff !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+/* White nav bar ONLY on Communities & Stories screens (.stories-phone) */
+#app.oldtime-app .stories-phone > nav.nav.lightnav:not(.nav-hidden),
+#app.oldtime-app .stories-phone > nav.nav.community-nav:not(.nav-hidden),
+#app.oldtime-app .stories-phone > nav.nav.stories-nav:not(.nav-hidden) {
+  background: #ffffff !important;
+  border-top: 1px solid #ececef !important;
+}
+
+#app.oldtime-app .stories-phone > nav.nav.lightnav:not(.nav-hidden) > button,
+#app.oldtime-app .stories-phone > nav.nav.lightnav:not(.nav-hidden) > button.on,
+#app.oldtime-app .stories-phone > nav.nav.lightnav:not(.nav-hidden) > button.nav-create-button,
+#app.oldtime-app .stories-phone > nav.nav.community-nav:not(.nav-hidden) > button,
+#app.oldtime-app .stories-phone > nav.nav.community-nav:not(.nav-hidden) > button.on,
+#app.oldtime-app .stories-phone > nav.nav.community-nav:not(.nav-hidden) > button.nav-create-button,
+#app.oldtime-app .stories-phone > nav.nav.stories-nav:not(.nav-hidden) > button,
+#app.oldtime-app .stories-phone > nav.nav.stories-nav:not(.nav-hidden) > button.on,
+#app.oldtime-app .stories-phone > nav.nav.stories-nav:not(.nav-hidden) > button.nav-create-button {
+  color: #111318 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) button.nav-create-button .nav-create-icon,
+#app.oldtime-app .phone > nav.nav.lightnav:not(.nav-hidden) button.nav-create-button .nav-create-icon,
+#app.oldtime-app .phone > nav.nav.profile-nav:not(.nav-hidden) button.nav-create-button .nav-create-icon,
+#app.oldtime-app .stories-phone > nav.nav:not(.nav-hidden) button.nav-create-button .nav-create-icon,
+#app.oldtime-app .stories-phone > nav.nav.lightnav:not(.nav-hidden) button.nav-create-button .nav-create-icon,
+#app.oldtime-app .stories-phone > nav.nav.community-nav:not(.nav-hidden) button.nav-create-button .nav-create-icon,
+#app.oldtime-app .stories-phone > nav.nav.stories-nav:not(.nav-hidden) button.nav-create-button .nav-create-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) .nav-message-frame {
+  width: 30px !important;
+  height: 30px !important;
+  color: inherit !important;
+}
+
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) svg,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) .navic,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) button.nav-create-button .nav-create-icon svg,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) button.nav-create-button .nav-create-icon .navic {
+  width: 30px !important;
+  height: 30px !important;
+  color: inherit !important;
+  fill: currentColor !important;
+  stroke: none !important;
+  stroke-width: 0 !important;
+  opacity: 1 !important;
+}
+
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) > button::before,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) > button::after,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) > button.on::before,
+#app.oldtime-app .phone > nav.nav:not(.nav-hidden) > button.on::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* ==========================================================================
+   HOME STORY CAROUSEL STACK COUNT INDICATOR
+   ========================================================================== */
+.home-story-stack-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #7c3aed;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ==========================================================================
+   REDESIGNED STACKED NOTES UI (Clean Native Light Surface — No Black BG)
+   ========================================================================== */
+.ot-stashed-notes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 700px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 6px 2px 32px;
+  background: transparent;
+  color: #111318;
+}
+
+/* Top Stacked Avatar Strip with Floating Speech Clouds */
+.ot-notes-bubbles {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 26px 4px 6px;
+}
+
+.ot-notes-bubbles::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-note-bubble-item {
+  position: relative;
+  flex: 0 0 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ot-note-bubble-hit {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  color: inherit;
+  width: 100%;
+}
+
+.ot-note-thought-cloud {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 86px;
+  min-height: 28px;
+  padding: 5px 10px;
+  border-radius: 16px;
+  background: #f3f4f8;
+  border: 1px solid #e2e5ef;
+  color: #111318;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  margin-bottom: 6px;
+  z-index: 3;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+.ot-note-thought-cloud.is-emoji {
+  font-size: 14px;
+  padding: 4px 10px;
+}
+
+.ot-note-thought-cloud.is-stacked {
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07), 0 -3px 0 -1px #ffffff, 0 -3px 0 0 #d8dcf0;
+}
+
+.ot-note-thought-cloud::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 9px;
+  height: 9px;
+  background: #f3f4f8;
+  border-right: 1px solid #e2e5ef;
+  border-bottom: 1px solid #e2e5ef;
+  border-radius: 0 0 2px 0;
+}
+
+.ot-note-thought-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 68px;
+}
+
+.ot-note-cloud-count {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #7c3aed;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-note-bubble-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  padding: 2.5px;
+  background: linear-gradient(135deg, #8b5cf6, #a855f7, #ec4899);
+  display: grid;
+  place-items: center;
+}
+
+.ot-note-bubble-ring.is-multi-stack {
+  background: repeating-conic-gradient(from -15deg, #8b5cf6 0deg 48deg, #ec4899 48deg 82deg, #ffffff 82deg 90deg);
+}
+
+.ot-note-bubble-ring.is-video {
+  background: linear-gradient(135deg, #059669, #10b981, #0ea5e9);
+}
+
+.ot-note-bubble-av {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.5px solid #ffffff;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 18px;
+  color: #334155;
+}
+
+.ot-note-bubble-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-note-bubble-plus {
+  position: absolute;
+  right: 4px;
+  bottom: 20px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 4;
+  padding: 0;
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.35);
+}
+
+.ot-note-bubble-name {
+  max-width: 76px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Inline Quick Note Composer Card (Light Surface) */
+.ot-note-inline-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: #f7f7fb;
+  border: 1px solid #e6e7f0;
+}
+
+.ot-nic-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.ot-nic-avatar-wrap {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  padding: 2px;
+  background: linear-gradient(135deg, #8b5cf6, #ec4899);
+  display: grid;
+  place-items: center;
+}
+
+.ot-nic-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  background: #e5e7eb;
+  display: grid;
+  place-items: center;
+}
+
+.ot-nic-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-nic-plus {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #ffffff;
+  border: 2px solid #f7f7fb;
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.ot-nic-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #e1e3ee;
+  background: #ffffff;
+  color: #111318;
+  font-size: 14.5px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ot-nic-input:focus {
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+
+.ot-nic-input::placeholder {
+  color: #7b8090;
+}
+
+.ot-nic-attach-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 55px;
+}
+
+.ot-nic-preview-chip {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #dfe2ec;
+}
+
+.ot-nic-preview-chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-nic-preview-chip button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(17, 19, 24, 0.72);
+  color: #ffffff;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-nic-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 54px;
+}
+
+.ot-nic-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ot-nic-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #374151;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ot-nic-tool-btn:hover {
+  background: #eceef6;
+  color: #111318;
+}
+
+.ot-nic-tool-btn.is-aa {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.ot-nic-tool-btn.is-vid span {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-nic-tool-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ot-nic-send {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  border: 0;
+  background: #7c3aed;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.28);
+  transition: transform 110ms ease, background-color 140ms ease;
+}
+
+.ot-nic-send:active {
+  transform: scale(0.93);
+}
+
+.ot-nic-send svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Section Headers (Your Notes / Recent Notes) */
+.ot-notes-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-notes-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.ot-notes-sec-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #111318;
+}
+
+.ot-notes-sec-count {
+  color: #6b7280;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ot-notes-see-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.ot-notes-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-notes-filter-btn.is-filtered {
+  background: #f3e8ff;
+  color: #7c3aed;
+}
+
+.ot-notes-filter-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Your Notes Stacked Cards */
+.ot-own-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-own-note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #e6e8f0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  cursor: pointer;
+}
+
+.ot-own-note-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ot-own-note-av {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #eef0f5;
+  display: grid;
+  place-items: center;
+}
+
+.ot-own-note-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-own-note-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: #111318;
+}
+
+.ot-own-note-meta b {
+  font-weight: 750;
+}
+
+.ot-own-note-meta span {
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ot-own-note-del {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: #8b909a;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-own-note-del svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ot-own-note-body {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.4;
+  font-weight: 550;
+  color: #111318;
+  overflow-wrap: anywhere;
+}
+
+.ot-own-note-body.is-emoji-big {
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.ot-own-note-photo {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 13px;
+  display: block;
+}
+
+.ot-own-note-submeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #6d28d9;
+}
+
+.ot-own-note-submeta.is-loc {
+  color: #0f766e;
+}
+
+.ot-own-note-submeta svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ot-vnote-inline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.ot-vnote-inline-badge svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ot-own-note-reactions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ot-note-react-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid #e4e6ef;
+  background: #f6f7fb;
+  color: #111318;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-note-react-chip.is-active {
+  background: #f3e8ff;
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
+.ot-note-react-chip.is-add {
+  color: #6b7280;
+}
+
+.ot-note-react-chip.is-add svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Recent Notes Stacked Rows (1 Person = 1 Stack) */
+.ot-recent-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ot-recent-note-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+
+.ot-rn-avatar-wrap {
+  position: relative;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ot-rn-ring {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  padding: 2.5px;
+  background: linear-gradient(135deg, #8b5cf6, #a855f7, #ec4899);
+  display: grid;
+  place-items: center;
+}
+
+.ot-rn-ring.is-multi-stack {
+  background: repeating-conic-gradient(from -15deg, #8b5cf6 0deg 48deg, #ec4899 48deg 82deg, #ffffff 82deg 90deg);
+}
+
+.ot-rn-ring.is-video {
+  background: linear-gradient(135deg, #059669, #10b981, #0ea5e9);
+}
+
+.ot-rn-av {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  background: #eef0f4;
+  display: grid;
+  place-items: center;
+}
+
+.ot-rn-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-rn-stack-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #7c3aed;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-rn-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ot-rn-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.ot-rn-meta b {
+  font-weight: 750;
+  color: #111318;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-rn-meta span {
+  font-size: 12.5px;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.ot-rn-bubble-stack {
+  position: relative;
+}
+
+.ot-rn-bubble-stack.has-deck::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -4px;
+  height: 8px;
+  border-radius: 0 0 12px 12px;
+  background: #eceef6;
+  border: 1px solid #dfe2ee;
+  border-top: 0;
+  z-index: 0;
+}
+
+.ot-rn-bubble {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 15px;
+  background: #f4f5f9;
+  border: 1px solid #e6e8f0;
+  color: #111318;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 550;
+}
+
+.ot-rn-bubble.is-emoji {
+  font-size: 20px;
+  padding: 6px 13px;
+}
+
+.ot-rn-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: 0 0 34px;
+}
+
+.ot-rn-vid-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 750;
+  flex: 0 0 auto;
+}
+
+.ot-rn-vid-tag svg {
+  width: 10px;
+  height: 10px;
+}
+
+.ot-rn-text {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ot-rn-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.ot-rn-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #e6e8f0;
+  background: #ffffff;
+  color: #374151;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 110ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.ot-rn-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.ot-rn-icon-btn.is-liked {
+  color: #fe2c55;
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+
+.ot-rn-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   SNAPCHAT-STYLE STACKED NOTES VIEWER SHEET
+   ========================================================================== */
+.ot-note-stack-viewer {
+  width: min(100%, 460px);
+  background: #ffffff;
+  color: #111318;
+  border-radius: 26px 26px 0 0;
+  padding: 12px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -14px 44px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: otIgSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ot-nsv-progress {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 2px 0;
+}
+
+.ot-nsv-seg {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 999px;
+  background: #e5e7ef;
+  overflow: hidden;
+}
+
+.ot-nsv-seg i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #7c3aed;
+  border-radius: inherit;
+}
+
+.ot-nsv-seg.is-done i,
+.ot-nsv-seg.is-active i {
+  width: 100%;
+}
+
+.ot-nsv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ot-nsv-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ot-nsv-av {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #eef0f5;
+  display: grid;
+  place-items: center;
+}
+
+.ot-nsv-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-nsv-author-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ot-nsv-author-copy strong {
+  font-size: 15px;
+  font-weight: 750;
+  color: #111318;
+}
+
+.ot-nsv-author-copy span {
+  font-size: 12px;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-nsv-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ot-nsv-add-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  background: #f3e8ff;
+  color: #7c3aed;
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.ot-nsv-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: #f3f4f6;
+  color: #111318;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-nsv-close svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ot-nsv-stage {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+}
+
+.ot-nsv-nav {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #e6e8f0;
+  background: #f8f9fc;
+  color: #111318;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-nsv-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ot-nsv-card {
+  min-height: 140px;
+  border-radius: 22px;
+  border: 1px solid #e6e8f0;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.ot-nsv-text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 650;
+  word-break: break-word;
+}
+
+.ot-nsv-text.is-emoji-big {
+  font-size: 40px;
+  line-height: 1.15;
+}
+
+.ot-nsv-photo,
+.ot-igc-photo-preview {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 14px;
+  display: block;
+}
+
+.ot-ig-sheet-vnote-btn.is-lg {
+  width: 104px;
+  height: 104px;
+  flex: 0 0 104px;
+}
+
+.ot-ig-sheet-vnote-btn.is-lg .ot-ig-sheet-vring {
+  width: 104px;
+  height: 104px;
+}
+
+.ot-ig-sheet-vmedia.is-lg {
+  width: 90px;
+  height: 90px;
+}
+
+.ot-nsv-react-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ot-nsv-react-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #e6e8f0;
+  background: #f6f7fb;
+  color: #111318;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-nsv-react-pill b {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-nsv-react-pill.is-picked {
+  background: #f3e8ff;
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
+/* Override legacy modern-redesign & reference-redesign rules for stacked Stories & Notes tabs */
+#app.oldtime-app .stories-library-sections {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 6px 14px 10px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  max-width: 720px !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app .stories-library-sections button {
+  flex: 1 1 0 !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  background: #f3f4f8 !important;
+  color: #4b5563 !important;
+  border: 1px solid #e6e8f0 !important;
+  font-weight: 650 !important;
+}
+
+#app.oldtime-app .stories-library-sections button[aria-selected="true"] {
+  background: #17191c !important;
+  border-color: #17191c !important;
+  color: #ffffff !important;
+  font-weight: 750 !important;
+  box-shadow: 0 4px 12px rgba(23, 25, 28, 0.18) !important;
+}
+
+#app.oldtime-app .stories-library-sections button[data-stories-section="close-friends"][aria-selected="true"] {
+  background: #f97316 !important;
+  border-color: #f97316 !important;
+  color: #ffffff !important;
+  font-weight: 750 !important;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.34) !important;
+}
+
+/* ==========================================================================
+   AVATAR CONTAINMENT FIX — Prevent .nav-profile-avatar (position:absolute; inset:0)
+   from ever escaping its circular avatar box in Notes, Stories, or Composer
+   ========================================================================== */
+#app.oldtime-app .ot-note-bubble-av,
+#app.oldtime-app .ot-nic-avatar,
+#app.oldtime-app .ot-own-note-av,
+#app.oldtime-app .ot-rn-av,
+#app.oldtime-app .ot-nsv-av,
+#app.oldtime-app .ot-ig-sheet-avatar,
+#app.oldtime-app .ot-ig-avatar-circle,
+#app.oldtime-app .ot-ig-sheet-vmedia,
+#app.oldtime-app .stories-search-avatar,
+#app.oldtime-app .stories-note-avatar,
+#app.oldtime-app .home-story-carousel-photo,
+.ot-note-stack-viewer .ot-nsv-av,
+.ot-note-stack-viewer .ot-ig-sheet-vmedia,
+.ot-ig-composer-overlay .ot-ig-avatar-circle {
+  position: relative !important;
+  overflow: hidden !important;
+  isolation: isolate;
+}
+
+#app.oldtime-app .ot-note-bubble-av > .nav-profile-avatar,
+#app.oldtime-app .ot-nic-avatar > .nav-profile-avatar,
+#app.oldtime-app .ot-own-note-av > .nav-profile-avatar,
+#app.oldtime-app .ot-rn-av > .nav-profile-avatar,
+#app.oldtime-app .ot-nsv-av > .nav-profile-avatar,
+#app.oldtime-app .ot-ig-sheet-avatar > .nav-profile-avatar,
+#app.oldtime-app .ot-ig-avatar-circle > .nav-profile-avatar,
+#app.oldtime-app .ot-ig-sheet-vmedia > .nav-profile-avatar,
+#app.oldtime-app .stories-search-avatar > .nav-profile-avatar,
+#app.oldtime-app .stories-note-avatar > .nav-profile-avatar,
+.ot-note-stack-viewer .ot-nsv-av > .nav-profile-avatar,
+.ot-note-stack-viewer .ot-ig-sheet-vmedia > .nav-profile-avatar,
+.ot-ig-composer-overlay .ot-ig-avatar-circle > .nav-profile-avatar {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-note-bubble-av > .navic,
+#app.oldtime-app .ot-nic-avatar > .navic,
+#app.oldtime-app .ot-own-note-av > .navic,
+#app.oldtime-app .ot-rn-av > .navic,
+#app.oldtime-app .ot-nsv-av > .navic,
+#app.oldtime-app .ot-ig-sheet-avatar > .navic,
+#app.oldtime-app .ot-ig-avatar-circle > .navic,
+.ot-note-stack-viewer .ot-nsv-av > .navic,
+.ot-note-stack-viewer .ot-ig-sheet-vmedia > .navic,
+.ot-ig-composer-overlay .ot-ig-avatar-circle > .navic {
+  width: 52% !important;
+  height: 52% !important;
+  color: #6b7280 !important;
+}
+
+/* ==========================================================================
+   CLEAN IMMERSIVE UI: Hide clutter post/story badges + Close Friends ORANGE Theme
+   ========================================================================== */
+#app.oldtime-app .ot-photo-badge,
+#app.oldtime-app .ot-carousel-dots,
+#app.oldtime-app .profile-pin-video-badge,
+#app.oldtime-app .stories-notice,
+#app.oldtime-app .home-story-carousel-status,
+#app.oldtime-app .stories-library-age,
+#app.oldtime-app .stories-stack-bars,
+#app.oldtime-app .stories-library-count,
+#app.oldtime-app .home-story-stack-count,
+#app.oldtime-app .home-story-new,
+#app.oldtime-app .ot-note-cloud-count,
+#app.oldtime-app .ot-rn-stack-badge {
+  display: none !important;
+}
+
+/* Global Close Friends ORANGE (#f97316) Theme */
+#app.oldtime-app .stories-library-card.is-close-friends,
+#app.oldtime-app .stories-library-card.is-close-friends .stories-library-card-media {
+  box-shadow: 0 0 0 2px #f97316, 0 10px 26px rgba(249, 115, 22, 0.22) !important;
+}
+
+#app.oldtime-app .settings-cf-count-pill,
+#app.oldtime-app .close-friends-count,
+#app.oldtime-app .sc-aud-cf[aria-checked="true"],
+#app.oldtime-app .story-cf-badge {
+  background: #f97316 !important;
+  border-color: #f97316 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .blast-story-ring.is-close-friends,
+#app.oldtime-app .home-story-ring.is-close-friends,
+#app.oldtime-app .community-story-ring.close-friends,
+#app.oldtime-app .cic-card.is-close .cic-photo {
+  border-color: #f97316 !important;
+  background: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%) !important;
+}
+
+/* Circular Places Map Entry Tile inside Stories / Notes (IMG_6725 inspired) */
+#app.oldtime-app .ot-note-bubble-item.is-map-tile .ot-note-thought-cloud.is-map-cloud {
+  background: #ffffff !important;
+  color: #111318 !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.12) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+#app.oldtime-app .ot-map-cloud-bm {
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  color: #4f46e5;
+  flex-shrink: 0;
+}
+
+#app.oldtime-app .ot-map-cloud-bm svg {
+  width: 12px;
+  height: 12px;
+}
+
+#app.oldtime-app .ot-note-map-orb {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 28% 30%, #bbf7d0 0 26%, transparent 27%),
+    radial-gradient(circle at 74% 38%, #86efac 0 24%, transparent 25%),
+    radial-gradient(circle at 52% 82%, #dcfce7 0 28%, transparent 29%),
+    linear-gradient(155deg, #93c5fd 0%, #60a5fa 54%, #38bdf8 100%);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 6px 18px rgba(14, 165, 233, 0.24), inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+#app.oldtime-app .ot-note-map-orb-cards {
+  position: relative;
+  width: 44px;
+  height: 36px;
+  display: block;
+}
+
+#app.oldtime-app .ot-note-map-orb-cards i,
+#app.oldtime-app .ot-note-map-orb-cards b {
+  position: absolute;
+  display: block;
+  width: 24px;
+  height: 30px;
+  border-radius: 6px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
+}
+
+#app.oldtime-app .ot-note-map-orb-cards i {
+  left: 1px;
+  top: 2px;
+  transform: rotate(-10deg);
+  background: linear-gradient(145deg, #f97316 0%, #fb923c 100%);
+  z-index: 2;
+}
+
+#app.oldtime-app .ot-note-map-orb-cards b {
+  right: 1px;
+  top: 4px;
+  transform: rotate(9deg);
+  background: linear-gradient(145deg, #2563eb 0%, #38bdf8 100%);
+  z-index: 1;
+}

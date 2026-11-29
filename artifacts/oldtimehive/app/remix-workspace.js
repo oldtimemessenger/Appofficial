@@ -27,14 +27,28 @@ export function mountRemixWorkspace({root,canvas,state,onChange,canEdit}) {
   for(const key of ["text","sticker","drawing"]){const o=document.createElement("option");o.value=key;o.textContent=key==="text"?"Text":key==="sticker"?"Sticker":"Drawing";q("studio-layer").append(o);}
   const snapshot=()=>JSON.stringify({...Object.fromEntries(["layout","layers","active","divider","text","sticker","drawings","hiddenMe","effect","originalVolume","meVolume","offset"].map(k=>[k,state[k]])),cutout:q("studio-cutout").checked});
   const checkpoint=()=>{if(!canEdit())return;const s=snapshot();if(undo.at(-1)!==s){undo.push(s);if(undo.length>40)undo.shift();redo.length=0;}};
+  const quickbar=q("studio-quickbar");
   const sync=()=>{
     if(destroyed)return;
     const b=layerBounds(state,state.active,canvas.width,canvas.height),l=state.layers[state.active];
     selection.hidden=!canEdit()||!b||(state.active==="me"&&state.hiddenMe)||state.active==="drawing";
     if(b)Object.assign(selection.style,{left:`${b.x/canvas.width*100}%`,top:`${b.y/canvas.height*100}%`,width:`${b.width/canvas.width*100}%`,height:`${b.height/canvas.height*100}%`,transform:`rotate(${l.rotation}deg)`});
     root.querySelectorAll("[data-studio-select]").forEach(el=>{const selected=el.dataset.studioSelect===state.active;el.classList.toggle("on",selected);el.setAttribute("aria-pressed",String(selected));el.disabled=!canEdit();});
+    root.querySelectorAll("[data-rs-layout]").forEach(el=>{const on=el.dataset.rsLayout===state.layout;el.classList.toggle("on",on);el.setAttribute("aria-pressed",String(on));el.disabled=!canEdit();});
     q("studio-undo").disabled=!canEdit()||!undo.length;q("studio-redo").disabled=!canEdit()||!redo.length;
     q("studio-delete-layer").disabled=!canEdit()||state.active==="original";
+    if(quickbar){
+      const showBar=canEdit()&&!state.editingText&&state.active!=="drawing"&&!(state.active==="me"&&state.hiddenMe);
+      quickbar.hidden=!showBar;
+      if(showBar){
+        const editBtn=quickbar.querySelector('[data-rs-qb="edit"]');
+        const cutoutBtn=quickbar.querySelector('[data-rs-qb="cutout"]');
+        const delBtn=quickbar.querySelector('[data-rs-qb="delete"]');
+        if(editBtn)editBtn.hidden=state.active!=="text";
+        if(cutoutBtn){cutoutBtn.hidden=state.active!=="me";cutoutBtn.setAttribute("aria-pressed",String(q("studio-cutout").checked));cutoutBtn.classList.toggle("is-accent",q("studio-cutout").checked);}
+        if(delBtn)delBtn.hidden=state.active==="original";
+      }
+    }
     if(state.editingText&&b){
       Object.assign(editor.style,{left:`${b.x/canvas.width*100}%`,top:`${b.y/canvas.height*100}%`,width:`${b.width/canvas.width*100}%`,minHeight:`${b.height/canvas.height*100}%`,fontSize:`${Math.max(16,b.width/canvas.width*canvas.clientWidth*.1*l.crop)}px`,transform:`rotate(${l.rotation}deg)`});
     }
@@ -56,6 +70,17 @@ export function mountRemixWorkspace({root,canvas,state,onChange,canEdit}) {
   };
   root.querySelectorAll("[data-studio-tool]").forEach(el=>listen(el,"click",()=>showTool(el.dataset.studioTool)));
   root.querySelectorAll("[data-studio-select]").forEach(el=>listen(el,"click",()=>{select(el.dataset.studioSelect,el.dataset.studioSelect==="text");if(el.dataset.studioSelect==="sticker"&&canEdit()){root.classList.add("rs-panel-collapsed");q("studio-panel-toggle").setAttribute("aria-expanded","false");stickerPicker.hidden=false;}}));
+  if(quickbar){
+    quickbar.querySelectorAll("[data-rs-qb]").forEach(btn=>listen(btn,"click",()=>{
+      if(!canEdit())return;
+      const act=btn.dataset.rsQb,l=state.layers[state.active];
+      if(act==="edit"&&state.active==="text"){select("text",true);}
+      else if(act==="cutout"&&state.active==="me"){const cb=q("studio-cutout");cb.checked=!cb.checked;cb.dispatchEvent(new Event("change",{bubbles:true}));}
+      else if(act==="center"&&l){checkpoint();l.x=50;l.y=50;onChange();}
+      else if(act==="reset"&&l){checkpoint();l.rotation=0;l.crop=1;onChange();}
+      else if(act==="delete"){q("studio-delete-layer").click();}
+    }));
+  }
   stickerPicker.querySelectorAll("[data-pick-sticker]").forEach(button=>listen(button,"click",()=>{if(!canEdit())return;checkpoint();state.sticker=button.dataset.pickSticker;q("studio-sticker").value=state.sticker;stickerPicker.hidden=true;onChange();}));
   listen(q("studio-panel-toggle"),"click",()=>{if(root.classList.contains("rs-focus")){root.classList.remove("rs-focus","rs-panel-collapsed");q("studio-panel-toggle").setAttribute("aria-expanded","true");return;}const collapsed=root.classList.toggle("rs-panel-collapsed");q("studio-panel-toggle").setAttribute("aria-expanded",String(!collapsed));});
   listen(q("studio-delete-layer"),"click",()=>{if(!canEdit()||state.active==="original")return;checkpoint();if(state.active==="me")state.hiddenMe=true;else if(state.active==="text")state.text="";else if(state.active==="sticker")state.sticker="none";else if(state.active==="drawing")state.drawings=[];onChange();});

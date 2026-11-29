@@ -2697,30 +2697,35 @@ dialog.cf-dialog .cf-menu > button > svg {
   flex-direction: column !important;
   flex: 0 0 auto !important;
   width: min(460px, 100%) !important;
-  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
-  border-radius: 24px 24px 0 0 !important;
-  background: #f5f6f8 !important;
-  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  padding: 18px 18px calc(22px + env(safe-area-inset-bottom, 0px)) !important;
+  border-radius: 26px 26px 0 0 !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
   border-bottom: 0 !important;
-  box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.18) !important;
+  box-shadow: 0 -16px 44px rgba(15, 23, 42, 0.16) !important;
   gap: 0 !important;
 }
 
-/* Simplified full-width New message / New group compose sheet (never squished) */
+/* Clean full-width New message / New group compose sheet */
 #app.oldtime-app #sheet.on > .panel.chat-compose-panel {
   flex: 0 0 auto !important;
   width: min(460px, 100%) !important;
   max-width: 100% !important;
   margin: 0 auto !important;
-  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
-  border-radius: 24px 24px 0 0 !important;
-  background: #f5f6f8 !important;
+  padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  border-radius: 26px 26px 0 0 !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-bottom: 0 !important;
+  box-shadow: 0 -16px 44px rgba(15, 23, 42, 0.16) !important;
   color: #111318 !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 10px !important;
+  gap: 12px !important;
   max-height: 84dvh !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
 }
 
 #app.oldtime-app #sheet.on > .panel.chat-compose-panel::before {
@@ -2729,27 +2734,38 @@ dialog.cf-dialog .cf-menu > button > svg {
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-header {
-  display: flex !important;
+  display: grid !important;
+  grid-template-columns: 76px minmax(0, 1fr) 76px !important;
   align-items: center !important;
-  justify-content: space-between !important;
-  gap: 10px !important;
-  padding: 0 2px 2px !important;
+  gap: 8px !important;
+  min-height: 58px !important;
+  padding: 14px 0 12px !important;
   margin: 0 !important;
+  background: transparent !important;
   border: 0 !important;
+  border-bottom: 1px solid #eef0f3 !important;
+  box-sizing: border-box !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-header h2 {
+  grid-column: 2 !important;
+  justify-self: center !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
   margin: 0 !important;
   font-size: 17px !important;
   font-weight: 750 !important;
   letter-spacing: -0.015em !important;
   color: #111318 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   white-space: nowrap !important;
-  text-align: left !important;
+  text-align: center !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-cancel,
 #app.oldtime-app .chat-compose-menu-redesign .chat-filter-close {
+  justify-self: start !important;
   width: 32px !important;
   height: 32px !important;
   min-width: 32px !important;
@@ -2762,11 +2778,37 @@ dialog.cf-dialog .cf-menu > button > svg {
   margin: 0 !important;
   border: 0 !important;
   border-radius: 50% !important;
-  background: #e9ebee !important;
+  background: #f1f2f5 !important;
   color: #111318 !important;
   display: inline-grid !important;
   place-items: center !important;
   line-height: 1 !important;
+}
+
+#app.oldtime-app .chat-compose-panel .chat-compose-switch {
+  grid-column: 3 !important;
+  justify-self: end !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #f1f2f5 !important;
+  color: #111318 !important;
+  font-size: 13.5px !important;
+  font-weight: 650 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-cancel svg,
@@ -2782,7 +2824,7 @@ dialog.cf-dialog .cf-menu > button > svg {
   gap: 4px !important;
   padding: 4px !important;
   border-radius: 13px !important;
-  background: #e9ebee !important;
+  background: #f1f2f5 !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-mode-btn {
@@ -2818,19 +2860,27 @@ dialog.cf-dialog .cf-menu > button > svg {
 #app.oldtime-app .chat-compose-panel .chat-compose-search {
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
-  height: 40px !important;
-  padding: 0 12px !important;
+  gap: 10px !important;
+  width: 100% !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  flex: 0 0 auto !important;
+  padding: 0 14px !important;
   margin: 0 !important;
-  border-radius: 12px !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  border-radius: 13px !important;
+  background: #f3f4f6 !important;
+  border: 1px solid #e6e8ec !important;
   color: #7c818b !important;
+  box-sizing: border-box !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-search input {
   flex: 1 !important;
   min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
   border: 0 !important;
   background: transparent !important;
   color: #111318 !important;
@@ -2841,26 +2891,31 @@ dialog.cf-dialog .cf-menu > button > svg {
 #app.oldtime-app .chat-compose-panel .chat-compose-group-name {
   display: flex !important;
   flex-direction: column !important;
-  gap: 6px !important;
-  padding: 10px 12px !important;
-  border-radius: 14px !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.05) !important;
+  gap: 4px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 11px 14px !important;
+  border-radius: 13px !important;
+  background: #f3f4f6 !important;
+  border: 1px solid #e6e8ec !important;
+  box-sizing: border-box !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-group-name > span {
-  font-size: 11.5px !important;
+  font-size: 11px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.03em !important;
+  letter-spacing: 0.04em !important;
   text-transform: uppercase !important;
-  color: #7c818b !important;
+  color: #6b7280 !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-group-name input.field {
   width: 100% !important;
+  min-height: 24px !important;
+  height: auto !important;
   border: 0 !important;
   background: transparent !important;
-  padding: 2px 0 !important;
+  padding: 2px 0 0 !important;
   margin: 0 !important;
   font-size: 15px !important;
   font-weight: 500 !important;
@@ -2868,24 +2923,33 @@ dialog.cf-dialog .cf-menu > button > svg {
   box-shadow: none !important;
 }
 
+#app.oldtime-app .chat-compose-panel .chat-compose-status:empty {
+  display: none !important;
+}
+
 #app.oldtime-app .chat-compose-panel .chat-compose-people {
-  background: #ffffff !important;
-  border-radius: 16px !important;
-  border: 1px solid rgba(15, 23, 42, 0.05) !important;
-  overflow: hidden !important;
-  padding: 2px 0 !important;
+  width: 100% !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-empty {
-  padding: 18px 16px !important;
+  padding: 24px 12px !important;
   text-align: center !important;
   font-size: 13.5px !important;
+  line-height: 1.45 !important;
   color: #7c818b !important;
 }
 
 #app.oldtime-app .chat-compose-panel .chat-compose-start {
   width: 100% !important;
-  height: 44px !important;
+  height: 46px !important;
   border-radius: 13px !important;
   border: 0 !important;
   background: #111318 !important;
@@ -3308,6 +3372,15 @@ dialog.cf-dialog .cf-menu > button > svg {
    11. EDIT PROFILE REDESIGN — REDNOTE CLEAN GROUPED CARDS (IMG_6342)
    -------------------------------------------------------------------------- */
 #app.oldtime-app .edit-profile-screen.ep-redesign {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
   background: #f5f6f8 !important;
   color: #111318 !important;
   display: flex !important;
@@ -3364,10 +3437,12 @@ dialog.cf-dialog .cf-menu > button > svg {
 }
 
 #app.oldtime-app .ep-redesign .ep-scroll {
-  flex: 1 !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
   overflow-y: auto !important;
   overflow-x: clip !important;
-  padding: 6px 14px 104px !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding: 6px 14px 28px !important;
   background: #f5f6f8 !important;
   display: flex !important;
   flex-direction: column !important;
@@ -3434,6 +3509,7 @@ dialog.cf-dialog .cf-menu > button > svg {
 #app.oldtime-app .ep-redesign .ep-card-stack {
   display: flex !important;
   flex-direction: column !important;
+  flex-shrink: 0 !important;
   gap: 12px !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -3443,6 +3519,7 @@ dialog.cf-dialog .cf-menu > button > svg {
 }
 
 #app.oldtime-app .ep-redesign .ep-card {
+  flex-shrink: 0 !important;
   background: #ffffff !important;
   border-radius: 14px !important;
   border: 1px solid rgba(15, 23, 42, 0.04) !important;
@@ -3611,36 +3688,96 @@ dialog.cf-dialog .cf-menu > button > svg {
 }
 
 #app.oldtime-app .ep-redesign .ep-interests-card {
-  padding: 14px 14px 16px !important;
+  flex-shrink: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+#app.oldtime-app .ep-redesign .ep-interests-trigger {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  width: 100% !important;
+  padding: 14px 14px 16px 16px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  color: #111318 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease !important;
+}
+
+#app.oldtime-app .ep-redesign .ep-interests-trigger:active {
+  background: #f9fafb !important;
 }
 
 #app.oldtime-app .ep-redesign .ep-interests-head {
   display: flex !important;
-  align-items: baseline !important;
+  align-items: center !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  margin-bottom: 10px !important;
-  padding: 0 2px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
-#app.oldtime-app .ep-redesign .ep-interests-head b {
-  font-size: 15px !important;
-  font-weight: 700 !important;
+#app.oldtime-app .ep-redesign .ep-interests-meta {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+#app.oldtime-app .ep-redesign .ep-interests-count {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #6b7280 !important;
+}
+
+#app.oldtime-app .ep-redesign .ep-interests-preview {
+  width: 100% !important;
+}
+
+#app.oldtime-app .ep-redesign .ep-interests-empty {
+  margin: 0 !important;
+  font-size: 14.5px !important;
+  font-weight: 450 !important;
+  color: #9ca3af !important;
+  line-height: 1.4 !important;
+}
+
+#app.oldtime-app .ep-redesign .ep-interest-pill-list {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 7px 6px !important;
+  width: 100% !important;
+}
+
+#app.oldtime-app .ep-redesign .ep-interest-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 6px 11px !important;
+  border-radius: 11px !important;
+  background: #f3f4f6 !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
   color: #111318 !important;
-}
-
-#app.oldtime-app .ep-redesign .ep-interests-head small {
-  font-size: 12.5px !important;
-  color: #7c818b !important;
+  font-size: 13.5px !important;
+  font-weight: 550 !important;
+  line-height: 1.2 !important;
 }
 
 #app.oldtime-app .ep-redesign .ep-footer {
-  position: sticky !important;
-  bottom: 0 !important;
+  display: block !important;
+  position: relative !important;
+  flex: 0 0 auto !important;
   z-index: 12 !important;
-  padding: 10px 14px calc(72px + env(safe-area-inset-bottom, 0px)) !important;
-  background: linear-gradient(180deg, rgba(245, 246, 248, 0) 0%, rgba(245, 246, 248, 0.96) 26%, #f5f6f8 100%) !important;
-  border-top: 0 !important;
+  padding: 10px 14px 12px !important;
+  background: #f5f6f8 !important;
+  border-top: 1px solid rgba(15, 23, 42, 0.06) !important;
 }
 
 #app.oldtime-app .ep-redesign .ep-save-btn {
@@ -3656,219 +3793,40 @@ dialog.cf-dialog .cf-menu > button > svg {
 }
 
 /* --------------------------------------------------------------------------
-   12. INTERESTS REDESIGN — TWITTER & LEMON8 MAIN TOPICS GRID (NO SUB-TOPICS)
+   12. INTERESTS REDESIGN — CLEAN WHITE-BACKED CATEGORIZED EMOJI PICKER
    -------------------------------------------------------------------------- */
-#app.oldtime-app .interest-dropdown.interest-topics-shell {
-  border: 0 !important;
-  background: transparent !important;
-  border-radius: 0 !important;
+#app.oldtime-app .settings-interests-card {
+  background: #ffffff !important;
+  border-radius: 16px !important;
+  padding: 14px 14px 18px !important;
+  border: 1px solid rgba(15, 23, 42, 0.05) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+}
+
+#app.oldtime-app .settings-interests-card .settings-interests-body {
   padding: 0 !important;
   margin: 0 !important;
-  box-shadow: none !important;
+  background: #ffffff !important;
 }
 
-#app.oldtime-app .interest-topics-shell > summary.interest-dropdown-summary {
-  display: flex !important;
-  align-items: center !important;
-  gap: 10px !important;
-  padding: 8px 10px !important;
-  margin-bottom: 10px !important;
-  border-radius: 12px !important;
-  background: #f5f6f8 !important;
-  border: 0 !important;
-  list-style: none !important;
-  cursor: pointer !important;
-}
-
-#app.oldtime-app .interest-topics-shell > summary.interest-dropdown-summary::-webkit-details-marker {
-  display: none !important;
-}
-
-#app.oldtime-app .interest-topics-shell .interest-dropdown-mark {
-  width: 30px !important;
-  height: 30px !important;
-  border-radius: 9px !important;
+#app.oldtime-app .ot-ip-sheet-overlay,
+#app.oldtime-app .ot-ip-sheet,
+#app.oldtime-app .ot-ip-sheet-scroll {
   background: #ffffff !important;
   color: #111318 !important;
-  display: inline-grid !important;
-  place-items: center !important;
-  flex-shrink: 0 !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
 }
 
-#app.oldtime-app .interest-topics-shell .interest-dropdown-mark svg {
-  width: 16px !important;
-  height: 16px !important;
-}
-
-#app.oldtime-app .interest-topics-shell .interest-dropdown-copy {
-  flex: 1 !important;
-  min-width: 0 !important;
-  display: flex !important;
-  align-items: baseline !important;
-  justify-content: space-between !important;
-  gap: 8px !important;
-}
-
-#app.oldtime-app .interest-topics-shell .interest-dropdown-copy b {
-  font-size: 13.5px !important;
-  font-weight: 650 !important;
+#app.oldtime-app .ot-ip-pill {
+  background: #f3f4f6 !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
   color: #111318 !important;
 }
 
-#app.oldtime-app .interest-topics-shell .interest-dropdown-copy small {
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  color: #6b7280 !important;
-}
-
-#app.oldtime-app .interest-topics-shell .interest-dropdown-chevron {
-  color: #9ca3af !important;
-  display: inline-grid !important;
-  place-items: center !important;
-  transition: transform 160ms ease !important;
-}
-
-#app.oldtime-app .interest-topics-shell[open] .interest-dropdown-chevron {
-  transform: rotate(90deg) !important;
-}
-
-#app.oldtime-app .interest-topics-shell .interest-dropdown-body {
-  padding: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-}
-
-#app.oldtime-app .interest-topics-shell .interest-search-wrap {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  height: 36px !important;
-  padding: 0 11px !important;
-  margin-bottom: 10px !important;
-  border-radius: 11px !important;
-  background: #f2f3f5 !important;
-  border: 0 !important;
-  color: #7c818b !important;
-}
-
-#app.oldtime-app .interest-topics-shell .interest-search-wrap input {
-  flex: 1 !important;
-  min-width: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  font-size: 13.5px !important;
-  color: #111318 !important;
-  outline: none !important;
-}
-
-#app.oldtime-app .interest-topics-grid {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-}
-
-#app.oldtime-app .interest-topic-card.interest-option-button {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  gap: 9px !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 48px !important;
-  padding: 8px 10px !important;
-  border-radius: 14px !important;
-  border: 1px solid #eceef2 !important;
-  background: #f8f9fb !important;
-  color: #111318 !important;
-  text-align: left !important;
-  cursor: pointer !important;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 110ms ease !important;
-}
-
-#app.oldtime-app .interest-topic-card.interest-option-button:active {
-  transform: scale(0.97) !important;
-}
-
-#app.oldtime-app .interest-topic-card .interest-option-mark {
-  width: 30px !important;
-  height: 30px !important;
-  flex: 0 0 30px !important;
-  border-radius: 9px !important;
-  background: #ffffff !important;
-  color: #111318 !important;
-  display: inline-grid !important;
-  place-items: center !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
-}
-
-#app.oldtime-app .interest-topic-card .interest-option-mark svg {
-  width: 16px !important;
-  height: 16px !important;
-  color: currentColor !important;
-  stroke: currentColor !important;
-}
-
-#app.oldtime-app .interest-topic-card .interest-option-label {
-  flex: 1 !important;
-  min-width: 0 !important;
-  font-size: 13px !important;
-  font-weight: 650 !important;
-  color: inherit !important;
-  line-height: 1.2 !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-}
-
-#app.oldtime-app .interest-topic-card .interest-option-check {
-  width: 20px !important;
-  height: 20px !important;
-  flex: 0 0 20px !important;
-  border-radius: 50% !important;
-  background: #eaecf0 !important;
-  color: #6b7280 !important;
-  display: inline-grid !important;
-  place-items: center !important;
-  opacity: 1 !important;
-}
-
-#app.oldtime-app .interest-topic-card .interest-option-check svg {
-  width: 11px !important;
-  height: 11px !important;
-}
-
-/* Selected Twitter/Lemon8 topic card state */
-#app.oldtime-app .interest-topic-card.interest-option-button.selected,
-#app.oldtime-app .interest-topic-card.interest-option-button[aria-pressed="true"] {
+#app.oldtime-app .ot-ip-pill.selected,
+#app.oldtime-app .ot-ip-pill[aria-pressed="true"] {
   background: #111318 !important;
   border-color: #111318 !important;
   color: #ffffff !important;
-}
-
-#app.oldtime-app .interest-topic-card.selected .interest-option-mark,
-#app.oldtime-app .interest-topic-card[aria-pressed="true"] .interest-option-mark {
-  background: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-  box-shadow: none !important;
-}
-
-#app.oldtime-app .interest-topic-card.selected .interest-option-check,
-#app.oldtime-app .interest-topic-card[aria-pressed="true"] .interest-option-check {
-  background: #ffffff !important;
-  color: #111318 !important;
-}
-
-#app.oldtime-app .interest-selected-preview {
-  margin-top: 10px !important;
-  padding: 8px 12px !important;
-  border-radius: 10px !important;
-  background: #f5f6f8 !important;
-  color: #4b5563 !important;
-  font-size: 12.5px !important;
-  font-weight: 550 !important;
 }
 
 /* --------------------------------------------------------------------------

@@ -18,11 +18,22 @@ const MAX_ICE_RESTART_ATTEMPTS = 1;
 let session = null;
 let completedCall = null;
 let unsub = null;
-let onChange = () => {};
+const changeListeners = new Set();
 let history = () => {};
 let onEnded = () => {};
 
-export function onCallChange(fn) { onChange = fn; }
+function notifyChange() {
+  for (const fn of changeListeners) {
+    try { fn(); } catch {}
+  }
+}
+
+export function onCallChange(fn) {
+  if (typeof fn !== "function") return () => {};
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+const onChange = notifyChange;
 export function onCallHistory(fn) { history = fn; }
 export function onCallEnded(fn) { onEnded = fn; }
 export function currentCall() { return session; }
@@ -240,6 +251,205 @@ export function setMinimized(v) {
   onChange();
 }
 
+export async function toggleScreenShare() {
+  if (!session) return false;
+  const active = session;
+  if (active.screenSharing) {
+    await stopScreenShareInternal(active);
+    onChange();
+    return false;
+  }
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    throw new Error("Screen sharing is not supported in this browser.");
+  }
+  const displayStream = await navigator.mediaDevices.getDisplayMedia({
+    video: { cursor: "always" },
+    audio: false,
+  });
+  const screenTrack = displayStream.getVideoTracks()[0];
+  if (!screenTrack || session !== active) {
+    cleanupStream(displayStream);
+    return false;
+  }
+  active.screenStream = displayStream;
+  active.screenSharing = true;
+  active.video = true;
+
+  const videoTransceiver = active.pc?.getTransceivers?.().find(item =>
+    item.receiver?.track?.kind === "video" && !item.stopped
+  );
+  if (videoTransceiver?.sender) {
+    active.prevCameraTrack = videoTransceiver.sender.track || active.localStream?.getVideoTracks()?.[0] || null;
+    try {
+      await videoTransceiver.sender.replaceTrack(screenTrack);
+    } catch {}
+  }
+
+  screenTrack.onended = () => {
+    if (session === active && active.screenSharing) {
+      void stopScreenShareInternal(active).then(() => onChange());
+    }
+  };
+  onChange();
+  return true;
+}
+
+async function stopScreenShareInternal(active) {
+  if (!active) return;
+  cleanupStream(active.screenStream);
+  active.screenStream = null;
+  active.screenSharing = false;
+  const videoTransceiver = active.pc?.getTransceivers?.().find(item =>
+    item.receiver?.track?.kind === "video" && !item.stopped
+  );
+  if (videoTransceiver?.sender) {
+    const restoreTrack = active.prevCameraTrack && active.prevCameraTrack.readyState === "live"
+      ? active.prevCameraTrack
+      : (active.localStream?.getVideoTracks()?.find(t => t.readyState === "live") || null);
+    try {
+      await videoTransceiver.sender.replaceTrack(restoreTrack);
+    } catch {}
+  }
+  active.prevCameraTrack = null;
+}
+
+function buildCallRecordingStream(active) {
+  const combined = new MediaStream();
+  const preferredVideo =
+    active.screenStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
+    active.remoteStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
+    active.localStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
+    null;
+
+  let stopCanvas = null;
+  if (preferredVideo) {
+    combined.addTrack(preferredVideo.clone ? preferredVideo.clone() : preferredVideo);
+  } else {
+    // Voice call / audio-only fallback: capture a crisp live status canvas so recording always outputs valid media
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 720;
+    const ctx = canvas.getContext("2d");
+    let alive = true;
+    const peerName = api.user(active.peer)?.name || "Call";
+    const paint = () => {
+      if (!alive || !ctx) return;
+      ctx.fillStyle = "#0e1015";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const grad = ctx.createRadialGradient(360, 310, 30, 360, 310, 340);
+      grad.addColorStop(0, "rgba(56, 189, 248, 0.24)");
+      grad.addColorStop(1, "rgba(14, 16, 21, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 720, 720);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 44px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(peerName, 360, 330);
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.font = "600 28px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(active.started ? fmt(Math.round((Date.now() - active.started) / 1000)) : "Recording…", 360, 390);
+      requestAnimationFrame(paint);
+    };
+    paint();
+    const cStream = canvas.captureStream ? canvas.captureStream(12) : null;
+    if (cStream) cStream.getVideoTracks().forEach(t => combined.addTrack(t));
+    stopCanvas = () => {
+      alive = false;
+      cStream?.getTracks().forEach(t => t.stop());
+    };
+  }
+
+  // Mix available audio tracks (local + remote)
+  let audioCtx = null;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const localAudio = active.localStream?.getAudioTracks()?.filter(t => t.readyState === "live") || [];
+    const remoteAudio = active.remoteStream?.getAudioTracks()?.filter(t => t.readyState === "live") || [];
+    if (AudioCtx && (localAudio.length || remoteAudio.length)) {
+      audioCtx = new AudioCtx();
+      const dest = audioCtx.createMediaStreamDestination();
+      if (localAudio.length) {
+        audioCtx.createMediaStreamSource(new MediaStream(localAudio)).connect(dest);
+      }
+      if (remoteAudio.length) {
+        audioCtx.createMediaStreamSource(new MediaStream(remoteAudio)).connect(dest);
+      }
+      dest.stream.getAudioTracks().forEach(t => combined.addTrack(t));
+    }
+  } catch {}
+
+  return { stream: combined, audioCtx, stopCanvas };
+}
+
+export async function toggleScreenRecording() {
+  if (!session) return false;
+  const active = session;
+  if (active.recording) {
+    stopRecordingInternal(active);
+    onChange();
+    return false;
+  }
+  if (typeof MediaRecorder === "undefined") {
+    throw new Error("Screen recording is not supported in this browser.");
+  }
+  const { stream, audioCtx, stopCanvas } = buildCallRecordingStream(active);
+  const candidates = [
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ];
+  const mimeType = candidates.find(m => MediaRecorder.isTypeSupported?.(m)) || "";
+  const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  const chunks = [];
+  recorder.ondataavailable = e => {
+    if (e.data && e.data.size > 0) chunks.push(e.data);
+  };
+  recorder.onstop = () => {
+    try { stopCanvas?.(); } catch {}
+    try { audioCtx?.close?.(); } catch {}
+    stream.getTracks().forEach(t => {
+      if (!active.localStream?.getTracks()?.includes(t) && !active.remoteStream?.getTracks()?.includes(t) && !active.screenStream?.getTracks()?.includes(t)) {
+        try { t.stop(); } catch {}
+      }
+    });
+    if (chunks.length) {
+      const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `call-recording-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.webm`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+  };
+  active.recorder = recorder;
+  active.recordingChunks = chunks;
+  active.recordingAudioCtx = audioCtx;
+  active.recordingCanvasStop = stopCanvas;
+  active.recording = true;
+  active.recordingStarted = Date.now();
+  recorder.start(1000);
+  onChange();
+  return true;
+}
+
+function stopRecordingInternal(active) {
+  if (!active) return;
+  active.recording = false;
+  active.recordingStarted = 0;
+  if (active.recorder && active.recorder.state !== "inactive") {
+    try { active.recorder.stop(); } catch {}
+  }
+  active.recorder = null;
+}
+
+export function recordingDuration() {
+  if (!session?.recording || !session?.recordingStarted) return "0:00";
+  return fmt(Math.max(0, Math.round((Date.now() - session.recordingStarted) / 1000)));
+}
+
 async function onSignal(row) {
   if (row.type === "transport-error") {
     if (session && row.callId === session.id) {
@@ -326,6 +536,9 @@ function blank(convoId, peer, video, phase) {
     id: crypto.randomUUID(), convoId, peer, video, phase,
     isInitiator: phase === "outgoing",
     muted: false, cameraOn: !!video, speaker: true, facing: "user",
+    screenSharing: false, screenStream: null, prevCameraTrack: null,
+    recording: false, recordingStarted: 0, recorder: null, recordingChunks: [],
+    recordingAudioCtx: null, recordingCanvasStop: null,
     minimized: false, background: document.hidden, started: 0,
     detail: "", localStream: null, remoteStream: new MediaStream(),
     pc: null, pendingIce: [], outgoingIce: [], signalingReady: false, remoteOffer: null, timer: null,
@@ -596,7 +809,7 @@ async function addTracks(active = session) {
 function timeout() {
   if (!session || session.phase === "connected") return;
   publish("end", session.id, session.peer, { reason: "timeout" });
-  endLocal("no answer", false);
+  endLocal("no answer", true);
 }
 
 function endLocal(reason, log) {
@@ -606,11 +819,14 @@ function endLocal(reason, log) {
   session = null;
   setCallTransportActive(false);
   clearIceRecoveryTimers(snap);
+  stopRecordingInternal(snap);
+  cleanupStream(snap.screenStream);
   snap.pc?.close();
   cleanupStream(snap.localStream);
+  const isUnanswered = ["no answer", "declined", "busy"].includes(reason);
   if (log && snap.started) {
     const sec = Math.round((Date.now() - snap.started) / 1000);
-    const label = (snap.video ? "Video call" : "Voice call") + " · " + fmt(sec);
+    const label = (snap.video ? "Video call ended" : "Audio call ended") + " · " + fmt(sec);
     history(snap.convoId, label);
     completedCall = {
       id: snap.id,
@@ -619,11 +835,33 @@ function endLocal(reason, log) {
       video: snap.video,
       seconds: sec,
       duration: fmt(sec),
-      endedAt: Date.now()
+      endedAt: Date.now(),
+      outcome: "ended",
     };
     onEnded(completedCall);
+  } else if (!snap.started && snap.isInitiator && isUnanswered) {
+    history(snap.convoId, snap.video ? "Missed video call" : "Missed audio call");
+    completedCall = {
+      id: snap.id,
+      convoId: snap.convoId,
+      peer: snap.peer,
+      video: snap.video,
+      seconds: 0,
+      duration: "0:00",
+      endedAt: Date.now(),
+      outcome: "no-answer",
+      reason,
+    };
+    onEnded(completedCall);
+  } else if (!snap.started && reason === "missed") {
+    history(snap.convoId, snap.video ? "Missed video call" : "Missed audio call");
   } else if (log) {
-    history(snap.convoId, (snap.video ? "Video call" : "Voice call") + " · " + reason);
+    history(
+      snap.convoId,
+      reason === "ended" && !snap.started
+        ? (snap.video ? "Missed video call" : "Missed audio call")
+        : (snap.video ? "Video call" : "Audio call") + " · " + reason,
+    );
   }
   onChange();
 }

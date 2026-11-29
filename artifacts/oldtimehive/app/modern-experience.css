@@ -62,8 +62,11 @@
 #app .home-story-new { background: #f6d646; color: #17191c; }
 #app .profile-story-ring { border-color: #f6d646 !important; }
 #app .ring:not(.seen) { background: var(--story-ring); }
-#app :is(.blast-story-ring.has-story,.blast-story-ring.is-close-friends) {
+#app .blast-story-ring.has-story {
   border-color: #f6d646 !important;
+}
+#app .blast-story-ring.is-close-friends {
+  border-color: #f97316 !important;
 }
 
 #app .home-notifications-button .home-notification-count {
