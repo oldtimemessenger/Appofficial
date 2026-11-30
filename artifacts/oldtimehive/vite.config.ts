@@ -31,6 +31,7 @@ export default defineConfig({
   },
   root: path.resolve(import.meta.dirname),
   build: {
+    target: 'esnext',
     rollupOptions: {
       input: {
         app: path.resolve(import.meta.dirname, 'index.html'),
@@ -38,6 +39,11 @@ export default defineConfig({
     },
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+  },
+  optimizeDeps: {
+    esbuildOptions: {
+      target: 'esnext',
+    },
   },
   server: {
     port,
