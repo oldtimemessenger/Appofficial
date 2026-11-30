@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseCallSignalMessage } from "../src/cloudflare/realtime.ts";
 
 const recipient="123e4567-e89b-42d3-a456-426614174001";
-const conversation="123e4567-e89b-42d3-a456-426614174002";
+const conversation="cv123e4567-e89b-42d3-a456-426614174002";
 const callId="123e4567-e89b-42d3-a456-426614174003";
 const envelope=(data:unknown)=>JSON.stringify({event:"call:signal",data});
 
@@ -22,6 +22,9 @@ describe("Cloudflare WebRTC call signaling validation",()=>{
     assert.equal(parseCallSignalMessage(JSON.stringify({event:"chat:changed",data:{}})),null);
     assert.equal(parseCallSignalMessage(envelope({
       callId:"not-a-uuid",type:"ringing",to:recipient,conversationId:conversation,payload:{},
+    })),null);
+    assert.equal(parseCallSignalMessage(envelope({
+      callId,type:"ringing",to:recipient,conversationId:"not-a-chat-id",payload:{},
     })),null);
     assert.equal(parseCallSignalMessage("x".repeat(24_001)),null);
   });

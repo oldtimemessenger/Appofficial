@@ -5,6 +5,7 @@ import { api, mutate } from "../store.js";
 import { iceServers, turnConfig } from "./config.js";
 import { createIceRestartAnswer, createIceRestartOffer } from "./ice-recovery.js";
 import { callMediaConstraints, callVideoConstraints, capCallSender } from "./media-policy.js";
+import { callAccountIdFor, localCallUserIdFor } from "./call-identifiers.js";
 import {
   publish as sendCallSignal, subscribe, reportCallTransport,
   setCallTransportActive, waitForCallSignaling,
@@ -69,12 +70,15 @@ export async function startCall(convoId, video) {
   const conversation = api.db().convos.find(item => item.id === convoId);
   if (!me || !conversation) throw new Error("Chat unavailable.");
   if (conversation.members.length !== 2) throw new Error("Calls are available in one-to-one chats.");
-  const peer = conversation.members.find(id => id !== me.id);
-  if (!peer || api.blocked(me.id, peer)) throw new Error("You can no longer call this contact.");
+  const peerLocalId = conversation.members.find(id => id !== me.id);
+  if (!peerLocalId || api.blocked(me.id, peerLocalId)) throw new Error("You can no longer call this contact.");
+  const peer = callAccountIdFor(peerLocalId, id => api.user(id));
+  if (!peer) throw new Error("This contact is not linked to an online account for calls.");
   if (session && session.phase !== "ended") throw new Error("You are already on a call.");
 
   completedCall = null;
   const active = blank(convoId, peer, video, "outgoing");
+  active.peerLocalId = peerLocalId;
   session = active;
   setCallTransportActive(true);
   onChange();
@@ -359,7 +363,7 @@ function buildCallRecordingStream(active) {
     canvas.height = 720;
     const ctx = canvas.getContext("2d");
     let alive = true;
-    const peerName = api.user(active.peer)?.name || "Call";
+    const peerName = api.user(active.peerLocalId || active.peer)?.name || api.user(active.peer)?.name || "Call";
     const paint = () => {
       if (!alive || !ctx) return;
       ctx.fillStyle = "#0e1015";
@@ -530,8 +534,9 @@ async function onSignal(row) {
 
 function incoming(row) {
   const me = api.me();
-  if (!me || row.to !== me.id) return;
-  if (!api.user(row.from) || api.blocked(me.id, row.from)) return;
+  if (!me || row.to !== (api.cloudAccountId() || me.id)) return;
+  if (!row.from || api.blocked(me.id, localCallUserIdFor(row.from, api.db().users))) return;
+  const peerLocalId = localCallUserIdFor(row.from, api.db().users);
   if (session && session.phase !== "ended") {
     publish("reject", row.callId, row.from, { reason: "busy" }, row.payload?.convoId);
     return;
@@ -539,11 +544,12 @@ function incoming(row) {
   if (typeof row.payload?.convoId !== "string") return;
   if (!api.db().convos.some(room => room.id === row.payload.convoId)) mutate(db => {
     db.convos.push({
-      id: row.payload.convoId, members: [me.id, row.from], messages: [], draft: "",
+      id: row.payload.convoId, members: [me.id, peerLocalId], messages: [], draft: "",
       pinnedIds: [], cloudBacked: true, disappear: "off", mutedUntil: 0, wallpaper: "", locked: false,
     });
   });
   session = blank(row.payload.convoId, row.from, !!row.payload.video, "incoming");
+  session.peerLocalId = peerLocalId;
   setCallTransportActive(true);
   session.id = row.callId;
   session.remoteOffer = row.payload.offer;
@@ -879,6 +885,7 @@ function endLocal(reason, log) {
       id: snap.id,
       convoId: snap.convoId,
       peer: snap.peer,
+      peerLocalId: snap.peerLocalId,
       video: snap.video,
       seconds: sec,
       duration: fmt(sec),
@@ -892,6 +899,7 @@ function endLocal(reason, log) {
       id: snap.id,
       convoId: snap.convoId,
       peer: snap.peer,
+      peerLocalId: snap.peerLocalId,
       video: snap.video,
       seconds: 0,
       duration: "0:00",

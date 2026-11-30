@@ -56,7 +56,7 @@ function waitForMessage(socket) {
 test("local preview authenticates realtime sockets and relays video-call offers", { timeout: 10_000 }, async t => {
   const userA = "123e4567-e89b-42d3-a456-426614174001";
   const userB = "123e4567-e89b-42d3-a456-426614174002";
-  const conversationId = "123e4567-e89b-42d3-a456-426614174003";
+  const conversationId = "cv123e4567-e89b-42d3-a456-426614174003";
   const callId = "123e4567-e89b-42d3-a456-426614174004";
   const tokenA = "session-token-a";
   const tokenB = "session-token-b";

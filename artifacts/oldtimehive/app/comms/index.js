@@ -143,7 +143,7 @@ function draw() {
   }
   postCallSummary = null;
   const me = api.me();
-  const peer = api.user(call.peer);
+  const peer = api.user(call.peerLocalId || call.peer) || api.user(call.peer);
   const name = ctxRef.esc(peer?.name || "Contact");
   const avatar = ctxRef.esc(peer?.avatar || "");
   const myAvatar = ctxRef.esc(me?.avatar || "");
@@ -583,7 +583,7 @@ function drawPostCall(root, call) {
   if (root.dataset.signature === signature && root.querySelector(".ot-call-ended-screen, .ot-call-noanswer-screen")) return;
   root.dataset.signature = signature;
 
-  const peer = api.user(call.peer);
+  const peer = api.user(call.peerLocalId || call.peer) || api.user(call.peer);
   const displayName = ctxRef.esc(peer?.name || peer?.username || "Contact");
   const initial = ctxRef.esc((peer?.name || peer?.username || "O").trim().slice(0, 1).toUpperCase() || "O");
   const avatar = ctxRef.esc(peer?.avatar || "");

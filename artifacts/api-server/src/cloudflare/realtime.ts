@@ -50,6 +50,7 @@ type CallSignalType=
   |"run-invite"|"run-accept"|"run-decline"|"run-pos"|"run-end"|"run-schedule";
 interface CallSignal {callId:string;type:CallSignalType;to:string;conversationId:string;payload:Record<string,unknown>}
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const chatIdPattern=/^cv[a-zA-Z0-9-]{1,78}$/;
 const callSignalTypes=new Set<CallSignalType>([
   "invite","ringing","answer","accept","reject","end","ice","ice-restart-request",
   "run-invite","run-accept","run-decline","run-pos","run-end","run-schedule",
@@ -72,7 +73,7 @@ function validCandidate(value:unknown){
 }
 function validCallSignal(value:unknown):value is CallSignal {
   if(!isRecord(value)||!uuidPattern.test(String(value.callId??""))||!uuidPattern.test(String(value.to??""))
-    ||!uuidPattern.test(String(value.conversationId??""))||typeof value.type!=="string"||!callSignalTypes.has(value.type as CallSignalType)
+    ||!chatIdPattern.test(String(value.conversationId??""))||typeof value.type!=="string"||!callSignalTypes.has(value.type as CallSignalType)
     ||!isRecord(value.payload))return false;
   const payload=value.payload,keys=Object.keys(payload);
   if(JSON.stringify(payload).length>20_000)return false;
