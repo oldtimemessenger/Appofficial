@@ -3,7 +3,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import express from "express";
+import { WebSocketServer, type WebSocket as NodeWebSocket } from "ws";
 import type { Database, MediaBucket, R2Object, R2ObjectBody, Statement } from "./artifacts/api-server/src/cloudflare/runtime.ts";
+import { HEARTBEAT_INTERVAL_MS, RadioRoomCore, type RadioRoomNamespace } from "./artifacts/api-server/src/cloudflare/RadioRoomDO.ts";
+import { PulsePresenceCore, type PulsePresenceNamespace } from "./artifacts/api-server/src/cloudflare/PulsePresenceDO.ts";
 import worker from "./artifacts/api-server/src/cloudflare/worker.ts";
 import { handlePreviewSession, seedPreviewEnvironment } from "./server-preview-seed.ts";
 
@@ -372,17 +375,124 @@ const safeModerationAi = {
 async function startServer() {
   const port = Number(process.env.PORT || 3000);
   const isProd = process.env.NODE_ENV === "production";
-  const db = createLocalDatabase("/tmp/oldtime-local.sqlite");
-  const media = createLocalMediaBucket("/tmp/oldtime-local-media");
-  await seedPreviewEnvironment(db, media);
+  const allowPreviewSession = !isProd || process.env.ALLOW_PREVIEW_SESSION === "true";
+  const dbPath = process.env.OLDTIME_DB_PATH || "/tmp/oldtime-local.sqlite";
+  const mediaDir = process.env.OLDTIME_MEDIA_DIR || "/tmp/oldtime-local-media";
+  mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
+  const db = createLocalDatabase(dbPath);
+  const media = createLocalMediaBucket(mediaDir);
+  if (allowPreviewSession) {
+    await seedPreviewEnvironment(db, media);
+  }
   await reconcileMissingLocalMedia(db, media);
+
+  const localRadioRooms = new Map<string, { core: RadioRoomCore; timer: ReturnType<typeof setInterval> | null }>();
+  const getOrCreateLocalRadioRoom = (stationId: string) => {
+    let entry = localRadioRooms.get(stationId);
+    if (!entry) {
+      const core = new RadioRoomCore(db);
+      entry = { core, timer: null };
+      localRadioRooms.set(stationId, entry);
+    }
+    return entry;
+  };
+  const ensureRadioHeartbeat = (stationId: string) => {
+    const entry = localRadioRooms.get(stationId);
+    if (!entry || entry.timer) return;
+    entry.timer = setInterval(async () => {
+      try {
+        const active = await entry.core.runHeartbeat();
+        if (!active && entry.timer) {
+          clearInterval(entry.timer);
+          entry.timer = null;
+          localRadioRooms.delete(stationId);
+        }
+      } catch (err) {
+        console.error("Radio room heartbeat error:", err);
+      }
+    }, HEARTBEAT_INTERVAL_MS);
+    entry.timer.unref?.();
+  };
+
+  const localRadioRoomDo: RadioRoomNamespace = {
+    idFromName(name: string) {
+      return name;
+    },
+    get(id: unknown) {
+      const stationId = String(id);
+      return {
+        async fetch(request: Request) {
+          const url = new URL(request.url);
+          if (request.method === "POST" && url.pathname === "/close") {
+            const entry = localRadioRooms.get(stationId);
+            if (entry) {
+              if (entry.timer) clearInterval(entry.timer);
+              await entry.core.closeStation();
+              localRadioRooms.delete(stationId);
+            }
+            return new Response(null, { status: 204 });
+          }
+          return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        },
+      };
+    },
+  };
+
+  const localPulseCore = new PulsePresenceCore(db);
+  const localPulsePresenceDo: PulsePresenceNamespace = {
+    idFromName(name: string) {
+      return name;
+    },
+    get() {
+      return {
+        async fetch(request: Request) {
+          const url = new URL(request.url);
+          if (request.method === "POST" && url.pathname === "/notify") {
+            const payload = (await request.json()) as {
+              userIds?: string[];
+              event?: string;
+              data?: Record<string, unknown>;
+            };
+            if (Array.isArray(payload.userIds) && payload.event && payload.data) {
+              for (const uid of payload.userIds) {
+                localPulseCore.sendToUser(uid, payload.event, payload.data);
+              }
+            }
+            return new Response(null, { status: 204 });
+          }
+          return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        },
+      };
+    },
+  };
 
   const workerEnv = {
     DB: db,
     MEDIA: media,
+    R2_BUCKET: media,
     REALTIME: createRealtimeStub(),
-    CLUB_REALTIME: createRealtimeStub(),
+    RADIO_ROOM_DO: localRadioRoomDo,
+    PULSE_PRESENCE_DO: localPulsePresenceDo,
     AI: safeModerationAi,
+    SFU_APP_ID: process.env.SFU_APP_ID,
+    SFU_API_TOKEN: process.env.SFU_API_TOKEN,
+    RADIO_UPLOAD_SIGNING_SECRET: process.env.RADIO_UPLOAD_SIGNING_SECRET,
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
+    R2_PUBLIC_BASE_URL: process.env.R2_PUBLIC_BASE_URL,
+    APNS_KEY_ID: process.env.APNS_KEY_ID,
+    APNS_TEAM_ID: process.env.APNS_TEAM_ID,
+    APNS_PRIVATE_KEY: process.env.APNS_PRIVATE_KEY,
+    APNS_BUNDLE_ID: process.env.APNS_BUNDLE_ID,
+    FCM_SERVER_KEY: process.env.FCM_SERVER_KEY,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     OFFICIAL_ACCOUNT_CLAIM_EMAIL: process.env.OFFICIAL_ACCOUNT_CLAIM_EMAIL,
     BLUE_BADGE_PURCHASES_ENABLED: process.env.BLUE_BADGE_PURCHASES_ENABLED ?? "false",
@@ -390,8 +500,23 @@ async function startServer() {
   };
 
   const app = express();
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self)");
+    next();
+  });
+
+  app.get("/healthz", (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
 
   app.post("/api/auth/preview-session", async (_req, res) => {
+    if (!allowPreviewSession) {
+      res.status(404).json({ error: "Not found." });
+      return;
+    }
     try {
       await seedPreviewEnvironment(db, media);
       const webResponse = await handlePreviewSession(db);
@@ -456,8 +581,10 @@ async function startServer() {
     const distDir = path.resolve("artifacts/oldtimehive/dist/public");
     app.use(express.static(distDir, {
       setHeaders(res, filePath) {
-        if (filePath.endsWith(`${path.sep}index.html`)) {
+        if (filePath.endsWith(`${path.sep}index.html`) || filePath.endsWith(`${path.sep}service-worker.js`)) {
           res.setHeader("Cache-Control", "no-store");
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
         }
       },
     }));
@@ -561,9 +688,136 @@ export class ErrorOverlay extends BaseElement {}
     app.use(vite.middlewares);
   }
 
-  app.listen(port, "0.0.0.0", () => {
+  const server = app.listen(port, "0.0.0.0", () => {
     console.log(`Oldtime server listening on http://0.0.0.0:${port}`);
   });
+
+  // Real WebSocket server for Live Radio rooms (/api/radio/stations/:id/ws?ticket=...)
+  const radioWss = new WebSocketServer({ noServer: true });
+  server.on("upgrade", async (req, socket, head) => {
+    try {
+      const host = req.headers.host || `127.0.0.1:${port}`;
+      const parsedUrl = new URL(req.url || "/", `http://${host}`);
+
+      if (parsedUrl.pathname === "/api/pulse/ws") {
+        const ticket = parsedUrl.searchParams.get("ticket") || "";
+        if (!/^[A-Za-z0-9_-]{32,128}$/.test(ticket)) {
+          socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+          socket.destroy();
+          return;
+        }
+        const now = Date.now();
+        const ticketHash = crypto.createHash("sha256").update(ticket).digest("hex");
+        const pulseRow = await db.prepare(`
+          DELETE FROM pulse_ws_tickets
+          WHERE token_hash = ? AND expires_at > ?
+            AND EXISTS (
+              SELECT 1 FROM sessions s
+              WHERE s.token_hash = pulse_ws_tickets.session_hash
+                AND s.user_id = pulse_ws_tickets.user_id
+                AND s.expires_at > ?
+            )
+          RETURNING user_id, session_hash
+        `).bind(ticketHash, now, now).first<{ user_id: string; session_hash: string }>();
+        if (!pulseRow) {
+          socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+          socket.destroy();
+          return;
+        }
+        radioWss.handleUpgrade(req, socket, head, async (ws: NodeWebSocket) => {
+          const attached = await localPulseCore.attachSocket(ws, {
+            userId: pulseRow.user_id,
+            sessionHash: pulseRow.session_hash,
+          });
+          if (!attached.ok) {
+            try { ws.close(4003, attached.error); } catch {}
+            return;
+          }
+          ws.on("message", (raw) => {
+            const text = typeof raw === "string" ? raw : Buffer.isBuffer(raw) ? raw.toString("utf8") : String(raw);
+            void localPulseCore.handleMessage(ws, text);
+          });
+          ws.on("close", () => localPulseCore.handleClose(ws));
+          ws.on("error", () => localPulseCore.handleClose(ws));
+        });
+        return;
+      }
+
+      const match = /^\/api\/radio\/stations\/([a-f0-9-]{36})\/ws$/i.exec(parsedUrl.pathname);
+      if (!match) {
+        socket.destroy();
+        return;
+      }
+      const stationId = match[1];
+      const ticket = parsedUrl.searchParams.get("ticket") || "";
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(ticket)) {
+        socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+        socket.destroy();
+        return;
+      }
+      const now = Date.now();
+      const ticketHash = crypto.createHash("sha256").update(ticket).digest("hex");
+      const row = await db.prepare(`
+        DELETE FROM radio_room_tickets
+        WHERE token_hash = ? AND station_id = ? AND expires_at > ?
+          AND EXISTS (
+            SELECT 1 FROM sessions s
+            WHERE s.token_hash = radio_room_tickets.session_hash
+              AND s.user_id = radio_room_tickets.user_id
+              AND s.expires_at > ?
+          )
+        RETURNING station_id, user_id, session_hash
+      `).bind(ticketHash, stationId, now, now)
+        .first<{ station_id: string; user_id: string; session_hash: string }>();
+
+      if (!row) {
+        socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+        socket.destroy();
+        return;
+      }
+
+      radioWss.handleUpgrade(req, socket, head, async (ws: NodeWebSocket) => {
+        const entry = getOrCreateLocalRadioRoom(row.station_id);
+        const attached = await entry.core.attachSocket(ws, {
+          stationId: row.station_id,
+          userId: row.user_id,
+          sessionHash: row.session_hash,
+        });
+        if (!attached.ok) {
+          try {
+            ws.send(JSON.stringify({ event: "room:error", data: { error: attached.error, code: attached.code } }));
+            ws.close(attached.status === 429 ? 4029 : 4003, attached.error);
+          } catch {}
+          return;
+        }
+        ensureRadioHeartbeat(row.station_id);
+        ws.on("message", (raw) => {
+          const text = typeof raw === "string" ? raw : Buffer.isBuffer(raw) ? raw.toString("utf8") : String(raw);
+          void entry.core.handleMessage(ws, text);
+        });
+        ws.on("close", () => {
+          void entry.core.handleClose(ws);
+        });
+        ws.on("error", () => {
+          void entry.core.handleClose(ws);
+        });
+      });
+    } catch (error) {
+      console.error("Radio WebSocket upgrade error:", error);
+      try { socket.destroy(); } catch {}
+    }
+  });
+
+  const shutdown = () => {
+    for (const entry of localRadioRooms.values()) {
+      if (entry.timer) clearInterval(entry.timer);
+    }
+    radioWss.close();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 }
 
 startServer().catch(error => {

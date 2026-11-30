@@ -876,7 +876,7 @@ export async function compressVideoTo720p(blob, {
 
   const Recorder = globalThis.MediaRecorder;
   const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
-  if (!globalThis.document?.createElement) throw new Error("This browser cannot prepare the video. The original was not uploaded. Update your browser and retry.");
+  if (!globalThis.document?.createElement) throw new Error("Unable to prepare this video. Please try again.");
 
   const sourceUrl = URL.createObjectURL(blob);
   const video = document.createElement("video");
@@ -921,7 +921,7 @@ export async function compressVideoTo720p(blob, {
     if (Number.isFinite(video.duration) && video.duration > 0) {
       duration = validateVideoDuration(video.duration);
     } else {
-      await withAbort(withTimeout(video.play(), 10_000, "This browser could not start the video. The original was not uploaded."), signal);
+      await withAbort(withTimeout(video.play(), 10_000, "Unable to read this video. Please try another clip."), signal);
       duration = await getFiniteDuration(video);
       video.pause();
     }
@@ -1034,16 +1034,16 @@ export async function compressVideoTo720p(blob, {
         });
         return blob;
       }
-      throw new Error("This device cannot re-encode the video at its original frame rate. The original was not uploaded.");
+      throw new Error("Unable to process this video. Please try another clip.");
     }
 
     if (!Recorder || !AudioContextClass ||
         typeof document.createElement("canvas").captureStream !== "function") {
-      throw new Error("This browser cannot optimize the video to 1080p. Update your browser and retry; the original was not uploaded.");
+      throw new Error("Video processing isn't supported on this device.");
     }
     const mimeType = videoMimeType(Recorder);
     if (!mimeType) {
-      throw new Error("This browser has no supported video encoder. Update your browser and retry; the original was not uploaded.");
+      throw new Error("Video processing isn't supported on this device.");
     }
 
     video.pause();
@@ -1088,7 +1088,7 @@ export async function compressVideoTo720p(blob, {
       canvas.width = plan.width;
       canvas.height = plan.height;
       context = canvas.getContext("2d", { alpha: false });
-      if (!context) throw new Error("This browser cannot prepare the video encoder.");
+      if (!context) throw new Error("Unable to process this video.");
       canvasStream = canvas.captureStream(plan.frameRate);
     }
     for (const track of audioDestination.stream.getAudioTracks()) canvasStream.addTrack(track);
@@ -1101,7 +1101,7 @@ export async function compressVideoTo720p(blob, {
         videoBitrateMode: "variable",
       });
     } catch {
-      throw new Error("This browser could not start the 1080p video encoder. The original was not uploaded.");
+      throw new Error("Unable to process this video. Please try another clip.");
     }
     const chunks = [];
     let rejectRecording;
@@ -1132,7 +1132,7 @@ export async function compressVideoTo720p(blob, {
       });
       recorder.addEventListener("error", event => {
         didReportFailure = true;
-        reject(event?.error || recorder.error || new Error("The video could not be optimized. The original was not uploaded."));
+        reject(event?.error || recorder.error || new Error("Unable to process this video. Please try again."));
       }, { once: true });
       recorder.addEventListener("stop", resolve, { once: true });
       video.addEventListener("ended", handleVideoEnded, { once: true });
@@ -1187,7 +1187,7 @@ export async function compressVideoTo720p(blob, {
     recorder.start(500);
     try {
       await withTimeout(startMutedCapturePlayback(video), 10_000,
-        "This browser could not start video optimization. The original was not uploaded.");
+        "Unable to process this video. Please try again.");
     } catch (error) {
       if (error?.name === "NotAllowedError" && error && typeof error === "object") {
         error.videoDiagnostics = {
@@ -1241,7 +1241,7 @@ export async function compressVideoTo720p(blob, {
     // Audio is routed through MediaStreamDestination, never the speakers.
     video.muted = false;
     await withAbort(withTimeout(recordingDone, Math.min(240_000, Math.max(45_000, duration * 3_000 + 15_000)), () => {
-      const error = new Error("Video optimization stopped responding. Your edit is still here; try again.");
+      const error = new Error("Video processing timed out. Please try again.");
       error.videoDiagnostics = {
         durationSeconds: Number(duration.toFixed(3)),
         playbackSeconds: Number(Number(video.currentTime).toFixed(3)),
@@ -1264,11 +1264,11 @@ export async function compressVideoTo720p(blob, {
       return error;
     }), signal);
     throwIfAborted(signal);
-    if (didReportFailure) throw new Error("The video could not be optimized. The original was not uploaded.");
+    if (didReportFailure) throw new Error("Unable to process this video. Please try again.");
     const outputType = String(recorder.mimeType || mimeType).split(";")[0].toLowerCase();
     const output = new Blob(chunks, { type: outputType });
     if (!output.size || !output.type.startsWith("video/")) {
-      throw new Error("The 1080p video could not be verified. The original was not uploaded.");
+      throw new Error("Unable to process this video. Please try another clip.");
     }
     const encoded = await inspectEncodedVideo(output, duration);
     const durationTolerance = Math.max(0.15, duration * 0.02);
@@ -1297,7 +1297,7 @@ export async function compressVideoTo720p(blob, {
         });
         return blob;
       }
-      const error = new Error("This device could not create a verified video without dropping frames or changing quality. The original was not uploaded.");
+      const error = new Error("Unable to process this video. Please try another clip.");
       error.videoDiagnostics = {
         source: { width: video.videoWidth, height: video.videoHeight, mime: sourceMime,
           parsedFrameRate, sampledRate, supportedContainer, canPlaySource, sourceSignatureValid,

@@ -4136,3 +4136,26 @@ hr.line { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
     font-size: 9.5px;
   }
 }
+
+/* Smooth blur-up reveal for cloud media so feed and story images never flash blank. */
+img.ot-media-loading {
+  opacity: 0.45;
+  filter: blur(8px);
+  transform: scale(1.015);
+  transition: opacity 180ms ease-out, filter 220ms ease-out, transform 220ms ease-out;
+  will-change: opacity, filter;
+}
+img.ot-media-ready {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+  transition: opacity 180ms ease-out, filter 220ms ease-out, transform 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  img.ot-media-loading,
+  img.ot-media-ready {
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+}

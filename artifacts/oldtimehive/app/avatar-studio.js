@@ -1,8 +1,8 @@
 // ============================================================================
-// Oldtime 3D Creative Studio — Original Reorganized 360° Studio Architecture
-// Left Floating Lighting Dial · Right Floating Camera Rail · Persistent WebGL
-// 4-Station Bottom Studio Deck (Wardrobe · Grooming · Sculpt · Stage)
-// 4 Merged Signature Capsules (120 Outfits) · 31 Men & Women Cuts · 3D Portrait
+// Oldtime 3D Avatar Studio — True 360° Non-Deforming 3D Cartoon Avatar & Drawer
+// Bright Daylight Cyclorama · Floating Undo/Redo & Camera Controls ·
+// Crisp White 3-Tab Bottom Drawer (Fashion · Closet · Avatar) ·
+// Sandals, Plush Slippers, Socks, Vests, Dresses, Bags, Novelty Hats & 120 Fits
 // ============================================================================
 
 import {
@@ -23,6 +23,8 @@ import {
   TOP_STYLES,
   BOTTOM_STYLES,
   SHOE_STYLES,
+  SOCK_STYLES,
+  BAG_STYLES,
   HEADWEAR_STYLES,
   EYEWEAR_STYLES,
   ACCESSORY_STYLES,
@@ -40,6 +42,7 @@ import {
   renderOutfitPreviewSvg,
   renderBodyPreviewSvg,
   renderFacePreviewSvg,
+  renderFashionItemPreviewSvg,
 } from "./avatar-renderer.js";
 
 import { mountAvatar3DStage } from "./avatar-3d-stage.js";
@@ -49,7 +52,7 @@ const AVATAR_CLOSET_KEY = "oldtime_avatar_closet_v1";
 
 const GARMENT_PALETTE = [
   "#18181f", "#334155", "#64748b", "#f8fafc", "#e7e2d5", "#a8a29e",
-  "#6d28d9", "#4f46e5", "#2563eb", "#06b6d4", "#0f766e", "#15803d",
+  "#0ea5e9", "#2563eb", "#1d4ed8", "#06b6d4", "#0f766e", "#15803d",
   "#84cc16", "#eab308", "#f97316", "#dc2626", "#9f1239", "#ec4899",
   "#f472b6", "#c4b5fd", "#7c3a21", "#4a2518",
 ];
@@ -106,6 +109,8 @@ export function saveClosetOutfit(name, cfg) {
     bottomColor: cfg.bottomColor,
     shoes: cfg.shoes,
     shoeColor: cfg.shoeColor,
+    socks: cfg.socks || "none",
+    bag: cfg.bag || "none",
     headwear: cfg.headwear,
     eyewear: cfg.eyewear,
     accessory: cfg.accessory,
@@ -127,11 +132,14 @@ export function deleteClosetOutfit(id) {
 }
 
 export function getUserAvatarDataUrl(cfg = getUserAvatarConfig()) {
+  if (cfg && typeof cfg.snapshotDataUrl === "string" && cfg.snapshotDataUrl.startsWith("data:image/")) {
+    return cfg.snapshotDataUrl;
+  }
   return avatarSvgToDataUrl(cfg, { mode: "avatar-circle", withBackdrop: true });
 }
 
 export async function avatarToPngFile(cfg = getUserAvatarConfig(), size = 512) {
-  const dataUrl = avatarSvgToDataUrl(cfg, { mode: "avatar-circle", withBackdrop: true });
+  const dataUrl = getUserAvatarDataUrl(cfg);
   try {
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
@@ -154,6 +162,10 @@ export async function avatarToPngFile(cfg = getUserAvatarConfig(), size = 512) {
 }
 
 export function renderUserAvatarCircleHtml(cfg = getUserAvatarConfig(), { withBackdrop = true, className = "" } = {}) {
+  if (cfg && typeof cfg.snapshotDataUrl === "string" && cfg.snapshotDataUrl.startsWith("data:image/")) {
+    const safeCls = className ? ` ${className}` : "";
+    return `<img class="ot-av-img${safeCls}" src="${cfg.snapshotDataUrl}" alt="3D Avatar portrait" />`;
+  }
   return renderAvatarSvg(cfg, { mode: "avatar-circle", withBackdrop, className });
 }
 
@@ -169,19 +181,39 @@ export function renderPersonalAvatarStickerHtml(moodId, { size = "md", className
 }
 
 // ============================================================================
-// Crisp Inline Vector Icons
+// Crisp Minimal Studio & Category Icons (Zero Duplicate Icons!)
 // ============================================================================
 const ICONS = {
   close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`,
   back: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`,
   undo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`,
+  redo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>`,
   dice: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
-  orbit: `<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="4.5"/><path d="M16 15.5l2.5 1-1.2 2.4"/></svg>`,
+  spin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>`,
+  zoomFace: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9.5" r="4.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>`,
+  zoomFull: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"/><path d="M9.5 9h5l1 5.5h-2l-.5 6.5h-2l-.5-6.5h-2z"/></svg>`,
+  pose: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.6 2.2 2.3 3.5 2.3s2.5-.7 3.5-2.3"/><circle cx="9.2" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>`,
   search: `<svg class="ot-avs-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="M20 20l-3.8-3.8"/></svg>`,
-  wardrobe: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a2 2 0 1 1 2 2c0 1-2 1.5-2 3"/><path d="M4 17l8-6 8 6v2H4z"/></svg>`,
-  grooming: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M20 4L8.2 15.8"/><path d="M14.5 14.5L20 20"/><path d="M8.2 8.2L12 12"/></svg>`,
-  sculpt: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>`,
-  stage: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>`,
+  deselect: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>`,
+  // Fashion Sub-Category Icons
+  outfits: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a2 2 0 1 1 2 2c0 1-2 1.6-2 3"/><path d="M4 17l8-6 8 6v2H4z"/></svg>`,
+  tops: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l-5 3 2 4 2.5-1.2V20h9V9.8L19 11l2-4-5-3-2 2h-4z"/></svg>`,
+  bottoms: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12l1 16h-5l-2-9-2 9H5z"/></svg>`,
+  shoes: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-5l4 1.5L10.5 9l4 4.5 4.2 1.2c1.3.4 2.3 1.4 2.3 2.8V19H4z"/></svg>`,
+  socks: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v9l3.2 2.4a2.8 2.8 0 0 1-1.7 5.1h-4.7A3.8 3.8 0 0 1 8 15.7V3z"/></svg>`,
+  headwear: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a8 8 0 0 1 16 0"/><path d="M2.5 15h19v2.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg>`,
+  eyewear: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="9" width="7.5" height="6" rx="2.5"/><rect x="14" y="9" width="7.5" height="6" rx="2.5"/><path d="M10 12h4"/></svg>`,
+  bags: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V6a4 4 0 0 1 8 0v2"/><rect x="4" y="8" width="16" height="12" rx="3"/></svg>`,
+  extras: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6c0 6 3 10 6 10s6-4 6-10"/><polygon points="12,15 14.5,18.5 12,21.5 9.5,18.5"/></svg>`,
+  // Avatar Sub-Category Icons
+  skin: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" opacity="0.2"/></svg>`,
+  hair: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14c0-5 3-9 7-9s7 4 7 9c-1.5-2-3.5-3-7-3s-5.5 1-7 3z"/><path d="M7 14v3.5a5 5 0 0 0 10 0V14"/></svg>`,
+  beard: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10c0 5.5 3 10 7 10s7-4.5 7-10c-2 1.2-4.2 1.8-7 1.8S7 11.2 5 10z"/></svg>`,
+  eyes: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-5.5 9.5-5.5S21.5 12 21.5 12s-3.5 5.5-9.5 5.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>`,
+  features: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v8.5l2 1.5"/><path d="M8.5 18c1.2 1 2.4 1.5 3.5 1.5s2.3-.5 3.5-1.5"/></svg>`,
+  morphs: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0v3a6 6 0 0 1-12 0z"/><path d="M4 12h2M18 12h2"/></svg>`,
+  glam: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>`,
+  body: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M8 9.5h8l1.2 5.5h-2.4l-.8 6h-4l-.8-6H6.8z"/></svg>`,
 };
 
 function escHtml(value) {
@@ -238,6 +270,8 @@ function randomizeConfig(current) {
     bottomColor: outfit.bottomColor,
     shoes: outfit.shoes,
     shoeColor: outfit.shoeColor,
+    socks: "none",
+    bag: "none",
     headwear: outfit.headwear,
     eyewear: outfit.eyewear,
     accessory: outfit.accessory,
@@ -258,6 +292,7 @@ export function openAvatarStudio({
   const existing = getUserAvatarConfig();
   let draft = { ...existing };
   const history = [];
+  const redoStack = [];
 
   let mode = initialMode === "auto"
     ? (existing.created ? "editor" : "intro")
@@ -266,74 +301,69 @@ export function openAvatarStudio({
   let wizardStep = 0;
   let cameraPreset = mode === "wizard" ? "headshot" : "full";
   let previewMoodIdx = -1;
-  let dockCollapsed = false;
 
-  // Reorganized 4-Station Studio State
-  let station = "wardrobe"; // wardrobe | grooming | sculpt | stage
-  let wardrobeMode = "sets"; // sets | tops | bottoms | shoes | headwear | eyewear | extras
-  let capsuleFilter = "all"; // all | urban-pulse | heritage-craft | after-hours | arena-stage
+  // Clean 3-Tab Studio State (Fashion · Closet · Avatar)
+  let mainTab = "fashion"; // fashion | closet | avatar
+  let fashionSub = "shoes"; // outfits | tops | bottoms | shoes | socks | headwear | eyewear | bags | extras
+  let capsuleFilter = "all";
   let outfitSearch = "";
-  let hairFilter = "all"; // all | masc | fem | short | braids | medium-long
-  let sculptSub = "skin"; // skin | morphs | eyes | features | glam | body
+  let avatarSub = "hair"; // skin | hair | beard | eyes | features | morphs | glam | body
+  let hairFilter = "all";
   let bodyGroupFilter = "all";
 
-  // Build stable DOM shell ONCE: persistent 3D Studio Stage + Restored Avatar Layer + HUD
+  // Build stable DOM shell ONCE: true 360° Three.js WebGL Stage (NO 2D SVG overlay!) + HUD
   const overlay = document.createElement("div");
   overlay.className = "ot-avs-overlay";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label", "Oldtime Avatar Studio");
+  overlay.setAttribute("aria-label", "Oldtime 3D Avatar Studio");
   overlay.innerHTML = `<div class="ot-avs-shell">
-    <div class="ot-avs-canvas-mount" aria-label="Interactive 3D studio stage — drag to turn the stage around"></div>
-    <div class="ot-avs-avatar-stage" aria-live="polite">
-      <div class="ot-avs-avatar-figure"></div>
-    </div>
+    <div class="ot-avs-canvas-mount" aria-label="Interactive 3D avatar — drag anywhere to rotate 360 degrees"></div>
     <div class="ot-avs-hud"></div>
   </div>`;
   document.body.appendChild(overlay);
 
   const canvasMount = overlay.querySelector(".ot-avs-canvas-mount");
-  const avatarStageEl = overlay.querySelector(".ot-avs-avatar-stage");
-  const avatarFigureEl = overlay.querySelector(".ot-avs-avatar-figure");
   const hudRoot = overlay.querySelector(".ot-avs-hud");
 
-  // Mount persistent 3D Shazam-inspired Studio Environment ONLY (keeps restored previous avatar model!)
+  // Mount TRUE 360° rotatable Three.js 3D Cartoon Avatar (stageOnly: false -> zero profile deformation!)
   const stage3D = mountAvatar3DStage(canvasMount, draft, {
     cameraMode: cameraPreset,
     moodId: "",
     interactive: true,
-    stageOnly: true,
+    stageOnly: false,
   });
 
-  const syncAvatarAndStage = () => {
+  const sync3D = () => {
     const moodId = previewMoodIdx >= 0 ? AVATAR_STICKER_MOODS[previewMoodIdx]?.id || "" : "";
-    const isHeadshot = cameraPreset === "headshot";
     stage3D.updateConfig(draft, moodId);
-    avatarStageEl.className = [
-      "ot-avs-avatar-stage",
-      isHeadshot ? "is-headshot" : "is-full",
-      mode === "intro" ? "is-welcome" : "",
-      dockCollapsed && mode === "editor" ? "is-zen" : "",
-      `is-angle-${cameraPreset}`,
-    ].filter(Boolean).join(" ");
-    avatarFigureEl.innerHTML = renderAvatarSvg(draft, {
-      mode: isHeadshot ? "headshot" : "full",
-      moodId,
-      withBackdrop: false,
-    });
   };
-
-  const sync3D = syncAvatarAndStage;
 
   const setCam = preset => {
     cameraPreset = preset;
     stage3D.setCameraPreset(preset);
-    syncAvatarAndStage();
   };
 
   const pushHistory = () => {
     history.push({ ...draft });
-    if (history.length > 30) history.shift();
+    if (history.length > 36) history.shift();
+    redoStack.length = 0;
+  };
+
+  const undo = () => {
+    if (!history.length) return;
+    redoStack.push({ ...draft });
+    draft = history.pop();
+    sync3D();
+    renderHud();
+  };
+
+  const redo = () => {
+    if (!redoStack.length) return;
+    history.push({ ...draft });
+    draft = redoStack.pop();
+    sync3D();
+    renderHud();
   };
 
   const updateDraft = (patch, { record = true, rerenderHud = true } = {}) => {
@@ -353,6 +383,8 @@ export function openAvatarStudio({
       bottomColor: outfit.bottomColor,
       shoes: outfit.shoes,
       shoeColor: outfit.shoeColor,
+      socks: outfit.socks || "none",
+      bag: outfit.bag || "none",
       headwear: outfit.headwear || "none",
       eyewear: outfit.eyewear || "none",
       accessory: outfit.accessory || "none",
@@ -370,17 +402,24 @@ export function openAvatarStudio({
     if (e.key === "Escape") {
       e.preventDefault();
       close();
-    } else if ((e.key === "h" || e.key === "H") && mode === "editor" && document.activeElement?.tagName !== "INPUT") {
-      dockCollapsed = !dockCollapsed;
-      renderHud();
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
     }
   };
   document.addEventListener("keydown", onKey);
 
   const commitSave = ({ applyToProfile = false } = {}) => {
+    let snapshotDataUrl = "";
+    try {
+      snapshotDataUrl = stage3D.capturePortraitDataUrl(512) || "";
+    } catch {
+      snapshotDataUrl = "";
+    }
     const saved = saveUserAvatarConfig({
       ...draft,
-      snapshotDataUrl: "",
+      snapshotDataUrl,
       created: true,
       useAsProfilePhoto: applyToProfile ? true : draft.useAsProfilePhoto,
     });
@@ -393,42 +432,44 @@ export function openAvatarStudio({
   };
 
   // ==========================================================================
-  // SHARED FLOATING SIDE RAILS (Left: Stage Atmosphere · Right: Camera & Spin)
+  // FLOATING STAGE ACTION PILLS (Left: Undo/Redo/Shuffle · Right: Zoom/Spin/Pose)
   // ==========================================================================
-  const renderSideRailsHtml = ({ showZenToggle = true } = {}) => {
+  const renderStagePillsHtml = () => {
     const moodObj = previewMoodIdx >= 0 ? AVATAR_STICKER_MOODS[previewMoodIdx] : null;
+    const isFaceZoom = cameraPreset === "headshot";
+    const isFeetZoom = cameraPreset === "feet";
     return `
-      <div class="ot-avs-stage-rails">
-        <div class="ot-avs-side-pod" role="group" aria-label="Studio lighting rigs">
-          <span class="ot-avs-pod-label">Light</span>
-          ${STUDIO_BACKDROPS.map(b => `<button type="button" class="ot-avs-light-orb${draft.backdrop === b.id ? " is-active" : ""}" style="background:${b.css};" data-backdrop="${b.id}" title="${escHtml(b.name)}" aria-label="${escHtml(b.name)}"></button>`).join("")}
-        </div>
+      <div class="ot-avs-stage-spacer">
+        <div class="ot-avs-stage-pills">
+          <div class="ot-avs-pill-cluster">
+            <button type="button" class="ot-avs-float-pill" data-avs-undo ${history.length ? "" : "disabled"} title="Undo" aria-label="Undo">${ICONS.undo}</button>
+            <button type="button" class="ot-avs-float-pill" data-avs-redo ${redoStack.length ? "" : "disabled"} title="Redo" aria-label="Redo">${ICONS.redo}</button>
+            <button type="button" class="ot-avs-float-pill" data-avs-random title="Randomize look" aria-label="Randomize look">${ICONS.dice}</button>
+          </div>
 
-        <div class="ot-avs-side-pod" role="group" aria-label="360 camera angles">
-          <span class="ot-avs-pod-label">Cam</span>
-          ${[
-            ["full", "Full"],
-            ["headshot", "Face"],
-            ["threeQuarter", "3/4"],
-            ["side", "Side"],
-            ["back", "Back"],
-          ].map(([id, label]) => `<button type="button" class="ot-avs-cam-btn${cameraPreset === id ? " is-active" : ""}" data-cam-preset="${id}">${label}</button>`).join("")}
-          <span class="ot-avs-pod-divider" aria-hidden="true"></span>
-          <button type="button" class="ot-avs-cam-btn" data-spin-stage title="Turn stage 90°">↻ 90°</button>
-          <button type="button" class="ot-avs-cam-btn${moodObj ? " is-active" : ""}" data-avs-cycle-mood title="Cycle 3D pose">${moodObj ? "Mood" : "Pose"}</button>
-          ${showZenToggle ? `<button type="button" class="ot-avs-cam-btn${dockCollapsed ? " is-active" : ""}" data-avs-collapse title="Hide or show studio deck (H)">${dockCollapsed ? "Show" : "Hide"}</button>` : ""}
+          <div class="ot-avs-pill-cluster">
+            <button type="button" class="ot-avs-float-pill${isFaceZoom ? " is-active" : ""}" data-cam-toggle="headshot" title="Face close-up" aria-label="Toggle face close-up">${ICONS.zoomFace}</button>
+            <button type="button" class="ot-avs-float-pill${!isFaceZoom && !isFeetZoom ? " is-active" : ""}" data-cam-toggle="full" title="Full body view" aria-label="Full body view">${ICONS.zoomFull}</button>
+            <button type="button" class="ot-avs-float-pill" data-spin-stage title="Rotate 90°" aria-label="Rotate 90 degrees">${ICONS.spin}</button>
+            <button type="button" class="ot-avs-float-pill${moodObj ? " is-active" : ""}" data-avs-cycle-mood title="Switch pose & expression" aria-label="Switch pose">${ICONS.pose}</button>
+          </div>
         </div>
       </div>
     `;
   };
 
-  const bindSideRailEvents = () => {
-    hudRoot.querySelectorAll("[data-backdrop]").forEach(btn => {
-      btn.onclick = () => updateDraft({ backdrop: btn.dataset.backdrop });
+  const bindStagePillEvents = () => {
+    hudRoot.querySelector("[data-avs-undo]")?.addEventListener("click", undo);
+    hudRoot.querySelector("[data-avs-redo]")?.addEventListener("click", redo);
+    hudRoot.querySelector("[data-avs-random]")?.addEventListener("click", () => {
+      pushHistory();
+      draft = randomizeConfig(draft);
+      sync3D();
+      renderHud();
     });
-    hudRoot.querySelectorAll("[data-cam-preset]").forEach(btn => {
+    hudRoot.querySelectorAll("[data-cam-toggle]").forEach(btn => {
       btn.onclick = () => {
-        setCam(btn.dataset.camPreset);
+        setCam(btn.dataset.camToggle);
         renderHud();
       };
     });
@@ -440,27 +481,23 @@ export function openAvatarStudio({
       sync3D();
       renderHud();
     });
-    hudRoot.querySelector("[data-avs-collapse]")?.addEventListener("click", () => {
-      dockCollapsed = !dockCollapsed;
-      renderHud();
-    });
   };
 
   // ==========================================================================
-  // SHARED CONTROL SECTION BUILDERS
+  // SHARED AVATAR FEATURE SECTIONS
   // ==========================================================================
   const renderSkinSwatchesHtml = () => `<div class="ot-avs-swatches">
     ${SKIN_TONES.map(tone => `<button type="button" class="ot-avs-swatch${draft.skinTone === tone.id ? " is-selected" : ""}" style="background: radial-gradient(circle at 32% 28%, ${tone.hi}, ${tone.base} 62%, ${tone.shadow});" data-skin="${tone.id}" title="${escHtml(tone.name)}" aria-label="${escHtml(tone.name)}"></button>`).join("")}
   </div>`;
 
-  const renderGroomingBody = () => {
+  const renderHairSectionHtml = () => {
     const hairFilterTabs = [
       ["all", `All (${HAIRSTYLES.length})`],
-      ["masc", "Men's Cuts"],
+      ["masc", "Men's"],
       ["fem", "Women's"],
-      ["short", "Fades & Short"],
-      ["braids", "Braids & Locs"],
-      ["medium-long", "Medium & Long"],
+      ["short", "Short"],
+      ["braids", "Braids"],
+      ["medium-long", "Long"],
     ];
     const filtered = HAIRSTYLES.filter(h => {
       if (hairFilter === "all") return true;
@@ -471,62 +508,40 @@ export function openAvatarStudio({
       return h.group === "medium" || h.group === "long" || h.group === "updos";
     });
     return `
-      <div class="ot-avs-section-head">
-        <h3 class="ot-avs-section-title">Hair color</h3>
-        <span class="ot-avs-section-count">20 tones + custom</span>
-      </div>
-      <div class="ot-avs-swatches is-compact">
+      <div class="ot-avs-swatch-strip">
         <label class="ot-avs-color-wheel" title="Custom hair color">
           <input type="color" value="${escHtml(draft.hairColor)}" data-hair-color-custom aria-label="Custom hair color" />
         </label>
         ${HAIR_COLORS.map(c => `<button type="button" class="ot-avs-swatch${draft.hairColor.toLowerCase() === c.hex.toLowerCase() ? " is-selected" : ""}" style="background:${c.hex};" data-hair-color="${c.hex}" title="${escHtml(c.name)}" aria-label="${escHtml(c.name)}"></button>`).join("")}
       </div>
-
-      <div class="ot-avs-section-head">
-        <h3 class="ot-avs-section-title">Hair texture</h3>
-        <span class="ot-avs-section-count">${escHtml(HAIR_TEXTURES.find(t => t.id === draft.hairTexture)?.label || "")}</span>
+      <div class="ot-avs-chip-row">
+        ${HAIR_TEXTURES.map(t => `<button type="button" class="ot-avs-chip${draft.hairTexture === t.id ? " is-active" : ""}" data-hair-texture="${t.id}">${escHtml(t.label)}</button>`).join("")}
       </div>
-      <div class="ot-avs-subtabs" style="padding: 0 0 10px;">
-        ${HAIR_TEXTURES.map(t => `<button type="button" class="ot-avs-subtab${draft.hairTexture === t.id ? " is-active" : ""}" data-hair-texture="${t.id}">${escHtml(t.label)}</button>`).join("")}
-      </div>
-
-      <div class="ot-avs-section-head">
-        <h3 class="ot-avs-section-title">3D Hairstyles</h3>
-        <span class="ot-avs-section-count">${filtered.length} cuts</span>
-      </div>
-      <div class="ot-avs-subtabs" style="padding: 0 0 10px;">
-        ${hairFilterTabs.map(([id, label]) => `<button type="button" class="ot-avs-subtab${hairFilter === id ? " is-active" : ""}" data-hair-filter="${id}">${escHtml(label)}</button>`).join("")}
+      <div class="ot-avs-chip-row">
+        ${hairFilterTabs.map(([id, label]) => `<button type="button" class="ot-avs-chip${hairFilter === id ? " is-active" : ""}" data-hair-filter="${id}">${escHtml(label)}</button>`).join("")}
       </div>
       <div class="ot-avs-grid-3">
-        ${filtered.map(h => `<button type="button" class="ot-avs-card${draft.hairstyle === h.id ? " is-selected" : ""}" data-hairstyle="${h.id}">
-          <span class="ot-avs-card-thumb is-square">${renderHairPreviewSvg(h.id, draft.hairColor, draft.hairTexture)}</span>
-          <span class="ot-avs-card-label">${escHtml(h.name)}</span>
+        ${filtered.map(h => `<button type="button" class="ot-avs-tile${draft.hairstyle === h.id ? " is-selected" : ""}" data-hairstyle="${h.id}">
+          <span class="ot-avs-tile-art">${renderHairPreviewSvg(h.id, draft.hairColor, draft.hairTexture)}</span>
+          <span class="ot-avs-tile-label">${escHtml(h.name)}</span>
         </button>`).join("")}
-      </div>
-
-      <div class="ot-avs-section-head">
-        <h3 class="ot-avs-section-title">Facial hair</h3>
-        <span class="ot-avs-section-count">${FACIAL_HAIR_STYLES.length} styles</span>
-      </div>
-      <div class="ot-avs-option-grid">
-        ${FACIAL_HAIR_STYLES.map(fh => `<button type="button" class="ot-avs-option-btn${draft.facialHair === fh.id ? " is-selected" : ""}" data-facial-hair="${fh.id}">${escHtml(fh.name)}</button>`).join("")}
       </div>
     `;
   };
 
   const renderFaceShapeAndSlidersHtml = () => `
     <div class="ot-avs-grid-3">
-      ${FACE_SHAPES.map(shape => `<button type="button" class="ot-avs-card${draft.faceShape === shape.id ? " is-selected" : ""}" data-face-shape="${shape.id}">
-        <span class="ot-avs-card-thumb is-square">${renderFacePreviewSvg(shape)}</span>
-        <span class="ot-avs-card-label">${escHtml(shape.name)}</span>
+      ${FACE_SHAPES.map(shape => `<button type="button" class="ot-avs-tile${draft.faceShape === shape.id ? " is-selected" : ""}" data-face-shape="${shape.id}">
+        <span class="ot-avs-tile-art">${renderFacePreviewSvg(shape)}</span>
+        <span class="ot-avs-tile-label">${escHtml(shape.name)}</span>
       </button>`).join("")}
     </div>
     <div class="ot-avs-sliders">
       ${[
         ["faceWidth", "Face width"],
         ["cheekFullness", "Cheek fullness"],
-        ["jawSize", "Jaw size"],
-        ["chinSize", "Chin size"],
+        ["jawSize", "Jaw width"],
+        ["chinSize", "Chin shape"],
       ].map(([key, label]) => `<div class="ot-avs-slider-row">
         <div class="ot-avs-slider-meta"><span>${label}</span><span data-slider-val="${key}">${Math.round(draft[key])}</span></div>
         <input class="ot-avs-slider" type="range" min="0" max="100" value="${Math.round(draft[key])}" data-slider="${key}" aria-label="${label}" />
@@ -539,21 +554,21 @@ export function openAvatarStudio({
       ? BODY_PRESETS
       : BODY_PRESETS.filter(b => b.group === bodyGroupFilter);
     return `
-      <div class="ot-avs-subtabs" style="padding: 0 0 10px;">
-        ${[["all", "All"], ["fem", "Feminine"], ["masc", "Masculine"]].map(([id, label]) => `<button type="button" class="ot-avs-subtab${bodyGroupFilter === id ? " is-active" : ""}" data-body-group="${id}">${label}</button>`).join("")}
+      <div class="ot-avs-chip-row">
+        ${[["all", "All"], ["fem", "Feminine"], ["masc", "Masculine"]].map(([id, label]) => `<button type="button" class="ot-avs-chip${bodyGroupFilter === id ? " is-active" : ""}" data-body-group="${id}">${label}</button>`).join("")}
       </div>
       <div class="ot-avs-grid-4">
-        ${filtered.map(preset => `<button type="button" class="ot-avs-card${draft.bodyPreset === preset.id ? " is-selected" : ""}" data-body-preset="${preset.id}">
-          <span class="ot-avs-card-thumb">${renderBodyPreviewSvg(preset)}</span>
-          <span class="ot-avs-card-label">${escHtml(preset.name)}</span>
+        ${filtered.map(preset => `<button type="button" class="ot-avs-tile${draft.bodyPreset === preset.id ? " is-selected" : ""}" data-body-preset="${preset.id}">
+          <span class="ot-avs-tile-art">${renderBodyPreviewSvg(preset)}</span>
+          <span class="ot-avs-tile-label">${escHtml(preset.name)}</span>
         </button>`).join("")}
       </div>
       <div class="ot-avs-sliders">
         ${[
           ["build", "Build"],
-          ["muscles", "Muscles"],
+          ["muscles", "Muscle tone"],
           ["bust", "Chest / Bust"],
-          ["hips", "Hips & silhouette"],
+          ["hips", "Hips"],
         ].map(([key, label]) => `<div class="ot-avs-slider-row">
           <div class="ot-avs-slider-meta"><span>${label}</span><span data-slider-val="${key}">${Math.round(draft[key])}</span></div>
           <input class="ot-avs-slider" type="range" min="0" max="100" value="${Math.round(draft[key])}" data-slider="${key}" aria-label="${label}" />
@@ -563,118 +578,100 @@ export function openAvatarStudio({
   };
 
   // ==========================================================================
-  // 1) SINGLE-SCREEN STUDIO WELCOME · 2) 4-STEP QUICK BUILD · 3) FULL 3D STUDIO
+  // 1) WELCOME INTRO · 2) 4-STEP QUICK BUILD · 3) BITMOJI-RIVAL 3-TAB STUDIO
   // ==========================================================================
   const renderIntroHud = () => {
     hudRoot.innerHTML = `
       <div class="ot-avs-topbar">
-        <div class="ot-avs-top-left">
-          <button type="button" class="ot-avs-circle-btn" data-avs-close aria-label="Close Studio">${ICONS.close}</button>
-          <span class="ot-avs-brand-crest">${ICONS.orbit}<span>OldTime 3D Studio</span></span>
-        </div>
-        <div class="ot-avs-top-right">
-          <button type="button" class="ot-avs-circle-btn" data-avs-random title="Remix 3D look" aria-label="Remix 3D look">${ICONS.dice}</button>
-        </div>
+        <button type="button" class="ot-avs-close-btn" data-avs-close aria-label="Close Studio">${ICONS.close}</button>
+        <button type="button" class="ot-avs-save-pill" data-intro-skip>Customize</button>
       </div>
 
-      ${renderSideRailsHtml({ showZenToggle: false })}
+      ${renderStagePillsHtml()}
 
       <div class="ot-avs-welcome-card">
-        <h2 class="ot-avs-welcome-title">Build your OldTime 3D Look</h2>
-        <p class="ot-avs-welcome-sub">Drag anywhere above to spin the 360° studio stage, swap live lighting rigs on the left, or inspect angles on the right.</p>
-        <div class="ot-avs-welcome-stats">
-          <span class="ot-avs-welcome-stat">31 Men & Women Cuts</span>
-          <span class="ot-avs-welcome-stat">4 Signature Capsules · 120 Fits</span>
-          <span class="ot-avs-welcome-stat">3D Portrait & 12 Stickers</span>
-        </div>
+        <h2 class="ot-avs-welcome-title">Create your 3D Avatar</h2>
+        <p class="ot-avs-welcome-sub">Drag anywhere above to spin 360° and see real side &amp; back profiles. Style outfits, sandals, slippers, hair &amp; stickers.</p>
         <div class="ot-avs-welcome-actions">
-          <button type="button" class="ot-avs-primary-btn" data-intro-start>Quick Build (4 Steps)</button>
-          <button type="button" class="ot-avs-ghost-btn" style="min-height:44px;border-radius:14px;" data-intro-skip>Open Full Studio</button>
+          <button type="button" class="ot-avs-primary-btn" data-intro-start>Quick Setup</button>
+          <button type="button" class="ot-avs-secondary-btn" data-intro-skip>Open Full Studio</button>
         </div>
       </div>
     `;
 
     hudRoot.querySelector("[data-avs-close]").onclick = close;
-    hudRoot.querySelector("[data-avs-random]").onclick = () => {
-      pushHistory();
-      draft = randomizeConfig(draft);
-      sync3D();
-    };
     hudRoot.querySelector("[data-intro-start]").onclick = () => {
       mode = "wizard";
       wizardStep = 0;
       setCam("headshot");
       renderHud();
     };
-    hudRoot.querySelector("[data-intro-skip]").onclick = () => {
-      mode = "editor";
-      setCam("full");
-      renderHud();
-    };
-    bindSideRailEvents();
+    hudRoot.querySelectorAll("[data-intro-skip]").forEach(btn => {
+      btn.onclick = () => {
+        mode = "editor";
+        mainTab = "fashion";
+        fashionSub = "outfits";
+        setCam("full");
+        renderHud();
+      };
+    });
+    bindStagePillEvents();
   };
 
   const WIZARD_STEPS = [
-    { title: "1. Skin Tone", sub: "24 realistic and expressive PBR studio skin tones." },
-    { title: "2. Haircut, Texture & Beard", sub: "31 sculpted 3D cuts — drag above to check every side." },
-    { title: "3. Facial Proportions", sub: "Pick a base structure and fine-tune live 3D morphs." },
-    { title: "4. Physique & Silhouette", sub: "Choose a balanced frame or dial in build & muscle." },
+    { title: "Skin Tone", sub: "24 realistic & studio tones." },
+    { title: "Hairstyle & Texture", sub: "31 sculpted 3D cuts — spin to view every side." },
+    { title: "Face Structure", sub: "Pick a base shape or fine-tune sliders." },
+    { title: "Body Silhouette", sub: "Choose your build and proportions." },
   ];
 
   const renderWizardHud = () => {
     const meta = WIZARD_STEPS[wizardStep];
     let stepBody = "";
     if (wizardStep === 0) stepBody = renderSkinSwatchesHtml();
-    else if (wizardStep === 1) stepBody = renderGroomingBody();
+    else if (wizardStep === 1) stepBody = renderHairSectionHtml();
     else if (wizardStep === 2) stepBody = renderFaceShapeAndSlidersHtml();
     else stepBody = renderBodySectionHtml();
 
     hudRoot.innerHTML = `
       <div class="ot-avs-topbar">
-        <div class="ot-avs-top-left">
-          <button type="button" class="ot-avs-circle-btn" data-wiz-back aria-label="Back">${ICONS.back}</button>
-          <span class="ot-avs-brand-crest">${ICONS.orbit}<span>Quick Build ${wizardStep + 1}/4</span></span>
-        </div>
-        <div class="ot-avs-top-right">
-          <button type="button" class="ot-avs-circle-btn" data-avs-random title="Remix" aria-label="Remix">${ICONS.dice}</button>
-          <button type="button" class="ot-avs-circle-btn" data-avs-close aria-label="Close">${ICONS.close}</button>
-        </div>
+        <button type="button" class="ot-avs-close-btn" data-wiz-back aria-label="Back">${ICONS.back}</button>
+        <button type="button" class="ot-avs-save-pill" data-avs-close>Skip</button>
       </div>
 
-      ${renderSideRailsHtml({ showZenToggle: false })}
+      ${renderStagePillsHtml()}
 
-      <div class="ot-avs-dock-wrap">
-        <div class="ot-avs-dock">
+      <div class="ot-avs-drawer-wrap">
+        <div class="ot-avs-drawer">
           <div class="ot-avs-wizard-head">
-            <h2 class="ot-avs-wizard-title">${escHtml(meta.title)}</h2>
-            <p class="ot-avs-wizard-sub">${escHtml(meta.sub)}</p>
+            <div>
+              <h2 class="ot-avs-wizard-title">${escHtml(meta.title)}</h2>
+              <p class="ot-avs-wizard-sub">${escHtml(meta.sub)}</p>
+            </div>
+            <span class="ot-avs-step-pill">${wizardStep + 1} / 4</span>
           </div>
           <div class="ot-avs-body">${stepBody}</div>
           <div class="ot-avs-wizard-footer">
-            <div class="ot-avs-progress-bars" aria-label="Step ${wizardStep + 1} of 4">
+            <div class="ot-avs-progress-bars">
               ${[0, 1, 2, 3].map(i => `<span class="ot-avs-progress-seg${i <= wizardStep ? " is-done" : ""}"></span>`).join("")}
             </div>
-            <div class="ot-avs-wizard-btns">
-              <button type="button" class="ot-avs-primary-btn" data-wiz-next>
-                ${wizardStep === 3 ? "Enter Full 3D Studio" : "Continue"}
-              </button>
-            </div>
+            <button type="button" class="ot-avs-primary-btn" data-wiz-next>
+              ${wizardStep === 3 ? "Style Your Wardrobe" : "Continue"}
+            </button>
           </div>
         </div>
       </div>
     `;
 
-    hudRoot.querySelector("[data-avs-close]").onclick = close;
-    hudRoot.querySelector("[data-avs-random]").onclick = () => {
-      pushHistory();
-      draft = randomizeConfig(draft);
-      sync3D();
+    hudRoot.querySelector("[data-avs-close]").onclick = () => {
+      mode = "editor";
+      setCam("full");
       renderHud();
     };
     hudRoot.querySelector("[data-wiz-back]").onclick = () => {
       if (wizardStep === 0) {
         mode = "intro";
-        setCam("threeQuarter");
+        setCam("full");
       } else {
         wizardStep -= 1;
         setCam(wizardStep === 3 ? "full" : "headshot");
@@ -688,135 +685,247 @@ export function openAvatarStudio({
         renderHud();
       } else {
         draft.created = true;
-        saveUserAvatarConfig({ ...draft, snapshotDataUrl: "" });
+        saveUserAvatarConfig({ ...draft });
         mode = "editor";
-        station = "wardrobe";
+        mainTab = "fashion";
+        fashionSub = "outfits";
         setCam("full");
         renderHud();
       }
     };
-    bindSideRailEvents();
+    bindStagePillEvents();
     bindCommonControls();
   };
 
   // ==========================================================================
-  // 4-STATION FULL STUDIO CONTENT BUILDERS
+  // TAB 1: FASHION (Icon Sub-Rail · Color/Deselect Strip · 3-Col Visual Tiles)
   // ==========================================================================
-  const renderWardrobeStationBody = () => {
-    if (wardrobeMode === "sets") {
+  const FASHION_SUBS = [
+    { id: "outfits", label: "Outfits", icon: ICONS.outfits, cam: "full" },
+    { id: "tops", label: "Tops & Dresses", icon: ICONS.tops, cam: "full" },
+    { id: "bottoms", label: "Bottoms", icon: ICONS.bottoms, cam: "full" },
+    { id: "shoes", label: "Shoes & Sandals", icon: ICONS.shoes, cam: "feet" },
+    { id: "socks", label: "Socks", icon: ICONS.socks, cam: "feet" },
+    { id: "headwear", label: "Hats", icon: ICONS.headwear, cam: "headshot" },
+    { id: "eyewear", label: "Eyewear", icon: ICONS.eyewear, cam: "headshot" },
+    { id: "bags", label: "Bags", icon: ICONS.bags, cam: "full" },
+    { id: "extras", label: "Jewelry", icon: ICONS.extras, cam: "full" },
+  ];
+
+  const renderColorStrip = (colorKey, currentHex, deselectAttr = "") => `
+    <div class="ot-avs-swatch-strip">
+      ${deselectAttr ? `<button type="button" class="ot-avs-deselect-btn" ${deselectAttr}>${ICONS.deselect}<span>Deselect</span></button>` : ""}
+      ${GARMENT_PALETTE.map(hex => `<button type="button" class="ot-avs-swatch${(currentHex || "").toLowerCase() === hex ? " is-selected" : ""}" style="background:${hex};" data-garment-color="${colorKey}:${hex}" aria-label="Color ${hex}"></button>`).join("")}
+    </div>
+  `;
+
+  const renderFashionBody = () => {
+    if (fashionSub === "outfits") {
       const needle = outfitSearch.trim().toLowerCase();
-      const activeCapsule = OUTFIT_COLLECTIONS.find(c => c.id === capsuleFilter);
       const filtered = OUTFITS_120.filter(o => {
         if (capsuleFilter !== "all" && o.collection !== capsuleFilter) return false;
         if (needle && !`${o.name} ${o.collection} ${o.top} ${o.bottom}`.toLowerCase().includes(needle)) return false;
         return true;
       });
       return `
-        <div class="ot-avs-capsule-strip" role="tablist" aria-label="Signature wardrobe capsules">
-          <button type="button" class="ot-avs-capsule-tile${capsuleFilter === "all" ? " is-active" : ""}" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);" data-capsule-filter="all">
-            <span class="ot-avs-capsule-name">All Capsules</span>
-            <span class="ot-avs-capsule-meta">120 full fits</span>
-          </button>
-          ${OUTFIT_COLLECTIONS.map(col => `<button type="button" class="ot-avs-capsule-tile${capsuleFilter === col.id ? " is-active" : ""}" style="background: ${col.bannerBg};" data-capsule-filter="${col.id}">
-            <span class="ot-avs-capsule-name">${escHtml(col.title)}</span>
-            <span class="ot-avs-capsule-meta">30 curated fits</span>
-          </button>`).join("")}
+        <div class="ot-avs-chip-row">
+          <button type="button" class="ot-avs-chip${capsuleFilter === "all" ? " is-active" : ""}" data-capsule-filter="all">All (120)</button>
+          ${OUTFIT_COLLECTIONS.map(col => `<button type="button" class="ot-avs-chip${capsuleFilter === col.id ? " is-active" : ""}" data-capsule-filter="${col.id}">${escHtml(col.title)}</button>`).join("")}
         </div>
-        ${activeCapsule ? `<p class="ot-avs-capsule-desc">${escHtml(activeCapsule.subtitle)}</p>` : ""}
         <div class="ot-avs-search-wrap">
           ${ICONS.search}
-          <input type="search" class="ot-avs-search-input" data-outfit-search placeholder="Search 120 outfits by vibe, jacket, hoodie, denim…" value="${escHtml(outfitSearch)}" />
+          <input type="search" class="ot-avs-search-input" data-outfit-search placeholder="Search outfits, vests, denim, hoodies…" value="${escHtml(outfitSearch)}" />
         </div>
         <div class="ot-avs-grid-3">
-          ${filtered.map(outfit => `<button type="button" class="ot-avs-card${draft.outfitId === outfit.id ? " is-selected" : ""}" data-outfit-id="${outfit.id}">
-            <span class="ot-avs-card-thumb">${renderOutfitPreviewSvg(outfit)}</span>
-            <span class="ot-avs-card-label">${escHtml(outfit.name)}</span>
+          ${filtered.map(outfit => `<button type="button" class="ot-avs-tile${draft.outfitId === outfit.id ? " is-selected" : ""}" data-outfit-id="${outfit.id}">
+            <span class="ot-avs-tile-art">${renderOutfitPreviewSvg(outfit)}</span>
+            <span class="ot-avs-tile-label">${escHtml(outfit.name)}</span>
           </button>`).join("")}
         </div>
       `;
     }
 
-    if (wardrobeMode === "tops") {
+    if (fashionSub === "tops") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Top color</h3></div>
-        <div class="ot-avs-swatches is-compact">
-          ${GARMENT_PALETTE.map(hex => `<button type="button" class="ot-avs-swatch${draft.topColor.toLowerCase() === hex ? " is-selected" : ""}" style="background:${hex};" data-garment-color="topColor:${hex}" aria-label="Color ${hex}"></button>`).join("")}
-        </div>
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Tops & Outerwear</h3><span class="ot-avs-section-count">${TOP_STYLES.length} pieces</span></div>
-        <div class="ot-avs-option-grid">
-          ${TOP_STYLES.map(t => `<button type="button" class="ot-avs-option-btn${draft.top === t.id ? " is-selected" : ""}" data-top="${t.id}">${escHtml(t.name)}</button>`).join("")}
+        ${renderColorStrip("topColor", draft.topColor)}
+        <div class="ot-avs-grid-3">
+          ${TOP_STYLES.map(t => `<button type="button" class="ot-avs-tile${draft.top === t.id ? " is-selected" : ""}" data-top="${t.id}">
+            <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("tops", t.id, draft)}</span>
+            <span class="ot-avs-tile-label">${escHtml(t.name)}</span>
+          </button>`).join("")}
         </div>
       `;
     }
 
-    if (wardrobeMode === "bottoms") {
+    if (fashionSub === "bottoms") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Bottom color</h3></div>
-        <div class="ot-avs-swatches is-compact">
-          ${GARMENT_PALETTE.map(hex => `<button type="button" class="ot-avs-swatch${draft.bottomColor.toLowerCase() === hex ? " is-selected" : ""}" style="background:${hex};" data-garment-color="bottomColor:${hex}" aria-label="Color ${hex}"></button>`).join("")}
-        </div>
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Bottoms</h3><span class="ot-avs-section-count">${BOTTOM_STYLES.length} pieces</span></div>
-        <div class="ot-avs-option-grid">
-          ${BOTTOM_STYLES.map(b => `<button type="button" class="ot-avs-option-btn${draft.bottom === b.id ? " is-selected" : ""}" data-bottom="${b.id}">${escHtml(b.name)}</button>`).join("")}
+        ${renderColorStrip("bottomColor", draft.bottomColor)}
+        <div class="ot-avs-grid-3">
+          ${BOTTOM_STYLES.map(b => `<button type="button" class="ot-avs-tile${draft.bottom === b.id ? " is-selected" : ""}" data-bottom="${b.id}">
+            <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("bottoms", b.id, draft)}</span>
+            <span class="ot-avs-tile-label">${escHtml(b.name)}</span>
+          </button>`).join("")}
         </div>
       `;
     }
 
-    if (wardrobeMode === "shoes") {
+    if (fashionSub === "shoes") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Footwear color</h3></div>
-        <div class="ot-avs-swatches is-compact">
-          ${GARMENT_PALETTE.map(hex => `<button type="button" class="ot-avs-swatch${draft.shoeColor.toLowerCase() === hex ? " is-selected" : ""}" style="background:${hex};" data-garment-color="shoeColor:${hex}" aria-label="Color ${hex}"></button>`).join("")}
-        </div>
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Footwear</h3><span class="ot-avs-section-count">${SHOE_STYLES.length} styles</span></div>
-        <div class="ot-avs-option-grid">
-          ${SHOE_STYLES.map(s => `<button type="button" class="ot-avs-option-btn${draft.shoes === s.id ? " is-selected" : ""}" data-shoes="${s.id}">${escHtml(s.name)}</button>`).join("")}
+        ${renderColorStrip("shoeColor", draft.shoeColor)}
+        <div class="ot-avs-grid-3">
+          ${SHOE_STYLES.map(s => `<button type="button" class="ot-avs-tile${draft.shoes === s.id ? " is-selected" : ""}" data-shoes="${s.id}">
+            <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("shoes", s.id, draft)}</span>
+            <span class="ot-avs-tile-label">${escHtml(s.name)}</span>
+          </button>`).join("")}
         </div>
       `;
     }
 
-    if (wardrobeMode === "headwear") {
-      return `<div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Headwear</h3><span class="ot-avs-section-count">${HEADWEAR_STYLES.length} options</span></div>
-      <div class="ot-avs-option-grid">
-        ${HEADWEAR_STYLES.map(h => `<button type="button" class="ot-avs-option-btn${draft.headwear === h.id ? " is-selected" : ""}" data-headwear="${h.id}">${escHtml(h.name)}</button>`).join("")}
-      </div>`;
+    if (fashionSub === "socks") {
+      return `
+        <div class="ot-avs-grid-3">
+          ${SOCK_STYLES.map(sk => `<button type="button" class="ot-avs-tile${(draft.socks || "none") === sk.id ? " is-selected" : ""}" data-socks="${sk.id}">
+            <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("socks", sk.id, draft)}</span>
+            <span class="ot-avs-tile-label">${escHtml(sk.name)}</span>
+          </button>`).join("")}
+        </div>
+      `;
     }
 
-    if (wardrobeMode === "eyewear") {
-      return `<div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Eyewear & Shades</h3><span class="ot-avs-section-count">${EYEWEAR_STYLES.length} options</span></div>
-      <div class="ot-avs-option-grid">
-        ${EYEWEAR_STYLES.map(e => `<button type="button" class="ot-avs-option-btn${draft.eyewear === e.id ? " is-selected" : ""}" data-eyewear="${e.id}">${escHtml(e.name)}</button>`).join("")}
-      </div>`;
+    if (fashionSub === "headwear") {
+      return `
+        <div class="ot-avs-grid-3">
+          ${HEADWEAR_STYLES.map(h => `<button type="button" class="ot-avs-tile${draft.headwear === h.id ? " is-selected" : ""}" data-headwear="${h.id}">
+            <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("headwear", h.id, draft)}</span>
+            <span class="ot-avs-tile-label">${escHtml(h.name)}</span>
+          </button>`).join("")}
+        </div>
+      `;
     }
 
-    return `<div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Jewelry & Finishing</h3><span class="ot-avs-section-count">${ACCESSORY_STYLES.length} options</span></div>
-      <div class="ot-avs-option-grid">
-        ${ACCESSORY_STYLES.map(a => `<button type="button" class="ot-avs-option-btn${draft.accessory === a.id ? " is-selected" : ""}" data-accessory="${a.id}">${escHtml(a.name)}</button>`).join("")}
-      </div>`;
+    if (fashionSub === "eyewear") {
+      return `
+        <div class="ot-avs-grid-3">
+          ${EYEWEAR_STYLES.map(e => `<button type="button" class="ot-avs-tile${draft.eyewear === e.id ? " is-selected" : ""}" data-eyewear="${e.id}">
+            <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("eyewear", e.id, draft)}</span>
+            <span class="ot-avs-tile-label">${escHtml(e.name)}</span>
+          </button>`).join("")}
+        </div>
+      `;
+    }
+
+    if (fashionSub === "bags") {
+      return `
+        <div class="ot-avs-grid-3">
+          ${BAG_STYLES.map(bg => `<button type="button" class="ot-avs-tile${(draft.bag || "none") === bg.id ? " is-selected" : ""}" data-bag="${bg.id}">
+            <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("bags", bg.id, draft)}</span>
+            <span class="ot-avs-tile-label">${escHtml(bg.name)}</span>
+          </button>`).join("")}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="ot-avs-grid-3">
+        ${ACCESSORY_STYLES.map(a => `<button type="button" class="ot-avs-tile${draft.accessory === a.id ? " is-selected" : ""}" data-accessory="${a.id}">
+          <span class="ot-avs-tile-art">${renderFashionItemPreviewSvg("extras", a.id, draft)}</span>
+          <span class="ot-avs-tile-label">${escHtml(a.name)}</span>
+        </button>`).join("")}
+      </div>
+    `;
   };
 
-  const renderSculptStationBody = () => {
-    if (sculptSub === "skin") {
+  // ==========================================================================
+  // TAB 2: CLOSET (Saved Looks · 3D Profile Portrait · Backdrops · Stickers)
+  // ==========================================================================
+  const renderClosetBody = () => {
+    const savedFits = getSavedClosetOutfits();
+    return `
+      <div class="ot-avs-profile-apply-card">
+        <div class="ot-avs-profile-apply-left">
+          <div class="ot-avs-profile-apply-circle">${renderUserAvatarCircleHtml(draft, { withBackdrop: true })}</div>
+          <div class="ot-avs-profile-apply-copy">
+            <b>Use 3D Avatar as Profile Photo</b>
+            <span>Captures a crisp 512px 3D headshot straight to your profile</span>
+          </div>
+        </div>
+        <button type="button" class="ot-avs-apply-btn" data-apply-profile-avatar>Apply</button>
+      </div>
+
+      <div class="ot-avs-section-head">
+        <h3 class="ot-avs-section-title">Saved Looks (${savedFits.length})</h3>
+        <button type="button" class="ot-avs-mini-action" data-save-closet-fit>+ Save current look</button>
+      </div>
+      ${savedFits.length ? `<div class="ot-avs-grid-3" style="margin-bottom:14px;">
+        ${savedFits.map(fit => `<div class="ot-avs-saved-fit-card">
+          <button type="button" class="ot-avs-tile" style="width:100%;" data-load-fit="${fit.id}">
+            <span class="ot-avs-tile-art">${renderOutfitPreviewSvg(fit)}</span>
+            <span class="ot-avs-tile-label">${escHtml(fit.name)}</span>
+          </button>
+          <button type="button" class="ot-avs-saved-fit-del" data-del-fit="${fit.id}" aria-label="Remove saved outfit">&times;</button>
+        </div>`).join("")}
+      </div>` : `<p class="ot-avs-muted-note">Save your favorite custom outfits here to swap styles with one tap.</p>`}
+
+      <div class="ot-avs-section-head">
+        <h3 class="ot-avs-section-title">Studio Backdrop</h3>
+        <span class="ot-avs-section-count">${STUDIO_BACKDROPS.length} scenes</span>
+      </div>
+      <div class="ot-avs-stage-grid">
+        ${STUDIO_BACKDROPS.map(b => `<button type="button" class="ot-avs-stage-card${draft.backdrop === b.id ? " is-selected" : ""}${b.isLight ? " is-light-card" : ""}" style="background:${b.css};" data-backdrop="${b.id}">${escHtml(b.name)}</button>`).join("")}
+      </div>
+
+      <div class="ot-avs-section-head">
+        <h3 class="ot-avs-section-title">Personal Stickers (${AVATAR_STICKER_MOODS.length})</h3>
+        <span class="ot-avs-section-count">Ready in Chat</span>
+      </div>
+      <div class="ot-avs-stickers-preview-grid">
+        ${AVATAR_STICKER_MOODS.map(m => `<div class="ot-avs-stk-preview-tile">
+          <span class="ot-stk-anim-${m.anim || "float"}">${renderAvatarSvg(draft, { mode: "sticker", moodId: m.id })}</span>
+          <span>${escHtml(m.label)}</span>
+        </div>`).join("")}
+      </div>
+    `;
+  };
+
+  // ==========================================================================
+  // TAB 3: AVATAR (Skin · Hair · Beard · Eyes · Features · Face · Glam · Body)
+  // ==========================================================================
+  const AVATAR_SUBS = [
+    { id: "skin", label: "Skin", icon: ICONS.skin, cam: "headshot" },
+    { id: "hair", label: "Hair", icon: ICONS.hair, cam: "headshot" },
+    { id: "beard", label: "Facial Hair", icon: ICONS.beard, cam: "headshot" },
+    { id: "eyes", label: "Eyes & Brows", icon: ICONS.eyes, cam: "headshot" },
+    { id: "features", label: "Nose & Mouth", icon: ICONS.features, cam: "headshot" },
+    { id: "morphs", label: "Face Shape", icon: ICONS.morphs, cam: "headshot" },
+    { id: "glam", label: "Glam", icon: ICONS.glam, cam: "headshot" },
+    { id: "body", label: "Body", icon: ICONS.body, cam: "full" },
+  ];
+
+  const renderAvatarBody = () => {
+    if (avatarSub === "skin") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">PBR Skin Tone</h3><span class="ot-avs-section-count">24 shades</span></div>
+        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Skin Tone</h3><span class="ot-avs-section-count">24 tones</span></div>
         ${renderSkinSwatchesHtml()}
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Skin Details</h3></div>
+        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Details</h3></div>
         <div class="ot-avs-option-grid">
           <button type="button" class="ot-avs-option-btn${!draft.freckles ? " is-selected" : ""}" data-freckles="0">Clear Skin</button>
           <button type="button" class="ot-avs-option-btn${draft.freckles ? " is-selected" : ""}" data-freckles="1">Sun Freckles</button>
         </div>
       `;
     }
-    if (sculptSub === "morphs") {
+    if (avatarSub === "hair") return renderHairSectionHtml();
+    if (avatarSub === "beard") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">3D Face Structure & Morphs</h3></div>
-        ${renderFaceShapeAndSlidersHtml()}
+        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Facial Hair</h3><span class="ot-avs-section-count">${FACIAL_HAIR_STYLES.length} styles</span></div>
+        <div class="ot-avs-option-grid">
+          ${FACIAL_HAIR_STYLES.map(fh => `<button type="button" class="ot-avs-option-btn${draft.facialHair === fh.id ? " is-selected" : ""}" data-facial-hair="${fh.id}">${escHtml(fh.name)}</button>`).join("")}
+        </div>
       `;
     }
-    if (sculptSub === "eyes") {
+    if (avatarSub === "eyes") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Iris Color</h3></div>
-        <div class="ot-avs-swatches is-compact">
+        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Eye Color</h3></div>
+        <div class="ot-avs-swatch-strip">
           ${EYE_COLORS.map(ec => `<button type="button" class="ot-avs-swatch${draft.eyeColor === ec.hex ? " is-selected" : ""}" style="background:${ec.hex};" data-eye-color="${ec.hex}" title="${escHtml(ec.name)}" aria-label="${escHtml(ec.name)}"></button>`).join("")}
         </div>
         <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Eye Shape</h3></div>
@@ -829,24 +938,25 @@ export function openAvatarStudio({
         </div>
       `;
     }
-    if (sculptSub === "features") {
+    if (avatarSub === "features") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Nose Bridge</h3></div>
+        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Nose</h3></div>
         <div class="ot-avs-option-grid">
           ${NOSE_STYLES.map(n => `<button type="button" class="ot-avs-option-btn${draft.noseStyle === n.id ? " is-selected" : ""}" data-nose-style="${n.id}">${escHtml(n.name)}</button>`).join("")}
         </div>
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Mouth & Expression</h3></div>
+        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Mouth &amp; Expression</h3></div>
         <div class="ot-avs-option-grid">
           ${MOUTH_STYLES.map(m => `<button type="button" class="ot-avs-option-btn${draft.mouthStyle === m.id ? " is-selected" : ""}" data-mouth-style="${m.id}">${escHtml(m.name)}</button>`).join("")}
         </div>
       `;
     }
-    if (sculptSub === "glam") {
+    if (avatarSub === "morphs") return renderFaceShapeAndSlidersHtml();
+    if (avatarSub === "glam") {
       return `
-        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Lip Finish & Shade</h3></div>
+        <div class="ot-avs-section-head"><h3 class="ot-avs-section-title">Lip Shade</h3></div>
         <div class="ot-avs-option-grid">
           ${MAKEUP_LIPS.map(lip => `<button type="button" class="ot-avs-option-btn${draft.lipMakeup === lip.id ? " is-selected" : ""}" data-lip-makeup="${lip.id}">
-            ${lip.hex && lip.hex !== "gloss" ? `<span style="width:15px;height:15px;border-radius:999px;background:${lip.hex};display:inline-block;border:1px solid rgba(255,255,255,0.28);"></span>` : ""}
+            ${lip.hex && lip.hex !== "gloss" ? `<span class="ot-avs-lip-dot" style="background:${lip.hex};"></span>` : ""}
             <span>${escHtml(lip.name)}</span>
           </button>`).join("")}
         </div>
@@ -865,194 +975,209 @@ export function openAvatarStudio({
     return renderBodySectionHtml();
   };
 
-  const renderStageStationBody = () => {
-    const savedFits = getSavedClosetOutfits();
-    return `
-      <div class="ot-avs-profile-apply-card">
-        <div class="ot-avs-profile-apply-left">
-          <div class="ot-avs-profile-apply-circle">${renderUserAvatarCircleHtml(draft, { withBackdrop: true })}</div>
-          <div class="ot-avs-profile-apply-copy">
-            <b>Use 3D Portrait as Profile Picture</b>
-            <span>Renders a studio-lit 512px 3D headshot straight to your profile</span>
-          </div>
-        </div>
-        <button type="button" class="ot-avs-save-btn" data-apply-profile-avatar>Apply</button>
-      </div>
-
-      <div class="ot-avs-section-head">
-        <h3 class="ot-avs-section-title">360° Studio Lighting Rig</h3>
-        <span class="ot-avs-section-count">6 environments</span>
-      </div>
-      <div class="ot-avs-stage-grid">
-        ${STUDIO_BACKDROPS.map(b => `<button type="button" class="ot-avs-stage-card${draft.backdrop === b.id ? " is-selected" : ""}" style="background:${b.css};" data-backdrop="${b.id}">${escHtml(b.name)}</button>`).join("")}
-      </div>
-
-      <div class="ot-avs-section-head">
-        <h3 class="ot-avs-section-title">Saved Outfit Vault (${savedFits.length})</h3>
-        <button type="button" class="ot-avs-ghost-btn" style="height:28px;padding:0 11px;font-size:11.5px;" data-save-closet-fit>+ Save current fit</button>
-      </div>
-      ${savedFits.length ? `<div class="ot-avs-grid-3" style="margin-bottom:14px;">
-        ${savedFits.map(fit => `<div class="ot-avs-saved-fit-card">
-          <button type="button" class="ot-avs-card" style="width:100%;" data-load-fit="${fit.id}">
-            <span class="ot-avs-card-thumb">${renderOutfitPreviewSvg(fit)}</span>
-            <span class="ot-avs-card-label">${escHtml(fit.name)}</span>
-          </button>
-          <button type="button" class="ot-avs-saved-fit-del" data-del-fit="${fit.id}" aria-label="Remove saved outfit">&times;</button>
-        </div>`).join("")}
-      </div>` : `<p style="margin:0 0 14px;font-size:12px;color:#94a3b8;">Store your custom looks here to switch outfits in one click.</p>`}
-
-      <div class="ot-avs-section-head">
-        <h3 class="ot-avs-section-title">Your Personal Stickers (12)</h3>
-        <span class="ot-avs-section-count">Live in Chat & Comments</span>
-      </div>
-      <div class="ot-avs-stickers-preview-grid">
-        ${AVATAR_STICKER_MOODS.map(m => `<div class="ot-avs-stk-preview-tile">
-          <span class="ot-stk-anim-${m.anim || "float"}">${renderAvatarSvg(draft, { mode: "sticker", moodId: m.id })}</span>
-          <span>${escHtml(m.label)}</span>
-        </div>`).join("")}
-      </div>
-    `;
-  };
-
+  // ==========================================================================
+  // FULL EDITOR HUD (Bright Topbar + Floating Stage Pills + White 3-Tab Drawer)
+  // ==========================================================================
   const renderEditorHud = () => {
-    const wardrobeSubTabs = [
-      ["sets", "Capsules (120)"],
-      ["tops", "Tops"],
-      ["bottoms", "Bottoms"],
-      ["shoes", "Shoes"],
-      ["headwear", "Headwear"],
-      ["eyewear", "Eyewear"],
-      ["extras", "Jewelry"],
-    ];
-    const sculptSubTabs = [
-      ["skin", "Skin"],
-      ["morphs", "Face Shape"],
-      ["eyes", "Eyes & Brows"],
-      ["features", "Nose & Mouth"],
-      ["glam", "Glam"],
-      ["body", "Body"],
-    ];
-
-    let subBarHtml = "";
+    let iconRailHtml = "";
     let bodyHtml = "";
-    if (station === "wardrobe") {
-      subBarHtml = `<div class="ot-avs-subtabs" role="tablist" aria-label="Wardrobe builder">
-        ${wardrobeSubTabs.map(([id, label]) => `<button type="button" role="tab" class="ot-avs-subtab${wardrobeMode === id ? " is-active" : ""}" aria-selected="${wardrobeMode === id}" data-wardrobe-mode="${id}">${label}</button>`).join("")}
+
+    if (mainTab === "fashion") {
+      iconRailHtml = `<div class="ot-avs-icon-rail" role="tablist" aria-label="Fashion categories">
+        ${FASHION_SUBS.map(sub => `<button type="button" role="tab" class="ot-avs-icon-tab${fashionSub === sub.id ? " is-active" : ""}" aria-selected="${fashionSub === sub.id}" data-fashion-sub="${sub.id}" title="${escHtml(sub.label)}" aria-label="${escHtml(sub.label)}">
+          ${sub.icon}
+          <span class="ot-avs-icon-dot" aria-hidden="true"></span>
+        </button>`).join("")}
       </div>`;
-      bodyHtml = renderWardrobeStationBody();
-    } else if (station === "grooming") {
-      bodyHtml = renderGroomingBody();
-    } else if (station === "sculpt") {
-      subBarHtml = `<div class="ot-avs-subtabs" role="tablist" aria-label="Character sculpting">
-        ${sculptSubTabs.map(([id, label]) => `<button type="button" role="tab" class="ot-avs-subtab${sculptSub === id ? " is-active" : ""}" aria-selected="${sculptSub === id}" data-sculpt-sub="${id}">${label}</button>`).join("")}
-      </div>`;
-      bodyHtml = renderSculptStationBody();
+      bodyHtml = renderFashionBody();
+    } else if (mainTab === "closet") {
+      bodyHtml = renderClosetBody();
     } else {
-      bodyHtml = renderStageStationBody();
+      iconRailHtml = `<div class="ot-avs-icon-rail" role="tablist" aria-label="Avatar features">
+        ${AVATAR_SUBS.map(sub => `<button type="button" role="tab" class="ot-avs-icon-tab${avatarSub === sub.id ? " is-active" : ""}" aria-selected="${avatarSub === sub.id}" data-avatar-sub="${sub.id}" title="${escHtml(sub.label)}" aria-label="${escHtml(sub.label)}">
+          ${sub.icon}
+          <span class="ot-avs-icon-dot" aria-hidden="true"></span>
+        </button>`).join("")}
+      </div>`;
+      bodyHtml = renderAvatarBody();
     }
 
     hudRoot.innerHTML = `
       <div class="ot-avs-topbar">
-        <div class="ot-avs-top-left">
-          <button type="button" class="ot-avs-circle-btn" data-avs-close aria-label="Close Studio">${ICONS.close}</button>
-          <span class="ot-avs-brand-crest">${ICONS.orbit}<span>OldTime 3D</span></span>
-        </div>
-        <div class="ot-avs-top-right">
-          <button type="button" class="ot-avs-circle-btn" data-avs-undo ${history.length ? "" : "disabled"} title="Undo" aria-label="Undo">${ICONS.undo}</button>
-          <button type="button" class="ot-avs-circle-btn" data-avs-random title="Remix look" aria-label="Remix look">${ICONS.dice}</button>
-          <button type="button" class="ot-avs-save-btn" data-avs-save>Save</button>
-        </div>
+        <button type="button" class="ot-avs-close-btn" data-avs-close aria-label="Close Studio">${ICONS.close}</button>
+        <button type="button" class="ot-avs-save-pill" data-avs-save>Save</button>
       </div>
 
-      ${renderSideRailsHtml({ showZenToggle: true })}
+      ${renderStagePillsHtml()}
 
-      <div class="ot-avs-dock-wrap">
-        <div class="ot-avs-dock${dockCollapsed ? " is-collapsed" : ""}">
-          ${subBarHtml}
-          <div class="ot-avs-body">${bodyHtml}</div>
-          <nav class="ot-avs-station-bar" role="tablist" aria-label="Studio stations">
+      <div class="ot-avs-drawer-wrap">
+        <div class="ot-avs-drawer">
+          <div class="ot-avs-main-tabs" role="tablist" aria-label="Studio sections">
             ${[
-              ["wardrobe", "Wardrobe", ICONS.wardrobe],
-              ["grooming", "Grooming", ICONS.grooming],
-              ["sculpt", "Sculpt", ICONS.sculpt],
-              ["stage", "Stage", ICONS.stage],
-            ].map(([id, label, icon]) => `<button type="button" role="tab" class="ot-avs-station-btn${station === id ? " is-active" : ""}" aria-selected="${station === id}" data-station="${id}">${icon}<span>${label}</span></button>`).join("")}
-          </nav>
+              ["fashion", "Fashion"],
+              ["closet", "Closet"],
+              ["avatar", "Avatar"],
+            ].map(([id, label]) => `<button type="button" role="tab" class="ot-avs-main-tab${mainTab === id ? " is-active" : ""}" aria-selected="${mainTab === id}" data-main-tab="${id}">${label}</button>`).join("")}
+          </div>
+          ${iconRailHtml}
+          <div class="ot-avs-body">${bodyHtml}</div>
         </div>
       </div>
     `;
 
     hudRoot.querySelector("[data-avs-close]").onclick = close;
     hudRoot.querySelector("[data-avs-save]").onclick = () => commitSave({ applyToProfile: false });
-    hudRoot.querySelector("[data-avs-undo]").onclick = () => {
-      if (!history.length) return;
-      draft = history.pop();
-      sync3D();
-      renderHud();
-    };
-    hudRoot.querySelector("[data-avs-random]").onclick = () => {
-      pushHistory();
-      draft = randomizeConfig(draft);
-      sync3D();
-      renderHud();
-    };
 
-    bindSideRailEvents();
-
-    hudRoot.querySelectorAll("[data-station]").forEach(btn => {
+    hudRoot.querySelectorAll("[data-main-tab]").forEach(btn => {
       btn.onclick = () => {
-        station = btn.dataset.station;
-        dockCollapsed = false;
-        if (station === "grooming") setCam("headshot");
-        else if (station === "sculpt") setCam(sculptSub === "body" ? "full" : "headshot");
-        else setCam("full");
+        mainTab = btn.dataset.mainTab;
+        if (mainTab === "fashion") {
+          const meta = FASHION_SUBS.find(s => s.id === fashionSub);
+          setCam(meta?.cam || "full");
+        } else if (mainTab === "avatar") {
+          const meta = AVATAR_SUBS.find(s => s.id === avatarSub);
+          setCam(meta?.cam || "headshot");
+        } else {
+          setCam("full");
+        }
         renderHud();
       };
     });
 
-    hudRoot.querySelectorAll("[data-wardrobe-mode]").forEach(btn => {
+    hudRoot.querySelectorAll("[data-fashion-sub]").forEach(btn => {
       btn.onclick = () => {
-        wardrobeMode = btn.dataset.wardrobeMode;
-        setCam(["headwear", "eyewear"].includes(wardrobeMode) ? "headshot" : "full");
+        fashionSub = btn.dataset.fashionSub;
+        const meta = FASHION_SUBS.find(s => s.id === fashionSub);
+        setCam(meta?.cam || "full");
         renderHud();
       };
     });
 
+    hudRoot.querySelectorAll("[data-avatar-sub]").forEach(btn => {
+      btn.onclick = () => {
+        avatarSub = btn.dataset.avatarSub;
+        const meta = AVATAR_SUBS.find(s => s.id === avatarSub);
+        setCam(meta?.cam || "headshot");
+        renderHud();
+      };
+    });
+
+    bindStagePillEvents();
+    bindCommonControls();
+  };
+
+  // ==========================================================================
+  // SHARED CONTROL EVENT BINDING
+  // ==========================================================================
+  const bindCommonControls = () => {
+    hudRoot.querySelectorAll("[data-skin]").forEach(btn => {
+      btn.onclick = () => updateDraft({ skinTone: btn.dataset.skin });
+    });
+    hudRoot.querySelectorAll("[data-hair-color]").forEach(btn => {
+      btn.onclick = () => updateDraft({ hairColor: btn.dataset.hairColor });
+    });
+    const customHair = hudRoot.querySelector("[data-hair-color-custom]");
+    if (customHair) {
+      customHair.oninput = e => updateDraft({ hairColor: e.target.value }, { record: false, rerenderHud: false });
+      customHair.onchange = e => updateDraft({ hairColor: e.target.value });
+    }
+    hudRoot.querySelectorAll("[data-hair-texture]").forEach(btn => {
+      btn.onclick = () => updateDraft({ hairTexture: btn.dataset.hairTexture });
+    });
+    hudRoot.querySelectorAll("[data-hair-filter]").forEach(btn => {
+      btn.onclick = () => {
+        hairFilter = btn.dataset.hairFilter;
+        renderHud();
+      };
+    });
+    hudRoot.querySelectorAll("[data-hairstyle]").forEach(btn => {
+      btn.onclick = () => updateDraft({ hairstyle: btn.dataset.hairstyle });
+    });
+    hudRoot.querySelectorAll("[data-facial-hair]").forEach(btn => {
+      btn.onclick = () => updateDraft({ facialHair: btn.dataset.facialHair });
+    });
+    hudRoot.querySelectorAll("[data-face-shape]").forEach(btn => {
+      btn.onclick = () => {
+        const s = FACE_SHAPES.find(f => f.id === btn.dataset.faceShape);
+        if (s) {
+          updateDraft({
+            faceShape: s.id,
+            faceWidth: s.faceWidth,
+            cheekFullness: s.cheekFullness,
+            jawSize: s.jawSize,
+            chinSize: s.chinSize,
+          });
+        }
+      };
+    });
+    hudRoot.querySelectorAll("[data-body-group]").forEach(btn => {
+      btn.onclick = () => {
+        bodyGroupFilter = btn.dataset.bodyGroup;
+        renderHud();
+      };
+    });
+    hudRoot.querySelectorAll("[data-body-preset]").forEach(btn => {
+      btn.onclick = () => {
+        const p = BODY_PRESETS.find(b => b.id === btn.dataset.bodyPreset);
+        if (p) {
+          updateDraft({
+            bodyPreset: p.id,
+            build: p.build,
+            muscles: p.muscles,
+            bust: p.bust,
+            hips: p.hips,
+          });
+        }
+      };
+    });
+    hudRoot.querySelectorAll("[data-slider]").forEach(input => {
+      const key = input.dataset.slider;
+      input.oninput = e => {
+        const val = Number(e.target.value);
+        const valEl = hudRoot.querySelector(`[data-slider-val="${key}"]`);
+        if (valEl) valEl.textContent = String(Math.round(val));
+        draft = { ...draft, [key]: val };
+        sync3D();
+      };
+      input.onchange = e => {
+        pushHistory();
+        draft = { ...draft, [key]: Number(e.target.value) };
+        sync3D();
+      };
+    });
+
+    // Fashion & Wardrobe Controls
     hudRoot.querySelectorAll("[data-capsule-filter]").forEach(btn => {
       btn.onclick = () => {
         capsuleFilter = btn.dataset.capsuleFilter;
         renderHud();
       };
     });
-
     const searchInput = hudRoot.querySelector("[data-outfit-search]");
     if (searchInput) {
       searchInput.oninput = e => {
         outfitSearch = e.target.value;
-        const pos = e.target.selectionStart;
+        const pos = e.target.selectionStart || outfitSearch.length;
         renderHud();
         const nextInput = hudRoot.querySelector("[data-outfit-search]");
         if (nextInput) {
           nextInput.focus();
-          try { nextInput.setSelectionRange(pos, pos); } catch { /* ignore */ }
+          nextInput.setSelectionRange(pos, pos);
         }
       };
     }
-
     hudRoot.querySelectorAll("[data-outfit-id]").forEach(btn => {
       btn.onclick = () => {
-        const found = OUTFITS_120.find(o => o.id === btn.dataset.outfitId);
-        if (found) applyOutfit(found);
+        const fit = OUTFITS_120.find(o => o.id === btn.dataset.outfitId);
+        if (fit) applyOutfit(fit);
       };
     });
-
     hudRoot.querySelectorAll("[data-garment-color]").forEach(btn => {
       btn.onclick = () => {
         const [field, hex] = btn.dataset.garmentColor.split(":");
         updateDraft({ [field]: hex, outfitId: "" });
       };
     });
-
     hudRoot.querySelectorAll("[data-top]").forEach(btn => {
       btn.onclick = () => updateDraft({ top: btn.dataset.top, outfitId: "" });
     });
@@ -1062,23 +1187,23 @@ export function openAvatarStudio({
     hudRoot.querySelectorAll("[data-shoes]").forEach(btn => {
       btn.onclick = () => updateDraft({ shoes: btn.dataset.shoes, outfitId: "" });
     });
+    hudRoot.querySelectorAll("[data-socks]").forEach(btn => {
+      btn.onclick = () => updateDraft({ socks: btn.dataset.socks });
+    });
+    hudRoot.querySelectorAll("[data-bag]").forEach(btn => {
+      btn.onclick = () => updateDraft({ bag: btn.dataset.bag });
+    });
     hudRoot.querySelectorAll("[data-headwear]").forEach(btn => {
-      btn.onclick = () => updateDraft({ headwear: btn.dataset.headwear, outfitId: "" });
+      btn.onclick = () => updateDraft({ headwear: btn.dataset.headwear });
     });
     hudRoot.querySelectorAll("[data-eyewear]").forEach(btn => {
-      btn.onclick = () => updateDraft({ eyewear: btn.dataset.eyewear, outfitId: "" });
+      btn.onclick = () => updateDraft({ eyewear: btn.dataset.eyewear });
     });
     hudRoot.querySelectorAll("[data-accessory]").forEach(btn => {
-      btn.onclick = () => updateDraft({ accessory: btn.dataset.accessory, outfitId: "" });
+      btn.onclick = () => updateDraft({ accessory: btn.dataset.accessory });
     });
 
-    hudRoot.querySelectorAll("[data-sculpt-sub]").forEach(btn => {
-      btn.onclick = () => {
-        sculptSub = btn.dataset.sculptSub;
-        setCam(sculptSub === "body" ? "full" : "headshot");
-        renderHud();
-      };
-    });
+    // Face Features & Glam
     hudRoot.querySelectorAll("[data-eye-color]").forEach(btn => {
       btn.onclick = () => updateDraft({ eyeColor: btn.dataset.eyeColor });
     });
@@ -1104,12 +1229,16 @@ export function openAvatarStudio({
       btn.onclick = () => updateDraft({ freckles: btn.dataset.freckles === "1" });
     });
 
+    // Closet & Backdrops
+    hudRoot.querySelectorAll("[data-backdrop]").forEach(btn => {
+      btn.onclick = () => updateDraft({ backdrop: btn.dataset.backdrop });
+    });
     hudRoot.querySelector("[data-apply-profile-avatar]")?.addEventListener("click", () => {
       commitSave({ applyToProfile: true });
     });
     hudRoot.querySelector("[data-save-closet-fit]")?.addEventListener("click", () => {
-      const currentOutfit = OUTFITS_120.find(o => o.id === draft.outfitId);
-      saveClosetOutfit(currentOutfit ? currentOutfit.name : "Custom Studio Fit", draft);
+      const label = TOP_STYLES.find(t => t.id === draft.top)?.name || "Custom Fit";
+      saveClosetOutfit(label, draft);
       renderHud();
     });
     hudRoot.querySelectorAll("[data-load-fit]").forEach(btn => {
@@ -1125,95 +1254,15 @@ export function openAvatarStudio({
         renderHud();
       };
     });
-
-    bindCommonControls();
-  };
-
-  const bindCommonControls = () => {
-    hudRoot.querySelectorAll("[data-skin]").forEach(btn => {
-      btn.onclick = () => updateDraft({ skinTone: btn.dataset.skin });
-    });
-    hudRoot.querySelectorAll("[data-hair-color]").forEach(btn => {
-      btn.onclick = () => updateDraft({ hairColor: btn.dataset.hairColor });
-    });
-    const customColor = hudRoot.querySelector("[data-hair-color-custom]");
-    if (customColor) {
-      customColor.oninput = e => updateDraft({ hairColor: e.target.value }, { record: false, rerenderHud: false });
-      customColor.onchange = e => updateDraft({ hairColor: e.target.value }, { record: true, rerenderHud: true });
-    }
-    hudRoot.querySelectorAll("[data-hair-texture]").forEach(btn => {
-      btn.onclick = () => updateDraft({ hairTexture: btn.dataset.hairTexture });
-    });
-    hudRoot.querySelectorAll("[data-hair-filter]").forEach(btn => {
-      btn.onclick = () => {
-        hairFilter = btn.dataset.hairFilter;
-        renderHud();
-      };
-    });
-    hudRoot.querySelectorAll("[data-hairstyle]").forEach(btn => {
-      btn.onclick = () => updateDraft({ hairstyle: btn.dataset.hairstyle });
-    });
-    hudRoot.querySelectorAll("[data-facial-hair]").forEach(btn => {
-      btn.onclick = () => updateDraft({ facialHair: btn.dataset.facialHair });
-    });
-    hudRoot.querySelectorAll("[data-face-shape]").forEach(btn => {
-      btn.onclick = () => {
-        const shape = FACE_SHAPES.find(s => s.id === btn.dataset.faceShape);
-        if (!shape) return;
-        updateDraft({
-          faceShape: shape.id,
-          faceWidth: shape.faceWidth,
-          cheekFullness: shape.cheekFullness,
-          jawSize: shape.jawSize,
-          chinSize: shape.chinSize,
-        });
-      };
-    });
-    hudRoot.querySelectorAll("[data-body-group]").forEach(btn => {
-      btn.onclick = () => {
-        bodyGroupFilter = btn.dataset.bodyGroup;
-        renderHud();
-      };
-    });
-    hudRoot.querySelectorAll("[data-body-preset]").forEach(btn => {
-      btn.onclick = () => {
-        const preset = BODY_PRESETS.find(b => b.id === btn.dataset.bodyPreset);
-        if (!preset) return;
-        updateDraft({
-          bodyPreset: preset.id,
-          build: preset.build,
-          muscles: preset.muscles,
-          bust: preset.bust,
-          hips: preset.hips,
-        });
-      };
-    });
-    hudRoot.querySelectorAll("[data-slider]").forEach(input => {
-      const key = input.dataset.slider;
-      input.oninput = e => {
-        const val = Number(e.target.value);
-        const label = hudRoot.querySelector(`[data-slider-val="${key}"]`);
-        if (label) label.textContent = String(Math.round(val));
-        updateDraft({ [key]: val }, { record: false, rerenderHud: false });
-      };
-      input.onchange = e => {
-        pushHistory();
-        draft = { ...draft, [key]: Number(e.target.value) };
-      };
-    });
   };
 
   const renderHud = () => {
-    const prevScroll = hudRoot.querySelector(".ot-avs-body")?.scrollTop || 0;
-    syncAvatarAndStage();
     if (mode === "intro") renderIntroHud();
     else if (mode === "wizard") renderWizardHud();
     else renderEditorHud();
-    const nextBody = hudRoot.querySelector(".ot-avs-body");
-    if (nextBody && prevScroll > 0) nextBody.scrollTop = prevScroll;
   };
 
-  if (mode === "intro") setCam("threeQuarter");
+  sync3D();
   renderHud();
   return { close };
 }

@@ -46,8 +46,9 @@
 .sc-shutter:active i{transform:scale(.88)}
 .sc-shutter.sc-recording{border-color:var(--sc-danger)}
 .sc-shutter.sc-recording i{transform:scale(.5);border-radius:10px;background:var(--sc-danger)}
-.sc-thumb{width:44px;height:44px;border-radius:12px;border:2px solid #fff;background:rgba(255,255,255,.16);padding:0}
-.sc-thumb span{display:block;width:15px;height:11px;margin:auto;border:2px solid currentColor;border-radius:3px}
+.sc-thumb{width:46px;height:46px;border-radius:14px;border:1.5px solid rgba(255,255,255,.32);background:rgba(255,255,255,.14);color:#fff;padding:0;display:inline-flex;align-items:center;justify-content:center;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.sc-thumb svg{width:22px;height:22px;display:block}
+.sc-thumb:active{transform:scale(.92)}
 .sc-aa{width:44px;height:44px;border-radius:50%;border:1px solid var(--sc-border);background:var(--sc-glass);font-weight:800;font-size:17px;
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .sc-cam-note{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;z-index:2}
@@ -218,31 +219,51 @@
 .sc-root .sc-aud-done{min-width:86px;border:1px solid var(--sc-line);background:var(--sc-surface-soft);color:var(--sc-ink-dark)!important}
 .sc-root [hidden]{display:none!important}
 
-/* Status choice landing — crisp white screen */
-.sc-root .sc-choice{justify-content:flex-start;align-items:stretch;background:#fff;color:var(--sc-ink-dark);
-  overflow-y:auto;touch-action:pan-y;padding:0 0 calc(env(safe-area-inset-bottom,0px) + 18px)}
-.sc-choice-header{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:4px;
-  padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 8px;border-bottom:0!important}
-.sc-choice-header h1{grid-column:2;margin:0;text-align:center;font-size:16.5px;font-weight:800;letter-spacing:-.01em;color:var(--sc-ink-dark)}
-.sc-root .sc-choice-close{grid-column:1;grid-row:1;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--sc-ink-dark)!important;display:grid;place-items:center;padding:0}
-.sc-choice-close:active{background:var(--sc-surface-soft)}
-.sc-choice-intro{padding:18px 16px 12px;max-width:480px;width:100%;margin:0 auto;box-sizing:border-box}
-.sc-choice-intro h2{margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.2;letter-spacing:-.015em;color:var(--sc-ink-dark)}
-.sc-choice-intro p{margin:0;font-size:13.5px;line-height:1.4;color:var(--sc-ink-muted)}
-.sc-choice-options{display:flex;flex-direction:column;gap:8px;padding:4px 14px;max-width:480px;width:100%;margin:0 auto;box-sizing:border-box}
-.sc-root .sc-choice-option{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:10px;text-align:left;
-  background:#fff;color:var(--sc-ink-dark)!important;border:1px solid var(--sc-line);border-radius:16px}
-.sc-choice-option:active{background:var(--sc-surface-soft)}
-.sc-choice-art{flex:none;width:66px;height:48px;border-radius:12px;overflow:hidden;background:#eef1f7;display:grid;place-items:center}
-.sc-root .sc-choice-art svg{width:100%;height:100%;display:block;fill:none;stroke:none}
-.sc-choice-camera-glyph{width:28px;height:28px;color:var(--sc-ink-dark)}
-.sc-choice-camera-glyph svg{stroke:currentColor!important;stroke-width:2!important}
-.sc-choice-art img{display:block;width:40px;height:40px;max-width:100%;object-fit:contain}
-.sc-choice-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.sc-choice-copy b{font-size:14.5px;font-weight:800;line-height:1.25;color:var(--sc-ink-dark)}
-.sc-choice-copy small{font-size:12.5px;line-height:1.35;color:var(--sc-ink-muted)}
-.sc-choice-arrow{flex:none;display:grid;place-items:center;width:22px;color:#2563eb}
-.sc-root .sc-choice-arrow svg{width:18px;height:18px}
+/* Status choice landing — modern Instagram-simple visual studio */
+.sc-root .sc-choice{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;background:#fafafa;color:var(--sc-ink-dark);
+  overflow-y:auto;touch-action:pan-y;padding:0 0 calc(env(safe-area-inset-bottom,0px) + 24px)}
+.sc-choice-header{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:4px;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 10px 10px;border-bottom:0!important}
+.sc-choice-header h1{grid-column:2;margin:0;text-align:center;font-size:17px;font-weight:750;letter-spacing:-.02em;color:var(--sc-ink-dark)}
+.sc-root .sc-choice-close{grid-column:1;grid-row:1;width:44px;height:44px;border:0;border-radius:50%;background:rgba(17,19,24,.05);color:var(--sc-ink-dark)!important;display:grid;place-items:center;padding:0;transition:background .15s ease,transform .12s ease}
+.sc-choice-close:active{background:rgba(17,19,24,.11);transform:scale(.94)}
+.sc-choice-body{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:420px;margin:0 auto;padding:12px 18px 36px;box-sizing:border-box}
+.sc-choice-bento{display:flex;flex-direction:column;gap:12px;width:100%}
+.sc-choice-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sc-root .sc-choice-tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
+  width:100%;padding:20px;border:0;border-radius:26px;text-align:left;overflow:hidden;box-sizing:border-box;
+  transition:transform .16s cubic-bezier(.22,1,.36,1),box-shadow .16s ease}
+.sc-root .sc-choice-tile:active{transform:scale(.97)}
+.sc-choice-tile-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;flex:none}
+.sc-choice-tile-icon svg{width:26px;height:26px;display:block}
+.sc-choice-tile-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sc-choice-tile-copy b{font-size:18px;font-weight:750;line-height:1.2;letter-spacing:-.02em}
+.sc-choice-tile-copy small{font-size:13px;font-weight:500;line-height:1.3}
+
+/* Hero Camera tile — matte obsidian studio card */
+.sc-root .sc-choice-tile--camera{min-height:168px;
+  background:radial-gradient(circle at 88% 18%,rgba(255,107,74,.22) 0%,transparent 48%),linear-gradient(145deg,#181b22 0%,#0f1116 100%);
+  color:#ffffff!important;box-shadow:0 16px 34px rgba(15,17,22,.16)}
+.sc-choice-tile--camera .sc-choice-tile-icon{width:56px;height:56px;border-radius:18px;background:rgba(255,255,255,.12);color:#ffffff;border:1px solid rgba(255,255,255,.14)}
+.sc-choice-tile--camera .sc-choice-tile-icon svg{width:28px;height:28px}
+.sc-choice-tile--camera .sc-choice-tile-copy b{font-size:21px;color:#ffffff}
+.sc-choice-tile--camera .sc-choice-tile-copy small{color:rgba(255,255,255,.68)}
+
+/* Gallery tile — crisp tactile surface with sharp stacked-frames icon */
+.sc-root .sc-choice-tile--gallery{min-height:158px;background:#ffffff;color:var(--sc-ink-dark)!important;
+  border:1px solid #e6e8ef;box-shadow:0 8px 22px rgba(17,19,24,.05)}
+.sc-choice-tile--gallery .sc-choice-tile-icon{background:#f1f4fa;color:#111318}
+.sc-choice-tile--gallery .sc-choice-tile-copy b{color:var(--sc-ink-dark)}
+.sc-choice-tile--gallery .sc-choice-tile-copy small{color:#64748b}
+
+/* Text tile — iconic Instagram-style Aa editorial gradient */
+.sc-root .sc-choice-tile--text{min-height:158px;
+  background:linear-gradient(145deg,#ff6a3d 0%,#ec4899 58%,#7c3aed 100%);
+  color:#ffffff!important;box-shadow:0 14px 28px rgba(236,72,153,.24)}
+.sc-choice-tile--text .sc-choice-tile-icon{background:rgba(255,255,255,.2);color:#ffffff;border:1px solid rgba(255,255,255,.25)}
+.sc-choice-aa{font-family:var(--font-heading,system-ui,-apple-system,sans-serif);font-size:24px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.sc-choice-tile--text .sc-choice-tile-copy b{color:#ffffff}
+.sc-choice-tile--text .sc-choice-tile-copy small{color:rgba(255,255,255,.82)}
 
 /* Fit / Fill control */
 .sc-root .sc-fit{width:auto;min-width:40px;padding:0 12px;border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.01em}

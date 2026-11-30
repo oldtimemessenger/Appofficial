@@ -408,7 +408,6 @@ const paths = {
   officialFriendsGroup: '<circle cx="12" cy="7.2" r="3.45" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M6.4 18.6c0-3.15 2.5-5.35 5.6-5.35s5.6 2.2 5.6 5.35c0 .95-.75 1.7-1.7 1.7H8.1c-.95 0-1.7-.75-1.7-1.7Z"/><circle cx="5.2" cy="9.4" r="2.25" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M1.5 17.3c0-2.15 1.6-3.7 3.7-3.7.85 0 1.62.26 2.24.71-.95 1.08-1.54 2.52-1.54 4.19 0 .14.01.28.03.4H2.9c-.78 0-1.4-.62-1.4-1.6Z"/><circle cx="18.8" cy="9.4" r="2.25" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M22.5 17.3c0-2.15-1.6-3.7-3.7-3.7-.85 0-1.62.26-2.24.71.95 1.08 1.54 2.52 1.54 4.19 0 .14-.01.28-.03.4h3.03c.78 0 1.4-.62 1.4-1.6Z"/>',
   officialFindFriends: '<circle cx="10.2" cy="7.6" r="3.1" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M5.1 18.2c0-2.85 2.28-4.85 5.1-4.85s5.1 2 5.1 4.85c0 .85-.68 1.55-1.55 1.55H6.65c-.87 0-1.55-.7-1.55-1.55Z"/><circle cx="4.3" cy="9.7" r="2.0" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M1 16.9c0-1.95 1.42-3.35 3.3-3.35.75 0 1.42.23 1.98.64-.86.98-1.38 2.28-1.38 3.78 0 .12.01.24.02.35H2.25C1.55 18.32 1 17.75 1 16.9Z"/><circle cx="16.1" cy="9.7" r="2.0" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M19.4 16.9c0-1.95-1.42-3.35-3.3-3.35-.75 0-1.42.23-1.98.64.86.98 1.38 2.28 1.38 3.78 0 .12-.01.24-.02.35h2.67c.7 0 1.25-.57 1.25-1.42Z"/><path d="M19.7 4.2v5.4M17 6.9h5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   community: L.users,
-  club: L.users,
   group: L.users,
   groupPlus: L.userPlus,
   userPlus: L.userPlus,
@@ -497,6 +496,13 @@ const paths = {
   export: L.share,
   collapse: L.minimize2,
   split: L.columns2,
+
+  // Modern sculpted Community post action icons (sleek contemporary social geometry)
+  communityHeart: '<path d="M12 20.6c-.45 0-.9-.16-1.26-.47C6.64 16.58 3.25 13.45 3.25 9.15 3.25 6.08 5.6 3.75 8.55 3.75c1.5 0 2.72.66 3.45 1.72.73-1.06 1.95-1.72 3.45-1.72 2.95 0 5.3 2.33 5.3 5.4 0 4.3-3.39 7.43-7.49 10.98-.36.31-.81.47-1.26.47Z"/>',
+  communityComment: '<path d="M20.25 11.6c0 4.35-3.7 7.85-8.25 7.85-1.25 0-2.44-.27-3.51-.75L4.1 20.15c-.58.19-1.13-.36-.94-.94l1.45-4.38a7.48 7.48 0 0 1-.86-3.23c0-4.35 3.7-7.85 8.25-7.85s8.25 3.5 8.25 7.85Z"/>',
+  communityRepost: '<path d="M17.5 4.25 20.75 7.5 17.5 10.75"/><path d="M4.25 11.5v-1a3 3 0 0 1 3-3h13.5"/><path d="M6.5 19.75 3.25 16.5 6.5 13.25"/><path d="M19.75 12.5v1a3 3 0 0 1-3 3H3.25"/>',
+  communityBookmark: '<path d="M6.25 4.75A2.25 2.25 0 0 1 8.5 2.5h7a2.25 2.25 0 0 1 2.25 2.25v16.1a.65.65 0 0 1-1.04.52L12 17.75l-4.71 3.62a.65.65 0 0 1-1.04-.52V4.75Z"/>',
+  communityShare: '<path d="M21.2 4.1 10.4 14.9"/><path d="M21.2 4.1 14.4 20.4a.55.55 0 0 1-1.03-.04l-2.97-5.46-5.46-2.97a.55.55 0 0 1-.04-1.03L21.2 4.1Z"/>',
 };
 
 export const ICON_STROKE_WIDTH = 1.75;
@@ -538,4 +544,11 @@ icons.playOn = icons.playFilled;
 icons.commentFilled = icon("comment");
 icons.repost = icon("repost");
 icons.share = icon("share");
+icons.communityHeart = icon("communityHeart", false, 1.9);
+icons.communityHeartOn = icon("communityHeart", true, 1.9);
+icons.communityComment = icon("communityComment", false, 1.9);
+icons.communityRepost = icon("communityRepost", false, 1.95);
+icons.communityBookmark = icon("communityBookmark", false, 1.9);
+icons.communityBookmarkOn = icon("communityBookmark", true, 1.9);
+icons.communityShare = icon("communityShare", false, 1.9);
 export const messageIcons = { ...icons, comment: icons.messages };

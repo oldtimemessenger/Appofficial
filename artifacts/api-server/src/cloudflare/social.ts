@@ -338,9 +338,20 @@ async function buildPostPeopleStatements(
   return statements;
 }
 
+function parseFeedCursor(raw: string | null | undefined) {
+  if (!raw) return null;
+  const match = /^(\d{10,16}):([a-f0-9-]{36})$/i.exec(raw.trim());
+  if (!match) return null;
+  const createdAt = Number(match[1]);
+  if (!Number.isSafeInteger(createdAt) || createdAt <= 0) return null;
+  return { createdAt, id: match[2].toLowerCase() };
+}
+
 async function feed(request: Request, db: Database, userId: string) {
   const startedAt = performance.now();
-  const params = validate(ListFeedQueryParams.safeParse(query(request)),"The feed request is invalid.");
+  const rawQuery = query(request);
+  const cursorParam = parseFeedCursor(rawQuery.cursor);
+  const params = validate(ListFeedQueryParams.safeParse(rawQuery),"The feed request is invalid.");
   const {surface,limit,offset} = params;
   const community = surface==="community" || surface==="community-following";
   const communitySource = surface==="community-following"
@@ -349,10 +360,21 @@ async function feed(request: Request, db: Database, userId: string) {
   const condition = community ? `(${communitySource})`
     : surface==="following" ? `p.destination='main' AND ${followedAuthor}`
       : `p.destination='main'`;
+  const useCursor = surface!=="main" && cursorParam !== null;
   const windowSize = surface==="main" ? 72 : limit;
   const windowStart = surface==="main" ? Math.floor(offset/windowSize)*windowSize : offset;
   const rowsStartedAt = performance.now();
-  const records = await loadPostRows(db,userId,condition,[],windowSize+1,windowStart);
+  const records = await loadPostRows(
+    db,
+    userId,
+    condition,
+    [],
+    windowSize+1,
+    useCursor ? 0 : windowStart,
+    false,
+    "recent",
+    useCursor ? cursorParam : null,
+  );
   const rowsMs = performance.now() - rowsStartedAt;
   const rankRecords = records.slice(0,windowSize);
   const hasWindowMore = surface==="main" && records.length>windowSize;
@@ -443,7 +465,9 @@ async function feed(request: Request, db: Database, userId: string) {
   const nextOffset=surface==="main"
     ? windowStart+localOffset+page.length
     : offset+page.length;
-  response = json({posts,hasMore,nextOffset});
+  const tailRecord = surface!=="main" && page.length ? page[page.length - 1] : null;
+  const nextCursor = hasMore && tailRecord ? `${tailRecord.created_at}:${tailRecord.id}` : null;
+  response = json({posts,hasMore,nextOffset,...(nextCursor ? { nextCursor } : {})});
   const timing = {
     rowsMs: Math.round(rowsMs * 10) / 10,
     hydrateMs: Math.round(hydrateMs * 10) / 10,

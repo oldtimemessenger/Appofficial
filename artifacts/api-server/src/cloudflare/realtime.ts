@@ -45,12 +45,20 @@ export async function dispatchRealtime(env:RealtimeEnv,userId:string,chatId?:str
   }));
   if(!response.ok)throw new Error("A real-time update could not be delivered.");
 }
-type CallSignalType="invite"|"ringing"|"answer"|"accept"|"reject"|"end"|"ice"|"ice-restart-request";
+type CallSignalType=
+  |"invite"|"ringing"|"answer"|"accept"|"reject"|"end"|"ice"|"ice-restart-request"
+  |"run-invite"|"run-accept"|"run-decline"|"run-pos"|"run-end"|"run-schedule";
 interface CallSignal {callId:string;type:CallSignalType;to:string;conversationId:string;payload:Record<string,unknown>}
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const callSignalTypes=new Set<CallSignalType>(["invite","ringing","answer","accept","reject","end","ice","ice-restart-request"]);
+const callSignalTypes=new Set<CallSignalType>([
+  "invite","ringing","answer","accept","reject","end","ice","ice-restart-request",
+  "run-invite","run-accept","run-decline","run-pos","run-end","run-schedule",
+]);
 const maxSignalBytes=24_000;
 const isRecord=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==="object"&&!Array.isArray(value);
+const isShortStr=(value:unknown,max=160)=>typeof value==="string"&&value.length<=max;
+const isOptShortStr=(value:unknown,max=160)=>value===undefined||value===null||isShortStr(value,max);
+const isOptFiniteNum=(value:unknown)=>value===undefined||value===null||(typeof value==="number"&&Number.isFinite(value));
 function validDescription(value:unknown,type:"offer"|"answer"){
   return isRecord(value)&&value.type===type&&typeof value.sdp==="string"&&value.sdp.length>0&&value.sdp.length<=18_000
     &&Object.keys(value).every(key=>key==="type"||key==="sdp");
@@ -82,6 +90,36 @@ function validCallSignal(value:unknown):value is CallSignal {
     case "end":
       return (payload.reason===undefined||typeof payload.reason==="string"&&payload.reason.length<=80)
         &&keys.every(key=>key==="reason");
+    case "run-invite":
+      return isShortStr(payload.sport,20)&&isOptShortStr(payload.title,80)&&isOptShortStr(payload.note,180)
+        &&isOptShortStr(payload.senderName,80)&&isOptShortStr(payload.senderAvatar,400)
+        &&isOptFiniteNum(payload.targetMiles)&&isOptFiniteNum(payload.lng)&&isOptFiniteNum(payload.lat)
+        &&keys.every(key=>["sport","title","note","senderName","senderAvatar","targetMiles","lng","lat"].includes(key));
+    case "run-accept":
+      return isOptShortStr(payload.sport,20)&&isOptShortStr(payload.senderName,80)&&isOptShortStr(payload.senderAvatar,400)
+        &&isOptFiniteNum(payload.lng)&&isOptFiniteNum(payload.lat)
+        &&keys.every(key=>["sport","senderName","senderAvatar","lng","lat"].includes(key));
+    case "run-decline":
+      return isOptShortStr(payload.reason,80)&&keys.every(key=>key==="reason");
+    case "run-pos":
+      return typeof payload.lng==="number"&&Number.isFinite(payload.lng)&&Math.abs(payload.lng)<=180
+        &&typeof payload.lat==="number"&&Number.isFinite(payload.lat)&&Math.abs(payload.lat)<=90
+        &&isOptFiniteNum(payload.alt)&&isOptFiniteNum(payload.heading)&&isOptFiniteNum(payload.distance)
+        &&isOptFiniteNum(payload.paceSec)&&isOptFiniteNum(payload.speedMph)&&isOptFiniteNum(payload.elapsedSec)
+        &&(payload.paused===undefined||typeof payload.paused==="boolean")
+        &&isOptShortStr(payload.senderName,80)&&isOptShortStr(payload.senderAvatar,400)
+        &&keys.every(key=>["lng","lat","alt","heading","distance","paceSec","speedMph","elapsedSec","paused","senderName","senderAvatar"].includes(key));
+    case "run-end":
+      return isOptFiniteNum(payload.distance)&&isOptFiniteNum(payload.duration)&&isOptFiniteNum(payload.paceSec)
+        &&isOptShortStr(payload.reason,80)
+        &&keys.every(key=>["distance","duration","paceSec","reason"].includes(key));
+    case "run-schedule":
+      return isShortStr(payload.scheduleId,64)&&isShortStr(payload.title,80)&&isShortStr(payload.sport,20)
+        &&isShortStr(payload.scheduledAt,40)&&isOptFiniteNum(payload.targetMiles)
+        &&isOptShortStr(payload.location,120)&&isOptShortStr(payload.note,180)
+        &&isOptShortStr(payload.senderName,80)&&isOptShortStr(payload.senderAvatar,400)
+        &&isOptShortStr(payload.status,24)
+        &&keys.every(key=>["scheduleId","title","sport","scheduledAt","targetMiles","location","note","senderName","senderAvatar","status"].includes(key));
     default:
       return keys.length===0;
   }

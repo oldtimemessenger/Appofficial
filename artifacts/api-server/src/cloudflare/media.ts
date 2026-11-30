@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   ApiError, body, bytes, json, rows, object, blocked, uuid, V, viewerCte, visiblePost,
+  IMMUTABLE_MEDIA_CACHE_CONTROL,
   type Database, type MediaBucket, visibleStory,
 } from "./runtime";
 import { unusedMedia, drainMediaDeletions } from "./media-lifecycle";
@@ -57,13 +58,6 @@ export async function canReadMedia(db:Database,userId:string,m:MediaAsset,depth=
     LIMIT 1`).bind(userId,m.id).first<{owner_id:string|null}>();
   if(reusableSound && m.storage_scope==="public")return true;
   if(await blocked(db,userId,m.user_id))return false;
-  const clubCover=await db.prepare(`SELECT 1 FROM clubs c
-    WHERE c.cover_media_id=? AND c.status='active'
-      AND (c.privacy IN ('public','request_to_join') OR c.owner_id=? OR EXISTS(
-        SELECT 1 FROM club_members member
-        WHERE member.club_id=c.id AND member.user_id=? AND member.status='active'))
-    LIMIT 1`).bind(m.id,userId,userId).first();
-  if(clubCover&&m.storage_scope==="public")return true;
   const account=await db.prepare("SELECT data FROM account_state WHERE user_id=?").bind(m.user_id).first<{data:string}>();
   const profile=object(object(account?.data).profile), ref=`oldtime-media:${m.id}`;
   if(m.storage_scope==="public" && (profile.avatar===ref || profile.cover===ref))return true;
@@ -139,7 +133,8 @@ async function reserve(request:Request,db:Database,bucket:MediaBucket,userId:str
   }
   const uploadToken=token();
   if(!session){
-    const upload=await bucket.createMultipartUpload(key,{httpMetadata:{contentType}});
+    const cacheControl = scope === "public" ? IMMUTABLE_MEDIA_CACHE_CONTROL : "private, no-store";
+    const upload=await bucket.createMultipartUpload(key,{httpMetadata:{contentType,cacheControl}});
     try{
       await db.prepare(`INSERT INTO media_upload_sessions(media_id,token_hash,upload_id,expires_at)
         VALUES(?,?,?,?)`).bind(id,hash(uploadToken),upload.uploadId,Date.now()+86400000).run();
@@ -243,10 +238,12 @@ async function confirm(request:Request,db:Database,bucket:MediaBucket,userId:str
     await db.prepare("UPDATE media_upload_sessions SET lease_until=0 WHERE media_id=? AND lease_until=?").bind(id,lease).run();
   }
 }
-async function serve(request:Request,db:Database,bucket:MediaBucket,m:MediaAsset,expiry:number){
+async function serve(request:Request,db:Database,bucket:MediaBucket,m:MediaAsset,expiry:number,allowBrowserCache=false){
   const headers:Record<string,string>={
     "Content-Type":m.content_type,"Accept-Ranges":"bytes","X-Content-Type-Options":"nosniff",
-    "Cache-Control":"private, no-store",
+    // Immutable public media can be cached safely on the viewer's device for instant
+    // repeat views; private DM media always remains private, no-store.
+    "Cache-Control":allowBrowserCache&&m.storage_scope==="public"?"private, max-age=86400, immutable":"private, no-store",
     "Content-Disposition":m.content_type.startsWith("image/")||m.content_type.startsWith("video/")||m.content_type.startsWith("audio/")?"inline":`attachment; filename="${m.id}"`,
     "Referrer-Policy":"no-referrer",
   };
@@ -277,12 +274,53 @@ export function isPublicFeedVideoCacheEligible(
     media.media_role==="media"&&media.content_type.startsWith("video/")&&
     Number.isSafeInteger(media.size)&&media.size>0&&media.size<=MAX_PUBLIC_FEED_VIDEO_BYTES;
 }
+export function isPublicMediaEdgeCacheEligible(
+  media:Pick<MediaAsset,"storage_scope"|"media_role"|"content_type"|"size">,
+  method:string,
+  hasRange:boolean,
+  isPublicAsset:boolean,
+){
+  if(method!=="GET"||hasRange||!isPublicAsset||media.storage_scope!=="public")return false;
+  if(!Number.isSafeInteger(media.size)||media.size<=0)return false;
+  if(media.content_type.startsWith("image/")&&media.size<=20*1024*1024)return true;
+  if(media.media_role==="media"&&media.content_type.startsWith("video/")&&media.size<=MAX_PUBLIC_FEED_VIDEO_BYTES)return true;
+  return false;
+}
 async function hasPublicFeedPost(db:Database,mediaId:string){
   return !!await db.prepare(`SELECT 1 FROM post_media_assets pm
     JOIN posts p ON p.id=pm.post_id JOIN users u ON u.id=p.author_id
-    WHERE pm.media_id=? AND p.archived_at IS NULL AND p.destination IN ('main','both')
+    WHERE pm.media_id=? AND p.archived_at IS NULL AND p.destination IN ('main','both','community')
       AND p.visibility='public' AND u.is_private=0 AND u.is_virtual=0 LIMIT 1`)
     .bind(mediaId).first();
+}
+async function isPubliclyCacheableMedia(db:Database,m:MediaAsset):Promise<boolean>{
+  if(m.storage_scope!=="public"||!m.ready)return false;
+  if(m.media_role==="thumbnail"){
+    const parent=await db.prepare("SELECT id FROM user_media_assets WHERE thumbnail_id=? AND ready=1 AND storage_scope='public' LIMIT 1")
+      .bind(m.id).first<{id:string}>();
+    return !!parent && await hasPublicFeedPost(db,parent.id);
+  }
+  if(await hasPublicFeedPost(db,m.id))return true;
+  if(await db.prepare(`SELECT 1 FROM stories s JOIN users u ON u.id=s.author_id
+    WHERE s.media_path=? AND s.media_ready=1 AND s.visibility='public' AND u.is_private=0 AND u.is_virtual=0
+      AND (s.saved_to_profile=1 OR s.expires_at>?) LIMIT 1`)
+    .bind(m.object_key,Date.now()).first())return true;
+  const account=await db.prepare(`SELECT s.data FROM account_state s JOIN users u ON u.id=s.user_id
+    WHERE s.user_id=? AND u.is_private=0 AND u.is_virtual=0 LIMIT 1`)
+    .bind(m.user_id).first<{data:string}>();
+  if(account){
+    const profile=object(object(account.data).profile), ref=`oldtime-media:${m.id}`;
+    if(profile.avatar===ref||profile.cover===ref)return true;
+  }
+  return false;
+}
+function normalizePublicR2BaseUrl(raw?:string):string|null{
+  if(!raw)return null;
+  try{
+    const parsed=new URL(raw.trim());
+    if(parsed.protocol!=="https:")return null;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/,"")}`;
+  }catch{return null;}
 }
 export async function tokenRead(
   request:Request,db:Database,bucket:MediaBucket,path:string,context?:MediaWaitUntilContext,
@@ -292,30 +330,34 @@ export async function tokenRead(
     .bind(hash(access),id,Date.now()).first<{viewer_id:string;expires_at:number}>();
   const m=await asset(db,id);
   if(!grant||!m||!await canReadMedia(db,grant.viewer_id,m))throw new ApiError(404,"This media is not accessible to this account.");
-  const cacheCandidate=isPublicFeedVideoCacheEligible(m,request.method,!!request.headers.get("range"),true);
-  const publicPost=cacheCandidate&&await hasPublicFeedPost(db,m.id);
+  const cacheCandidate=isPublicMediaEdgeCacheEligible(m,request.method,!!request.headers.get("range"),true);
+  const publicAsset=cacheCandidate&&await isPubliclyCacheableMedia(db,m);
   const edgeCache=(globalThis as typeof globalThis&{caches?:{default:MediaEdgeCache}}).caches?.default;
   const cacheKey=new Request(`${new URL(request.url).origin}/__oldtime-public-media/${encodeURIComponent(m.id)}-${encodeURIComponent(m.sha256)}`);
-  if(publicPost&&edgeCache){
+  if(publicAsset&&edgeCache){
     let cached:Response|null=null;
     try{cached=await edgeCache.match(cacheKey);}catch{}
     if(cached){
       const headers=new Headers(cached.headers);
-      headers.set("Cache-Control","private, no-store");
+      headers.set("Cache-Control","private, max-age=86400, immutable");
       headers.set("Referrer-Policy","no-referrer");
+      headers.set("X-Edge-Cache","HIT");
       return new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers});
     }
   }
-  const response=await serve(request,db,bucket,m,grant.expires_at);
-  if(publicPost&&edgeCache&&context&&response.status===200){
+  const response=await serve(request,db,bucket,m,grant.expires_at,publicAsset);
+  if(publicAsset&&edgeCache&&context&&response.status===200){
     const headers=new Headers(response.headers);
-    headers.set("Cache-Control","public, max-age=86400, immutable");
+    headers.set("Cache-Control",IMMUTABLE_MEDIA_CACHE_CONTROL);
+    headers.delete("X-Edge-Cache");
     const fill=edgeCache.put(cacheKey,new Response(response.clone().body,{status:200,headers}));
     try{context.waitUntil(fill.catch(()=>undefined));}catch{void fill.catch(()=>undefined);}
   }
   return response;
 }
-export async function mediaRequest(request:Request,db:Database,bucket:MediaBucket,userId:string,path:string):Promise<Response>{
+export async function mediaRequest(
+  request:Request,db:Database,bucket:MediaBucket,userId:string,path:string,publicR2BaseUrl?:string,
+):Promise<Response>{
   if(path==="/media/admin/usage"&&request.method==="GET"){
     await requireMediaAdmin(db,userId);
     const [usage,queue,failedJobs,largeAssets,recentRuns]=await Promise.all([
@@ -392,6 +434,11 @@ export async function mediaRequest(request:Request,db:Database,bucket:MediaBucke
   }
   if(action==="url"&&request.method==="GET"){
     if(!m.ready||!await canReadMedia(db,userId,m))throw new ApiError(404,"This media is not accessible to this account.");
+    const cdnBase=normalizePublicR2BaseUrl(publicR2BaseUrl);
+    if(cdnBase&&m.storage_scope==="public"&&await isPubliclyCacheableMedia(db,m)){
+      const encodedKey=m.object_key.split("/").map(encodeURIComponent).join("/");
+      return json({url:`${cdnBase}/${encodedKey}`,contentType:m.content_type,size:m.size,thumbnailId:m.thumbnail_id,cdn:true});
+    }
     const readToken=token(),expires=Date.now()+300000;
     await db.prepare("INSERT INTO media_read_tokens(token_hash,media_id,viewer_id,expires_at) VALUES(?,?,?,?)").bind(hash(readToken),id,userId,expires).run();
     return json({url:mediaContentPath(id,readToken),contentType:m.content_type,size:m.size,thumbnailId:m.thumbnail_id});

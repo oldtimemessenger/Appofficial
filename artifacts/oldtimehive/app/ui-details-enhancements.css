@@ -1417,10 +1417,15 @@ body,
 }
 
 #app.oldtime-app .tk-sheet-cancel {
-  background: #f3f4f6 !important;
-  color: #111318 !important;
-  border: 1px solid #e6e8ec !important;
-  box-shadow: none !important;
+  background: #17191c !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 4px 12px rgba(17, 19, 24, 0.14) !important;
+  font-weight: 700 !important;
+}
+#app.oldtime-app .tk-sheet-cancel:hover,
+#app.oldtime-app .tk-sheet-cancel:active {
+  background: #272b33 !important;
 }
 
 /* 3. Pixel-aligned New Group / New Message Compose Sheet */
@@ -3996,7 +4001,7 @@ body,
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #7c3aed;
+  background: #007aff;
   color: #ffffff;
   border: 2px solid #ffffff;
   font-size: 10px;
@@ -4116,7 +4121,7 @@ body,
   flex: 0 0 auto;
   font-size: 9.5px;
   font-weight: 800;
-  color: #7c3aed;
+  color: #007aff;
   font-variant-numeric: tabular-nums;
 }
 
@@ -4126,13 +4131,13 @@ body,
   height: 64px;
   border-radius: 50%;
   padding: 2.5px;
-  background: linear-gradient(135deg, #8b5cf6, #a855f7, #ec4899);
+  background: linear-gradient(135deg, #007aff, #38bdf8);
   display: grid;
   place-items: center;
 }
 
 .ot-note-bubble-ring.is-multi-stack {
-  background: repeating-conic-gradient(from -15deg, #8b5cf6 0deg 48deg, #ec4899 48deg 82deg, #ffffff 82deg 90deg);
+  background: repeating-conic-gradient(from -15deg, #007aff 0deg 48deg, #38bdf8 48deg 82deg, #ffffff 82deg 90deg);
 }
 
 .ot-note-bubble-ring.is-video {
@@ -4167,7 +4172,7 @@ body,
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #7c3aed;
+  background: #007aff;
   color: #ffffff;
   border: 2.5px solid #ffffff;
   font-size: 15px;
@@ -4178,7 +4183,7 @@ body,
   cursor: pointer;
   z-index: 4;
   padding: 0;
-  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.30);
 }
 
 .ot-note-bubble-name {
@@ -4198,8 +4203,8 @@ body,
   gap: 12px;
   padding: 14px;
   border-radius: 20px;
-  background: #f7f7fb;
-  border: 1px solid #e6e7f0;
+  background: #f5f6f8;
+  border: 1px solid #e6e8ec;
 }
 
 .ot-nic-top {
@@ -4215,7 +4220,7 @@ body,
   flex: 0 0 44px;
   border-radius: 50%;
   padding: 2px;
-  background: linear-gradient(135deg, #8b5cf6, #ec4899);
+  background: linear-gradient(135deg, #007aff, #38bdf8);
   display: grid;
   place-items: center;
 }
@@ -4245,9 +4250,9 @@ body,
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #7c3aed;
+  background: #007aff;
   color: #ffffff;
-  border: 2px solid #f7f7fb;
+  border: 2px solid #f5f6f8;
   font-size: 12px;
   font-weight: 800;
   display: grid;
@@ -4261,7 +4266,7 @@ body,
   height: 44px;
   padding: 0 16px;
   border-radius: 999px;
-  border: 1px solid #e1e3ee;
+  border: 1px solid #e1e4ea;
   background: #ffffff;
   color: #111318;
   font-size: 14.5px;
@@ -4271,8 +4276,8 @@ body,
 }
 
 .ot-nic-input:focus {
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+  border-color: #007aff;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.14);
 }
 
 .ot-nic-input::placeholder {
@@ -4377,12 +4382,12 @@ body,
   flex: 0 0 40px;
   border-radius: 50%;
   border: 0;
-  background: #7c3aed;
+  background: #007aff;
   color: #ffffff;
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.28);
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.28);
   transition: transform 110ms ease, background-color 140ms ease;
 }
 
@@ -4453,8 +4458,8 @@ body,
 }
 
 .ot-notes-filter-btn.is-filtered {
-  background: #f3e8ff;
-  color: #7c3aed;
+  background: #eef5ff;
+  color: #007aff;
 }
 
 .ot-notes-filter-btn svg {
@@ -4567,7 +4572,7 @@ body,
   gap: 5px;
   font-size: 12.5px;
   font-weight: 650;
-  color: #6d28d9;
+  color: #007aff;
 }
 
 .ot-own-note-submeta.is-loc {
@@ -4620,9 +4625,9 @@ body,
 }
 
 .ot-note-react-chip.is-active {
-  background: #f3e8ff;
-  border-color: #c4b5fd;
-  color: #6d28d9;
+  background: #eef5ff;
+  border-color: #93c5fd;
+  color: #007aff;
 }
 
 .ot-note-react-chip.is-add {
@@ -4665,13 +4670,13 @@ body,
   height: 54px;
   border-radius: 50%;
   padding: 2.5px;
-  background: linear-gradient(135deg, #8b5cf6, #a855f7, #ec4899);
+  background: linear-gradient(135deg, #007aff, #38bdf8);
   display: grid;
   place-items: center;
 }
 
 .ot-rn-ring.is-multi-stack {
-  background: repeating-conic-gradient(from -15deg, #8b5cf6 0deg 48deg, #ec4899 48deg 82deg, #ffffff 82deg 90deg);
+  background: repeating-conic-gradient(from -15deg, #007aff 0deg 48deg, #38bdf8 48deg 82deg, #ffffff 82deg 90deg);
 }
 
 .ot-rn-ring.is-video {
@@ -4704,7 +4709,7 @@ body,
   height: 19px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #7c3aed;
+  background: #007aff;
   color: #ffffff;
   border: 2px solid #ffffff;
   font-size: 10px;
@@ -4887,7 +4892,7 @@ body,
   display: block;
   width: 0;
   height: 100%;
-  background: #7c3aed;
+  background: #007aff;
   border-radius: inherit;
 }
 
@@ -4962,8 +4967,8 @@ body,
   padding: 0 12px;
   border-radius: 999px;
   border: 0;
-  background: #f3e8ff;
-  color: #7c3aed;
+  background: #eef5ff;
+  color: #007aff;
   font-size: 12.5px;
   font-weight: 750;
   cursor: pointer;
@@ -5093,9 +5098,9 @@ body,
 }
 
 .ot-nsv-react-pill.is-picked {
-  background: #f3e8ff;
-  border-color: #c4b5fd;
-  color: #6d28d9;
+  background: #eef5ff;
+  border-color: #93c5fd;
+  color: #007aff;
 }
 
 /* Override legacy modern-redesign & reference-redesign rules for stacked Stories & Notes tabs */
@@ -5121,12 +5126,13 @@ body,
   font-weight: 650 !important;
 }
 
-#app.oldtime-app .stories-library-sections button[aria-selected="true"] {
-  background: #17191c !important;
-  border-color: #17191c !important;
+#app.oldtime-app .stories-library-sections button[aria-selected="true"],
+#app.oldtime-app .stories-library-sections button[data-stories-section="stories"][aria-selected="true"] {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
   color: #ffffff !important;
   font-weight: 750 !important;
-  box-shadow: 0 4px 12px rgba(23, 25, 28, 0.18) !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.32) !important;
 }
 
 #app.oldtime-app .stories-library-sections button[data-stories-section="close-friends"][aria-selected="true"] {
@@ -5135,6 +5141,14 @@ body,
   color: #ffffff !important;
   font-weight: 750 !important;
   box-shadow: 0 4px 14px rgba(249, 115, 22, 0.34) !important;
+}
+
+#app.oldtime-app .stories-library-sections button[data-stories-section="notes"][aria-selected="true"] {
+  background: #17191c !important;
+  border-color: #17191c !important;
+  color: #ffffff !important;
+  font-weight: 750 !important;
+  box-shadow: 0 4px 14px rgba(17, 25, 28, 0.24) !important;
 }
 
 /* ==========================================================================
@@ -5257,7 +5271,7 @@ body,
   place-items: center;
   width: 13px;
   height: 13px;
-  color: #4f46e5;
+  color: #007aff;
   flex-shrink: 0;
 }
 
@@ -5316,3 +5330,45 @@ body,
   background: linear-gradient(145deg, #2563eb 0%, #38bdf8 100%);
   z-index: 1;
 }
+
+/* ==========================================================================
+   APP-WIDE ANTI-SPILL, MARGIN & TYPOGRAPHY CONSISTENCY GUARDRAILS
+   ========================================================================== */
+#app.oldtime-app .topbar,
+#app.oldtime-app .details-topbar,
+#app.oldtime-app .community-header,
+#app.oldtime-app .stories-library-head,
+#app.oldtime-app .chat-header {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+#app.oldtime-app :is(.topbar, .details-topbar, .community-header, .chat-header) > button,
+#app.oldtime-app .chat-glass-circle,
+#app.oldtime-app .detail-back,
+#app.oldtime-app .details-more,
+#app.oldtime-app .tk-sheet-close {
+  flex-shrink: 0 !important;
+}
+
+#app.oldtime-app :is(.community-post-identity, .chat-thread-identity, .chat-row-copy, .detail-row > span, .ot-rn-main) {
+  min-width: 0;
+  overflow: hidden;
+}
+
+#app.oldtime-app :is(.community-post-identity b, .community-post-identity small, .detail-row b, .detail-row small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .post-actions-menu-items,
+#app.oldtime-app .comment-action-panel,
+#app.oldtime-app .chat-action-sheet-panel,
+#app.oldtime-app .profile-action-dropdown-panel {
+  box-sizing: border-box;
+  max-width: min(460px, 100vw) !important;
+  overflow-x: hidden;
+}
+

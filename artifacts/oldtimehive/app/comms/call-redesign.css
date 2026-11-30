@@ -1,53 +1,127 @@
-/* Modern Luminous Chat Call UI Redesign
- * Inspired by clean iOS tile-grid video calls: luminous soft neutral backdrop,
- * rounded active-speaker stage with speaking border, side-by-side self & participants cards,
- * floating reaction pill, circular control dock, and frosted More action sheet.
+/* Oldtime Video & Voice Call UI + Face Filters Studio
+ * Full-bleed edge-to-edge video canvas, tappable portrait PiP self-view,
+ * balanced 5-orb translucent glass dock + quick action bar,
+ * and live multi-effect Face Studio bottom drawer.
  */
 
 #ot-call.ot-call:not(.min):not(.ot-call-post) {
   position: fixed;
   inset: 0;
   z-index: 9800;
-  background: #f3f5f9;
-  color: #0f172a;
+  background: #000000;
+  color: #ffffff;
   display: flex;
   align-items: stretch;
   justify-content: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-.ot-call-modern {
+.ot-call-ios {
   position: relative;
   width: 100%;
   max-width: 480px;
   height: 100%;
-  background: #f4f6fa;
-  color: #0f172a;
+  background: #0b0c10;
+  color: #ffffff;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px));
-  gap: 12px;
-  overflow: hidden;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16);
+  justify-content: space-between;
 }
 
-/* Header */
-.ot-cm-top {
+@media (min-width: 520px) {
+  .ot-call-ios {
+    height: min(94vh, 860px);
+    margin: auto;
+    border-radius: 44px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.72);
+  }
+}
+
+/* Blurred ambient portrait backdrop behind voice / ringing state */
+.ot-ios-backdrop {
+  position: absolute;
+  inset: -24px;
+  z-index: 0;
+  background: radial-gradient(circle at 50% 24%, #2c3140 0%, #11131a 60%, #050608 100%);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ot-ios-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(42px) saturate(1.25) brightness(0.46);
+  transform: scale(1.16);
+}
+
+/* Full-bleed Remote Video Layer */
+.ot-ios-remote-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  background: #000000;
+}
+
+.ot-ios-remote-video[hidden] {
+  display: none;
+}
+
+/* Subtle top & bottom gradient scrims */
+.ot-ios-scrim-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 150px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0) 100%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ot-ios-scrim-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 270px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.3) 58%, rgba(0, 0, 0, 0) 100%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Top Call Header */
+.ot-ios-top {
+  position: relative;
+  z-index: 8;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 40px;
-  flex-shrink: 0;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 8px;
 }
 
-.ot-cm-icon-btn {
-  width: 38px;
-  height: 38px;
+.ot-ios-top-right {
+  min-width: 44px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ot-ios-top-orb {
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  border: none;
-  background: rgba(15, 23, 42, 0.06);
-  color: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 22, 28, 0.46);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -55,20 +129,20 @@
   transition: background 140ms ease, transform 110ms ease;
 }
 
-.ot-cm-icon-btn:hover {
-  background: rgba(15, 23, 42, 0.11);
+.ot-ios-top-orb:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 
-.ot-cm-icon-btn:active {
-  transform: scale(0.95);
+.ot-ios-top-orb:active {
+  transform: scale(0.94);
 }
 
-.ot-cm-icon-btn svg {
+.ot-ios-top-orb svg {
   width: 19px;
   height: 19px;
 }
 
-.ot-cm-title-wrap {
+.ot-ios-header-copy {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -77,378 +151,420 @@
   text-align: center;
 }
 
-.ot-cm-title {
-  font-size: 15px;
+.ot-ios-caller-name {
+  font-size: 16px;
   font-weight: 700;
-  color: #0f172a;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
 
-.ot-cm-timer {
-  font-size: 12px;
-  font-weight: 600;
-  color: #64748b;
+.ot-ios-caller-sub {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
   font-variant-numeric: tabular-nums;
+  margin-top: 1px;
 }
 
-.ot-cm-rec-pill {
+.ot-ios-rec-pill {
   border: none;
-  background: #fee2e2;
-  color: #dc2626;
+  background: rgba(255, 59, 48, 0.92);
+  color: #ffffff;
   border-radius: 999px;
-  padding: 5px 10px;
+  padding: 7px 11px;
   font-size: 11px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   cursor: pointer;
 }
 
-.ot-cm-rec-pill i {
+.ot-ios-rec-pill i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #dc2626;
+  background: #ffffff;
 }
 
-.ot-cm-share-bar {
-  display: flex;
+/* Screen Share Status Banner */
+.ot-ios-share-pill {
+  position: relative;
+  z-index: 8;
+  align-self: center;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 132, 255, 0.9);
+  color: #ffffff;
   font-size: 12px;
   font-weight: 700;
-  flex-shrink: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
-.ot-cm-share-bar button {
+.ot-ios-share-pill button {
   border: none;
-  border-radius: 8px;
-  background: #2563eb;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 4px 10px;
   cursor: pointer;
 }
 
-/* Main Video / Speaker Grid */
-.ot-cm-grid {
+/* Center Voice / Ringing Identity Stage */
+.ot-ios-center-stage {
+  position: relative;
+  z-index: 4;
   flex: 1 1 auto;
-  min-height: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px 24px;
   gap: 10px;
+  transition: opacity 160ms ease;
 }
 
-/* Featured Active Speaker Tile */
-.ot-cm-hero-tile {
-  position: relative;
-  flex: 1 1 64%;
-  min-height: 220px;
-  border-radius: 26px;
-  overflow: hidden;
-  background: linear-gradient(160deg, #dbeafe 0%, #e2e8f0 48%, #cbd5e1 100%);
-  border: 3px solid #22c55e;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.09);
+.ot-call-ios.has-remote-video .ot-ios-center-stage,
+.ot-call-ios.is-studio-open .ot-ios-center-stage {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ot-ios-avatar {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+  background: #222633;
+}
+
+.ot-ios-avatar-fallback {
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 44px;
+  font-weight: 700;
+  color: #ffffff;
 }
 
-.ot-cm-hero-tile.is-ringing {
-  border-color: #2563eb;
+.ot-ios-avatar[hidden] {
+  display: none;
 }
 
-.ot-cm-hero-tile > #ot-remote {
+.ot-ios-center-name {
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.ot-ios-center-status {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-ios-center-detail {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.ot-call-audio-enable {
+  margin-top: 8px;
+  border: none;
+  border-radius: 999px;
+  background: #0a84ff;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+
+/* Floating Portrait Self-View PiP + Expandable & Studio Stage Modes */
+.ot-ios-pip {
+  position: absolute;
+  top: calc(74px + env(safe-area-inset-top, 0px));
+  right: 16px;
+  z-index: 9;
+  width: 106px;
+  height: 148px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: rgba(24, 26, 34, 0.9);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: width 200ms ease, height 200ms ease, top 200ms ease, right 200ms ease, left 200ms ease, border-radius 200ms ease;
+}
+
+.ot-ios-pip.is-expanded {
+  width: 164px;
+  height: 226px;
+  border-radius: 26px;
+}
+
+/* When Filters are open, expand live self camera full-bleed behind the floating Snapchat lens bar */
+.ot-call-ios .ot-ios-pip.is-studio-stage {
+  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  z-index: 6;
+  background: radial-gradient(circle at 50% 34%, #202432 0%, #0d0f15 72%);
+  cursor: default;
+}
+
+.ot-ios-pip[hidden] {
+  display: none;
+}
+
+.ot-ios-pip video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  z-index: 1;
 }
 
-.ot-cm-hero-tile > #ot-remote[hidden] {
+.ot-ios-pip video.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.ot-ios-pip video[hidden] {
   display: none;
 }
 
-.ot-cm-hero-avatar-stage {
-  position: relative;
-  z-index: 2;
+.ot-call-ios .ot-ios-pip-off {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 600;
   text-align: center;
-  padding: 20px;
 }
 
-.ot-cm-hero-avatar {
-  width: 112px;
-  height: 112px;
+.ot-call-ios .ot-ios-pip.is-studio-stage .ot-ios-pip-off {
+  padding-bottom: 180px;
+}
+
+.ot-call-ios .ot-ios-pip.is-studio-stage .ot-ios-pip-avatar {
+  width: 78px;
+  height: 78px;
+  font-size: 28px;
+}
+
+.ot-stage-cam-btn {
+  margin-top: 6px;
+  border: none;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111318;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 18px;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  transition: transform 110ms ease;
+}
+
+.ot-stage-cam-btn:active {
+  transform: scale(0.95);
+}
+
+.ot-ios-pip-off[hidden] {
+  display: none;
+}
+
+.ot-ios-pip-avatar {
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   object-fit: cover;
-  border: 4px solid #ffffff;
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
-  background: #e2e8f0;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
 }
 
-.ot-cm-hero-avatar[hidden] {
-  display: none;
-}
-
-.ot-cm-hero-status {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: #334155;
-  background: rgba(255, 255, 255, 0.84);
-  padding: 5px 12px;
-  border-radius: 999px;
-}
-
-.ot-call-modern.has-remote-video .ot-cm-hero-avatar-stage {
-  display: none;
-}
-
-.ot-cm-name-pill {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 4;
+.ot-ios-pip-initial {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #0f172a;
-  font-size: 13px;
+  justify-content: center;
+  background: #0a84ff;
+  color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  font-size: 18px;
 }
 
-.ot-cm-tile-badges {
+.ot-ios-pip-flip {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ot-cm-tile-orb {
-  width: 34px;
-  height: 34px;
+  right: 7px;
+  bottom: 7px;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.88);
-  color: #0f172a;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
 }
 
-.ot-cm-tile-orb svg {
-  width: 16px;
-  height: 16px;
+.ot-ios-pip-flip svg {
+  width: 15px;
+  height: 15px;
 }
 
-/* Floating live captions overlay */
-.ot-cm-captions {
+.ot-ios-pip-muted {
   position: absolute;
-  left: 14px;
-  right: 14px;
-  top: 12px;
-  z-index: 5;
-  padding: 7px 11px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.78);
+  left: 7px;
+  bottom: 7px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 59, 48, 0.92);
   color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-ios-pip-muted svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ot-ios-pip-fx-dot {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(10, 132, 255, 0.9);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-ios-pip-fx-dot svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Live Captions Strip */
+.ot-ios-captions {
+  position: relative;
+  z-index: 6;
+  align-self: center;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(18, 18, 22, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
   text-align: center;
 }
 
 /* Floating Animated Emoji Reactions */
-.ot-cm-react-float-host {
+.ot-ios-react-host {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  z-index: 6;
+  z-index: 7;
 }
 
 .ot-cm-float-emoji {
   position: absolute;
-  bottom: 20px;
-  font-size: 32px;
-  animation: otCmFloatUp 1.8s ease-out forwards;
+  bottom: 148px;
+  font-size: 36px;
+  animation: otIosFloatUp 1.85s ease-out forwards;
 }
 
-@keyframes otCmFloatUp {
+@keyframes otIosFloatUp {
   0% { transform: translateY(0) scale(0.7); opacity: 0; }
-  15% { opacity: 1; transform: translateY(-24px) scale(1.12); }
-  100% { transform: translateY(-210px) scale(0.95); opacity: 0; }
+  16% { opacity: 1; transform: translateY(-28px) scale(1.16); }
+  100% { transform: translateY(-260px) scale(0.95); opacity: 0; }
 }
 
-/* Secondary 2-Column Tile Row (You + Call Info/Participants) */
-.ot-cm-sub-row {
-  flex: 0 0 132px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.ot-cm-sub-tile {
+/* Bottom Call Control Stack */
+.ot-ios-bottom {
   position: relative;
-  border-radius: 22px;
-  overflow: hidden;
-  background: #e8edf5;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ot-cm-sub-tile.is-dark {
-  background: #101726;
-  color: #ffffff;
-}
-
-.ot-cm-sub-tile video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.ot-cm-sub-tile video[hidden] {
-  display: none;
-}
-
-.ot-cm-self-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
-}
-
-.ot-cm-sub-label {
-  position: absolute;
-  left: 9px;
-  bottom: 9px;
-  z-index: 3;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  color: #0f172a;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.ot-cm-sub-mic {
-  position: absolute;
-  right: 9px;
-  bottom: 9px;
-  z-index: 3;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  color: #0f172a;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ot-cm-sub-mic.is-muted {
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.ot-cm-sub-mic svg {
-  width: 14px;
-  height: 14px;
-}
-
-.ot-cm-party-stack {
+  z-index: 8;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  text-align: center;
+  gap: 10px;
+  padding: 0 14px calc(18px + env(safe-area-inset-bottom, 0px));
 }
 
-.ot-cm-avatars-row {
-  display: flex;
-  align-items: center;
-}
-
-.ot-cm-avatars-row img,
-.ot-cm-avatars-row span {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid #101726;
-  margin-left: -8px;
-  background: #2563eb;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.ot-cm-avatars-row img:first-child,
-.ot-cm-avatars-row span:first-child {
-  margin-left: 0;
-}
-
-.ot-cm-party-caption {
-  font-size: 11px;
-  font-weight: 600;
-  color: #cbd5e1;
-}
-
-/* Floating Emoji Reaction Tray */
-.ot-cm-reaction-tray {
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
-}
-
-.ot-cm-reaction-tray[hidden] {
+.ot-ios-bottom[hidden] {
   display: none;
 }
 
-.ot-cm-reaction-tray button {
-  width: 36px;
-  height: 36px;
+.ot-ios-reaction-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(28, 30, 36, 0.88);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.ot-ios-reaction-tray[hidden] {
+  display: none;
+}
+
+.ot-ios-reaction-tray button {
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -457,136 +573,218 @@
   transition: transform 120ms ease;
 }
 
-.ot-cm-reaction-tray button:hover {
-  transform: scale(1.24);
+.ot-ios-reaction-tray button:hover {
+  transform: scale(1.22);
 }
 
-/* Circular Bottom Call Dock */
-.ot-cm-dock {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 6px 2px;
-}
-
-.ot-cm-ctl {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: none;
-  background: #e6ebf4;
-  color: #0f172a;
+/* Floating Quick Action Bar (Filters · React · Captions) */
+.ot-ios-quickbar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition: background 140ms ease, transform 110ms ease, color 140ms ease;
-}
-
-.ot-cm-ctl:hover {
-  background: #dbe3f0;
-}
-
-.ot-cm-ctl:active {
-  transform: scale(0.94);
-}
-
-.ot-cm-ctl svg {
-  width: 22px;
-  height: 22px;
-}
-
-.ot-cm-ctl.is-selected {
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.ot-cm-ctl.is-end {
-  width: 68px;
+  gap: 6px;
+  padding: 5px 6px;
   border-radius: 999px;
-  background: #f94124;
+  background: rgba(24, 26, 32, 0.64);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  max-width: 100%;
+}
+
+.ot-ios-qbtn {
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 13px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.ot-ios-qbtn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.ot-ios-qbtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ot-ios-qbtn:active {
+  transform: scale(0.95);
+}
+
+.ot-ios-qbtn.is-active {
+  background: #ffffff;
+  color: #111318;
+}
+
+/* Primary 5-Orb Circular Glass Dock */
+.ot-ios-dock {
+  width: 100%;
+  padding: 12px 10px 10px;
+  border-radius: 30px;
+  background: rgba(24, 26, 32, 0.68);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: 4px;
+}
+
+.ot-ios-dock.is-incoming {
+  display: flex;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  justify-content: space-around;
+  padding: 0 24px 12px;
+}
+
+.ot-ios-ctl {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 0;
+  min-width: 0;
+}
+
+.ot-ios-ctl-orb {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.17);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 140ms ease, color 140ms ease, transform 110ms ease;
+}
+
+.ot-ios-ctl:active .ot-ios-ctl-orb {
+  transform: scale(0.92);
+}
+
+.ot-ios-ctl-orb svg {
+  width: 23px;
+  height: 23px;
+}
+
+.ot-ios-ctl small {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ot-ios-ctl.is-selected .ot-ios-ctl-orb {
+  background: #ffffff;
+  color: #111318;
+}
+
+.ot-ios-ctl.is-end .ot-ios-ctl-orb {
+  background: #ff3b30;
   color: #ffffff;
 }
 
-.ot-cm-ctl.is-end svg {
+.ot-ios-ctl.is-end .ot-ios-ctl-orb svg {
   transform: rotate(135deg);
 }
 
-.ot-cm-ctl.is-accept {
-  flex: 1 1 50%;
-  border-radius: 999px;
-  background: #16a34a;
+.ot-ios-ctl.is-decline .ot-ios-ctl-orb {
+  width: 68px;
+  height: 68px;
+  background: #ff3b30;
   color: #ffffff;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 800;
 }
 
-.ot-cm-ctl.is-decline {
-  flex: 1 1 50%;
-  border-radius: 999px;
-  background: #f94124;
+.ot-ios-ctl.is-accept .ot-ios-ctl-orb {
+  width: 68px;
+  height: 68px;
+  background: #34c759;
   color: #ffffff;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 800;
 }
 
-/* Frosted More Options Bottom Sheet (IMG_6791) */
-.ot-cm-sheet-backdrop {
+.ot-ios-ctl.is-decline .ot-ios-ctl-orb svg,
+.ot-ios-ctl.is-accept .ot-ios-ctl-orb svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* More Options Dark Translucent Sheet */
+.ot-ios-sheet-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 12;
-  background: rgba(15, 23, 42, 0.28);
+  z-index: 15;
+  background: rgba(0, 0, 0, 0.48);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   padding: 12px;
 }
 
-.ot-cm-sheet-backdrop[hidden] {
+.ot-ios-sheet-backdrop[hidden] {
   display: none;
 }
 
-.ot-cm-sheet {
-  background: rgba(246, 248, 252, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.8);
+.ot-ios-sheet {
+  background: rgba(28, 28, 32, 0.96);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 26px;
-  padding: 10px 14px 16px;
+  padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.56);
 }
 
-.ot-cm-sheet-grab {
-  width: 40px;
+.ot-ios-sheet-grab {
+  width: 38px;
   height: 4px;
   border-radius: 99px;
-  background: #cbd5e1;
+  background: rgba(255, 255, 255, 0.28);
   align-self: center;
   margin-bottom: 4px;
 }
 
-.ot-cm-sheet-group {
-  background: #ffffff;
-  border-radius: 18px;
+.ot-ios-sheet-group {
+  background: rgba(44, 44, 50, 0.88);
+  border-radius: 16px;
   overflow: hidden;
-  border: 1px solid rgba(15, 23, 42, 0.06);
 }
 
-.ot-cm-sheet-row {
+.ot-ios-sheet-row {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
   border: none;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: transparent;
-  color: #0f172a;
-  font-size: 14px;
-  font-weight: 600;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -595,40 +793,443 @@
   text-align: left;
 }
 
-.ot-cm-sheet-row:last-child {
+.ot-ios-sheet-row:last-child {
   border-bottom: none;
 }
 
-.ot-cm-sheet-row:hover {
-  background: #f8fafc;
+.ot-ios-sheet-row:hover {
+  background: rgba(255, 255, 255, 0.07);
 }
 
-.ot-cm-sheet-row-left {
+.ot-ios-sheet-left {
   display: inline-flex;
   align-items: center;
   gap: 12px;
 }
 
-.ot-cm-sheet-row-left svg {
+.ot-ios-sheet-left svg {
   width: 19px;
   height: 19px;
-  color: #334155;
+  color: rgba(255, 255, 255, 0.85);
 }
 
-.ot-cm-sheet-pill {
-  font-size: 11px;
+.ot-ios-sheet-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: #38bdf8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 48%;
+}
+
+.ot-ios-sheet-val.is-rec {
+  color: #ff453a;
+}
+
+.ot-ios-home-bar {
+  width: 124px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.32);
+  margin-top: 2px;
+}
+
+/* ==================== SNAPCHAT-STYLE FLOATING LENS CAROUSEL ==================== */
+.ot-studio-host {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 14;
+  pointer-events: none;
+}
+
+.ot-studio-host[hidden] {
+  display: none;
+}
+
+.ot-lens-dock {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 28px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(0deg, rgba(8, 9, 13, 0.92) 0%, rgba(8, 9, 13, 0.62) 58%, rgba(8, 9, 13, 0) 100%);
+  animation: otLensRise 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes otLensRise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ot-lens-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+
+.ot-lens-action-btn,
+.ot-lens-done-btn {
+  appearance: none;
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
   font-weight: 700;
-  color: #2563eb;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 110ms ease, background 120ms ease;
 }
 
-.ot-call-audio-enable {
-  margin-top: 8px;
+.ot-lens-action-btn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(20, 22, 28, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #ffffff;
+}
+
+.ot-lens-done-btn {
+  border: none;
+  background: #ffffff;
+  color: #111318;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.ot-lens-action-btn:active,
+.ot-lens-done-btn:active {
+  transform: scale(0.94);
+}
+
+.ot-lens-action-btn svg,
+.ot-lens-done-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Contextual mini-bar (hair colors, beauty slider, looks toggle, avatar part switcher) */
+.ot-lens-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.ot-lens-color-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  min-height: 40px;
+  flex-shrink: 0;
+}
+
+.ot-lens-color-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-lens-dot {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 130ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 120ms ease;
+}
+
+.ot-lens-dot.is-on {
+  border-color: #ffffff;
+  transform: scale(1.18);
+  box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.9);
+}
+
+.ot-lens-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ot-lens-segs,
+.ot-lens-part-strip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ot-lens-part-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ot-lens-part-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-lens-seg {
+  flex: 0 0 auto;
   border: none;
   border-radius: 999px;
-  background: #2563eb;
+  padding: 5px 11px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ot-lens-seg.is-on {
+  background: #ffffff;
+  color: #111318;
+}
+
+.ot-lens-pill {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 20, 26, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   color: #ffffff;
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ot-lens-pill svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ot-lens-pill.is-on {
+  background: #0a84ff;
+  border-color: #0a84ff;
+  color: #ffffff;
+}
+
+.ot-lens-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ot-lens-slider-lbl {
   font-size: 12px;
   font-weight: 700;
-  padding: 8px 14px;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.ot-lens-slider-wrap input[type="range"] {
+  flex: 1 1 auto;
+  accent-color: #ffffff;
   cursor: pointer;
+}
+
+.ot-lens-slider-wrap output {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.88);
+  min-width: 30px;
+  text-align: right;
+}
+
+/* Horizontal Snapchat-Style Circular Lens Bubbles */
+.ot-lens-carousel {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 16px 4px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ot-lens-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-lens-item {
+  flex: 0 0 auto;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  scroll-snap-align: center;
+}
+
+.ot-lens-orb {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgba(34, 37, 46, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ot-lens-orb svg {
+  width: 34px;
+  height: 34px;
+}
+
+.ot-lens-orb.is-hair {
+  background: rgba(24, 26, 34, 0.88);
+}
+
+.ot-lens-orb.is-glow {
+  background: rgba(28, 30, 38, 0.84);
+}
+
+.ot-lens-orb.is-glow svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ot-lens-orb.is-text-orb {
+  font-size: 15px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+.ot-lens-item:active .ot-lens-orb {
+  transform: scale(0.92);
+}
+
+.ot-lens-item.is-on .ot-lens-orb {
+  transform: scale(1.09);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.32), 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.ot-lens-item.has-val:not(.is-on) .ot-lens-orb {
+  border-color: #38bdf8;
+}
+
+.ot-lens-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.ot-lens-item.is-on .ot-lens-name {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Minimal Snapchat-Style Bottom Category Bar */
+.ot-lens-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 14px 0;
+}
+
+.ot-lens-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-lens-tab {
+  flex: 0 0 auto;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.ot-lens-tab.is-on {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+@media (max-width: 380px) {
+  .ot-ios-ctl-orb {
+    width: 48px;
+    height: 48px;
+  }
+  .ot-ios-ctl-orb svg {
+    width: 21px;
+    height: 21px;
+  }
+  .ot-lens-orb {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-ios-pip,
+  .ot-ios-ctl-orb,
+  .ot-ios-qbtn,
+  .ot-lens-orb,
+  .ot-lens-dot,
+  .ot-lens-dock {
+    transition: none;
+    animation: none;
+  }
 }

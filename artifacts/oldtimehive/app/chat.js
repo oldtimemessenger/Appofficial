@@ -5,7 +5,7 @@ import { reconcileChildren } from "./keyed-ui.js";
 import { isStoryActive } from "./story-lifecycle.js";
 import { openVoiceNote, voiceBody, bindVoice, placeCall, joinActiveCall, currentCall, onCallChange } from "./comms/index.js";
 import { messageIcons as ic } from "./icons.js";
-import { openEmojiPicker } from "./emoji.js";
+import { openEmojiPicker, closeEmojiPicker } from "./emoji.js";
 import {
   parseSingleStickerToken,
   renderStickerMarkup,
@@ -33,6 +33,8 @@ import "./chat-inbox-console.css";
 import "./chat-conversation-refinement.css";
 import "./chat-reference-refinement.css";
 import { PACE_ICON_SVG } from "./pace-icon.js";
+import { parseRunChatCard, summarizeRunChatCard, PACE_SPORTS, formatScheduleWhen } from "./pace-store.js";
+import { joinRunSessionFromCard } from "./pace-social.js";
 
 const REACTS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
 let ui = { reply: null, screen: "thread", q: "", call: null, filter: "all", inboxTab: "inbox", groupsView: "mine", plazaCategory: "all", inboxUnreadOnly: false, inboxQuery: "", inboxSearchOpen: false, dismissedSuggested: new Set(), pendingLocation: null };
@@ -250,6 +252,8 @@ function preview(m) {
     const stk = parseSingleStickerToken(m.body);
     return stk ? `Sticker · ${stk.label}` : "Sticker";
   }
+  const runCard = parseRunChatCard(m.body);
+  if (runCard) return summarizeRunChatCard(runCard);
   return stripStickerTokensForPreview(m.body || "");
 }
 function receiptText(m, me) {
@@ -292,6 +296,31 @@ export function sendStoryDirectReply(recipientId, storyId, text) {
   if (!body) throw new Error("Write a reply first.");
   const cid = ensureConvo([recipientId]);
   pushMsg(cid, { kind: "text", body, storyReplyId: storyId });
+  return cid;
+}
+export function sendDirectRunCard(recipientId, bodyText) {
+  const body = String(bodyText || "").trim();
+  if (!recipientId || !body) return "";
+  const cid = ensureConvo([recipientId]);
+  pushMsg(cid, { kind: "text", body });
+  return cid;
+}
+export async function sendDirectMediaMessage(recipientId, { kind = "photo", file = null, blob = null, dataUrl = "", caption = "", fileName = "" } = {}) {
+  if (!recipientId) throw new Error("Choose a friend first.");
+  const cid = ensureConvo([recipientId]);
+  const { putLocalMedia } = await import("./local-media.js");
+  const uploadFile = file || blob;
+  const media = uploadFile
+    ? await putLocalMedia(uploadFile, undefined, undefined, { scope: "message" })
+    : dataUrl;
+  const isVideo = kind === "video" || String(uploadFile?.type || "").startsWith("video/");
+  pushMsg(cid, {
+    kind: isVideo ? "video" : "photo",
+    media,
+    body: caption || (isVideo ? "3D Flyover Video" : "New Heights Activity"),
+    fileName: fileName || file?.name || (isVideo ? "new-heights-flyover.webm" : "new-heights-card.png"),
+    fileSize: uploadFile ? `${Math.ceil(uploadFile.size / 1024)} KB` : "",
+  });
   return cid;
 }
 function pushMsg(id, msg, ownerId = api.me()?.id) {
@@ -1242,7 +1271,7 @@ export function openThread(id, ctx) {
               <button type="button" id="attach">${ic.image}<span>Photos and attachments</span></button>
               <button type="button" id="chat-tool-pace">${PACE_ICON_SVG}<span>New Heights · 3D Route</span></button>
               <button type="button" id="chat-tool-share-location">${ic.location}<span>Share location</span></button>
-              <button type="button" id="chat-tool-request-location">${ic.location}<span>Request location</span></button>
+              <button type="button" id="chat-tool-request-location">${ic.locationRequest || ic.location}<span>Request location</span></button>
               <button type="button" id="emoji">${PEEL_STICKER_ICON_SVG}<span>Stickers &amp; Emojis</span></button>
               <button type="button" id="chat-compose-settings">${ic.gear}<span>Message settings</span></button>
             </div>
@@ -1284,6 +1313,12 @@ export function openThread(id, ctx) {
          event.stopPropagation();
          ctx.openProfile?.(btn.dataset.groupSenderProfile);
        };
+     });
+     threadActions?.addEventListener("click", event => {
+       if (event.target === threadActions && threadActions.open) {
+         event.preventDefault();
+         threadActions.open = false;
+       }
      });
      threadActions?.querySelectorAll("[data-post-menu-close]").forEach(closeBtn => {
        closeBtn.onclick = event => {
@@ -1405,25 +1440,26 @@ export function openThread(id, ctx) {
       const targetName = c.group ? nameOf(c, me) : (other.name || other.username || "Chat");
       ctx.openPace?.({
         chatTargetLabel: targetName,
-        onShareToChat: async ({ caption, file, blob, dataUrl }) => {
+        onShareToChat: async ({ caption, file, blob, dataUrl, mediaType = "photo" }) => {
           const { putLocalMedia } = await import("./local-media.js");
           const uploadFile = file || blob;
+          const isVideo = mediaType === "video" || String(uploadFile?.type || "").startsWith("video/");
           const media = uploadFile
             ? await putLocalMedia(uploadFile, undefined, undefined, { scope: "message" })
             : dataUrl;
           pushMsg(
             id,
             {
-              kind: "photo",
+              kind: isVideo ? "video" : "photo",
               media,
               body: caption,
-              fileName: file?.name || "oldtime-pace-route.png",
+              fileName: file?.name || (isVideo ? "new-heights-flyover.webm" : "new-heights-card.png"),
               fileSize: uploadFile ? `${Math.ceil(uploadFile.size / 1024)} KB` : "",
             },
             ownerId
           );
           ctx.render();
-          ctx.toast(`Route sent to ${targetName}`);
+          ctx.toast(isVideo ? `3D Flyover video sent to ${targetName}` : `Activity card sent to ${targetName}`);
         },
       });
     };
@@ -1586,7 +1622,7 @@ export function openThread(id, ctx) {
       openMessageQuickActions(ctx, id, b.dataset.msg);
     };
     b.onclick = event => {
-      if (event.target.closest(".chat-location-card,[data-location-options]") || interactiveTarget(event.target)) return;
+      if (event.target.closest(".chat-location-card,[data-location-options],.chat-nh-run-card,[data-nh-join-card]") || interactiveTarget(event.target)) return;
       if (Date.now() < suppressClickUntil) { event.preventDefault(); return; }
       onMessage(ctx, id, b.dataset.msg);
     };
@@ -1637,6 +1673,24 @@ export function openThread(id, ctx) {
     const post = api.post(button.dataset.chatSharedPost);
     if (!post || !api.canSeePost(post)) return ctx.toast("Post unavailable");
     ctx.openSharedPost?.(post.id, button.dataset.chatSharedComment || "");
+  });
+  ctx.app.querySelectorAll("[data-nh-join-card]").forEach(button => {
+    button.onclick = event => {
+      event.stopPropagation();
+      const cardKind = button.dataset.nhKind || "live";
+      const sport = button.dataset.nhSport || "run";
+      const runId = button.dataset.nhRunId || "";
+      const authorId = button.dataset.nhAuthorId || "";
+      if (cardKind === "schedule") {
+        ctx.openPace?.({ initialTab: "squad", sport });
+        return;
+      }
+      const friendUser = authorId && authorId !== me.id
+        ? { ...(api.user(authorId) || { id: authorId, name: button.dataset.nhHostName || "Runner" }), convoId: id }
+        : null;
+      const session = joinRunSessionFromCard({ runId, sport, friend: friendUser });
+      ctx.openPace?.({ initialTab: "map", sport, autoStartWithSession: session });
+    };
   });
   bindVoice(ctx.app);
    ctx.app.querySelectorAll("[data-vote]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const [mid, i] = b.dataset.vote.split(":"); vote(id, mid, +i, ctx); ctx.render(); });
@@ -1699,9 +1753,24 @@ function bubble(m, c, me, cluster = {}) {
   const mine = m.author === me.id;
   const clusterPosition = cluster.startsCluster && cluster.endsCluster ? "single" : cluster.startsCluster ? "start" : cluster.endsCluster ? "end" : "middle";
   const reply = m.replyTo ? c.messages.find(x => x.id === m.replyTo) : null;
-  const reacts = Object.entries(m.reactions || {}).filter(([, ids]) => ids.length).map(([e, ids]) => c.legacyArchive
-    ? `<span class="reaction-chip ${ids.includes(me.id) ? "mine" : ""}" aria-label="${ctxEsc(e)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${renderModernEmojiHtml(e)}<span>${ids.length}</span></span>`
-    : `<button type="button" class="reaction-chip ${ids.includes(me.id) ? "mine" : ""}" data-react-msg="${ctxEsc(m.id)}" data-react-emoji="${ctxEsc(e)}" aria-label="React with ${ctxEsc(e)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${renderModernEmojiHtml(e)}<span>${ids.length}</span></button>`).join("");
+  const renderReactionGlyph = token => {
+    const stk = parseSingleStickerToken(token);
+    if (stk) {
+      return {
+        html: renderStickerMarkup(stk, { size: "reaction", animated: false }),
+        label: stk.label || "Sticker",
+        isSticker: true,
+      };
+    }
+    return { html: renderModernEmojiHtml(token), label: token, isSticker: false };
+  };
+  const reacts = Object.entries(m.reactions || {}).filter(([, ids]) => ids.length).map(([e, ids]) => {
+    const rg = renderReactionGlyph(e);
+    const cls = `reaction-chip${ids.includes(me.id) ? " mine" : ""}${rg.isSticker ? " is-sticker-reaction" : ""}`;
+    return c.legacyArchive
+      ? `<span class="${cls}" aria-label="${ctxEsc(rg.label)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${rg.html}<span>${ids.length}</span></span>`
+      : `<button type="button" class="${cls}" data-react-msg="${ctxEsc(m.id)}" data-react-emoji="${ctxEsc(e)}" aria-label="React with ${ctxEsc(rg.label)}, ${ids.length} ${ids.length === 1 ? "reaction" : "reactions"}">${rg.html}<span>${ids.length}</span></button>`;
+  }).join("");
   const saved = messageIsSaved(m, me.id);
   const flags = [m.edited ? "edited" : "", m.forwarded ? "Forwarded" : "", saved ? "Saved" : "", (c.pinnedIds || []).includes(m.id) ? "Pinned" : ""].filter(Boolean).join(" · ");
   const status = cluster.endsCluster ? receiptText(m, me) : "";
@@ -1804,6 +1873,8 @@ function body(m, readOnly = false, mine = false) {
   if (m.kind === "contact") return "Contact · " + ctxEsc(m.body || "");
   if (m.kind === "call") return renderChatCallCard(m, readOnly);
   if (m.kind === "poll") return poll(m, readOnly);
+  const runCard = parseRunChatCard(text);
+  if (runCard) return renderChatRunCard(runCard, m, readOnly, mine);
   if (isPlainEmojiMessage(m)) {
     const segs = typeof Intl?.Segmenter === "function"
       ? [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)].map(s => s.segment).filter(s => s.trim())
@@ -1815,6 +1886,32 @@ function body(m, readOnly = false, mine = false) {
     return linked.replace(/\*([^*]+)\*/g, "<b>$1</b>").replace(/_([^_]+)_/g, "<i>$1</i>").replace(/~([^~]+)~/g, "<s>$1</s>");
   };
   return renderRichTextWithStickers(text, formatTextChunk, { singleSize: "lg", inlineSize: "inline", blockClass: "ot-chat-sticker-block" });
+}
+function renderChatRunCard(card, m, readOnly = false, mine = false) {
+  const sportMeta = PACE_SPORTS[card.sport] || PACE_SPORTS.run;
+  const isSchedule = card.kind === "schedule";
+  const badge = isSchedule ? "Scheduled Run" : "Live Map Invite";
+  const metaBits = [sportMeta.label];
+  if (isSchedule && card.scheduledAt) metaBits.push(formatScheduleWhen(card.scheduledAt));
+  if (Number.isFinite(Number(card.targetMiles)) && Number(card.targetMiles) > 0) {
+    metaBits.push(`${Number(card.targetMiles).toFixed(1)} mi`);
+  }
+  if (card.location) metaBits.push(card.location);
+  const ctaLabel = isSchedule
+    ? "Open in New Heights"
+    : mine
+      ? "Open Live Map"
+      : "Join Live Map";
+  const actionBtn = readOnly
+    ? ""
+    : `<button type="button" class="chat-nh-run-btn" data-nh-join-card="true" data-nh-kind="${ctxEsc(card.kind || "live")}" data-nh-sport="${ctxEsc(sportMeta.id)}" data-nh-run-id="${ctxEsc(card.runId || "")}" data-nh-author-id="${ctxEsc(m.author || "")}" data-nh-host-name="${ctxEsc(card.hostName || "")}">${ctxEsc(ctaLabel)}</button>`;
+  return `<div class="chat-nh-run-card">
+    <div class="chat-nh-run-top"><span>New Heights</span><span>${ctxEsc(badge)}</span></div>
+    <div class="chat-nh-run-title">${ctxEsc(card.title || `${sportMeta.label} Together`)}</div>
+    <div class="chat-nh-run-meta">${ctxEsc(metaBits.join(" · "))}</div>
+    ${card.note ? `<div class="chat-nh-run-meta">${ctxEsc(card.note)}</div>` : ""}
+    ${actionBtn}
+  </div>`;
 }
 function mediaSource(message, attribute = "src") {
   const reference = String(message.media || "");
@@ -2039,10 +2136,21 @@ function openMessageQuickActions(ctx, cid, id) {
           openEmojiPicker(proxyInput, () => {
             const chosen = proxyInput.value.trim();
             if (chosen) {
+              closeEmojiPicker();
               react(cid, id, chosen, ctx);
               ctx.render();
             }
-          }, { chat: true });
+          }, {
+            chat: true,
+            defaultTab: "stickers",
+            onSticker: stk => {
+              const token = formatStickerToken(stk);
+              if (token) {
+                react(cid, id, token, ctx);
+                ctx.render();
+              }
+            },
+          });
           return;
         }
         if (action === "report") {
@@ -2825,7 +2933,7 @@ function group(ctx, id) {
     </div>
     <div class="chat-group-settings-actions">
       ${isAdmin ? `<button type="button" class="listbtn" id="group-add-people">${ic.officialFriendsGroup}<span>Add people to group</span></button>` : ""}
-      <button type="button" class="listbtn" id="from">${ic.officialFriendsGroup}<span>Duplicate group with these members</span></button>
+      <button type="button" class="listbtn" id="from">${ic.copy}<span>Duplicate group with these members</span></button>
       <button type="button" class="listbtn is-danger" id="gsettings-leave">${ic.logout}<span>Leave group</span></button>
     </div>
   </div></section>`, "light", { hideNav: true });

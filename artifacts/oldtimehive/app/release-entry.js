@@ -14,8 +14,8 @@ function deleteDatabase(name) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve();
-    request.onerror = () => reject(new Error("Oldtime device data could not be cleared."));
-    request.onblocked = () => reject(new Error("Close other Oldtime tabs before clearing old device data."));
+    request.onerror = () => reject(new Error("Couldn't finish updating. Please refresh."));
+    request.onblocked = () => reject(new Error("Close other Oldtime tabs and refresh."));
   });
 }
 
@@ -67,7 +67,7 @@ startOldtime().catch(error => {
   const label = document.getElementById("oldtime-startup-label");
   const status = document.getElementById("oldtime-startup-status");
   const retry = document.getElementById("oldtime-startup-retry");
-  if (label) label.textContent = error.message || "Oldtime could not clear old device data.";
+  if (label) label.textContent = error.message || "Couldn't open Oldtime. Please refresh.";
   if (status) status.hidden = false;
   if (retry) retry.hidden = false;
 });

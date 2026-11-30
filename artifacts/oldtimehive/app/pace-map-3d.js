@@ -1,8 +1,9 @@
 // New Heights — Immersive Full-Screen 3D Map & Client-Side Cinematic Flyover Engine.
-// 100% FREE stack: MapLibre GL JS v6 + OpenFreeMap (OpenStreetMap / OpenMapTiles).
+// 100% FREE stack: MapLibre GL JS + OpenFreeMap (OpenStreetMap / OpenMapTiles).
 // Static worker served from /maplibre-gl-worker.mjs so Vite dev & prod NEVER fail.
-// Features: Daylight / Sunset / Night Time / Terrain modes, Hide Street Names safety privacy,
-// Soft Jet-Fire Cruising Indicator, and Multi-Athlete Group Live Beacons.
+// Features: 3D Buildings hidden by default with instant toggle, Daylight / Sunset /
+// Midnight / Terrain modes, Hide Street Names privacy, dual live runner trails,
+// avatar live beacons, cinematic 3D flyovers, and Fit-Both camera framing.
 
 import { haversineMiles } from "./pace-store.js";
 
@@ -14,7 +15,7 @@ const FREE_STYLE_URLS = [
 const MAP_MODES = {
   daylight: {
     label: "Daylight",
-    desc: "Vibrant Snap + GTA sunlit 3D",
+    desc: "Bright sunlit map view",
     background: "#e4ead6",
     land: "#edf1e4",
     park: "#7ae382",
@@ -33,63 +34,63 @@ const MAP_MODES = {
     buildingMid: "#d3dee9",
     buildingTall: "#9bc1e6",
     buildingPeak: "#f2bd84",
-    routeCasing: "#0f172a",
-    routeGlow: "#ff5526",
+    routeCasing: "#1e120a",
+    routeGlow: "#fc4c02",
     light: { anchor: "viewport", color: "#fff6e6", intensity: 0.48, position: [1.35, 195, 38] },
   },
   sunset: {
     label: "Sunset",
-    desc: "Golden-hour Vice skyline 3D",
-    background: "#1c132b",
-    land: "#25193a",
-    park: "#1f4b46",
-    forest: "#183b38",
-    water: "#114666",
-    waterLine: "#237ba6",
-    road: "#3c2e5e",
-    roadEdge: "#171026",
-    majorRoad: "#644b91",
-    motorway: "#ff6b8b",
-    motorwayCasing: "#42162d",
-    label: "#fde8ff",
-    labelHalo: "#171026",
-    boundary: "#6b4fa1",
-    buildingBase: "#322456",
-    buildingMid: "#533880",
-    buildingTall: "#8a529c",
-    buildingPeak: "#ff9d6e",
-    routeCasing: "#18081c",
-    routeGlow: "#ff6a3d",
+    desc: "Warm golden-hour skyline",
+    background: "#1c1218",
+    land: "#261820",
+    park: "#26433a",
+    forest: "#1e3730",
+    water: "#163e59",
+    waterLine: "#236b96",
+    road: "#47303c",
+    roadEdge: "#180f14",
+    majorRoad: "#6e4652",
+    motorway: "#ff7a29",
+    motorwayCasing: "#54220a",
+    label: "#fff3ea",
+    labelHalo: "#1a1015",
+    boundary: "#8a5a68",
+    buildingBase: "#3a2430",
+    buildingMid: "#5b3844",
+    buildingTall: "#8f514f",
+    buildingPeak: "#ffb06e",
+    routeCasing: "#1a0b05",
+    routeGlow: "#ff6b1a",
     light: { anchor: "viewport", color: "#ffae80", intensity: 0.62, position: [1.5, 250, 26] },
   },
   night: {
-    label: "Night Time",
-    desc: "Midnight GTA neon 3D",
-    background: "#090d15",
-    land: "#0f1623",
-    park: "#103229",
-    forest: "#0d2922",
-    water: "#071d33",
-    waterLine: "#154973",
-    road: "#222e42",
-    roadEdge: "#0a0f18",
+    label: "Midnight",
+    desc: "High-contrast dark map",
+    background: "#0c1017",
+    land: "#121722",
+    park: "#122c24",
+    forest: "#0e241d",
+    water: "#081c30",
+    waterLine: "#16486e",
+    road: "#243044",
+    roadEdge: "#0b0f17",
     majorRoad: "#384863",
-    motorway: "#f59e0b",
-    motorwayCasing: "#382307",
-    label: "#e2e8f0",
-    labelHalo: "#080c13",
-    boundary: "#475569",
-    buildingBase: "#182438",
-    buildingMid: "#283a5b",
-    buildingTall: "#3d5d8c",
-    buildingPeak: "#6aa2de",
-    routeCasing: "#04120d",
-    routeGlow: "#10f29a",
-    light: { anchor: "viewport", color: "#a6d8ff", intensity: 0.56, position: [1.4, 210, 34] },
+    motorway: "#fc6e26",
+    motorwayCasing: "#4a1c08",
+    label: "#e6edf5",
+    labelHalo: "#0a0e16",
+    boundary: "#43536e",
+    buildingBase: "#1b2434",
+    buildingMid: "#293852",
+    buildingTall: "#3f5780",
+    buildingPeak: "#7d98c9",
+    routeCasing: "#140904",
+    routeGlow: "#fc4c02",
+    light: { anchor: "viewport", color: "#c8dcff", intensity: 0.56, position: [1.4, 210, 34] },
   },
   terrain: {
     label: "Terrain",
-    desc: "Topographic ridge & contour 3D",
+    desc: "Elevation contours & trails",
     background: "#d7decb",
     land: "#dfe5d2",
     park: "#9bd492",
@@ -108,8 +109,8 @@ const MAP_MODES = {
     buildingMid: "#c2b9a5",
     buildingTall: "#9fb0a4",
     buildingPeak: "#7d9689",
-    routeCasing: "#18211b",
-    routeGlow: "#ff5526",
+    routeCasing: "#1f1208",
+    routeGlow: "#fc4c02",
     light: { anchor: "viewport", color: "#fff8e8", intensity: 0.54, position: [1.5, 225, 32] },
   },
 };
@@ -131,8 +132,6 @@ async function loadMapLibreRuntime() {
     ])
       .then(([module]) => {
         const ml = module.default || module;
-        // Serve static worker directly from /maplibre-gl-worker.mjs (copied into public/)
-        // — eliminates Vite /@fs/+ worker loading errors permanently in dev and production!
         const workerUrl = new URL("/maplibre-gl-worker.mjs", window.location.origin).href;
         if (typeof ml.setWorkerUrl === "function") {
           ml.setWorkerUrl(workerUrl);
@@ -164,7 +163,7 @@ async function fetchFreeBaseStyle() {
       }
     }
     cachedBaseStylePromise = null;
-    throw lastError || new Error("Could not load free OpenFreeMap style.");
+    throw lastError || new Error("Unable to load map styles.");
   })();
   return cachedBaseStylePromise;
 }
@@ -193,7 +192,21 @@ function isStreetOrPlaceSymbol(layer) {
   );
 }
 
-function buildNewHeights3DStyle(baseStyle, modeId = "daylight", { hideStreetNames = false } = {}) {
+function isBuildingLayer(layer) {
+  const sl = String(layer["source-layer"] || "").toLowerCase();
+  const id = String(layer.id || "").toLowerCase();
+  return (
+    id === "nh-3d-buildings" ||
+    sl === "building" ||
+    id.includes("building")
+  );
+}
+
+function buildNewHeights3DStyle(
+  baseStyle,
+  modeId = "daylight",
+  { hideStreetNames = false, showBuildings = false } = {}
+) {
   const palette = MAP_MODES[modeId] || MAP_MODES.daylight;
   const style = JSON.parse(JSON.stringify(baseStyle));
   const vectorSource = findVectorSourceName(style);
@@ -235,6 +248,8 @@ function buildNewHeights3DStyle(baseStyle, modeId = "daylight", { hideStreetName
       } else if (sl === "building" || id.includes("building")) {
         layer.paint["fill-color"] = palette.buildingBase;
         layer.paint["fill-opacity"] = 0.9;
+        // Buildings hidden by default unless user toggles them ON
+        layer.layout.visibility = showBuildings ? "visible" : "none";
       } else if (sl === "landuse" || sl === "landcover") {
         layer.paint["fill-color"] = palette.land;
       } else if (sl === "transportation") {
@@ -256,7 +271,9 @@ function buildNewHeights3DStyle(baseStyle, modeId = "daylight", { hideStreetName
         }
       } else if (sl === "boundary") {
         layer.paint["line-color"] = palette.boundary;
-        layer.paint["line-opacity"] = modeId === "terrain" ? 0.65 : 0.48;
+        layer.paint["line-opacity"] = modeId === "terrain" ? 0.65 : 0.45;
+      } else if (sl === "building" || id.includes("building")) {
+        layer.layout.visibility = showBuildings ? "visible" : "none";
       }
     } else if (layer.type === "symbol") {
       if (layer.layout["text-field"]) {
@@ -270,7 +287,7 @@ function buildNewHeights3DStyle(baseStyle, modeId = "daylight", { hideStreetName
     }
   }
 
-  // Real 3D extruded buildings (with MapLibre GL v6 safe to-number expressions)
+  // Real 3D extruded buildings (HIDDEN by default; instant 1-tap toggle to show!)
   const buildingFill = style.layers.find((l) => l.type === "fill" && l["source-layer"] === "building");
   const buildingSource = buildingFill?.source || vectorSource;
   const firstLabelIdx = style.layers.findIndex(
@@ -297,6 +314,9 @@ function buildNewHeights3DStyle(baseStyle, modeId = "daylight", { hideStreetName
     type: "fill-extrusion",
     minzoom: 12.8,
     filter: ["!=", ["get", "hide_3d"], true],
+    layout: {
+      visibility: showBuildings ? "visible" : "none",
+    },
     paint: {
       "fill-extrusion-color": [
         "interpolate",
@@ -329,7 +349,6 @@ function buildNewHeights3DStyle(baseStyle, modeId = "daylight", { hideStreetName
   if (firstLabelIdx >= 0) style.layers.splice(firstLabelIdx, 0, extrusionLayer);
   else style.layers.push(extrusionLayer);
 
-  // Add subtle topographic contour hillshade grid styling in Terrain mode using free OSM relief
   if (modeId === "terrain") {
     style.sources["nh-terrain-dem"] = {
       type: "raster-dem",
@@ -379,6 +398,23 @@ function routeGeoJson(coords) {
       },
     ],
   };
+}
+
+function multiRoutesGeoJson(participants = []) {
+  const features = [];
+  for (const p of participants) {
+    if (Array.isArray(p.trail) && p.trail.length >= 2) {
+      features.push({
+        type: "Feature",
+        geometry: {
+          type: "LineString",
+          coordinates: p.trail.map((pt) => [pt[0], pt[1]]),
+        },
+        properties: { color: p.color || "#a855f7" },
+      });
+    }
+  }
+  return { type: "FeatureCollection", features };
 }
 
 function pointGeoJson(coord) {
@@ -463,8 +499,7 @@ function sampleRouteAlong(coords, progress) {
   return { point, trail, index: idx, distMi: target, totalDistMi: totalDist, bearing };
 }
 
-// Create the custom Soft Jet-Fire Cruising DOM Marker (glowing plasma jet plume!)
-function createJetFireElement({ color = "#ff6a2b", coreColor = "#fff6d6", label = "" } = {}) {
+function createJetFireElement({ color = "#fc4c02", coreColor = "#fff2cc", label = "" } = {}) {
   const wrap = document.createElement("div");
   wrap.className = "nh-jet-marker";
   wrap.style.setProperty("--jet-color", color);
@@ -481,8 +516,34 @@ function createJetFireElement({ color = "#ff6a2b", coreColor = "#fff6d6", label 
   return wrap;
 }
 
-// Fallback ONLY if WebGL context is disabled by browser
-function createFallbackCanvasMap(container, { theme = "daylight", accentColor = "#ff5526" } = {}) {
+function escapeAttr(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function createPartnerBeaconElement({ name = "Runner", avatar = "", color = "#0ea5e9", sublabel = "" } = {}) {
+  const wrap = document.createElement("div");
+  wrap.className = "nh-partner-marker";
+  wrap.style.setProperty("--partner-color", color);
+  const initial = String(name || "R").trim().slice(0, 1).toUpperCase();
+  const hasPhoto = avatar && !avatar.startsWith("oldtime-media:");
+  wrap.innerHTML = `
+    <span class="nh-partner-pulse" aria-hidden="true"></span>
+    <span class="nh-partner-disc">
+      ${hasPhoto ? `<img src="${escapeAttr(avatar)}" alt="" />` : `<span>${escapeAttr(initial)}</span>`}
+    </span>
+    <span class="nh-partner-pill">
+      <strong class="nh-partner-name">${escapeAttr(String(name).split(" ")[0].slice(0, 12))}</strong>
+      ${sublabel ? `<small class="nh-partner-sub">${escapeAttr(sublabel)}</small>` : ""}
+    </span>
+  `;
+  return wrap;
+}
+
+function createFallbackCanvasMap(container, { theme = "daylight", accentColor = "#fc4c02" } = {}) {
   const canvas = document.createElement("canvas");
   canvas.className = "ot-pace-fallback-canvas";
   container.innerHTML = "";
@@ -490,6 +551,7 @@ function createFallbackCanvasMap(container, { theme = "daylight", accentColor = 
 
   let currentCoords = [];
   let currentTheme = theme;
+  let currentShowBuildings = false;
   let rafId = null;
 
   const draw = (trail = currentCoords) => {
@@ -504,7 +566,7 @@ function createFallbackCanvasMap(container, { theme = "daylight", accentColor = 
     const ctx = canvas.getContext("2d");
     ctx.save();
     ctx.scale(dpr, dpr);
-    const pal = MAP_MODES[currentTheme] || MAP_MODES.daylight;
+    const pal = MAP_MODES[currentTheme] || MAP_MODES.night;
     ctx.fillStyle = pal.land;
     ctx.fillRect(0, 0, w, h);
 
@@ -538,9 +600,12 @@ function createFallbackCanvasMap(container, { theme = "daylight", accentColor = 
     ready: Promise.resolve(),
     setTheme(nextTheme) { currentTheme = nextTheme; draw(); },
     setHideStreetNames() {},
+    setShowBuildings(v) { currentShowBuildings = Boolean(v); },
+    getShowBuildings() { return currentShowBuildings; },
     setAccent(color) { accentColor = color; draw(); },
     updateLiveRoute(coords) { currentCoords = coords || []; draw(currentCoords); },
     updateGroupMarkers() {},
+    fitAllRunners() {},
     recenter() {},
     stopFlyover() { if (rafId) cancelAnimationFrame(rafId); rafId = null; },
     startFlyover(coords, { durationMs = 11500, totalDurationSec = 0, onProgress, onComplete } = {}) {
@@ -559,22 +624,42 @@ function createFallbackCanvasMap(container, { theme = "daylight", accentColor = 
       };
       rafId = requestAnimationFrame(step);
     },
+    getCanvas() { return canvas; },
     captureSnapshot() { try { return canvas.toDataURL("image/png"); } catch { return null; } },
     resize() { draw(); },
     destroy() { this.stopFlyover(); canvas.remove(); },
   };
 }
 
+export function buildScenicLoopAround(center, radiusMiles = 0.65, count = 72) {
+  const lng0 = Array.isArray(center) && Number.isFinite(center[0]) ? center[0] : -80.1918;
+  const lat0 = Array.isArray(center) && Number.isFinite(center[1]) ? center[1] : 25.7617;
+  const latDeg = radiusMiles / 69.0;
+  const lngDeg = radiusMiles / (69.0 * Math.max(0.25, Math.cos((lat0 * Math.PI) / 180)));
+  const pts = [];
+  for (let i = 0; i <= count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const wave = 1 + 0.16 * Math.sin(a * 3) + 0.08 * Math.cos(a * 2);
+    pts.push([
+      Number((lng0 + Math.cos(a) * lngDeg * wave).toFixed(6)),
+      Number((lat0 + Math.sin(a) * latDeg * wave).toFixed(6)),
+      6 + Math.round(Math.sin(a * 2) * 4),
+    ]);
+  }
+  return pts;
+}
+
 export function createPace3DMap(
   container,
   {
-    center = [-80.1916, 25.7614],
-    zoom = 16.0,
-    pitch = 62,
-    bearing = -18,
+    center = [-98.5795, 39.8283],
+    zoom = 3.2,
+    pitch = 0,
+    bearing = 0,
     theme = "daylight",
-    accentColor = "#ff5526",
+    accentColor = "#fc4c02",
     hideStreetNames = false,
+    showBuildings = false,
     interactive = true,
   } = {}
 ) {
@@ -582,11 +667,13 @@ export function createPace3DMap(
   let map = null;
   let currentTheme = MAP_MODES[theme] ? theme : "daylight";
   let currentHideStreets = Boolean(hideStreetNames);
+  let currentShowBuildings = Boolean(showBuildings);
   let currentAccent = accentColor;
   let fullCoords = [];
   let activeTrail = [];
   let activeHead = null;
   let activeHeading = 0;
+  let activePartners = [];
   let followLiveUser = true;
   let flyoverRaf = null;
   let destroyed = false;
@@ -597,7 +684,7 @@ export function createPace3DMap(
   let jetEl = null;
   const groupMarkers = new Map();
 
-  const getRouteLineColor = () => currentAccent || MAP_MODES[currentTheme]?.routeGlow || "#ff5526";
+  const getRouteLineColor = () => currentAccent || MAP_MODES[currentTheme]?.routeGlow || "#fc4c02";
 
   const syncJetMarker = (coord, headingDeg) => {
     if (!map || !mlRef || destroyed) return;
@@ -630,7 +717,7 @@ export function createPace3DMap(
 
   const installRouteLayers = () => {
     if (!map || destroyed) return;
-    const palette = MAP_MODES[currentTheme] || MAP_MODES.daylight;
+    const palette = MAP_MODES[currentTheme] || MAP_MODES.night;
     const lineColor = getRouteLineColor();
 
     if (!map.getSource("nh-route-ghost")) {
@@ -639,8 +726,40 @@ export function createPace3DMap(
     if (!map.getSource("nh-route-active")) {
       map.addSource("nh-route-active", { type: "geojson", lineMetrics: true, data: routeGeoJson(activeTrail) });
     }
+    if (!map.getSource("nh-partner-routes")) {
+      map.addSource("nh-partner-routes", { type: "geojson", data: multiRoutesGeoJson(activePartners) });
+    }
     if (!map.getSource("nh-start-pin")) {
       map.addSource("nh-start-pin", { type: "geojson", data: pointGeoJson(fullCoords[0]) });
+    }
+
+    if (!map.getLayer("nh-partner-route-halo")) {
+      map.addLayer({
+        id: "nh-partner-route-halo",
+        type: "line",
+        source: "nh-partner-routes",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["coalesce", ["get", "color"], "#a855f7"],
+          "line-width": 16,
+          "line-opacity": 0.28,
+          "line-blur": 8,
+        },
+      });
+    }
+
+    if (!map.getLayer("nh-partner-route-line")) {
+      map.addLayer({
+        id: "nh-partner-route-line",
+        type: "line",
+        source: "nh-partner-routes",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["coalesce", ["get", "color"], "#a855f7"],
+          "line-width": 5.5,
+          "line-opacity": 0.94,
+        },
+      });
     }
 
     if (!map.getLayer("nh-route-ghost-line")) {
@@ -652,7 +771,7 @@ export function createPace3DMap(
         paint: {
           "line-color": lineColor,
           "line-width": 4,
-          "line-opacity": 0.25,
+          "line-opacity": 0.24,
           "line-dasharray": [1.5, 1.5],
         },
       });
@@ -672,7 +791,6 @@ export function createPace3DMap(
       });
     }
 
-    // Soft glowing jet-wake aura along the route
     if (!map.getLayer("nh-route-halo")) {
       map.addLayer({
         id: "nh-route-halo",
@@ -682,7 +800,7 @@ export function createPace3DMap(
         paint: {
           "line-color": lineColor,
           "line-width": 18,
-          "line-opacity": 0.34,
+          "line-opacity": 0.36,
           "line-blur": 9,
         },
       });
@@ -703,7 +821,7 @@ export function createPace3DMap(
             0, lineColor,
             0.78, lineColor,
             0.94, "#ffb423",
-            1, "#fff6d6",
+            1, "#ffffff",
           ],
         },
       });
@@ -728,6 +846,7 @@ export function createPace3DMap(
     if (!map || destroyed) return;
     map.getSource("nh-route-ghost")?.setData(routeGeoJson(fullCoords));
     map.getSource("nh-route-active")?.setData(routeGeoJson(activeTrail));
+    map.getSource("nh-partner-routes")?.setData(multiRoutesGeoJson(activePartners));
     map.getSource("nh-start-pin")?.setData(pointGeoJson(fullCoords[0] || activeTrail[0]));
     syncJetMarker(activeHead, activeHeading);
   };
@@ -744,13 +863,29 @@ export function createPace3DMap(
     }
   };
 
+  const applyBuildingsVisibility = () => {
+    if (!map || destroyed || !map.isStyleLoaded()) return;
+    const layers = map.getStyle()?.layers || [];
+    const vis = currentShowBuildings ? "visible" : "none";
+    for (const layer of layers) {
+      if (isBuildingLayer(layer)) {
+        try {
+          map.setLayoutProperty(layer.id, "visibility", vis);
+        } catch {}
+      }
+    }
+  };
+
   const ready = (async () => {
     try {
       const [ml, base] = await Promise.all([loadMapLibreRuntime(), fetchFreeBaseStyle()]);
       if (destroyed) return;
       mlRef = ml;
       baseStyleCache = base;
-      const styled = buildNewHeights3DStyle(base, currentTheme, { hideStreetNames: currentHideStreets });
+      const styled = buildNewHeights3DStyle(base, currentTheme, {
+        hideStreetNames: currentHideStreets,
+        showBuildings: currentShowBuildings,
+      });
 
       container.innerHTML = "";
       map = new ml.Map({
@@ -795,6 +930,7 @@ export function createPace3DMap(
       installRouteLayers();
       syncGeoJson();
       applyStreetNameVisibility();
+      applyBuildingsVisibility();
     } catch (err) {
       console.warn("[New Heights] 3D map fallback activated:", err);
       if (!destroyed) {
@@ -815,12 +951,16 @@ export function createPace3DMap(
       }
       await ready;
       if (!map || !baseStyleCache || destroyed) return;
-      const styled = buildNewHeights3DStyle(baseStyleCache, nextTheme, { hideStreetNames: currentHideStreets });
+      const styled = buildNewHeights3DStyle(baseStyleCache, nextTheme, {
+        hideStreetNames: currentHideStreets,
+        showBuildings: currentShowBuildings,
+      });
       map.once("style.load", () => {
         if (destroyed) return;
         installRouteLayers();
         syncGeoJson();
         applyStreetNameVisibility();
+        applyBuildingsVisibility();
       });
       map.setStyle(styled);
     },
@@ -832,8 +972,26 @@ export function createPace3DMap(
       applyStreetNameVisibility();
     },
 
+    async setShowBuildings(visible) {
+      currentShowBuildings = Boolean(visible);
+      if (fallbackCtrl) {
+        fallbackCtrl.setShowBuildings(currentShowBuildings);
+        return;
+      }
+      await ready;
+      applyBuildingsVisibility();
+      // Gently tilt into 3D skyline when turning buildings ON
+      if (map && !destroyed && currentShowBuildings && map.getPitch() < 42 && map.getZoom() > 11) {
+        map.easeTo({ pitch: 58, duration: 550 });
+      }
+    },
+
+    getShowBuildings() {
+      return currentShowBuildings;
+    },
+
     setAccent(color) {
-      currentAccent = color || "#ff5526";
+      currentAccent = color || "#fc4c02";
       const lineColor = getRouteLineColor();
       if (fallbackCtrl) {
         fallbackCtrl.setAccent(lineColor);
@@ -851,18 +1009,20 @@ export function createPace3DMap(
           0, lineColor,
           0.78, lineColor,
           0.94, "#ffb423",
-          1, "#fff6d6",
+          1, "#ffffff",
         ]);
       }
       if (map.getLayer("nh-start-dot")) map.setPaintProperty("nh-start-dot", "circle-stroke-color", lineColor);
       syncJetMarker(activeHead, activeHeading);
     },
 
-    async updateLiveRoute(coords, { autoFollow = true } = {}) {
+    async updateLiveRoute(coords, { autoFollow = true, heading = null, forceFollow = false } = {}) {
       fullCoords = coords || [];
       activeTrail = coords || [];
       activeHead = coords?.length ? coords[coords.length - 1] : null;
-      if (coords?.length >= 2) {
+      if (Number.isFinite(heading) && heading >= 0) {
+        activeHeading = heading;
+      } else if (coords?.length >= 2) {
         const prev = coords[coords.length - 2];
         if (haversineMiles(prev[0], prev[1], activeHead[0], activeHead[1]) > 0.001) {
           activeHeading = computeBearing(prev, activeHead);
@@ -877,43 +1037,48 @@ export function createPace3DMap(
       if (!map.getSource("nh-route-active")) installRouteLayers();
       syncGeoJson();
 
+      if (forceFollow) followLiveUser = true;
       if (autoFollow && followLiveUser && activeHead) {
         let nextBearing = map.getBearing();
-        if (coords.length >= 2) {
+        if (Number.isFinite(heading) && heading >= 0) {
+          nextBearing = shortestAngleLerp(nextBearing, heading, 0.25);
+        } else if (coords.length >= 2) {
           nextBearing = shortestAngleLerp(nextBearing, activeHeading, 0.22);
         }
         map.easeTo({
           center: [activeHead[0], activeHead[1]],
-          zoom: Math.max(16.2, map.getZoom()),
-          pitch: 62,
+          zoom: Math.max(15.8, map.getZoom()),
+          pitch: currentShowBuildings ? 60 : 48,
           bearing: nextBearing,
-          duration: 650,
+          duration: 750,
           essential: true,
         });
       }
     },
 
-    // Render real-time live group teammates on the 3D map with individual jet-fire markers!
     async updateGroupMarkers(participants = []) {
+      activePartners = Array.isArray(participants) ? participants : [];
       await ready;
       if (!map || !mlRef || destroyed) return;
+      if (!map.getSource("nh-partner-routes")) installRouteLayers();
+      map.getSource("nh-partner-routes")?.setData(multiRoutesGeoJson(activePartners));
+
       const keepIds = new Set();
-      for (const p of participants) {
+      for (const p of activePartners) {
         if (!p.coord) continue;
         keepIds.add(p.id);
         let entry = groupMarkers.get(p.id);
+        const sublabel = p.sublabel || (p.distance > 0 ? `${Number(p.distance).toFixed(2)} mi` : "Live");
         if (!entry) {
-          const initials = String(p.name || "F").trim().slice(0, 2).toUpperCase();
-          const el = createJetFireElement({
-            color: p.color || "#38bdf8",
-            coreColor: "#e0f2fe",
-            label: initials,
+          const el = createPartnerBeaconElement({
+            name: p.name || "Runner",
+            avatar: p.avatar || "",
+            color: p.color || "#a855f7",
+            sublabel,
           });
           const marker = new mlRef.Marker({
             element: el,
             anchor: "center",
-            rotationAlignment: "map",
-            pitchAlignment: "map",
           })
             .setLngLat([p.coord[0], p.coord[1]])
             .addTo(map);
@@ -921,10 +1086,8 @@ export function createPace3DMap(
           groupMarkers.set(p.id, entry);
         } else {
           entry.marker.setLngLat([p.coord[0], p.coord[1]]);
-        }
-        const rot = entry.el.querySelector(".nh-jet-rotator");
-        if (rot && Number.isFinite(p.heading)) {
-          rot.style.transform = `rotate(${Math.round(p.heading)}deg)`;
+          const subEl = entry.el.querySelector(".nh-partner-sub");
+          if (subEl) subEl.textContent = sublabel;
         }
       }
       for (const [id, entry] of groupMarkers.entries()) {
@@ -935,11 +1098,35 @@ export function createPace3DMap(
       }
     },
 
+    async fitAllRunners(myCoords = [], participants = activePartners) {
+      await ready;
+      if (!map || destroyed) return;
+      const pts = [];
+      if (myCoords?.length) pts.push(myCoords[myCoords.length - 1]);
+      else if (activeHead) pts.push(activeHead);
+      for (const p of participants || []) {
+        if (p.coord) pts.push(p.coord);
+      }
+      if (pts.length === 0) return;
+      if (pts.length === 1) {
+        map.easeTo({ center: [pts[0][0], pts[0][1]], zoom: 16.0, pitch: currentShowBuildings ? 58 : 44, duration: 700 });
+        return;
+      }
+      followLiveUser = false;
+      const b = computeBounds(pts);
+      map.fitBounds([b.sw, b.ne], {
+        padding: { top: 110, right: 56, bottom: 240, left: 56 },
+        maxZoom: 16.5,
+        pitch: currentShowBuildings ? 54 : 38,
+        duration: 850,
+      });
+    },
+
     recenter(coords) {
       followLiveUser = true;
       const head = coords?.length ? coords[coords.length - 1] : activeHead;
       if (!head || !map || destroyed) return;
-      map.easeTo({ center: [head[0], head[1]], zoom: 16.6, pitch: 62, duration: 700 });
+      map.easeTo({ center: [head[0], head[1]], zoom: 16.2, pitch: currentShowBuildings ? 60 : 48, duration: 700 });
     },
 
     stopFlyover() {
@@ -999,11 +1186,11 @@ export function createPace3DMap(
           lastCenter = [startPt[0], startPt[1]];
           map.jumpTo({
             center: lastCenter,
-            zoom: 14.1 + (17.2 - 14.1) * p,
-            pitch: 24 + (67 - 24) * p,
+            zoom: 14.1 + (17.0 - 14.1) * p,
+            pitch: 24 + (62 - 24) * p,
             bearing: smoothedBearing,
           });
-          onProgress?.({ phase: "descend", phaseLabel: "Descending into 3D skyline", progress: t, distanceMi: 0, elapsedSec: 0 });
+          onProgress?.({ phase: "descend", phaseLabel: "Entering route replay", progress: t, distanceMi: 0, elapsedSec: 0 });
         } else if (t < 0.78) {
           const followP = (t - 0.2) / 0.58;
           const sampled = sampleRouteAlong(coords, followP);
@@ -1020,13 +1207,13 @@ export function createPace3DMap(
             ];
             map.jumpTo({
               center: lastCenter,
-              zoom: 17.15 + Math.sin(followP * Math.PI * 2) * 0.2,
-              pitch: 66,
+              zoom: 16.95 + Math.sin(followP * Math.PI * 2) * 0.2,
+              pitch: 62,
               bearing: smoothedBearing,
             });
             onProgress?.({
               phase: "follow",
-              phaseLabel: "3D Jet Flyover",
+              phaseLabel: "Route Replay",
               progress: t,
               distanceMi: totalDistanceMi > 0 ? totalDistanceMi * followP : sampled.distMi,
               elapsedSec: Math.round(totalDurationSec * followP),
@@ -1045,8 +1232,8 @@ export function createPace3DMap(
           ];
           map.jumpTo({
             center: curCenter,
-            zoom: 17.15 + (overviewZoom - 17.15) * eased,
-            pitch: 66 + (52 - 66) * eased,
+            zoom: 16.95 + (overviewZoom - 16.95) * eased,
+            pitch: 62 + (46 - 62) * eased,
             bearing: smoothedBearing + revealP * 36,
           });
           onProgress?.({
@@ -1063,6 +1250,11 @@ export function createPace3DMap(
       };
 
       flyoverRaf = requestAnimationFrame(animate);
+    },
+
+    getCanvas() {
+      if (fallbackCtrl) return fallbackCtrl.getCanvas?.() || null;
+      return map?.getCanvas?.() || null;
     },
 
     captureSnapshot() {

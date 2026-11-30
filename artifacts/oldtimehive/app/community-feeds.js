@@ -14,47 +14,10 @@ let feed={posts:[],loading:false,error:"",hasMore:false,nextOffset:0,loadedAt:0,
 let relationshipKey="";
 let deferredPaint=false;
 let suggestions={people:[],loading:false,error:"",loadedAt:0};
-let clubsMode=false, clubs=[], clubsLoading=false, clubsError="", clubsLoadedAt=0, clubFilter="all", clubSearch="";
-let selectedClub=null, clubMessages=[], clubMessagesLoading=false, clubMessagesError="", clubMessagesLoadedAt=0;
-let clubMessagesCursor=null, clubDraft="", clubSending=false;
-let clubPollTimer=null, clubPolling=false, clubStickToBottom=true;
 const freshPreferences=()=>({pinned:[...DEFAULT_PINS],filters:{},mutedWords:[],mutedAccounts:[],caughtUp:{}});
 const label=id=>FEEDS.find(([key])=>key===id)?.[1] || lists.find(list=>`list:${list.id}`===id)?.name || "Curated list";
 const e=value=>dependencies.esc(String(value??""));
 const ic=name=>dependencies.icon(name);
-const CLUB_COVER_PRESETS=[
-  ["marbled-red","Marbled Red"],["minimal-mesh","Minimal Mesh"],["misty-forest","Misty Forest"],
-  ["urban-motion","Urban Motion"],["fluid-fusion","Fluid Fusion"],["concert-crowd","Concert Crowd"],
-  ["creator-desk","Creator Desk"],["faithful-rays","Faithful Rays"],["geometric-glass","Geometric Glass"],
-  ["warm-grid","Warm Grid"],["love-letters","Love Letters"],["love-together","Love Together"],
-  ["sex-intimacy","Sex & Intimacy"],["faith-light","Faith"],["gods-grace","God’s Grace"],
-  ["quiet-prayer","Quiet Prayer"],["tech-circuit","Tech Circuit"],["code-studio","Code Studio"],
-  ["basketball-court","Basketball"],["courtside","Courtside"],["music-night","Music Night"],
-  ["creator-studio","Creator Studio"],
-];
-const CLUB_COVER_DEFAULT="minimal-mesh";
-const clubCoverPath=id=>`./club-covers/${encodeURIComponent(id)}.webp`;
-function clubCoverMarkup(club,className="cf-club-cover",hideFromAssistiveTech=true){
-  const preset=CLUB_COVER_PRESETS.some(([id])=>id===club.coverPresetId)?club.coverPresetId:CLUB_COVER_DEFAULT;
-  const reference=club.coverMediaReference||"";
-  const source=reference?`data-cf-club-cover-media="${e(reference)}"`:`src="${e(clubCoverPath(preset))}"`;
-  const caption=reference?"Your cover":CLUB_COVER_PRESETS.find(([id])=>id===preset)?.[1]||"Club cover";
-  return `<div class="${className} cf-club-cover"${hideFromAssistiveTech?' aria-hidden="true"':""}><img ${source} alt="" loading="lazy" decoding="async"><span>${e(caption)}</span></div>`;
-}
-function loadClubCoverMedia(root){
-  const images=[...root.querySelectorAll("[data-cf-club-cover-media]")];
-  if(!images.length)return;
-  void import("./local-media.js").then(async({mediaUrl})=>{
-    for(const image of images){
-      try{
-        const url=await mediaUrl(image.dataset.cfClubCoverMedia);
-        if(image.isConnected&&url)image.src=url;
-      }catch{
-        image.closest(".cf-club-cover")?.classList.add("is-unavailable");
-      }
-    }
-  }).catch(()=>images.forEach(image=>image.closest(".cf-club-cover")?.classList.add("is-unavailable")));
-}
 const suggestionDismissalStorageKey=()=>`oldtime-community-suggestion-dismissals:${owner}`;
 function readSuggestionDismissals(){
   try{
@@ -80,11 +43,6 @@ async function request(path,options) {
   if(account!==owner)throw new Error("Your account changed. Open Community again.");
   return result;
 }
-async function requestClub(path="",options) {
-  const account=owner,result=await dependencies.requestCloudApi(`/api/clubs${path}`,options);
-  if(account!==owner)throw new Error("Your account changed. Open Community again.");
-  return result;
-}
 const editable=source=>({pinned:source.pinned,filters:source.filters,mutedWords:source.mutedWords,mutedAccounts:source.mutedAccounts});
 const repaint=()=>{
   if(!dependencies.isActive())return;
@@ -100,13 +58,10 @@ function invalidateFeeds(){
 let restoreScroll=0;
 
 function reset(next) {
-  stopClubPolling();closeDialog();owner=next;active="discover";generation++;preferences=freshPreferences();lists=[];mutedAccounts=[];
+  closeDialog();owner=next;active="discover";generation++;preferences=freshPreferences();lists=[];mutedAccounts=[];
   feed={posts:[],loading:false,error:"",hasMore:false,nextOffset:0,loadedAt:0,reason:null,caughtUpAt:null};
   settingsError="";settingsLoading=false;relationshipKey="";feedCache.clear();restoreScroll=0;
   suggestions={people:[],loading:false,error:"",loadedAt:0};
-  clubsMode=false;clubs=[];clubsLoading=false;clubsError="";clubsLoadedAt=0;clubFilter="all";clubSearch="";
-  selectedClub=null;clubMessages=[];clubMessagesLoading=false;clubMessagesError="";clubMessagesLoadedAt=0;
-  clubMessagesCursor=null;clubDraft="";clubSending=false;clubPolling=false;
 }
 async function loadSuggestions(){
   if(suggestions.loading)return;
@@ -184,61 +139,32 @@ function closeDialog({preserveAnchor=false}={}) {
   }
   if(!preserveAnchor)communityDialogAnchor=null;
 }
-function positionCommunityDialog(current,anchor) {
-  if(!current.isConnected||!anchor?.isConnected)return;
-  const margin=12,gap=6,viewportWidth=window.innerWidth,viewportHeight=window.innerHeight;
-  const bounds=anchor.getBoundingClientRect(),width=Math.min(360,viewportWidth-margin*2);
-  const right=Math.max(margin,Math.min(viewportWidth-bounds.right,viewportWidth-width-margin));
-  const below=Math.max(0,viewportHeight-bounds.bottom-gap-margin);
-  const above=Math.max(0,bounds.top-gap-margin);
-  const heightCap=Math.min(560,viewportHeight*.78);
-  current.style.width=`${width}px`;
-  current.style.left="auto";
-  current.style.right=`${right}px`;
-  current.style.bottom="auto";
-  const contentHeight=current.scrollHeight;
-  const placeAbove=contentHeight>Math.min(heightCap,below)&&above>below;
-  const space=placeAbove?above:below;
-  current.style.maxHeight=`${Math.max(120,Math.min(heightCap,space))}px`;
-  current.style.top=`${bounds.bottom+gap}px`;
-  const panelHeight=current.getBoundingClientRect().height;
-  current.style.top=placeAbove
-    ?`${Math.max(margin,bounds.top-panelHeight-gap)}px`
-    :`${Math.max(margin,Math.min(bounds.bottom+gap,viewportHeight-panelHeight-margin))}px`;
-}
-function openDialog(title,body,bind,anchor=communityDialogAnchor) {
-  const nextAnchor=anchor?.isConnected?anchor:null;
-  closeDialog({preserveAnchor:true});
-  communityDialogAnchor=nextAnchor;
+function openDialog(title,body,bind,options={}) {
+  const onBack=typeof options==="function"?options:options?.onBack||null;
+  closeDialog();
   const returnTo=document.activeElement;
-  dialog=document.createElement("dialog");dialog.className=`cf-dialog${nextAnchor?" cf-dialog-popover":""}`;
-  dialog.innerHTML=`<header><span class="cf-sheet-handle" aria-hidden="true"></span><div class="cf-dialog-title"><h2>${e(title)}</h2><button type="button" data-cf-close aria-label="Close">${ic("close")}</button></div></header><div class="cf-dialog-body">${body}</div><p class="cf-form-error" role="alert"></p>`;
-  document.body.append(dialog);dialog.querySelector("[data-cf-close]").onclick=closeDialog;
+  dialog=document.createElement("dialog");dialog.className="cf-dialog";
+  dialog.innerHTML=`<header><span class="cf-sheet-handle" aria-hidden="true"></span><div class="cf-dialog-title">${onBack?`<button type="button" data-cf-back aria-label="Back">${ic("back")}</button>`:""}<h2>${e(title)}</h2><button type="button" data-cf-close aria-label="Close">${ic("close")}</button></div></header><div class="cf-dialog-body">${body}</div><p class="cf-form-error" role="alert"></p>`;
+  document.body.append(dialog);
+  dialog.querySelector("[data-cf-close]").onclick=closeDialog;
+  if(onBack)dialog.querySelector("[data-cf-back]").onclick=onBack;
   const current=dialog;
-  if(!nextAnchor){
-    let swipeStart=null;
-    current.querySelector(".cf-sheet-handle").addEventListener("pointerdown",event=>{
-      swipeStart=event.clientY;current.querySelector(".cf-sheet-handle").setPointerCapture?.(event.pointerId);
-    });
-    current.querySelector(".cf-sheet-handle").addEventListener("pointerup",event=>{
-      if(swipeStart!==null&&event.clientY-swipeStart>48)closeDialog();
-      swipeStart=null;
-    });
-    current.querySelector(".cf-sheet-handle").addEventListener("pointercancel",()=>{swipeStart=null;});
-  }else{
-    const updatePosition=()=>positionCommunityDialog(current,nextAnchor);
-    window.addEventListener("resize",updatePosition);
-    window.addEventListener("scroll",updatePosition,true);
-    current.addEventListener("close",()=>{
-      window.removeEventListener("resize",updatePosition);
-      window.removeEventListener("scroll",updatePosition,true);
-    },{once:true});
-    current.addEventListener("click",event=>{
-      if(event.target!==current)return;
-      const rect=current.getBoundingClientRect();
-      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeDialog();
-    });
-  }
+  let swipeStart=null;
+  const header=current.querySelector("header");
+  header.addEventListener("pointerdown",event=>{
+    if(event.target.closest("button"))return;
+    swipeStart=event.clientY;
+  });
+  header.addEventListener("pointerup",event=>{
+    if(swipeStart!==null&&event.clientY-swipeStart>48)closeDialog();
+    swipeStart=null;
+  });
+  header.addEventListener("pointercancel",()=>{swipeStart=null;});
+  current.addEventListener("click",event=>{
+    if(event.target!==current)return;
+    const rect=current.getBoundingClientRect();
+    if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeDialog();
+  });
   current.addEventListener("close",()=>{
     if(dialog===current){dialog=null;communityDialogAnchor=null;}
     current.remove();
@@ -246,7 +172,6 @@ function openDialog(title,body,bind,anchor=communityDialogAnchor) {
     if(deferredPaint)repaint();
   });
   dialog.showModal();
-  if(nextAnchor)positionCommunityDialog(current,nextAnchor);
   bind?.(dialog);
 }
 function failInDialog(error) { if(dialog)dialog.querySelector(".cf-form-error").textContent=errorMessage(error); }
@@ -254,7 +179,7 @@ function pending(button,action) {
   button.disabled=true;
   return Promise.resolve().then(action).catch(failInDialog).finally(()=>{if(button.isConnected)button.disabled=false;});
 }
-function settingsMenu(anchor) {
+function settingsMenu() {
   openDialog("Community controls",`<p>Your settings are private and saved to your account. They change Community only.</p>
     <div class="cf-menu">
       <button data-cf-menu="pins">${ic("pin")}<span>Pinned feeds<small>Choose and reorder your feeds</small></span></button>
@@ -266,7 +191,7 @@ function settingsMenu(anchor) {
       root.querySelectorAll("[data-cf-menu]").forEach(button=>button.onclick=()=>({
         pins:pinSettings,filter:filterSettings,mutes:muteSettings,lists:listSettings,language:languageSettings,
       })[button.dataset.cfMenu]());
-    },anchor);
+    });
 }
 function pinSettings() {
   let order=[...preferences.pinned];
@@ -289,9 +214,9 @@ function pinSettings() {
       });
     };
     if(dialog?.dataset.cfPins==="true"){
-      const scroll=dialog.scrollTop;dialog.querySelector(".cf-dialog-body").innerHTML=markup;bind(dialog);dialog.scrollTop=scroll;
+      const scroll=dialog.querySelector(".cf-dialog-body")?.scrollTop||0;dialog.querySelector(".cf-dialog-body").innerHTML=markup;bind(dialog);const bodyEl=dialog.querySelector(".cf-dialog-body");if(bodyEl)bodyEl.scrollTop=scroll;
     }else{
-      openDialog("Pinned Community feeds",markup,bind);dialog.dataset.cfPins="true";
+      openDialog("Pinned Community feeds",markup,bind,{onBack:settingsMenu});dialog.dataset.cfPins="true";
     }
   }paint();
 }
@@ -315,7 +240,7 @@ function filterSettings() {
         closeDialog();generation++;feed.loading=false;void loadFeed();repaint();
       });
     };
-  });
+  },{onBack:settingsMenu});
 }
 function accountPicker(root,selected,onChange) {
   const input=root.querySelector("[data-cf-account-query]"),results=root.querySelector("[data-cf-account-results]");
@@ -356,7 +281,7 @@ function muteSettings() {
         mutedAccounts=selected;closeDialog();generation++;feed.loading=false;void loadFeed();repaint();
       });
     };
-  });
+  },{onBack:settingsMenu});
 }
 function listSettings() {
   openDialog("Curated lists",`<p>Follow a public list without following every member. Lists never change anyone’s post visibility.</p>
@@ -385,7 +310,7 @@ function listSettings() {
       event.preventDefault();const form=event.currentTarget;
       void pending(form.querySelector("button"),async()=>{const result=await request(`lists?q=${encodeURIComponent(form.elements.q.value.trim())}`);if(root.isConnected)paint(result.lists||[]);});
     };
-  });
+  },{onBack:settingsMenu});
 }
 function editList(list) {
   const selected=[...(list?.members||[])];
@@ -419,7 +344,7 @@ function editList(list) {
         if(active===`list:${list.id}`)selectFeed("following");listSettings();
       });
     });
-  });
+  },{onBack:listSettings});
 }
 function languageSettings() {
   const own=feed.posts.filter(post=>(typeof post.author==="string"?post.author:post.author?.id)===dependencies.api.me()?.id);
@@ -434,575 +359,7 @@ function languageSettings() {
         feed.loadedAt=0;closeDialog();void loadFeed();repaint();
       });
     });
-  });
-}
-
-function communityModeTabs() {
-  return `<nav class="cf-community-modes" aria-label="Community sections">
-    <button type="button" data-cf-mode="posts" aria-current="${clubsMode?"false":"page"}">${ic("layers")}<span>Posts</span></button>
-    <button type="button" data-cf-mode="clubs" aria-current="${clubsMode?"page":"false"}">${ic("club")}<span>Clubs</span></button>
-  </nav>`;
-}
-
-function avatarMarkup(profile, className="") {
-  const name=profile?.displayName||profile?.username||"Member";
-  return profile?.avatar
-    ? `<span class="${className}"><img src="${e(profile.avatar)}" alt=""></span>`
-    : `<span class="${className} cf-avatar-initial" aria-hidden="true">${e(name.trim().charAt(0).toUpperCase()||"M")}</span>`;
-}
-
-function clubAvatarStack(club) {
-  const people=(club.members?.length?club.members:[club.owner]).slice(0,3);
-  return `<span class="cf-club-avatar-stack" aria-hidden="true">${people.map(person=>avatarMarkup(person,"cf-club-avatar")).join("")}</span>`;
-}
-
-function clubCardMarkup(club) {
-  const activeMember=club.membershipStatus==="active";
-  const pendingMember=club.membershipStatus==="pending";
-  const memberCount=Number(club.memberCount)||0;
-  const action=activeMember
-    ? `<button type="button" class="cf-club-action" data-cf-club-open="${e(club.id)}">${ic("messages")}<span>Open chat</span></button>`
-    : pendingMember
-      ? `<button type="button" class="cf-club-action" disabled>${ic("timeCircle")}<span>Requested</span></button>`
-      : `<button type="button" class="cf-club-action" data-cf-club-join="${e(club.id)}">${ic("userPlus")}<span>${club.privacy==="public"?"Join":"Request"}</span></button>`;
-  const visibility=club.privacy==="public"?"Public":"Private";
-  const mainAction=activeMember?"Open chat for":pendingMember?"View request for":club.privacy==="public"?"Join":"Request to join";
-  return `<article class="cf-club-card ${activeMember?"is-joined":pendingMember?"is-pending":"is-discoverable"}">
-    <div class="cf-club-card-visual">
-      ${clubCoverMarkup(club,"cf-club-card-cover",false)}
-      <div class="cf-club-card-topline"><span>${memberCount} ${memberCount===1?"member":"members"}</span><span>${visibility}</span></div>
-      <div class="cf-club-card-overlay">
-        <button type="button" class="cf-club-card-main" data-cf-club-open="${e(club.id)}" aria-label="${mainAction} ${e(club.name)}">
-          <span class="cf-club-card-copy"><small>${e(club.topic)}</small><b>${e(club.name)}</b>
-            ${club.description?`<span>${e(club.description)}</span>`:""}</span>
-        </button>
-        <div class="cf-club-card-action">${action}</div>
-      </div>
-    </div>
-  </article>`;
-}
-
-function visibleClubs() {
-  const query=clubSearch.trim().toLowerCase();
-  return clubs.filter(club=>{
-    const matchesTopic=clubFilter==="all"||club.topic.toLowerCase()===clubFilter;
-    const matchesQuery=!query||`${club.name} ${club.topic} ${club.description}`.toLowerCase().includes(query);
-    return matchesTopic&&matchesQuery;
-  });
-}
-
-async function loadClubs() {
-  if(clubsLoading||!owner)return;
-  const account=owner;clubsLoading=true;clubsError="";
-  try{
-    const result=await requestClub();
-    if(account!==owner)return;
-    if(!Array.isArray(result.clubs))throw new Error("The server returned an incomplete Club list.");
-    clubs=result.clubs;clubsLoadedAt=Date.now();
-  }catch(error){if(account===owner){clubsError=errorMessage(error);clubsLoadedAt=Date.now();}}
-  finally{if(account===owner){clubsLoading=false;repaint();}}
-}
-
-async function loadClubMessages(poll=false) {
-  if(!selectedClub||clubMessagesLoading||clubPolling)return;
-  const account=owner,clubId=selectedClub.id;
-  if(poll){
-    const scroller=dependencies.app.querySelector(".cf-club-messages");
-    if(scroller)clubStickToBottom=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<80;
-    clubPolling=true;
-  }else clubMessagesLoading=true;
-  try{
-    const cursorQuery=poll&&clubMessagesCursor?`?after=${encodeURIComponent(clubMessagesCursor)}`:"";
-    const result=await requestClub(`/${encodeURIComponent(clubId)}/messages${cursorQuery}`);
-    if(account!==owner||selectedClub?.id!==clubId)return;
-    if(!Array.isArray(result.messages))throw new Error("The server returned an incomplete chat.");
-    const previous=new Set(clubMessages.map(message=>message.id));
-    const merged=new Map([...clubMessages,...result.messages].map(message=>[message.id,message]));
-    clubMessages=[...merged.values()].sort((a,b)=>Number(a.createdAt)-Number(b.createdAt)||String(a.id).localeCompare(String(b.id))).slice(-120);
-    clubMessagesCursor=result.cursor||clubMessagesCursor;
-    clubMessagesLoadedAt=Date.now();clubMessagesError="";
-    if(!poll)clubMessagesLoading=false;
-    if(!poll||result.messages.some(message=>!previous.has(message.id)))repaint();
-  }catch(error){
-    if(account===owner&&selectedClub?.id===clubId&&!poll){clubMessagesLoading=false;clubMessagesError=errorMessage(error);repaint();}
-  }finally{
-    if(account===owner&&selectedClub?.id===clubId){
-      if(poll)clubPolling=false;else clubMessagesLoading=false;
-    }
-  }
-}
-
-function advanceClubMessagesCursor(message) {
-  if(!message?.createdAt||!message?.id)return;
-  const current=clubMessagesCursor?/^(\d{1,16}):([a-f0-9-]{36})$/i.exec(clubMessagesCursor):null;
-  const nextTime=Number(message.createdAt),currentTime=Number(current?.[1]||0);
-  if(!current||nextTime>currentTime||(nextTime===currentTime&&String(message.id)>current[2])){
-    clubMessagesCursor=`${nextTime}:${message.id}`;
-  }
-}
-
-function stopClubPolling() {
-  if(clubPollTimer)clearInterval(clubPollTimer);
-  clubPollTimer=null;clubPolling=false;
-}
-
-function startClubPolling() {
-  if(clubPollTimer)return;
-  clubPollTimer=setInterval(()=>{
-    if(clubsMode&&selectedClub&&(typeof document==="undefined"||document.visibilityState==="visible"))void loadClubMessages(true);
-  },3000);
-}
-
-function openClubChat(club) {
-  stopClubPolling();clubsMode=true;selectedClub=club;clubMessages=[];clubMessagesError="";
-  clubMessagesLoading=false;clubMessagesLoadedAt=0;clubMessagesCursor=null;clubDraft="";clubSending=false;clubStickToBottom=true;
-  void loadClubMessages();startClubPolling();repaint();
-}
-
-async function joinClub(club) {
-  try{
-    const result=await requestClub(`/${encodeURIComponent(club.id)}/join`,{method:"POST"});
-    if(result.status==="active"){
-      clubs=clubs.map(item=>item.id===club.id?{...item,membershipStatus:"active",membershipRole:"member",
-        memberCount:(Number(item.memberCount)||0)+(item.membershipStatus==="active"?0:1)}:item);
-      openClubChat({...club,membershipStatus:"active",membershipRole:"member",
-        memberCount:(Number(club.memberCount)||0)+(club.membershipStatus==="active"?0:1)});
-    }else{
-      clubs=clubs.map(item=>item.id===club.id?{...item,membershipStatus:"pending"}:item);
-      dependencies.toast("Request sent. The Club owner can approve it.");
-      repaint();
-    }
-  }catch(error){dependencies.toast(errorMessage(error));}
-}
-
-function createClubDialog() {
-  const topics=[...new Set(clubs.map(club=>club.topic).filter(Boolean))];
-  const selectedCover=CLUB_COVER_DEFAULT;
-  openDialog("Create a Club",`<p>Start a shared conversation around something you care about.</p>
-    <form data-cf-club-editor>
-      <fieldset class="cf-cover-picker">
-        <legend>Club cover</legend>
-        <div class="cf-cover-preview">${clubCoverMarkup({coverPresetId:selectedCover},"cf-club-cover-preview")}<span data-cf-cover-preview-label>Minimal Mesh</span></div>
-        <label class="cf-cover-upload"><input name="coverFile" type="file" accept="image/jpeg,image/png,image/webp"><span>Upload your own cover</span></label>
-        <div class="cf-cover-grid" role="group" aria-label="Choose a Club cover">
-          ${CLUB_COVER_PRESETS.map(([id,title])=>`<button type="button" class="cf-cover-option" data-cf-cover-preset="${e(id)}" aria-label="Choose ${e(title)} cover" aria-pressed="${id===selectedCover}">
-            <img src="${e(clubCoverPath(id))}" alt="" loading="lazy" decoding="async"><span>${e(title)}</span></button>`).join("")}
-        </div>
-        <input type="hidden" name="coverPresetId" value="${e(selectedCover)}">
-        <p class="cf-note" data-cf-cover-status>Choose a preset or upload a JPG, PNG, or WebP image up to 10 MB.</p>
-      </fieldset>
-      <label class="cf-field">Club name <span class="cf-note">Optional</span><input name="name" maxlength="48" placeholder="New Club"></label>
-      <label class="cf-field">Category <span class="cf-note">Optional</span><input name="topic" maxlength="48" list="cf-club-topics" placeholder="General">
-        <datalist id="cf-club-topics">${topics.map(topic=>`<option value="${e(topic)}"></option>`).join("")}</datalist></label>
-      <label class="cf-field">Description <span class="cf-note">Optional</span><textarea name="description" maxlength="400" placeholder="What brings people together?"></textarea></label>
-      <label class="cf-field">Who can join?<select name="privacy">
-        <option value="public">Public — anyone can join</option>
-        <option value="request_to_join">Private — people request to join</option>
-      </select></label>
-      <p class="cf-note">Private Clubs remain discoverable, but only approved members can read or send messages.</p>
-      <button type="submit" class="cf-primary">Create Club</button>
-    </form>`,root=>{
-    root.classList.add("cf-dialog-club-create");
-    const form=root.querySelector("[data-cf-club-editor]");
-    const coverFile=form.elements.coverFile;
-    const coverPreset=form.elements.coverPresetId;
-    const preview=form.querySelector(".cf-cover-preview img");
-    const previewLabel=form.querySelector("[data-cf-cover-preview-label]");
-    const coverStatus=form.querySelector("[data-cf-cover-status]");
-    let customCover=null,previewObjectUrl="";
-    const revokePreview=()=>{
-      if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
-      previewObjectUrl="";
-    };
-    const choosePreset=id=>{
-      const preset=CLUB_COVER_PRESETS.find(([key])=>key===id);
-      if(!preset)return;
-      customCover=null;coverFile.value="";revokePreview();
-      coverPreset.value=id;preview.src=clubCoverPath(id);previewLabel.textContent=preset[1];
-      coverStatus.textContent="Choose a preset or upload a JPG, PNG, or WebP image up to 10 MB.";
-      form.querySelectorAll("[data-cf-cover-preset]").forEach(button=>{
-        button.setAttribute("aria-pressed",String(button.dataset.cfCoverPreset===id));
-      });
-    };
-    form.querySelectorAll("[data-cf-cover-preset]").forEach(button=>{
-      button.onclick=()=>choosePreset(button.dataset.cfCoverPreset);
-    });
-    coverFile.addEventListener("change",()=>{
-      const file=coverFile.files?.[0];
-      if(!file)return;
-      if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024){
-        coverFile.value="";customCover=null;
-        failInDialog(new Error("Choose a JPG, PNG, or WebP image smaller than 10 MB."));
-        return;
-      }
-      customCover=file;coverPreset.value="";revokePreview();
-      previewObjectUrl=URL.createObjectURL(file);preview.src=previewObjectUrl;
-      previewLabel.textContent=file.name||"Your uploaded cover";
-      coverStatus.textContent="Your photo will be uploaded securely when you create the Club.";
-      form.querySelectorAll("[data-cf-cover-preset]").forEach(button=>button.setAttribute("aria-pressed","false"));
-    });
-    root.addEventListener("close",revokePreview,{once:true});
-    form.onsubmit=event=>{
-      event.preventDefault();
-      const button=form.querySelector('button[type="submit"]');
-      const selectedUpload=customCover;
-      const selectedPreset=coverPreset.value;
-      const clubDetails={
-        name:form.elements.name.value.trim(),topic:form.elements.topic.value.trim(),
-        description:form.elements.description.value.trim(),privacy:form.elements.privacy.value,
-      };
-      void pending(button,async()=>{
-        let uploadedReference="";
-        if(selectedUpload){
-          coverStatus.textContent="Uploading your cover…";
-          const {putLocalMedia}=await import("./local-media.js");
-          uploadedReference=await putLocalMedia(selectedUpload,undefined,undefined,{scope:"public",role:"media"});
-        }
-        let result;
-        try{
-          result=await requestClub("",{method:"POST",body:{
-            ...clubDetails,
-            ...(selectedUpload?{coverMediaId:uploadedReference.replace(/^oldtime-media:/,"")}:{coverPresetId:selectedPreset}),
-          }});
-        }catch(error){
-          if(uploadedReference){
-            try{
-              const {deleteLocalMedia}=await import("./local-media.js");
-              await deleteLocalMedia(uploadedReference);
-            }catch{}
-          }
-          throw error;
-        }
-        if(!result.club)throw new Error("The Club could not be created.");
-        clubs=[result.club,...clubs.filter(item=>item.id!==result.club.id)];
-        clubsLoadedAt=Date.now();closeDialog();openClubChat(result.club);
-      });
-    };
-  });
-}
-
-function clubJoinRequestsDialog(club) {
-  openDialog("Join requests",`<p>Approve people to add them to the shared chat.</p><div class="cf-club-request-list" data-cf-club-requests-list>Loading requests…</div>`,root=>{
-    const list=root.querySelector("[data-cf-club-requests-list]");
-    const paint=requests=>{
-      list.innerHTML=requests.length?requests.map(person=>`<article class="cf-club-request">
-        ${avatarMarkup(person,"cf-club-avatar")}<span><b>${e(person.displayName||person.username)}</b><small>@${e(person.username)}</small></span>
-        <button type="button" data-cf-club-decision="approve" data-member-id="${e(person.id)}">Approve</button>
-        <button type="button" data-cf-club-decision="decline" data-member-id="${e(person.id)}">Decline</button>
-      </article>`).join(""):"<p>No pending requests.</p>";
-      root.querySelectorAll("[data-cf-club-decision]").forEach(button=>button.onclick=()=>void pending(button,async()=>{
-        await requestClub(`/${encodeURIComponent(club.id)}/requests/${encodeURIComponent(button.dataset.memberId)}`,{
-          method:"POST",body:{decision:button.dataset.cfClubDecision},
-        });
-        if(button.dataset.cfClubDecision==="approve")club.memberCount=(Number(club.memberCount)||0)+1;
-        const result=await requestClub(`/${encodeURIComponent(club.id)}/requests`);
-        paint(result.requests||[]);clubsLoadedAt=0;repaint();
-      }));
-    };
-    void requestClub(`/${encodeURIComponent(club.id)}/requests`)
-      .then(result=>{if(root.isConnected)paint(result.requests||[]);})
-      .catch(error=>{if(root.isConnected)list.textContent=errorMessage(error);});
-  });
-}
-
-function clubCoverEditDialog(club) {
-  const currentPreset=CLUB_COVER_PRESETS.some(([id])=>id===club.coverPresetId)?club.coverPresetId:"";
-  openDialog("Change Club cover",`<p>Choose a preset or upload a new cover image.</p>
-    <form data-cf-club-cover-editor>
-      <div class="cf-cover-preview">${clubCoverMarkup(club,"cf-club-cover-preview")}<span data-cf-cover-preview-label>${e(currentPreset?CLUB_COVER_PRESETS.find(([id])=>id===currentPreset)?.[1]:"Current cover")}</span></div>
-      <label class="cf-cover-upload"><input name="coverFile" type="file" accept="image/jpeg,image/png,image/webp"><span>Upload a new cover</span></label>
-      <div class="cf-cover-grid" role="group" aria-label="Choose a Club cover">
-        ${CLUB_COVER_PRESETS.map(([id,title])=>`<button type="button" class="cf-cover-option" data-cf-cover-preset="${e(id)}" aria-label="Choose ${e(title)} cover" aria-pressed="${id===currentPreset}">
-          <img src="${e(clubCoverPath(id))}" alt="" loading="lazy" decoding="async"><span>${e(title)}</span></button>`).join("")}
-      </div>
-      <input type="hidden" name="coverPresetId" value="${e(currentPreset)}">
-      <p class="cf-note" data-cf-cover-status>Save to apply the new cover to this Club.</p>
-      <button type="submit" class="cf-primary">Save cover</button>
-    </form>`,root=>{
-    root.classList.add("cf-dialog-club-create");
-    const form=root.querySelector("[data-cf-club-cover-editor]");
-    const coverFile=form.elements.coverFile,coverPreset=form.elements.coverPresetId;
-    const preview=form.querySelector(".cf-cover-preview img");
-    const previewLabel=form.querySelector("[data-cf-cover-preview-label]");
-    const status=form.querySelector("[data-cf-cover-status]");
-    let customCover=null,previewObjectUrl="";
-    const revokePreview=()=>{
-      if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
-      previewObjectUrl="";
-    };
-    const choosePreset=id=>{
-      const preset=CLUB_COVER_PRESETS.find(([key])=>key===id);
-      if(!preset)return;
-      customCover=null;coverFile.value="";revokePreview();
-      coverPreset.value=id;preview.removeAttribute("data-cf-club-cover-media");
-      preview.src=clubCoverPath(id);previewLabel.textContent=preset[1];
-      status.textContent="Preset selected. Save to apply it.";
-      form.querySelectorAll("[data-cf-cover-preset]").forEach(button=>{
-        button.setAttribute("aria-pressed",String(button.dataset.cfCoverPreset===id));
-      });
-    };
-    form.querySelectorAll("[data-cf-cover-preset]").forEach(button=>{
-      button.onclick=()=>choosePreset(button.dataset.cfCoverPreset);
-    });
-    coverFile.addEventListener("change",()=>{
-      const file=coverFile.files?.[0];
-      if(!file)return;
-      if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024){
-        coverFile.value="";customCover=null;
-        failInDialog(new Error("Choose a JPG, PNG, or WebP image smaller than 10 MB."));
-        return;
-      }
-      customCover=file;coverPreset.value="";revokePreview();
-      preview.removeAttribute("data-cf-club-cover-media");
-      previewObjectUrl=URL.createObjectURL(file);preview.src=previewObjectUrl;
-      previewLabel.textContent=file.name||"Your uploaded cover";
-      status.textContent="Your photo will be uploaded securely when you save.";
-      form.querySelectorAll("[data-cf-cover-preset]").forEach(button=>button.setAttribute("aria-pressed","false"));
-    });
-    root.addEventListener("close",revokePreview,{once:true});
-    loadClubCoverMedia(root);
-    form.onsubmit=event=>{
-      event.preventDefault();
-      const button=form.querySelector('button[type="submit"]');
-      const selectedUpload=customCover,selectedPreset=coverPreset.value;
-      if(!selectedUpload&&!selectedPreset){
-        failInDialog(new Error("Choose a preset or upload a new cover."));
-        return;
-      }
-      void pending(button,async()=>{
-        let uploadedReference="";
-        if(selectedUpload){
-          status.textContent="Uploading your cover…";
-          const {putLocalMedia}=await import("./local-media.js");
-          uploadedReference=await putLocalMedia(selectedUpload,undefined,undefined,{scope:"public",role:"media"});
-        }
-        try{
-          const result=await requestClub(`/${encodeURIComponent(club.id)}/cover`,{
-            method:"PATCH",body:selectedUpload
-              ?{coverMediaId:uploadedReference.replace(/^oldtime-media:/,"")}
-              :{coverPresetId:selectedPreset},
-          });
-          if(!result.club)throw new Error("The Club cover could not be updated.");
-          clubs=clubs.map(item=>item.id===club.id?result.club:item);
-          if(selectedClub?.id===club.id)selectedClub=result.club;
-          closeDialog();repaint();dependencies.toast("Club cover updated.");
-        }catch(error){
-          if(uploadedReference){
-            try{
-              const {deleteLocalMedia}=await import("./local-media.js");
-              await deleteLocalMedia(uploadedReference);
-            }catch{}
-          }
-          throw error;
-        }
-      });
-    };
-  },null);
-}
-
-function clubDeleteConfirmationDialog(club) {
-  openDialog("Delete group chat",`<p>This permanently deletes the Club, its shared messages, members, and requests for everyone. Any existing posts remain, but are detached from the Club. This cannot be undone.</p>
-    <form data-cf-club-delete-form>
-      <label class="cf-field">Type <b>${e(club.name)}</b> to confirm<input name="confirmation" maxlength="48" autocomplete="off" placeholder="Club name" required></label>
-      <button type="submit" class="cf-danger" disabled>Delete group chat</button>
-      <button type="button" class="cf-club-cancel-delete" data-cf-club-cancel-delete>Cancel</button>
-    </form>`,root=>{
-    const form=root.querySelector("[data-cf-club-delete-form]");
-    const input=form.elements.confirmation;
-    const button=form.querySelector('button[type="submit"]');
-    input.addEventListener("input",()=>{button.disabled=input.value.trim()!==club.name;});
-    root.querySelector("[data-cf-club-cancel-delete]").onclick=closeDialog;
-    form.onsubmit=event=>{
-      event.preventDefault();
-      if(input.value.trim()!==club.name)return;
-      void pending(button,async()=>{
-        const result=await requestClub(`/${encodeURIComponent(club.id)}`,{
-          method:"DELETE",body:{confirmation:input.value.trim()},
-        });
-        if(result.deleted!==true)throw new Error("The Club could not be deleted.");
-        clubs=clubs.filter(item=>item.id!==club.id);clubsLoadedAt=Date.now();
-        if(selectedClub?.id===club.id){
-          selectedClub=null;clubMessages=[];clubMessagesCursor=null;clubDraft="";clubSending=false;
-          stopClubPolling();
-        }
-        closeDialog();repaint();dependencies.toast("The Club and its shared chat were deleted.");
-      });
-    };
-  },null);
-}
-
-function clubManageDialog(club) {
-  const isOwner=club.membershipRole==="owner";
-  const canReview=["owner","admin"].includes(club.membershipRole);
-  openDialog("Club settings",`<p>Manage this shared Club chat.</p>
-    <div class="cf-menu">
-      <button type="button" data-cf-club-change-cover>${ic("image")}<span>Change Club cover<small>Choose another preset or upload your own</small></span></button>
-      ${canReview?`<button type="button" data-cf-club-open-requests>${ic("users")}<span>Join requests<small>Review people waiting to join</small></span></button>`:""}
-      ${isOwner?`<button type="button" class="cf-club-delete-setting" data-cf-club-delete>${ic("trash")}<span>Delete group chat<small>Remove this Club and its messages for everyone</small></span></button>`:""}
-    </div>`,root=>{
-    root.querySelector("[data-cf-club-change-cover]").onclick=()=>{
-      closeDialog();clubCoverEditDialog(club);
-    };
-    root.querySelector("[data-cf-club-open-requests]")?.addEventListener("click",()=>{
-      closeDialog();clubJoinRequestsDialog(club);
-    });
-    root.querySelector("[data-cf-club-delete]")?.addEventListener("click",()=>{
-      closeDialog();clubDeleteConfirmationDialog(club);
-    });
-  },null);
-}
-
-function renderClubsView(deps) {
-  const modeTabs=communityModeTabs();
-  if(selectedClub){
-    const ownId=deps.api.me()?.id;
-    const canReview=["owner","admin"].includes(selectedClub.membershipRole);
-    const messages=clubMessages.map(message=>{
-      const mine=message.author?.id===ownId;
-      const time=new Date(Number(message.createdAt)||Date.now()).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-      return `<article class="cf-club-message ${mine?"is-own":""} ${message.pending?"is-pending":""}">
-        ${avatarMarkup(message.author,"cf-club-avatar")}
-        <div class="cf-club-message-body"><header><b>${e(message.author?.displayName||message.author?.username||"Member")}</b><time>${e(time)}</time></header><p>${e(message.body)}</p></div>
-      </article>`;
-    }).join("");
-    deps.shell(`<section class="screen on community-screen cf-screen" aria-label="Community Club chat" data-scroll-context="community:clubs:${e(selectedClub.id)}">
-      <div class="stories-feed-scroll" data-scroll-preserve="community-club-chat">
-        <header class="community-header"><h1>Community</h1><div class="community-header-actions">
-          <button class="community-search-button" data-cf-search aria-label="Search">${ic("search")}</button>
-          <button type="button" class="community-new-post compose-trigger" data-cf-compose aria-label="New post">${ic("compose")}</button></div></header>
-        ${modeTabs}
-        <header class="cf-club-chat-header">
-          <button type="button" class="cf-club-back" data-cf-club-back aria-label="Back to Clubs">${ic("back")}<span>Clubs</span></button>
-          <div class="cf-club-chat-identity"><h2>${e(selectedClub.name)}</h2><p>${e(selectedClub.topic)} · ${Number(selectedClub.memberCount)||0} ${Number(selectedClub.memberCount)===1?"member":"members"}</p></div>
-          ${selectedClub.membershipRole==="owner"?`<button type="button" class="cf-club-requests-button" data-cf-club-manage>${ic("gear")}<span>Manage</span></button>`:
-            canReview?`<button type="button" class="cf-club-requests-button" data-cf-club-requests>${ic("users")}<span>Requests</span></button>`:""}
-        </header>
-        <div class="cf-club-chat-cover">${clubCoverMarkup(selectedClub,"cf-club-cover-banner")}</div>
-        ${clubMessagesError?`<div class="cf-error" role="alert">${e(clubMessagesError)} <button data-cf-club-retry>Try again</button></div>`:""}
-        <div class="cf-club-messages" aria-label="Messages" aria-live="polite">
-          ${clubMessagesLoading&&!clubMessages.length?`<div class="cf-club-chat-empty">Loading chat…</div>`:
-            messages||`<div class="cf-club-chat-empty"><h3>Start the conversation</h3><p>Send the first message to your Club.</p></div>`}
-        </div>
-        <form class="cf-club-composer" data-cf-club-composer>
-          <label class="sr-only" for="cf-club-message">Message ${e(selectedClub.name)}</label>
-          <textarea id="cf-club-message" name="body" maxlength="2000" rows="1" placeholder="Message the Club" required>${e(clubDraft)}</textarea>
-          <button type="submit" aria-label="Send message" ${clubSending?"disabled":""}>${ic("sendUp")}</button>
-        </form>
-      </div></section>`,"light");
-    loadClubCoverMedia(deps.app);
-    if(clubStickToBottom){
-      const scrollToBottom=()=>{const scroller=deps.app.querySelector(".cf-club-messages");if(scroller)scroller.scrollTop=scroller.scrollHeight;clubStickToBottom=false;};
-      if(typeof requestAnimationFrame==="function")requestAnimationFrame(scrollToBottom);else clubStickToBottom=false;
-    }
-    deps.app.querySelectorAll("[data-cf-mode]").forEach(button=>button.onclick=()=>{
-      if(button.dataset.cfMode==="posts"){clubsMode=false;stopClubPolling();repaint();}
-    });
-    deps.app.querySelector("[data-cf-search]")?.addEventListener("click",deps.onSearch);
-    deps.app.querySelector("[data-cf-compose]")?.addEventListener("click",()=>{invalidateCommunityFeeds();deps.onCompose();});
-    deps.app.querySelector("[data-cf-club-back]")?.addEventListener("click",()=>{
-      selectedClub=null;clubMessages=[];clubMessagesCursor=null;clubDraft="";clubSending=false;
-      stopClubPolling();clubsLoadedAt=0;repaint();
-    });
-    deps.app.querySelector("[data-cf-club-manage]")?.addEventListener("click",()=>clubManageDialog(selectedClub));
-    deps.app.querySelector("[data-cf-club-requests]")?.addEventListener("click",()=>clubJoinRequestsDialog(selectedClub));
-    deps.app.querySelector("[data-cf-club-retry]")?.addEventListener("click",()=>{clubMessagesLoadedAt=0;void loadClubMessages();});
-    const form=deps.app.querySelector("[data-cf-club-composer]");
-    form?.elements?.body?.addEventListener("input",()=>{clubDraft=form.elements.body.value;});
-    form?.addEventListener("submit",event=>{
-      event.preventDefault();
-      const content=form.elements.body.value.trim(),club=selectedClub;
-      if(!content||!club||clubSending)return;
-      const id=crypto.randomUUID(),me=deps.api.me()||{};
-      const optimistic={id,body:content,createdAt:Date.now(),pending:true,author:{
-        id:me.id,username:me.username||"you",displayName:me.displayName||me.name||"You",
-        avatar:me.avatar||me.avatarUrl||me.profileImage||"",
-      }};
-      clubMessages=[...clubMessages,optimistic];clubDraft="";clubSending=true;
-      clubMessagesError="";clubStickToBottom=true;repaint();
-      void (async()=>{
-        try{
-          const result=await requestClub(`/${encodeURIComponent(club.id)}/messages`,{
-            method:"POST",body:{id,body:content},
-          });
-          if(selectedClub?.id!==club.id)return;
-          if(!result.message)throw new Error("The message could not be confirmed.");
-          clubMessages=[...clubMessages.filter(message=>message.id!==id),result.message];
-          clubMessages.sort((a,b)=>Number(a.createdAt)-Number(b.createdAt)||String(a.id).localeCompare(String(b.id)));
-          advanceClubMessagesCursor(result.message);
-          clubMessagesError="";clubMessagesLoadedAt=Date.now();clubStickToBottom=true;
-        }catch(error){
-          if(selectedClub?.id!==club.id)return;
-          clubMessages=clubMessages.filter(message=>message.id!==id);
-          if(!clubDraft)clubDraft=content;
-          clubMessagesError=errorMessage(error);clubStickToBottom=true;
-        }finally{
-          if(selectedClub?.id===club.id){
-            clubSending=false;repaint();
-            if(!clubMessagesError&&typeof requestAnimationFrame==="function"){
-              requestAnimationFrame(()=>deps.app.querySelector("#cf-club-message")?.focus({preventScroll:true}));
-            }
-          }
-        }
-      })();
-    });
-    return;
-  }
-
-  const filtered=visibleClubs(),topics=[...new Set(clubs.map(club=>club.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-  const categories=`<div class="cf-club-categories" aria-label="Club categories">
-    <button type="button" data-cf-club-topic="all" aria-pressed="${clubFilter==="all"}"><span class="cf-club-avatar-stack cf-category-stack">${clubs.slice(0,3).map(club=>avatarMarkup(club.owner,"cf-club-avatar")).join("")}</span><b>All</b></button>
-    ${topics.map(topic=>{
-      const group=clubs.filter(club=>club.topic.toLowerCase()===topic.toLowerCase());
-      return `<button type="button" data-cf-club-topic="${e(topic.toLowerCase())}" aria-pressed="${clubFilter===topic.toLowerCase()}">
-        <span class="cf-club-avatar-stack cf-category-stack">${group.slice(0,3).map(club=>avatarMarkup(club.owner,"cf-club-avatar")).join("")}</span><b>${e(topic)}</b></button>`;
-    }).join("")}
-  </div>`;
-  const yours=filtered.filter(club=>club.membershipStatus==="active");
-  const discover=filtered.filter(club=>club.membershipStatus!=="active");
-  const yourMarkup=yours.map(clubCardMarkup).join("");
-  const discoverMarkup=discover.map(clubCardMarkup).join("");
-  deps.shell(`<section class="screen on community-screen cf-screen" aria-label="Community Clubs" data-scroll-context="community:clubs">
-    <div class="stories-feed-scroll" data-scroll-preserve="community-clubs">
-      <header class="community-header"><h1>Community</h1><div class="community-header-actions">
-        <button class="community-search-button" data-cf-search aria-label="Search">${ic("search")}</button>
-        <button type="button" class="community-new-post compose-trigger" data-cf-compose aria-label="New post">${ic("compose")}</button></div></header>
-      ${modeTabs}
-      <section class="cf-club-library">
-        <header class="cf-club-library-heading"><div><h2>Clubs</h2><p>${clubs.length} ${clubs.length===1?"space":"spaces"} to talk</p></div>
-          <button type="button" class="cf-primary cf-club-create-btn" data-cf-club-create>${ic("plus")}<span>Create Club</span></button></header>
-        ${categories}
-        <form class="cf-club-search" data-cf-club-search><input type="search" name="query" value="${e(clubSearch)}" placeholder="Search Clubs and categories" aria-label="Search Clubs and categories"><button type="submit">${ic("search")}</button></form>
-        ${clubsError?`<div class="cf-error" role="alert">Clubs couldn’t load. <button data-cf-club-reload>Try again</button></div>`:""}
-        ${clubsLoading&&!clubs.length?`<div class="cf-skeletons" role="status" aria-label="Loading Clubs">${[1,2,3].map(()=>'<div><i></i><span></span><span></span></div>').join("")}</div>`:""}
-        ${(!clubsLoading&&!clubsError)||clubs.length?`<section class="cf-club-section cf-club-section--yours"><header><h3>Your Clubs</h3><span>${yours.length}</span></header>
-          <div class="cf-club-grid cf-club-grid--yours">${yourMarkup||`<p class="cf-club-section-empty">Clubs you join will appear here and open straight into their shared chats.</p>`}</div></section>
-          <section class="cf-club-section cf-club-section--discover"><header><h3>Discover Clubs</h3><span>${discover.length}</span></header>
-          <div class="cf-club-grid cf-club-grid--discover">${discoverMarkup||`<p class="cf-club-section-empty">${filtered.length?"You’re in every matching Club.":"No Clubs match this search or category yet."}</p>`}</div></section>`:""}
-      </section>
-    </div></section>`,"light");
-  loadClubCoverMedia(deps.app);
-  deps.app.querySelectorAll("[data-cf-mode]").forEach(button=>button.onclick=()=>{
-    if(button.dataset.cfMode==="posts"){clubsMode=false;stopClubPolling();repaint();}
-  });
-  deps.app.querySelector("[data-cf-search]")?.addEventListener("click",deps.onSearch);
-  deps.app.querySelector("[data-cf-compose]")?.addEventListener("click",()=>{invalidateCommunityFeeds();deps.onCompose();});
-  deps.app.querySelectorAll("[data-cf-club-create]").forEach(button=>button.onclick=createClubDialog);
-  deps.app.querySelectorAll("[data-cf-club-topic]").forEach(button=>button.onclick=()=>{
-    clubFilter=button.dataset.cfClubTopic||"all";repaint();
-  });
-  deps.app.querySelector("[data-cf-club-search]")?.addEventListener("submit",event=>{
-    event.preventDefault();clubSearch=event.currentTarget.elements.query.value.trim();repaint();
-  });
-  deps.app.querySelectorAll("[data-cf-club-open]").forEach(button=>button.onclick=()=>{
-    const club=clubs.find(item=>item.id===button.dataset.cfClubOpen);if(!club)return;
-    if(club.membershipStatus==="active")openClubChat(club);
-    else if(club.membershipStatus==="pending")dependencies.toast("Your request is waiting for Club approval.");
-    else void joinClub(club);
-  });
-  deps.app.querySelectorAll("[data-cf-club-join]").forEach(button=>button.onclick=()=>{
-    const club=clubs.find(item=>item.id===button.dataset.cfClubJoin);if(club)void joinClub(club);
-  });
-  deps.app.querySelector("[data-cf-club-reload]")?.addEventListener("click",()=>{clubsLoadedAt=0;void loadClubs();});
+  },{onBack:settingsMenu});
 }
 
 export function renderCommunityFeeds(deps) {
@@ -1012,13 +369,6 @@ export function renderCommunityFeeds(deps) {
   if(!id)return;
   const me=deps.api.me(),relationships=JSON.stringify([me?.following,me?.friends,deps.api.db()?.blocks]);
   if(relationshipKey!==relationships){relationshipKey=relationships;invalidateFeeds();}
-  if(clubsMode){
-    if(selectedClub){
-      if(!clubMessagesLoading&&!clubMessagesLoadedAt)void loadClubMessages();
-      startClubPolling();
-    }else if(!clubsLoading&&Date.now()-clubsLoadedAt>30000)void loadClubs();
-    renderClubsView(deps);return;
-  }
   if(!settingsLoading&&!feed.loading&&!feed.error&&Date.now()-feed.loadedAt>30000)void loadFeed();
   const recommended=["discover","popular","media"].includes(active)&&!settingsLoading&&!settingsError&&!preferences.filters?.[active]?.onlyFollowing;
   if(recommended&&!suggestions.loading&&Date.now()-suggestions.loadedAt>60000)void loadSuggestions();
@@ -1041,7 +391,6 @@ export function renderCommunityFeeds(deps) {
       <header class="community-header"><h1>Community</h1><div class="community-header-actions">
         <button class="community-search-button" data-cf-search aria-label="Search">${ic("search")}</button>
         <button type="button" class="community-new-post compose-trigger" data-cf-compose aria-label="New post">${ic("compose")}</button></div></header>
-      ${communityModeTabs()}
       <div class="cf-feed-header"><nav class="cf-feed-tabs" aria-label="Pinned Community feeds">${preferences.pinned.map(id=>`<button type="button" data-cf-feed="${e(id)}" aria-current="${active===id?"page":"false"}">${e(label(id))}</button>`).join("")}</nav>
       <button class="cf-controls" data-cf-controls aria-label="Community feed controls">${ic("feedPreferences")}</button></div>
       ${stamp?`<div class="cf-caught-up">${ic("check")}<span>${newer?`${newer} newer ${newer===1?"post":"posts"} on this page`:"You’re caught up on this page"}</span></div>`:""}
@@ -1066,9 +415,6 @@ export function renderCommunityFeeds(deps) {
     const touch=event.changedTouches[0],start=pullStart;pullStart=null;
     if(start&&touch&&touch.clientY-start.y>75&&Math.abs(touch.clientX-start.x)<40&&!feed.loading)void loadFeed();
   },{passive:true});
-  deps.app.querySelectorAll("[data-cf-mode]").forEach(button=>button.onclick=()=>{
-    if(button.dataset.cfMode==="clubs"){clubsMode=true;clubsLoadedAt=0;repaint();}
-  });
   deps.app.querySelectorAll("[data-cf-feed]").forEach(b=>b.onclick=()=>selectFeed(b.dataset.cfFeed));
   deps.app.querySelectorAll("[data-cf-search]").forEach(b=>b.onclick=deps.onSearch);
   deps.app.querySelectorAll("[data-cf-suggestions-dismiss]").forEach(button=>button.onclick=()=>{
@@ -1087,7 +433,7 @@ export function renderCommunityFeeds(deps) {
   deps.app.querySelectorAll("[data-cf-controls]").forEach(b=>b.onclick=()=>{
     if(settingsLoading)return deps.toast("Your feed controls are loading.");
     if(settingsError){void loadSettings();return deps.toast("Retrying your feed controls.");}
-    settingsMenu(b);
+    settingsMenu();
   });
   deps.app.querySelectorAll("[data-cf-reload]").forEach(b=>b.onclick=()=>{feed.loadedAt=0;feed.error="";void loadFeed();repaint();});
   deps.app.querySelector("[data-cf-settings-retry]")?.addEventListener("click",()=>{void loadSettings();});
@@ -1104,7 +450,6 @@ export function showPublishedPost(post) {
   const currentUser=dependencies?.api.me();
   const authorId=typeof post?.author==="string"?post.author:post?.author?.id;
   if(!post?.id||!["community","both"].includes(post.destination)||authorId!==currentUser?.id)return false;
-  if(clubsMode){clubsMode=false;stopClubPolling();}
   if(active!=="discover"){
     const scroller=dependencies.app.querySelector(".stories-feed-scroll");
     feedCache.set(active,{...feed,loading:false,scrollTop:scroller?.scrollTop||0});

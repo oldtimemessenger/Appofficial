@@ -97,9 +97,15 @@
 #app .conversation-screen .reacts { gap:5px;margin-top:7px; }
 #app .conversation-screen .reaction-chip {
   min-height:29px;padding:3px 9px;border-color:#e4e7ed;
-  background:#fff;box-shadow:none;
+  background:#fff;box-shadow:none;display:inline-flex;align-items:center;gap:4px;
 }
-#app .conversation-screen .reaction-chip.mine { border-color:#e5e7eb;background:#f2f4f7;color:#17191c; }
+#app .conversation-screen .reaction-chip.is-sticker-reaction {
+  min-height:32px;padding:3px 9px 3px 6px;gap:5px;border-radius:999px;
+}
+#app .conversation-screen .reaction-chip.is-sticker-reaction .ot-sticker-wrap {
+  width:22px;height:22px;flex:0 0 22px;
+}
+#app .conversation-screen .reaction-chip.mine { border-color:#dbe4f5;background:#eef5ff;color:#17191c; }
 #app .conversation-screen .message-media {
   display:block;width:min(100%,300px);max-height:340px;
   margin:2px 0 5px;border-radius:14px;background:#e9edf2;

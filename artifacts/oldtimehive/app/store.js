@@ -58,6 +58,7 @@ let cloudFeedLoading = false;
 let cloudFeedOwnerToken = null;
 let cloudFeedError = "";
 let cloudFeedNextOffset = 0;
+let cloudFeedNextCursor = null;
 let cloudFeedHasMore = false;
 let cloudDiscoveryFeed = [];
 let cloudDiscoveryFeedLoaded = false;
@@ -194,6 +195,7 @@ function clearCloudContent() {
   cloudFeedOwnerToken = null;
   cloudFeedError = "";
   cloudFeedNextOffset = 0;
+  cloudFeedNextCursor = null;
   cloudFeedHasMore = false;
   cloudDiscoveryFeed = [];
   cloudDiscoveryFeedLoaded = false;
@@ -288,7 +290,7 @@ function saveCloudSession(response) {
     }));
     notifyCloudSessionChange();
   } catch {
-    throw new Error("Secure sign-in could not be saved in this browser. Check your storage settings and try again.");
+    throw new Error("Couldn't save your sign-in session. Check your privacy settings and try again.");
   }
 }
 
@@ -363,7 +365,7 @@ async function cloudRequest(path, {
       ensureCurrentCloudSession(session);
       const error = new Error(controller?.signal.aborted && !signal?.aborted
         ? "The online request took too long. Check your connection and try again."
-        : "The online service could not be reached. Check your connection and try again.");
+        : "Unable to connect. Check your connection and try again.");
       error.name = cause instanceof Error ? cause.name : "NetworkError";
       error.cause = cause;
       error.request = requestInfo;
@@ -486,7 +488,7 @@ function cloudAuthorId(author) {
 }
 
 function normalizeCloudStory(story) {
-  if (!story?.id || !story.author?.id) throw new Error("The online service returned an invalid Story.");
+  if (!story?.id || !story.author?.id) throw new Error("Couldn't load this Story.");
   return {
     id: story.id, author: cloudAuthorId(story.author),
     kind: story.mediaType || (story.hasMedia ? "photo" : "text"),
@@ -1386,7 +1388,7 @@ export const api = {
       const persistedUser = state.users.find(item =>
         item.cloudAccountId === result.account.id || item.id === result.account.id
       );
-      if (!persistedUser) throw new Error("The saved profile could not be refreshed in this browser.");
+      if (!persistedUser) throw new Error("Couldn't refresh your profile. Please try again.");
       Object.assign(persistedUser, updatedUser);
     }, { syncCloudState: false });
     for (const [key, cached] of cloudProfiles) {
@@ -1537,6 +1539,7 @@ export const api = {
   cloudAuthorId,
   authMode: () => getCloudSession() ? "cloud" : allowsTestOnlyLocalAccount() ? "local" : "signed-out",
   authProvider: () => getCloudSession()?.authProvider || "password",
+  cloudAccessToken: () => getCloudSession()?.accessToken || null,
   async finishCognitoSignIn(input, expectedAccountId = null) {
     const session = getCloudSession();
     if ((input.intent === "link" && !expectedAccountId) ||
@@ -1688,7 +1691,7 @@ export const api = {
         { session },
       );
       ensureCurrentCloudSession(session);
-      if (!Array.isArray(result.posts)) throw new Error("The online service returned an invalid profile post page.");
+      if (!Array.isArray(result.posts)) throw new Error("Couldn't load profile posts.");
       const page = result.posts.filter(post => !deletedCloudPostIds.has(post.id)).map(normalizeCloudPost);
       const current = cloudProfilePostLists.get(key);
       if (!current || current.ownerToken !== session.accessToken) {
@@ -2578,7 +2581,7 @@ export const api = {
     });
     ensureCurrentCloudSession(session);
     if (result?.status !== (decision === "accept" ? "accepted" : "declined")) {
-      throw new Error("The online service could not confirm your response.");
+      throw new Error("Couldn't confirm your response. Please try again.");
     }
     return result;
   },
@@ -2978,7 +2981,7 @@ export const api = {
         },
       });
       storyId = result.story?.id || "";
-      if (!storyId) throw new Error("The online service did not return the new Story.");
+      if (!storyId) throw new Error("Couldn't publish your Story. Please try again.");
       ensureCurrentCloudSession(session);
       const story = normalizeCloudStory(result.story);
       cloudStories = [story, ...cloudStories.filter(item => item.id !== story.id)];
@@ -2989,7 +2992,7 @@ export const api = {
       // A confirmed creation must not be deleted or published a second time just
       // because refreshing or displaying its response failed.
       if (storyId) {
-        const confirmed = new Error("Your Story was saved to Cloudflare. Refresh Stories if it is not visible yet.");
+        const confirmed = new Error("Story published. Refresh if it doesn't appear right away.");
         confirmed.publishedId = storyId;
         throw confirmed;
       }
@@ -3367,7 +3370,7 @@ export const api = {
         { session },
       );
       ensureCurrentCloudSession(session);
-      if (!Array.isArray(result.posts)) throw new Error("The online service returned an invalid repost list.");
+      if (!Array.isArray(result.posts)) throw new Error("Couldn't load reposts.");
       const state = {
         posts: result.posts.filter(post => !deletedCloudPostIds.has(post.id)).map(normalizeCloudPost),
         loaded: true,
@@ -3410,7 +3413,7 @@ export const api = {
         { session },
       );
       ensureCurrentCloudSession(session);
-      if (!Array.isArray(result.posts)) throw new Error("The online service returned an invalid repost list.");
+      if (!Array.isArray(result.posts)) throw new Error("Couldn't load reposts.");
       const page = result.posts.filter(post => !deletedCloudPostIds.has(post.id)).map(normalizeCloudPost);
       const current = cloudProfileRepostLists.get(key);
       if (!current || current.ownerToken !== session.accessToken) {
@@ -3517,6 +3520,7 @@ export const api = {
       cloudFeed = [];
       cloudFeedLoaded = false;
       cloudFeedNextOffset = 0;
+      cloudFeedNextCursor = null;
       cloudFeedHasMore = false;
     }
     cloudFeedSurface = surface;
@@ -3535,6 +3539,7 @@ export const api = {
       cloudFeedNextOffset = Number.isSafeInteger(result.nextOffset) && result.nextOffset >= 0
         ? result.nextOffset
         : result.posts.length;
+      cloudFeedNextCursor = typeof result.nextCursor === "string" && result.nextCursor ? result.nextCursor : null;
       cloudFeedHasMore = typeof result.hasMore === "boolean"
         ? result.hasMore
         : result.posts.length === CLOUD_FEED_PAGE_SIZE;
@@ -3561,8 +3566,9 @@ export const api = {
     cloudFeedOwnerToken = session.accessToken;
     cloudFeedError = "";
     try {
+      const cursorQuery = cloudFeedNextCursor ? `&cursor=${encodeURIComponent(cloudFeedNextCursor)}` : "";
       const result = await cloudRequest(
-        `/api/feed?surface=${encodeURIComponent(cloudFeedSurface)}&limit=${CLOUD_FEED_PAGE_SIZE}&offset=${cloudFeedNextOffset}`,
+        `/api/feed?surface=${encodeURIComponent(cloudFeedSurface)}&limit=${CLOUD_FEED_PAGE_SIZE}&offset=${cloudFeedNextOffset}${cursorQuery}`,
         { session }
       );
       ensureCurrentCloudSession(session);
@@ -3573,6 +3579,7 @@ export const api = {
       cloudFeedNextOffset = Number.isSafeInteger(result.nextOffset) && result.nextOffset >= cloudFeedNextOffset
         ? result.nextOffset
         : cloudFeedNextOffset + result.posts.length;
+      cloudFeedNextCursor = typeof result.nextCursor === "string" && result.nextCursor ? result.nextCursor : null;
       cloudFeedHasMore = typeof result.hasMore === "boolean"
         ? result.hasMore
         : result.posts.length === CLOUD_FEED_PAGE_SIZE;
@@ -3955,7 +3962,7 @@ export const api = {
     });
     ensureCurrentCloudSession(session);
     if (typeof result.reposted !== "boolean" || !Number.isSafeInteger(result.repostCount) || result.repostCount < 0) {
-      throw new Error("The online service returned an invalid repost update.");
+      throw new Error("Couldn't update repost. Please try again.");
     }
     forEachCloudPostCopy(id, post => {
       const me = api.me();
@@ -3998,7 +4005,7 @@ export const api = {
         method: archived ? "PUT" : "DELETE",
       });
       ensureCurrentCloudSession(session);
-      if (result?.archived !== Boolean(archived)) throw new Error("The online service could not confirm the archive change.");
+      if (result?.archived !== Boolean(archived)) throw new Error("Couldn't update archive status. Please try again.");
       const updated = { ...post, archivedAt: archived ? Number(result.archivedAt) || Date.now() : null };
       const wasInFeed = cloudFeed.some(item => item.id === id);
       const wasInCommunity = cloudCommunityFeed.some(item => item.id === id);
@@ -4075,7 +4082,7 @@ export const api = {
       });
       ensureCurrentCloudSession(session);
       if (!result?.post || String(result.post.id) !== String(id)) {
-        throw new Error("The online service returned an invalid post update.");
+        throw new Error("Couldn't update this post. Please try again.");
       }
       const updated = normalizeCloudPost(result.post);
       forEachCloudPostCopy(id, copy => Object.assign(copy, updated));
@@ -4128,7 +4135,7 @@ export const api = {
     const story = cloudStories.find(item => item.id === id) || this.db().stories.find(item => item.id === id);
     if (!story || story.author !== this.me()?.id) throw new Error("You can only save your own Stories.");
     if (story.cloud) return this.saveCloudStory(id, savedToProfile);
-    throw new Error("This Story is stored on this device only. Publish it online before saving it to your profile.");
+    throw new Error("Publish this Story before saving it to your profile.");
   },
   async deleteCloudPost(id) {
     const session = getCloudSession();

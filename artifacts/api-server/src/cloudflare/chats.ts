@@ -8,7 +8,7 @@ const stateSchema=z.object({
   savedMessageIds:z.array(z.string().min(3).max(80)).max(1000).optional(),hiddenMessageIds:z.array(z.string().min(3).max(80)).max(2000).optional(),
   keptMessageIds:z.array(z.string().min(3).max(80)).max(1000).optional(),disappear:z.enum(["off","10 seconds","24 hours","after view"]).optional(),
   mutedUntil:z.number().int().min(0).optional(),wallpaper:z.enum(["","#e7f6e9"]).optional(),locked:z.boolean().optional(),shareReceipts:z.boolean().optional(),markedUnread:z.boolean().optional(),
-  reactions:z.record(z.string(),z.array(z.string().min(1).max(16)).max(7)).optional(),pollVotes:z.record(z.string(),z.number().int().min(0).max(9)).optional(),
+  reactions:z.record(z.string(),z.array(z.string().min(1).max(96)).max(12)).optional(),pollVotes:z.record(z.string(),z.number().int().min(0).max(9)).optional(),
 }).strict();
 const metadataSchema=z.object({
   replyTo:z.string().min(3).max(80).optional(),caption:z.string().max(2000).optional(),fileName:z.string().max(200).optional(),

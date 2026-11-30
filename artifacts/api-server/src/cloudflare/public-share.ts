@@ -45,5 +45,9 @@ export async function publicShareImage(request:Request,db:Database,bucket:MediaB
  if(!image)throw new ApiError(404,"This image isn’t available.");
  const stored=await bucket.get(image.object_key);
  if(!stored)throw new ApiError(404,"This image isn’t available.");
- return new Response(stored.body,{headers:{"content-type":image.content_type,"cache-control":"no-store","x-content-type-options":"nosniff"}});
+ return new Response(stored.body,{headers:{
+  "content-type":image.content_type,
+  "cache-control":"public, max-age=31536000, immutable",
+  "x-content-type-options":"nosniff",
+ }});
 }

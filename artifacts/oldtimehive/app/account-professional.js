@@ -256,8 +256,8 @@ export function renderAccountToolsScreen(view, ctx) {
     }
     function audienceHtml() {
       const a = data.audience || {}, act = Array.isArray(a.activity) ? a.activity : [];
-      return `<section class="ap-card"><h2>When your audience is active</h2>${act.length ? '<div class="ap-chart" data-ap-chart role="img" aria-label="Bar chart of audience events by hour"></div><p class="ap-note">Events are summed across the selected days, in UTC, as reported by the server. Rows below the privacy minimum are left out.</p>' : '<p class="ap-empty">Not enough activity to show this without exposing individuals.</p>'}</section>
-        <section class="ap-card"><h2>Demographics</h2><p>${a.demographicsAvailable ? "Available." : "Age, gender and location breakdowns are not collected, so none are shown."}</p></section>`;
+      return `<section class="ap-card"><h2>When your audience is active</h2>${act.length ? '<div class="ap-chart" data-ap-chart role="img" aria-label="Bar chart of audience events by hour"></div><p class="ap-note">Activity is summarized across the selected days (UTC).</p>' : '<p class="ap-empty">Not enough activity to display yet.</p>'}</section>
+        <section class="ap-card"><h2>Demographics</h2><p>${a.demographicsAvailable ? "Available." : "Demographics aren't available yet."}</p></section>`;
     }
     function trendsHtml() {
       const g = Array.isArray(data.growth) ? data.growth : [];

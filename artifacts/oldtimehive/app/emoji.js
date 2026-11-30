@@ -136,10 +136,6 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
       <button type="button" class="ot-stk-close-btn emoji-close chat-emoji-close" aria-label="Close picker">${icon("close")}</button>
     </div>
     ${stickersEnabled ? `<div class="ot-stk-pack-bar" role="tablist" aria-label="Sticker packs and emojis"></div>` : ""}
-    <div class="ot-stk-pack-meta" hidden>
-      <span class="ot-stk-pack-title"></span>
-      <span class="ot-stk-pack-count"></span>
-    </div>
     <div class="emoji-grid${chat ? " chat-emoji-grid" : ""}" aria-live="polite"></div>
     <div class="emoji-picker-footer">
       <div class="emoji-categories${chat ? " chat-emoji-categories" : ""}" role="tablist" aria-label="Emoji categories"></div>
@@ -175,9 +171,6 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
   let category = options.category === "Smileys" ? "Smileys" : recent.length >= RECENT_DEFAULT_MIN ? "Recent" : "Smileys";
   const search = layer.querySelector(".ot-stk-search-input");
   const packBar = layer.querySelector(".ot-stk-pack-bar");
-  const packMeta = layer.querySelector(".ot-stk-pack-meta");
-  const packTitle = layer.querySelector(".ot-stk-pack-title");
-  const packCount = layer.querySelector(".ot-stk-pack-count");
   const grid = layer.querySelector(".emoji-grid");
   const footer = layer.querySelector(".emoji-picker-footer");
   const tabs = layer.querySelector(".emoji-categories");
@@ -328,8 +321,7 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
       const tab = document.createElement("button");
       tab.type = "button";
       tab.className = "ot-stk-pack-tab";
-      tab.title = pack.name;
-      tab.setAttribute("aria-label", `${pack.name} stickers`);
+      tab.setAttribute("aria-label", "Sticker pack");
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", String(activeView === "stickers" && activePackId === pack.id));
       tab.innerHTML = `<img src="${pack.iconUrl}" alt="" loading="lazy" decoding="async" draggable="false" />`;
@@ -351,25 +343,16 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     footer.hidden = true;
 
     let list = [];
-    let label = "";
     if (q) {
       list = searchStickers(q);
-      label = "Search results";
     } else if (activePackId === "recent") {
       list = getRecentStickers();
-      label = "Recent stickers";
     } else if (activePackId === "avatar") {
       list = getPersonalAvatarStickers();
-      label = "My Avatar";
     } else {
       const pack = STICKER_PACKS.find(p => p.id === activePackId) || STICKER_PACKS[0];
       list = pack.stickers;
-      label = pack.name;
     }
-
-    packMeta.hidden = false;
-    packTitle.textContent = label;
-    packCount.textContent = list.length ? `${list.length}` : "";
 
     grid.replaceChildren();
 
@@ -423,7 +406,6 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
   const drawEmojisGrid = q => {
     grid.classList.add("is-emojis-mode");
     grid.classList.remove("is-stickers-mode");
-    packMeta.hidden = true;
     footer.hidden = false;
 
     tabs.replaceChildren();
@@ -536,6 +518,7 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
       if (nextIdx === idx) return;
       activePackId = packOrder[nextIdx];
       draw();
+      packBar?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
       return;
     }
 

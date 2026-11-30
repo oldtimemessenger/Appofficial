@@ -117,8 +117,7 @@
 #app .settings-search .navic,
 #app .interest-search-wrap > .navic,
 #app .stories-library-search-pill .stories-library-icon,
-#app .stories-friend-search-field .navic,
-#app .cf-club-search .navic {
+#app .stories-friend-search-field .navic {
   width: var(--ot-icon-sm) !important;
   height: var(--ot-icon-sm) !important;
   flex: 0 0 var(--ot-icon-sm) !important;
@@ -511,10 +510,23 @@
   content: none !important;
 }
 
-#app .stories-library-sections button[aria-selected="true"] {
-  background: var(--ot-blue-vivid) !important;
+#app .stories-library-sections button[aria-selected="true"],
+#app .stories-library-sections button[data-stories-section="stories"][aria-selected="true"] {
+  background: #2563eb !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(0, 102, 255, 0.22);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.30);
+}
+
+#app .stories-library-sections button[data-stories-section="close-friends"][aria-selected="true"] {
+  background: #f97316 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.32);
+}
+
+#app .stories-library-sections button[data-stories-section="notes"][aria-selected="true"] {
+  background: #17191c !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(17, 25, 28, 0.22);
 }
 
 /* Exact 3-column vertical portrait Story card grid */
@@ -1521,7 +1533,7 @@
 }
 
 /* ----------------------------------------------------------------------------
-   5. COMPLETE CLUBS & COMMUNITY REDESIGN (SHAZAM LIGHT AESTHETIC)
+   5. COMPLETE COMMUNITY REDESIGN (SHAZAM LIGHT AESTHETIC)
    ---------------------------------------------------------------------------- */
 #app .community-screen,
 #app .community-screen .stories-feed-scroll {
@@ -1600,486 +1612,6 @@
 #app .community-screen .community-header-actions .compose-trigger {
   background: transparent !important;
   color: #0f1419 !important;
-}
-
-/* Flat Twitter / Threads 2-column Posts | Clubs bar (no boxed pill container, no black selector) */
-#app .community-screen .cf-community-modes {
-  display: grid !important;
-  grid-template-columns: 1fr 1fr !important;
-  gap: 0 !important;
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-bottom: 1px solid rgba(15, 20, 25, 0.08) !important;
-  border-radius: 0 !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-}
-
-#app .community-screen .cf-community-modes button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 10px 14px;
-  border: 0 !important;
-  border-bottom: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: #71767b !important;
-  font-size: 15px !important;
-  font-weight: 560 !important;
-  letter-spacing: -0.014em;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-#app .community-screen .cf-community-modes button:hover {
-  background: rgba(15, 20, 25, 0.035) !important;
-}
-
-#app .community-screen .cf-community-modes button .navic {
-  width: 16px !important;
-  height: 16px !important;
-  opacity: 0.72;
-}
-
-#app .community-screen .cf-community-modes button[aria-current="page"] {
-  background: transparent !important;
-  color: #0f1419 !important;
-  font-weight: 740 !important;
-  box-shadow: none !important;
-}
-
-#app .community-screen .cf-community-modes button[aria-current="page"] .navic {
-  opacity: 1;
-}
-
-#app .community-screen .cf-community-modes button::after,
-#app .community-screen .cf-community-modes button[aria-current="page"]::after {
-  display: none !important;
-  content: none !important;
-}
-
-/* Clubs Library Redesign */
-#app .community-screen .cf-club-library {
-  padding: 6px 16px 32px !important;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-#app .community-screen .cf-club-library-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px !important;
-  border: 1px solid var(--ot-border) !important;
-  border-radius: var(--ot-radius-lg) !important;
-  background: var(--ot-surface) !important;
-  box-shadow: var(--ot-shadow-card) !important;
-}
-
-#app .community-screen .cf-club-library-heading h2 {
-  margin: 0;
-  color: var(--ot-ink);
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-#app .community-screen .cf-club-library-heading p {
-  margin: 2px 0 0;
-  color: var(--ot-muted);
-  font-size: 13.5px;
-  font-weight: 500;
-}
-
-#app .community-screen .cf-club-create-btn,
-#app .community-screen .cf-club-library-heading .cf-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 18px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: var(--ot-blue-vivid) !important;
-  color: #ffffff !important;
-  font-size: 14px !important;
-  font-weight: 680 !important;
-  box-shadow: 0 4px 14px rgba(0, 102, 255, 0.28);
-  transition: background-color 140ms ease, transform 110ms ease;
-}
-
-#app .community-screen .cf-club-create-btn:hover {
-  background: var(--ot-blue-hover) !important;
-}
-
-#app .community-screen .cf-club-create-btn:active {
-  transform: scale(0.97);
-}
-
-/* Shazam-style Category Filter Chips (#0066FF active, soft gray inactive) */
-#app .community-screen .cf-club-categories {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 0 4px;
-  scrollbar-width: none;
-}
-#app .community-screen .cf-club-categories::-webkit-scrollbar {
-  display: none;
-}
-
-#app .community-screen .cf-club-categories button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 6px 15px 6px 10px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: #eceef3 !important;
-  color: var(--ot-ink) !important;
-  font-size: 13.5px !important;
-  font-weight: 640 !important;
-  transition: background-color 140ms ease, color 140ms ease, transform 110ms ease;
-}
-
-#app .community-screen .cf-club-categories button[aria-pressed="true"] {
-  background: var(--ot-blue-vivid) !important;
-  color: #ffffff !important;
-  box-shadow: 0 3px 10px rgba(0, 102, 255, 0.25);
-}
-
-#app .community-screen .cf-club-categories button[aria-pressed="true"] b {
-  color: #ffffff !important;
-}
-
-/* Clubs Search Field */
-#app .community-screen .cf-club-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 4px 6px 4px 16px !important;
-  border: 1px solid var(--ot-border) !important;
-  border-radius: 16px !important;
-  background: var(--ot-surface) !important;
-  box-shadow: var(--ot-shadow-card) !important;
-}
-
-#app .community-screen .cf-club-search:focus-within {
-  border-color: var(--ot-blue) !important;
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.12) !important;
-}
-
-#app .community-screen .cf-club-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0 !important;
-  background: transparent !important;
-  color: var(--ot-ink) !important;
-  font-size: 14.5px !important;
-  outline: 0;
-}
-
-#app .community-screen .cf-club-search button {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--ot-surface-subtle);
-  color: var(--ot-ink);
-}
-
-/* Club Sections & Shazam Dashed Empty Cards */
-#app .community-screen .cf-club-section > header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 10px;
-  padding: 0 2px;
-}
-
-#app .community-screen .cf-club-section > header h3 {
-  margin: 0;
-  color: var(--ot-ink);
-  font-size: 19px;
-  font-weight: 780;
-  letter-spacing: -0.025em;
-}
-
-#app .community-screen .cf-club-section > header span {
-  color: var(--ot-muted);
-  font-size: 13px;
-  font-weight: 620;
-  font-variant-numeric: tabular-nums;
-}
-
-#app .community-screen .cf-club-section-empty {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 26px 20px !important;
-  border: 1.5px dashed var(--ot-border-dashed) !important;
-  border-radius: var(--ot-radius-lg) !important;
-  background: var(--ot-surface-dashed) !important;
-  color: var(--ot-muted) !important;
-  font-size: 14.5px;
-  font-weight: 500;
-  text-align: center;
-}
-
-/* Redesigned Editorial 2-Column Club Cards */
-#app .community-screen .cf-club-grid {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 12px !important;
-}
-
-@media (max-width: 400px) {
-  #app .community-screen .cf-club-grid {
-    grid-template-columns: 1fr !important;
-  }
-}
-
-#app .community-screen .cf-club-card {
-  border: 1px solid var(--ot-border) !important;
-  border-radius: 22px !important;
-  background: var(--ot-surface) !important;
-  box-shadow: var(--ot-shadow-card) !important;
-  overflow: hidden !important;
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-
-#app .community-screen .cf-club-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1) !important;
-}
-
-#app .community-screen .cf-club-card-visual {
-  position: relative;
-  min-height: 224px !important;
-  border-radius: 22px !important;
-  overflow: hidden;
-}
-
-#app .community-screen .cf-club-card-topline {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-#app .community-screen .cf-club-card-topline span {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(17, 19, 24, 0.46);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 650;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-#app .community-screen .cf-club-card-overlay {
-  padding: 14px !important;
-  background: linear-gradient(180deg, rgba(10, 12, 18, 0.04) 0%, rgba(10, 12, 18, 0.52) 48%, rgba(10, 12, 18, 0.88) 100%) !important;
-}
-
-#app .community-screen .cf-club-card-copy small {
-  color: rgba(255, 255, 255, 0.82) !important;
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-#app .community-screen .cf-club-card-copy b {
-  color: #ffffff !important;
-  font-size: 16.5px !important;
-  font-weight: 760 !important;
-  letter-spacing: -0.02em;
-}
-
-#app .community-screen .cf-club-card-copy span {
-  color: rgba(255, 255, 255, 0.85) !important;
-  font-size: 12.5px !important;
-}
-
-#app .community-screen .cf-club-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 14px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-  color: var(--ot-ink) !important;
-  font-size: 13px !important;
-  font-weight: 680 !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
-  transition: transform 110ms ease, background-color 140ms ease;
-}
-
-#app .community-screen .cf-club-action.is-join {
-  background: var(--ot-blue-vivid) !important;
-  color: #ffffff !important;
-}
-
-#app .community-screen .cf-club-action .navic {
-  width: 15px !important;
-  height: 15px !important;
-}
-
-#app .community-screen .cf-club-action:active {
-  transform: scale(0.95);
-}
-
-/* Redesigned Club Chat Room (Apple iMessage Inspired) */
-#app .community-screen .cf-club-chat-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 12px 10px;
-  padding: 10px 12px !important;
-  border: 1px solid var(--ot-border) !important;
-  border-radius: 20px !important;
-  background: var(--ot-surface) !important;
-  box-shadow: var(--ot-shadow-card) !important;
-}
-
-#app .community-screen .cf-club-back,
-#app .community-screen .cf-club-requests-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 38px;
-  padding: 0 12px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: var(--ot-blue-soft) !important;
-  color: var(--ot-blue) !important;
-  font-size: 13.5px !important;
-  font-weight: 650 !important;
-}
-
-#app .community-screen .cf-club-chat-title h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 760;
-  color: var(--ot-ink);
-}
-
-#app .community-screen .cf-club-chat-title p {
-  margin: 1px 0 0;
-  font-size: 12px;
-  color: var(--ot-muted);
-}
-
-#app .community-screen .cf-club-chat-cover {
-  margin: 0 12px 10px;
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: var(--ot-shadow-card);
-}
-
-#app .community-screen .cf-club-messages {
-  padding: 10px 14px 16px !important;
-  gap: 10px !important;
-}
-
-#app .community-screen .cf-club-message .cf-club-message-body {
-  padding: 10px 14px !important;
-  border: 0 !important;
-  border-radius: 18px !important;
-  background: var(--ot-imessage-in) !important;
-  color: var(--ot-ink) !important;
-}
-
-#app .community-screen .cf-club-message.is-own .cf-club-message-body {
-  background: var(--ot-imessage-out) !important;
-  color: #ffffff !important;
-}
-
-#app .community-screen .cf-club-message.is-own .cf-club-message-body header b,
-#app .community-screen .cf-club-message.is-own .cf-club-message-body header time,
-#app .community-screen .cf-club-message.is-own .cf-club-message-body p {
-  color: #ffffff !important;
-}
-
-#app .community-screen .cf-club-chat-empty {
-  padding: 28px 20px;
-  border: 1.5px dashed var(--ot-border-dashed);
-  border-radius: var(--ot-radius-lg);
-  background: var(--ot-surface-dashed);
-  text-align: center;
-}
-
-#app .community-screen .cf-club-empty-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 10px;
-  border-radius: 14px;
-  background: var(--ot-surface);
-  color: var(--ot-blue);
-  box-shadow: var(--ot-shadow-card);
-}
-
-#app .community-screen .cf-club-composer {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin: 8px 12px 16px !important;
-  padding: 8px 8px 8px 14px !important;
-  border: 1px solid var(--ot-border-strong) !important;
-  border-radius: 24px !important;
-  background: var(--ot-surface) !important;
-  box-shadow: var(--ot-shadow-card) !important;
-}
-
-#app .community-screen .cf-club-composer textarea {
-  flex: 1;
-  min-height: 36px;
-  border: 0 !important;
-  background: transparent !important;
-  padding: 8px 2px !important;
-  color: var(--ot-ink);
-  font-size: 15px;
-  outline: 0;
-}
-
-#app .community-screen .cf-club-composer button[type="submit"] {
-  display: grid;
-  place-items: center;
-  width: 38px !important;
-  height: 38px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 50% !important;
-  background: var(--ot-blue) !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
 }
 
 /* Community Feed Tabs — Twitter / Threads clean row (zero black underline selector) */
@@ -2297,13 +1829,11 @@
 }
 
 dialog.cf-dialog {
-  border: 1px solid var(--ot-border) !important;
-  border-radius: 24px !important;
-  background: rgba(255, 255, 255, 0.98) !important;
+  border: 0 !important;
+  border-radius: 28px 28px 0 0 !important;
+  background: #ffffff !important;
   color: var(--ot-ink) !important;
-  box-shadow: var(--ot-shadow-float) !important;
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 -14px 44px rgba(10, 14, 24, 0.2) !important;
 }
 
 dialog.cf-dialog .cf-menu button {
@@ -3485,8 +3015,6 @@ dialog.cf-dialog .cf-primary {
   .profile-pin-action,
   .stories-library-card,
   .stories-library-add,
-  .cf-club-card,
-  .cf-club-action,
   .chat-action,
   .post-actions-menu-items button,
   .profile-action-dropdown-item,
@@ -3509,7 +3037,6 @@ dialog.cf-dialog .cf-primary {
   #app .settings-switch-thumb,
   #app .contact-shortcut-icon,
   #app .stories-note-card,
-  #app .cf-club-card,
   #app .comment-quick-reactions button,
   #storyview.storyview .story-comment-popup,
   #storyview.storyview .story-comments-panel,

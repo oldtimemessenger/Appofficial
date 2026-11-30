@@ -16,12 +16,10 @@ import {
   OFFICIAL_OLDTIME_USERNAME,
 } from "@workspace/api-zod/account-policy";
 import { signupAgeError } from "@workspace/api-zod/signup-age";
-import { ApiError, body as readBody, type MediaBucket } from "./runtime";
+import { ApiError, body as readBody, withPublicEdgeCache, type MediaBucket } from "./runtime";
 import type { WorkersAiBinding } from "./content-moderation";
 import { isSocialPath, socialRequest } from "./social";
 import { isCommunityFeedPath, communityFeedRequest } from "./community-feeds";
-import { isClubPath, clubRequest } from "./clubs";
-import { type ClubRealtimeNamespace, ClubRealtime } from "./club-realtime";
 import { signupPreferences, initialSignupState, officialSignupFollow, SIGNUP_INTEREST_IDS } from "./signup-preferences";
 import { mediaRequest, tokenRead, tusRequest } from "./media";
 import { isRelationshipPath, relationshipRequest } from "./relationships";
@@ -56,7 +54,24 @@ import {
   showOfficialAccountClaimConfirmation,
 } from "./official-account-claim";
 export { OldtimeRealtime } from "./realtime";
-export { ClubRealtime } from "./club-realtime";
+export { RadioRoomDO } from "./RadioRoomDO";
+import type { RadioRoomNamespace } from "./RadioRoomDO";
+export { PulsePresenceDO } from "./PulsePresenceDO";
+import type { PulsePresenceNamespace } from "./PulsePresenceDO";
+import {
+  isRadioPath,
+  radioCoverPlayback,
+  radioRecordingPlayback,
+  radioRequest,
+  radioSignedRecordingUpload,
+  radioWebSocketUpgrade,
+} from "./radio";
+import {
+  isPulsePath,
+  pulseRequest,
+  pulseSnapImagePlayback,
+  pulseWebSocketUpgrade,
+} from "./pulse";
 
 interface D1Result<T> {
   results?: T[];
@@ -78,10 +93,25 @@ interface D1Database {
 
 interface CloudflareEnv {
   REALTIME: RealtimeNamespace;
-  CLUB_REALTIME: ClubRealtimeNamespace;
+  RADIO_ROOM_DO: RadioRoomNamespace;
+  PULSE_PRESENCE_DO: PulsePresenceNamespace;
   DB: D1Database;
   MEDIA: MediaBucket;
+  R2_BUCKET?: MediaBucket;
   AI?: WorkersAiBinding;
+  SFU_APP_ID?: string;
+  SFU_API_TOKEN?: string;
+  RADIO_UPLOAD_SIGNING_SECRET?: string;
+  R2_ACCOUNT_ID?: string;
+  R2_ACCESS_KEY_ID?: string;
+  R2_SECRET_ACCESS_KEY?: string;
+  R2_BUCKET_NAME?: string;
+  R2_PUBLIC_BASE_URL?: string;
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  APNS_PRIVATE_KEY?: string;
+  APNS_BUNDLE_ID?: string;
+  FCM_SERVER_KEY?: string;
   RESEND_API_KEY?: string;
   OFFICIAL_ACCOUNT_CLAIM_EMAIL?: string;
   BLUE_BADGE_PURCHASES_ENABLED?: string;
@@ -628,8 +658,12 @@ async function handleRequest(
     };
     return appleServerNotification(request, env.DB, apple);
   }
-  if(path==="/public/share"&&request.method==="GET")return publicShareData(request,env.DB);
-  if(path==="/public/share-image"&&request.method==="GET")return publicShareImage(request,env.DB,env.MEDIA);
+  if(path==="/public/share"&&request.method==="GET"){
+    return withPublicEdgeCache(request,context,{ttlSeconds:30,staleWhileRevalidateSeconds:120},()=>publicShareData(request,env.DB));
+  }
+  if(path==="/public/share-image"&&request.method==="GET"){
+    return withPublicEdgeCache(request,context,{ttlSeconds:86400,immutable:true},()=>publicShareImage(request,env.DB,env.MEDIA));
+  }
 
   if ((path === "/health" || path === "/healthz") && request.method === "GET") {
     try {
@@ -697,9 +731,11 @@ async function handleRequest(
   }
   // The fresh launch uses Cloudflare's email/password accounts, not legacy federation.
   if (path === "/auth/cognito/config" && request.method === "GET") return json({ enabled: false });
-  if (path === "/auth/signup-policy" && request.method === "GET") return json({
-    minimumInterests:3,maximumInterests:24,optionalOfficialFollow:true,interestIds:SIGNUP_INTEREST_IDS,
-  });
+  if (path === "/auth/signup-policy" && request.method === "GET") {
+    return withPublicEdgeCache(request, context, { ttlSeconds: 300, staleWhileRevalidateSeconds: 600 }, async () => json({
+      minimumInterests:3,maximumInterests:24,optionalOfficialFollow:true,interestIds:SIGNUP_INTEREST_IDS,
+    }));
+  }
   if (path === "/auth/register" && request.method === "POST") return register(request, env);
   if (path === "/auth/login" && request.method === "POST") return login(request, env);
   if (path === "/auth/password/recovery/request" && request.method === "POST") {
@@ -771,7 +807,7 @@ async function handleRequest(
     const user = await authenticate(request,env.DB);
     if (!user) return json({error:"Your session has expired. Sign in again."},401);
     if (!(await limitAttempts(request,env.DB,`media:${user.id}`,180))) return json({error:"Too many media requests. Try again in a minute."},429);
-    return mediaRequest(request,env.DB,env.MEDIA,user.id,path);
+    return mediaRequest(request,env.DB,env.MEDIA,user.id,path,env.R2_PUBLIC_BASE_URL);
   }
   if(path==="/realtime"&&request.method==="GET")return realtimeUpgrade(request,env);
   if(path==="/realtime/ticket"&&request.method==="POST"){
@@ -779,6 +815,40 @@ async function handleRequest(
     if(!user)return json({error:"Your session has expired. Sign in again."},401);
     if(!(await limitAttempts(request,env.DB,`realtime:${user.id}`,20)))return json({error:"Too many connection attempts. Try again in a minute."},429);
     return realtimeTicket(request,env,user.id);
+  }
+  if (isRadioPath(path)) {
+    if (/^\/radio\/stations\/[a-f0-9-]{36}\/ws$/i.test(path) && request.method === "GET") {
+      return radioWebSocketUpgrade(request, env, path);
+    }
+    if (/^\/radio\/recordings\/[a-f0-9-]{36}\/upload$/i.test(path) && request.method === "PUT") {
+      return radioSignedRecordingUpload(request, env, path);
+    }
+    if (/^\/radio\/recordings\/[a-f0-9-]{36}\/audio$/i.test(path) && ["GET", "HEAD"].includes(request.method)) {
+      return radioRecordingPlayback(request, env, path);
+    }
+    if (/^\/radio\/covers\/[a-f0-9-]{36}\/image$/i.test(path) && ["GET", "HEAD"].includes(request.method)) {
+      return withPublicEdgeCache(request, context, { ttlSeconds: 86400, immutable: true }, () => radioCoverPlayback(request, env, path));
+    }
+    const user = await authenticate(request, env.DB);
+    if (!user) return json({ error: "Your session has expired. Sign in again." }, 401);
+    if (request.method !== "GET" && !(await limitAttempts(request, env.DB, `radio:${user.id}`, 90))) {
+      return json({ error: "Too many radio requests. Try again in a minute." }, 429);
+    }
+    return radioRequest(request, env, user.id, path);
+  }
+  if (isPulsePath(path)) {
+    if (path === "/pulse/ws" && request.method === "GET") {
+      return pulseWebSocketUpgrade(request, env);
+    }
+    if (/^\/pulse\/snaps\/[a-f0-9-]{36}\/image$/i.test(path) && ["GET", "HEAD"].includes(request.method)) {
+      return pulseSnapImagePlayback(request, env, path);
+    }
+    const user = await authenticate(request, env.DB);
+    if (!user) return json({ error: "Your session has expired. Sign in again." }, 401);
+    if (request.method !== "GET" && !(await limitAttempts(request, env.DB, `pulse:${user.id}`, 120))) {
+      return json({ error: "Too many Pulse requests. Try again in a minute." }, 429);
+    }
+    return pulseRequest(request, env, user.id, path);
   }
   if(path.startsWith("/analytics/")){
     const user=await authenticate(request,env.DB);
@@ -801,14 +871,13 @@ async function handleRequest(
       apple,
     });
   }
-  if (path === "/account/library/saved" || isCommunityFeedPath(path) || isClubPath(path) || isSocialPath(path) || isRelationshipPath(path) || isAccountDataPath(path) || path.startsWith("/places/") || path.startsWith("/moderation/") || path.startsWith("/discovery/") || path.startsWith("/sounds/") || path.startsWith("/notifications") || path==="/chats" || path.startsWith("/chats/") || path==="/stories" || path.startsWith("/stories/")) {
+  if (path === "/account/library/saved" || isCommunityFeedPath(path) || isSocialPath(path) || isRelationshipPath(path) || isAccountDataPath(path) || path.startsWith("/places/") || path.startsWith("/moderation/") || path.startsWith("/discovery/") || path.startsWith("/sounds/") || path.startsWith("/notifications") || path==="/chats" || path.startsWith("/chats/") || path==="/stories" || path.startsWith("/stories/")) {
     const user = await authenticate(request, env.DB);
     if (!user) return json({ error: "Your session has expired. Sign in again." }, 401);
     if (request.method !== "GET" && !(await limitAttempts(request,env.DB,`social:${user.id}`,90))) {
       return json({ error: "Too many actions. Try again in a minute." },429);
     }
     if (isCommunityFeedPath(path)) return communityFeedRequest(request,env.DB,user.id,path);
-    if (isClubPath(path)) return clubRequest(request,env.DB,user.id,path);
     if (isRelationshipPath(path)) return relationshipRequest(request,env.DB,user.id,path);
     if(path==="/places/landing"&&request.method==="GET")return placeLanding(request,env.DB,user.id);
     if(path.startsWith("/moderation/"))return moderationRequest(request,env.DB,user.id,path);
@@ -919,6 +988,8 @@ export default {
         .bind(now - 5 * RATE_WINDOW_MS),
       env.DB.prepare("DELETE FROM media_read_tokens WHERE expires_at<=?").bind(now),
       env.DB.prepare("DELETE FROM realtime_tickets WHERE expires_at<=?").bind(now),
+      env.DB.prepare("DELETE FROM radio_room_tickets WHERE expires_at<=?").bind(now),
+      env.DB.prepare("DELETE FROM pulse_ws_tickets WHERE expires_at<=?").bind(now),
       env.DB.prepare("DELETE FROM official_account_claim_requests WHERE expires_at <= ?").bind(now),
     ]);
     await cleanupMedia(env.DB,env.MEDIA,controller.scheduledTime);

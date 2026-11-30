@@ -72,7 +72,7 @@ export async function persistCreativeProject(project, blobs, guard = () => valid
 export async function publishCreativeProject(project, blobs, { destination, visibility, caption, location = "", quote = false, ownerId, active = () => true }) {
   if (!["post","story","community"].includes(destination)) throw new Error("Choose where to share.");
   if (destination === "story" && api.authMode() === "cloud") {
-    throw new Error("Layered Stories are not synced yet. Use the Story composer for a cloud-backed Story; nothing was saved on this device.");
+    throw new Error("Use the Story camera to publish this Story.");
   }
   validateProjectAudience(project, visibility);
   if (api.me()?.id !== ownerId || !active()) throw new Error("This editing session has ended.");
@@ -111,10 +111,10 @@ export async function publishCreativeProject(project, blobs, { destination, visi
     };
     if (["post", "community"].includes(destination) && api.authMode() === "cloud") {
       if (!["public", "connections", "close-friends"].includes(visibility)) {
-        throw new Error("Only Main Feed, Friends & Followers and Close Friends posts can be shared from the cloud editor.");
+        throw new Error("Choose Main Feed, Friends & Followers, or Close Friends.");
       }
       if (first && !api.post(first.postId)?.cloud) {
-        throw new Error("The original post is unavailable online, so this remix cannot be published.");
+        throw new Error("The original post is no longer available.");
       }
       const mediaIds = [];
       for (const reference of item.media) {

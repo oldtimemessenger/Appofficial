@@ -1,21 +1,21 @@
 /* ============================================================================
-   Oldtime 3D Creative Studio — Original Luminous Cobalt 360° Studio UI
-   Full-Viewport Interactive WebGL Stage + Left Lighting Dial + Right Camera Rail
-   + Collapsible 4-Station Bottom Studio Deck (Zero backdrop-filter over WebGL)
+   Oldtime 3D Avatar Studio — Bright Daylight Studio + White 3-Tab Drawer UI
+   True 360° Interactive WebGL 3D Character (Zero 2D SVG Overlay Deformation)
+   Zero backdrop-filter over WebGL · High-Contrast Clean Daylight Surfaces
    ============================================================================ */
 
 .ot-avs-overlay {
   position: fixed;
   inset: 0;
   z-index: 12500;
-  background: #041236;
-  color: #f8fafc;
+  background: #eceff5;
+  color: #111827;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   font-family: inherit;
   -webkit-font-smoothing: antialiased;
-  animation: ot-avs-fade-in 0.22s ease-out;
+  animation: ot-avs-fade-in 0.2s ease-out;
 }
 
 @keyframes ot-avs-fade-in {
@@ -34,10 +34,10 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #041236;
+  background: #eceff5;
 }
 
-/* ---------- Dedicated Persistent 3D WebGL Canvas Mount ---------- */
+/* ---------- Dedicated Full-Screen Interactive 3D WebGL Canvas ---------- */
 .ot-avs-canvas-mount {
   position: absolute;
   inset: 0;
@@ -59,75 +59,6 @@
   outline: none;
 }
 
-/* ---------- Restored Previous Avatar Model Seated on 3D Studio Stage ---------- */
-.ot-avs-avatar-stage {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 54px 72px calc(44vh + 12px);
-  transition: padding 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ot-avs-avatar-stage.is-zen {
-  padding: 64px 76px 36px;
-}
-
-.ot-avs-avatar-stage.is-welcome {
-  padding: 54px 72px 235px;
-}
-
-@media (min-width: 860px) {
-  .ot-avs-avatar-stage {
-    padding: 58px 92px 352px;
-  }
-  .ot-avs-avatar-stage.is-zen {
-    padding: 64px 96px 42px;
-  }
-  .ot-avs-avatar-stage.is-welcome {
-    padding: 58px 92px 245px;
-  }
-}
-
-.ot-avs-avatar-figure {
-  height: 100%;
-  max-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform-origin: center bottom;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  filter: drop-shadow(0 18px 26px rgba(2, 8, 28, 0.56)) drop-shadow(0 0 18px rgba(56, 189, 248, 0.16));
-}
-
-.ot-avs-avatar-figure .ot-av-svg {
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-  display: block;
-  overflow: visible;
-}
-
-.ot-avs-avatar-stage.is-headshot .ot-avs-avatar-figure {
-  height: 92%;
-  max-height: 360px;
-}
-
-.ot-avs-avatar-stage.is-angle-threeQuarter .ot-avs-avatar-figure {
-  transform: perspective(900px) rotateY(-10deg);
-}
-
-.ot-avs-avatar-stage.is-angle-side .ot-avs-avatar-figure {
-  transform: perspective(900px) rotateY(14deg);
-}
-
-.ot-avs-avatar-stage.is-angle-back .ot-avs-avatar-figure {
-  transform: perspective(900px) rotateY(-16deg) scale(0.98);
-}
-
 /* ---------- HUD Layer (Pointer-events pass through to 3D orbit canvas!) ---------- */
 .ot-avs-hud {
   position: absolute;
@@ -142,272 +73,159 @@
 .ot-avs-hud button,
 .ot-avs-hud input,
 .ot-avs-hud label,
-.ot-avs-dock,
-.ot-avs-welcome-card,
-.ot-avs-topbar,
-.ot-avs-side-pod {
+.ot-avs-drawer,
+.ot-avs-welcome-card {
   pointer-events: auto;
 }
 
-/* ---------- Minimal Floating Top Bar ---------- */
+/* ---------- Floating Minimal Top Bar (Circular X Left · White Save Pill Right) ---------- */
 .ot-avs-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+  gap: 10px;
+  padding: max(14px, env(safe-area-inset-top)) 16px 8px;
 }
 
-.ot-avs-top-left,
-.ot-avs-top-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ot-avs-brand-crest {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 0 13px;
-  border-radius: 12px;
-  background: rgba(7, 17, 46, 0.82);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  color: #f0f9ff;
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  pointer-events: none;
-}
-
-.ot-avs-brand-crest svg {
-  width: 15px;
-  height: 15px;
-  stroke: #38bdf8;
-  fill: none;
-  stroke-width: 2.1;
-}
-
-/* ---------- Shared Studio Buttons ---------- */
-.ot-avs-circle-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 18, 48, 0.86);
-  color: #f8fafc;
+.ot-avs-close-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  color: #111827;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  transition: transform 0.14s ease, background 0.14s ease;
 }
 
-.ot-avs-circle-btn:hover {
-  background: rgba(15, 32, 78, 0.96);
-  border-color: rgba(56, 189, 248, 0.55);
+.ot-avs-close-btn:active {
+  transform: scale(0.92);
 }
 
-.ot-avs-circle-btn:active {
-  transform: scale(0.93);
-}
-
-.ot-avs-circle-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-  transform: none;
-}
-
-.ot-avs-circle-btn svg {
-  width: 18px;
-  height: 18px;
+.ot-avs-close-btn svg {
+  width: 19px;
+  height: 19px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2.15;
+  stroke-width: 2.3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.ot-avs-save-btn {
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 12px;
-  border: none;
-  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  box-shadow: 0 8px 22px rgba(14, 165, 233, 0.36);
-  transition: transform 0.14s ease, filter 0.14s ease;
-}
-
-.ot-avs-save-btn:hover {
-  filter: brightness(1.08);
-}
-
-.ot-avs-save-btn:active {
-  transform: scale(0.96);
-}
-
-.ot-avs-primary-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+.ot-avs-save-pill {
+  height: 40px;
   padding: 0 22px;
-  border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
-  color: #ffffff;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  color: #111827;
   font-size: 14.5px;
   font-weight: 800;
   letter-spacing: -0.01em;
   cursor: pointer;
-  box-shadow: 0 10px 24px rgba(14, 165, 233, 0.32);
-  transition: transform 0.14s ease, filter 0.14s ease;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  transition: transform 0.14s ease, background 0.14s ease;
 }
 
-.ot-avs-primary-btn:hover {
-  filter: brightness(1.07);
+.ot-avs-save-pill:hover {
+  background: #f8fafc;
 }
 
-.ot-avs-primary-btn:active {
-  transform: scale(0.98);
+.ot-avs-save-pill:active {
+  transform: scale(0.95);
 }
 
-.ot-avs-ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(15, 28, 66, 0.88);
-  color: #e2e8f0;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ot-avs-ghost-btn:hover {
-  background: rgba(24, 42, 92, 0.96);
-  color: #ffffff;
-}
-
-/* ---------- Floating Side Studio Rails (Left: Lighting Dial · Right: Camera Angles) ---------- */
-.ot-avs-stage-rails {
-  position: relative;
+/* ---------- Stage Spacer & Floating Action Pills Right Above Drawer ---------- */
+.ot-avs-stage-spacer {
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 14px 12px;
   pointer-events: none;
 }
 
-.ot-avs-side-pod {
+.ot-avs-stage-pills {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 8px 6px;
-  border-radius: 18px;
-  background: rgba(7, 16, 42, 0.86);
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
 }
 
-.ot-avs-pod-label {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #7dd3fc;
-  margin-bottom: 1px;
+.ot-avs-pill-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
 }
 
-.ot-avs-light-orb {
-  width: 24px;
-  height: 24px;
+.ot-avs-float-pill {
+  width: 38px;
+  height: 38px;
   border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  padding: 0;
-  cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease;
-}
-
-.ot-avs-light-orb:hover {
-  transform: scale(1.1);
-}
-
-.ot-avs-light-orb.is-active {
-  border-color: #ffffff;
-  transform: scale(1.16);
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.72);
-}
-
-.ot-avs-cam-btn {
-  min-width: 48px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  color: #1f2937;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.ot-avs-cam-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+.ot-avs-float-pill:active {
+  transform: scale(0.92);
 }
 
-.ot-avs-cam-btn.is-active {
+.ot-avs-float-pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
+
+.ot-avs-float-pill.is-active {
   background: #0ea5e9;
-  border-color: #38bdf8;
+  border-color: #0ea5e9;
   color: #ffffff;
 }
 
-.ot-avs-pod-divider {
-  width: 24px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.14);
-  margin: 2px 0;
+.ot-avs-float-pill svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* ============================================================================
-   1. SINGLE-SCREEN OLDTIME 3D STUDIO WELCOME CARD (No IG 3-Dot Carousel)
-   ============================================================================ */
+/* ---------- Welcome Intro Card ---------- */
 .ot-avs-welcome-card {
   width: calc(100% - 24px);
-  max-width: 520px;
+  max-width: 480px;
   margin: 0 auto max(18px, env(safe-area-inset-bottom));
-  background: rgba(7, 16, 42, 0.94);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  border-radius: 24px;
-  padding: 20px 22px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 26px;
+  padding: 22px 22px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 10px;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.14);
 }
 
 .ot-avs-welcome-title {
@@ -415,33 +233,15 @@
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: #ffffff;
+  color: #111827;
 }
 
 .ot-avs-welcome-sub {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.45;
-  color: #cbd5e1;
-  max-width: 390px;
-}
-
-.ot-avs-welcome-stats {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.ot-avs-welcome-stat {
-  padding: 5px 10px;
-  border-radius: 10px;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  color: #bae6fd;
-  font-size: 11.5px;
-  font-weight: 700;
+  color: #4b5563;
+  max-width: 360px;
 }
 
 .ot-avs-welcome-actions {
@@ -452,162 +252,201 @@
   margin-top: 6px;
 }
 
-@media (max-width: 440px) {
+@media (max-width: 420px) {
   .ot-avs-welcome-actions {
     grid-template-columns: 1fr;
   }
 }
 
+.ot-avs-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 999px;
+  background: #0ea5e9;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.28);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.ot-avs-primary-btn:active {
+  transform: scale(0.97);
+}
+
+.ot-avs-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #111827;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.ot-avs-secondary-btn:hover {
+  background: #e5e7eb;
+}
+
 /* ============================================================================
-   2. REORGANIZED 4-STATION COLLAPSIBLE BOTTOM STUDIO DECK
+   CRISP WHITE 3-TAB BOTTOM STUDIO DRAWER (Fashion · Closet · Avatar)
    ============================================================================ */
-.ot-avs-dock-wrap {
+.ot-avs-drawer-wrap {
   width: 100%;
-  max-width: min(880px, 100%);
+  max-width: min(760px, 100%);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
   pointer-events: none;
 }
 
-.ot-avs-dock {
+.ot-avs-drawer {
   width: 100%;
-  height: 44vh;
-  min-height: 270px;
-  max-height: 410px;
+  height: 47vh;
+  min-height: 305px;
+  max-height: 455px;
   display: flex;
   flex-direction: column;
-  background: rgba(8, 16, 38, 0.96);
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  border-bottom: none;
-  border-radius: 24px 24px 0 0;
-  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.45);
+  background: #ffffff;
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.1);
   overflow: hidden;
-  transition: height 0.24s ease, min-height 0.24s ease, opacity 0.2s ease;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
-.ot-avs-dock.is-collapsed {
-  height: 0;
-  min-height: 0;
-  opacity: 0;
-  border-width: 0;
-  pointer-events: none;
-}
-
-@media (min-width: 860px) {
-  .ot-avs-dock {
-    border-radius: 22px;
-    border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+@media (min-width: 820px) {
+  .ot-avs-drawer {
+    border-radius: 24px;
     margin-bottom: 14px;
-    height: 326px;
-    min-height: 290px;
-    max-height: 355px;
-  }
-  .ot-avs-dock.is-collapsed {
-    margin-bottom: 0;
+    height: 360px;
+    max-height: 400px;
+    box-shadow: 0 12px 38px rgba(15, 23, 42, 0.14);
   }
 }
 
-/* Compact 4-Station Icon + Label Studio Switcher (Bottom-Anchored Inside Deck!) */
-.ot-avs-station-bar {
+/* Top 3 Tabs: Fashion · Closet · Avatar */
+.ot-avs-main-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 8px 12px max(10px, env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(5, 11, 28, 0.98);
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid #eef0f4;
+  padding: 4px 12px 0;
   flex-shrink: 0;
 }
 
-.ot-avs-station-btn {
-  border: 1px solid transparent;
-  border-radius: 14px;
+.ot-avs-main-tab {
+  position: relative;
+  border: none;
   background: transparent;
-  color: #94a3b8;
-  padding: 7px 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 12.5px;
+  color: #6b7280;
+  font-size: 15px;
   font-weight: 800;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  padding: 13px 6px 11px;
+  cursor: pointer;
+  text-align: center;
+  transition: color 0.14s ease;
 }
 
-.ot-avs-station-btn svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
+.ot-avs-main-tab:hover {
+  color: #111827;
 }
 
-.ot-avs-station-btn:hover {
-  color: #e2e8f0;
-  background: rgba(255, 255, 255, 0.06);
+.ot-avs-main-tab.is-active {
+  color: #111827;
 }
 
-.ot-avs-station-btn.is-active {
-  color: #ffffff;
-  background: rgba(14, 165, 233, 0.22);
-  border-color: rgba(56, 189, 248, 0.45);
+.ot-avs-main-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 999px;
+  background: #111827;
 }
 
-.ot-avs-station-btn.is-active svg {
-  stroke: #38bdf8;
-}
-
-/* Sub-tabs row */
-.ot-avs-subtabs {
+/* Icon-Only Sub-Category Rail with Sky-Blue Active Dot */
+.ot-avs-icon-rail {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 14px 6px;
+  padding: 8px 12px 6px;
   overflow-x: auto;
   scrollbar-width: none;
+  border-bottom: 1px solid #f1f3f6;
   flex-shrink: 0;
 }
 
-.ot-avs-subtabs::-webkit-scrollbar {
+.ot-avs-icon-rail::-webkit-scrollbar {
   display: none;
 }
 
-.ot-avs-subtab {
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
-  color: #cbd5e1;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 6px 12px;
-  border-radius: 10px;
+.ot-avs-icon-tab {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 40px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: #6b7280;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
   cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.14s ease;
+  transition: color 0.14s ease, background 0.14s ease;
 }
 
-.ot-avs-subtab:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+.ot-avs-icon-tab:hover {
+  background: #f3f4f6;
+  color: #111827;
 }
 
-.ot-avs-subtab.is-active {
+.ot-avs-icon-tab svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ot-avs-icon-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.ot-avs-icon-tab.is-active {
+  color: #0ea5e9;
+}
+
+.ot-avs-icon-tab.is-active .ot-avs-icon-dot {
   background: #38bdf8;
-  border-color: #38bdf8;
-  color: #041236;
 }
 
-/* Scrollable Control Body */
+/* Scrollable Drawer Body */
 .ot-avs-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 10px 14px 14px;
+  padding: 10px 14px 16px;
 }
 
 .ot-avs-section-head {
@@ -626,277 +465,74 @@
   margin: 0;
   font-size: 13.5px;
   font-weight: 800;
-  color: #f8fafc;
-  letter-spacing: -0.01em;
+  color: #111827;
 }
 
 .ot-avs-section-count {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #94a3b8;
-}
-
-/* Horizontal 4-Capsule Filter Strip (Replaces Instagram stacked banners!) */
-.ot-avs-capsule-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 7px;
-  margin-bottom: 10px;
-}
-
-@media (max-width: 640px) {
-  .ot-avs-capsule-strip {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .ot-avs-capsule-strip::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-.ot-avs-capsule-tile {
-  position: relative;
-  border: 1.5px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
-  padding: 9px 10px;
-  min-width: 118px;
-  text-align: left;
-  cursor: pointer;
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.ot-avs-capsule-tile:active {
-  transform: scale(0.97);
-}
-
-.ot-avs-capsule-tile.is-active {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 2px #38bdf8;
-}
-
-.ot-avs-capsule-name {
-  font-size: 12.5px;
-  font-weight: 800;
-  line-height: 1.2;
-  color: #ffffff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-}
-
-.ot-avs-capsule-meta {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.ot-avs-capsule-desc {
-  margin: 0 0 10px;
   font-size: 12px;
-  color: #94a3b8;
+  font-weight: 700;
+  color: #6b7280;
 }
 
-/* Search Bar */
-.ot-avs-search-wrap {
-  position: relative;
-  margin-bottom: 10px;
+/* Horizontal Swatch & Deselect Strip */
+.ot-avs-swatch-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px 10px;
 }
 
-.ot-avs-search-input {
-  width: 100%;
-  height: 36px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.07);
-  padding: 0 14px 0 34px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #ffffff;
-  outline: none;
+.ot-avs-swatch-strip::-webkit-scrollbar {
+  display: none;
 }
 
-.ot-avs-search-input::placeholder {
-  color: #94a3b8;
+.ot-avs-deselect-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #f8fafc;
+  color: #1f2937;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.ot-avs-search-input:focus {
-  border-color: #38bdf8;
-  background: rgba(255, 255, 255, 0.11);
-}
-
-.ot-avs-search-ic {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
+.ot-avs-deselect-btn svg {
   width: 15px;
   height: 15px;
-  color: #94a3b8;
-  pointer-events: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
 }
 
-/* Grids (Outfits, Hair, Face, Body) */
-.ot-avs-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ot-avs-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@media (min-width: 720px) {
-  .ot-avs-grid-3 {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .ot-avs-grid-4 {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-.ot-avs-card {
-  position: relative;
-  border: 2px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  padding: 6px 5px 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  cursor: pointer;
-  overflow: hidden;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
-}
-
-.ot-avs-card:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.ot-avs-card:active {
-  transform: scale(0.97);
-}
-
-.ot-avs-card.is-selected {
-  border-color: #38bdf8;
-  background: rgba(14, 165, 233, 0.22);
-}
-
-.ot-avs-card-thumb {
-  width: 100%;
-  aspect-ratio: 1 / 1.04;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.9);
-}
-
-.ot-avs-card-thumb.is-square {
-  aspect-ratio: 1 / 1;
-}
-
-.ot-avs-card-thumb .ot-av-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.ot-avs-card-label {
-  width: 100%;
-  font-size: 11px;
-  font-weight: 700;
-  color: #f1f5f9;
-  text-align: center;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Option Chips Grid */
-.ot-avs-option-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-}
-
-@media (min-width: 720px) {
-  .ot-avs-option-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-.ot-avs-option-btn {
-  border: 1.5px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #e2e8f0;
-  padding: 9px 7px;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  transition: all 0.14s ease;
-}
-
-.ot-avs-option-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.ot-avs-option-btn.is-selected {
-  border-color: #38bdf8;
-  background: rgba(14, 165, 233, 0.24);
-  color: #ffffff;
-}
-
-/* Swatches */
 .ot-avs-swatches {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 9px;
-  padding: 4px 2px 8px;
+  gap: 10px;
+  padding: 4px 2px 10px;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 680px) {
   .ot-avs-swatches {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
 }
 
-.ot-avs-swatches.is-compact {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  gap: 9px;
-  padding: 4px 2px 10px;
-}
-
-.ot-avs-swatches.is-compact::-webkit-scrollbar {
-  display: none;
-}
-
 .ot-avs-swatch {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   margin: 0 auto;
   flex: 0 0 auto;
   border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.24);
+  border: 2px solid rgba(15, 23, 42, 0.14);
   padding: 0;
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
@@ -908,16 +544,17 @@
 
 .ot-avs-swatch.is-selected {
   border-color: #ffffff;
-  box-shadow: 0 0 0 3px #38bdf8;
-  transform: scale(1.07);
+  box-shadow: 0 0 0 2.5px #38bdf8;
+  transform: scale(1.08);
 }
 
 .ot-avs-color-wheel {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   flex: 0 0 auto;
   border-radius: 999px;
   border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14);
   background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ec4899, #ef4444);
   overflow: hidden;
   position: relative;
@@ -927,10 +564,209 @@
 .ot-avs-color-wheel input[type="color"] {
   position: absolute;
   inset: -6px;
-  width: 50px;
-  height: 50px;
+  width: 46px;
+  height: 46px;
   opacity: 0;
   cursor: pointer;
+}
+
+/* Filter Chip Row */
+.ot-avs-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 0 10px;
+}
+
+.ot-avs-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-avs-chip {
+  flex: 0 0 auto;
+  border: 1px solid #e5e7eb;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.ot-avs-chip.is-active {
+  background: #111827;
+  border-color: #111827;
+  color: #ffffff;
+}
+
+/* Search Bar */
+.ot-avs-search-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.ot-avs-search-input {
+  width: 100%;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: #f3f4f6;
+  padding: 0 14px 0 36px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #111827;
+  outline: none;
+}
+
+.ot-avs-search-input::placeholder {
+  color: #9ca3af;
+}
+
+.ot-avs-search-input:focus {
+  border-color: #38bdf8;
+  background: #ffffff;
+}
+
+.ot-avs-search-ic {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: #6b7280;
+  pointer-events: none;
+}
+
+/* 3-Column Light-Gray Visual Item Cards (Sky-Blue Active Border) */
+.ot-avs-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.ot-avs-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+@media (min-width: 680px) {
+  .ot-avs-grid-3 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .ot-avs-grid-4 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ot-avs-tile {
+  position: relative;
+  border: 2.5px solid transparent;
+  border-radius: 16px;
+  background: #f3f4f6;
+  padding: 7px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.ot-avs-tile:hover {
+  background: #ebeef3;
+}
+
+.ot-avs-tile:active {
+  transform: scale(0.97);
+}
+
+.ot-avs-tile.is-selected {
+  border-color: #38bdf8;
+  background: #f0f9ff;
+}
+
+.ot-avs-tile-art {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ot-avs-tile-art .ot-av-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ot-avs-tile-label {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #374151;
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Text Option Buttons (Eyes, Brows, Nose, Mouth, Facial Hair, Glam) */
+.ot-avs-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 680px) {
+  .ot-avs-option-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.ot-avs-option-btn {
+  border: 2px solid #eef0f4;
+  border-radius: 13px;
+  background: #f3f4f6;
+  color: #1f2937;
+  padding: 10px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.14s ease;
+}
+
+.ot-avs-option-btn:hover {
+  background: #e9ecf1;
+}
+
+.ot-avs-option-btn.is-selected {
+  border-color: #38bdf8;
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.ot-avs-lip-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  flex-shrink: 0;
 }
 
 /* Morph Sliders */
@@ -938,9 +774,9 @@
   display: flex;
   flex-direction: column;
   gap: 11px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
   padding: 12px 14px;
   margin-top: 10px;
 }
@@ -955,14 +791,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #e2e8f0;
+  color: #1f2937;
 }
 
 .ot-avs-slider-meta span:last-child {
-  font-size: 11.5px;
-  color: #7dd3fc;
+  font-size: 12px;
+  color: #0284c7;
   font-variant-numeric: tabular-nums;
 }
 
@@ -972,7 +808,7 @@
   width: 100%;
   height: 6px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.35);
+  background: #d1d5db;
   outline: none;
   cursor: pointer;
 }
@@ -980,36 +816,50 @@
 .ot-avs-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: #ffffff;
   border: 2.5px solid #0ea5e9;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
 }
 
-/* Wizard Header & Footer inside Dock */
+/* Wizard Header & Footer */
 .ot-avs-wizard-head {
-  padding: 12px 16px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 6px;
   flex-shrink: 0;
 }
 
 .ot-avs-wizard-title {
   margin: 0;
-  font-size: 16.5px;
+  font-size: 17px;
   font-weight: 800;
-  color: #ffffff;
+  color: #111827;
 }
 
 .ot-avs-wizard-sub {
   margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+.ot-avs-step-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f0f9ff;
+  color: #0284c7;
   font-size: 12px;
-  color: #94a3b8;
+  font-weight: 800;
+  flex-shrink: 0;
 }
 
 .ot-avs-wizard-footer {
-  padding: 10px 16px max(16px, env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 10px 16px 14px;
+  border-top: 1px solid #eef0f4;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1025,23 +875,14 @@
 .ot-avs-progress-seg {
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: #e5e7eb;
 }
 
 .ot-avs-progress-seg.is-done {
-  background: #38bdf8;
+  background: #0ea5e9;
 }
 
-.ot-avs-wizard-btns {
-  display: flex;
-  gap: 10px;
-}
-
-.ot-avs-wizard-btns .ot-avs-primary-btn {
-  flex: 1;
-}
-
-/* Stage Station: Lighting Cards, 3D Portrait Capture, Saved Vault & Stickers */
+/* Closet Tab: Profile Apply, Saved Vault, Backdrops & Stickers */
 .ot-avs-profile-apply-card {
   display: flex;
   align-items: center;
@@ -1049,8 +890,8 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: 16px;
-  background: rgba(14, 165, 233, 0.16);
-  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
   margin-bottom: 12px;
 }
 
@@ -1068,7 +909,7 @@
   overflow: hidden;
   border: 2px solid #38bdf8;
   flex-shrink: 0;
-  background: #0a255e;
+  background: #e2e8f0;
 }
 
 .ot-avs-profile-apply-circle img,
@@ -1083,47 +924,83 @@
   display: block;
   font-size: 13.5px;
   font-weight: 800;
-  color: #ffffff;
+  color: #111827;
 }
 
 .ot-avs-profile-apply-copy span {
   display: block;
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: #4b5563;
   margin-top: 2px;
+}
+
+.ot-avs-apply-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: #0ea5e9;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ot-avs-mini-action {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #111827;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-avs-muted-note {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: #6b7280;
 }
 
 .ot-avs-stage-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 680px) {
   .ot-avs-stage-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 .ot-avs-stage-card {
-  height: 54px;
+  height: 52px;
   border-radius: 13px;
-  border: 2px solid rgba(255, 255, 255, 0.22);
+  border: 2px solid rgba(15, 23, 42, 0.12);
   padding: 6px 8px;
   display: flex;
   align-items: flex-end;
   justify-content: flex-start;
   cursor: pointer;
   color: #ffffff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
+}
+
+.ot-avs-stage-card.is-light-card {
+  color: #111827;
+  text-shadow: none;
 }
 
 .ot-avs-stage-card.is-selected {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 2.5px #38bdf8;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.4);
 }
 
 .ot-avs-stickers-preview-grid {
@@ -1132,15 +1009,15 @@
   gap: 8px;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 680px) {
   .ot-avs-stickers-preview-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
 .ot-avs-stk-preview-tile {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
   border-radius: 14px;
   padding: 8px 6px 6px;
   display: flex;
@@ -1150,15 +1027,15 @@
 }
 
 .ot-avs-stk-preview-tile .ot-av-svg {
-  width: 72px;
-  height: 72px;
+  width: 68px;
+  height: 68px;
   display: block;
 }
 
 .ot-avs-stk-preview-tile span {
   font-size: 10.5px;
   font-weight: 700;
-  color: #e2e8f0;
+  color: #374151;
 }
 
 .ot-avs-saved-fit-card {
@@ -1173,7 +1050,7 @@
   height: 22px;
   border-radius: 999px;
   border: none;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.8);
   color: #ffffff;
   font-size: 14px;
   line-height: 1;
@@ -1184,7 +1061,7 @@
 }
 
 /* ============================================================================
-   3. EDIT PROFILE DUAL-CIRCLE SELECTOR (Photo Left + 3D Avatar Right)
+   EDIT PROFILE DUAL-CIRCLE SELECTOR & STICKERS PICKER AVATAR CTA (PRESERVED)
    ============================================================================ */
 .ep-dual-avatar-wrap {
   display: flex;
@@ -1316,7 +1193,6 @@
   color: #0369a1;
 }
 
-/* ---------- Profile Quick Cards 3-up & Stickers Picker Avatar CTA ---------- */
 .ot-ep-quick-cards.has-avatar-card {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -1406,7 +1282,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #0b3a9c;
+  background: #e0f2fe;
   border: 1.5px solid #38bdf8;
 }
 

@@ -180,7 +180,7 @@ export async function uploadResumableMedia(blob, ticket, onProgress, scope = "pu
     let upload, timer, finished = false;
     let lastRequest = null;
     const clearStall = () => clearTimeout(timer);
-    const abort = () => fail(Object.assign(new Error("Upload canceled. Your post is still in the editor."), { name: "AbortError" }));
+    const abort = () => fail(Object.assign(new Error("Upload canceled."), { name: "AbortError" }));
     const finish = () => {
       if (finished) return;
       finished = true; clearStall(); signal?.removeEventListener("abort", abort); resolve();
@@ -195,7 +195,7 @@ export async function uploadResumableMedia(blob, ticket, onProgress, scope = "pu
     const refreshStall = () => {
       clearStall();
       timer = setTimeout(() => fail(new Error(
-        "The Cloudflare upload stopped making progress. Your post is still in the editor; check your connection and try again.",
+        "Upload timed out. Check your connection and try again.",
       )), 90_000);
     };
     upload = new Upload(blob, {
@@ -270,20 +270,20 @@ export async function uploadResumableMedia(blob, ticket, onProgress, scope = "pu
           }
         } catch {}
         const message = status === 402
-          ? "Media uploads are temporarily restricted by the storage service. Please try again later."
+          ? "Media uploads are temporarily unavailable. Please try again later."
           : status === 401 || status === 403
           ? "Upload authorization failed. Please try again."
           : status === 413
-            ? "This file exceeds the storage service’s allowed size."
+            ? "This file is too large to upload."
             : status === 409
-              ? "This upload is already in progress. Wait a moment, then tap Post to retry."
+              ? "This upload is already in progress. Please try again in a moment."
               : status === 429
-                ? "There have been too many upload attempts. Wait a minute, then try again."
+                ? "Too many upload attempts. Please wait a minute and try again."
                 : status >= 500
-                  ? "The storage service couldn't finish the upload. Your image and caption are still here; tap Post to retry."
+                  ? "Upload couldn't finish. Please try again."
                   : status === 0
-                    ? "The upload connection dropped. Your image and caption are still here; tap Post to retry."
-                    : `The storage service rejected this image (HTTP ${status}). Remove it and add it again.`;
+                    ? "Upload connection dropped. Please try again."
+                    : "This file couldn't be uploaded. Try another file.";
         const failure = new Error(message);
         failure.status = status;
         failure.responseBody = originalResponse?.getBody?.()?.slice(0, 1200) || lastRequest?.responseBody || null;
@@ -331,7 +331,7 @@ export async function optimizeMediaForUpload(blob, {
     blob = await compressVideoTo720p(blob, { onProgress, audioSession, signal, profile: compressionProfile });
     contentType = String(blob.type || "").split(";")[0].trim().toLowerCase();
     if (!["video/mp4", "video/webm"].includes(contentType)) {
-      throw new Error("The optimized video could not be verified. The original was not uploaded.");
+      throw new Error("Could not process this video. Please try another clip.");
     }
   }
   if (!blob.size || !Number.isSafeInteger(blob.size)) {
@@ -399,7 +399,7 @@ export async function putLocalMedia(blob, requestedId, onProgress, options = {})
     method: "POST",
     body: { contentType, size: blob.size, sha256: reservationSha, scope, role },
     signal,
-  }, "Cloudflare did not respond while preparing this upload. Your post is still in the editor; tap Post to retry.", 20_000, "media-reservation"), {
+  }, "Upload couldn't start. Please try again.", 20_000, "media-reservation"), {
     method: "POST",
     path: `/api/media/${id}/upload`,
   });
@@ -415,7 +415,7 @@ export async function putLocalMedia(blob, requestedId, onProgress, options = {})
         method: "PUT",
         body: { thumbnailId },
         signal,
-      }, "Cloudflare did not finish attaching the video thumbnail. Your post is still in the editor; try again.", 20_000, "thumbnail-attachment"), {
+      }, "Could not process the video thumbnail. Please try again.", 20_000, "thumbnail-attachment"), {
         method: "PUT",
         path: `/api/media/${id}/thumbnail`,
       });
@@ -446,7 +446,7 @@ export async function putLocalMedia(blob, requestedId, onProgress, options = {})
       method: "POST",
       body: { sha256 },
       signal,
-    }, "Cloudflare did not confirm this upload in time. Your post is still in the editor; tap Post to retry.", 20_000, "media-confirmation"), {
+    }, "Upload couldn't be confirmed. Please try again.", 20_000, "media-confirmation"), {
       method: "POST",
       path: `/api/media/${id}/confirm`,
     });
@@ -480,7 +480,7 @@ export async function mediaUrl(value, { timeoutMs = 20_000 } = {}) {
   const cacheKey = `${api.cloudAccountId() || "signed-out"}:${value}`;
   const owner = api.cloudAccountId() || "signed-out";
   if ((quotaBlockedUntil.get(owner) || 0) > Date.now()) {
-    throw Object.assign(new Error("Media is temporarily restricted by the storage service. Please try again later."), { status: 402 });
+    throw Object.assign(new Error("Media is temporarily unavailable. Please try again later."), { status: 402 });
   }
   quotaBlockedUntil.delete(owner);
   const cached = urls.get(cacheKey);
@@ -499,7 +499,8 @@ export async function mediaUrl(value, { timeoutMs = 20_000 } = {}) {
     .then(result => {
       if (!result?.url) throw new Error("This media is unavailable.");
       urls.set(cacheKey, result.url);
-      urlExpiries.set(cacheKey, Date.now() + 4 * 60 * 1000);
+      // Direct R2 custom-domain CDN URLs are immutable; signed read tokens last 5 minutes.
+      urlExpiries.set(cacheKey, Date.now() + (result.cdn ? 60 * 60 * 1000 : 4 * 60 * 1000));
       return result.url;
     })
     .catch(error => {
@@ -511,6 +512,17 @@ export async function mediaUrl(value, { timeoutMs = 20_000 } = {}) {
     .finally(() => pendingUrls.delete(cacheKey));
   pendingUrls.set(cacheKey, pending);
   return pending;
+}
+
+export function peekCachedMediaUrl(value) {
+  if (!isLocalMedia(value)) return "";
+  const now = Date.now() + 15000;
+  for (const [key, cachedUrl] of urls) {
+    if (key.endsWith(`:${value}`) && (urlExpiries.get(key) || 0) > now) {
+      return cachedUrl;
+    }
+  }
+  return "";
 }
 
 export function invalidateMediaUrl(value) {
@@ -624,7 +636,18 @@ async function loadElement(element, { quiet = false } = {}) {
       };
     }
     if (element.tagName === "A") element.href = url;
-    else {
+    else if (element.tagName === "IMG") {
+      element.hidden = false;
+      element.classList.add("ot-media-loading");
+      element.classList.remove("ot-media-ready");
+      const markReady = () => {
+        element.classList.remove("ot-media-loading");
+        element.classList.add("ot-media-ready");
+      };
+      element.addEventListener("load", markReady, { once: true });
+      element.src = url;
+      if (element.complete && element.naturalWidth > 0) markReady();
+    } else {
       element.hidden = false;
       element.src = url;
     }
@@ -699,11 +722,11 @@ function showMediaFailure(element, reference, error) {
   const status = Number(error?.status || 0);
   const video = element.tagName === "VIDEO";
   const mediaName = video ? "Video" : "Media";
-  const message = status === 410 ? `The original ${mediaName.toLowerCase()} could not be found in cloud storage.`
-    : status === 402 ? `${mediaName} is temporarily restricted by the storage service. Please try again later.`
+  const message = status === 410 ? `${mediaName} is no longer available.`
+    : status === 402 ? `${mediaName} is temporarily unavailable. Please try again later.`
     : status === 401 ? `Sign in again to load this ${mediaName.toLowerCase()}.`
-    : status === 403 || status === 404 ? `This ${mediaName.toLowerCase()} is not accessible to this account.`
-    : `${mediaName} could not load. Check your connection and try again.`;
+    : status === 403 || status === 404 ? `This ${mediaName.toLowerCase()} isn't available.`
+    : `${mediaName} couldn't load. Check your connection and try again.`;
   console.warn("[Oldtime media]", { status, reason: status ? "cloud-access" : "network-or-playback" });
   const cardThumb = Boolean(element.closest(".ot-collection-cover, .ot-collection-tile"));
   const profileAvatar = element.matches(".profile-avatar, .story-avatar-action img, .ring img, .cic-photo, .csc-media, .chat-avatar, .details-avatar, .chat-inbox-avatar img, .discovery-person-profile img, .cf-person-avatar img");

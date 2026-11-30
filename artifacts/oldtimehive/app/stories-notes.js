@@ -874,6 +874,10 @@ export function openStashedNoteComposer({
             };
             photoDraft = "";
             render();
+          } else if (payload?.photoUrl) {
+            photoDraft = payload.photoUrl;
+            videoNote = null;
+            render();
           }
         },
         onClose: () => {

@@ -65,6 +65,10 @@ export const postSelect = `SELECT p.*, u.username,u.display_name,u.created_at AS
   EXISTS(SELECT 1 FROM user_follows f WHERE f.followed_id=p.author_id AND f.follower_id=${V}) AS followed
   FROM posts p JOIN users u ON u.id=p.author_id LEFT JOIN account_state s ON s.user_id=u.id`;
 
+export interface PostCursor {
+  createdAt: number;
+  id: string;
+}
 export async function loadPostRows(
   db: Database,
   userId: string,
@@ -74,9 +78,16 @@ export async function loadPostRows(
   offset = 0,
   archivedOnly = false,
   order: "recent" | "top" = "recent",
+  cursor: PostCursor | null = null,
 ) {
   const access = archivedOnly ? "p.author_id=? AND p.archived_at IS NOT NULL" : visiblePost;
   const accessParams = archivedOnly ? [userId] : [];
+  if (cursor && order === "recent") {
+    return rows<PostRow>(db, `${viewerCte} ${postSelect} WHERE ${access} AND (${condition})
+      AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))
+      ORDER BY p.created_at DESC,p.id DESC LIMIT ?`,
+      userId, ...accessParams, ...params, cursor.createdAt, cursor.createdAt, cursor.id, limit);
+  }
   return rows<PostRow>(db, `${viewerCte} ${postSelect} WHERE ${access} AND (${condition})
     ORDER BY ${order === "top" ? "(SELECT count(*) FROM post_likes pl WHERE pl.post_id=p.id) DESC," : ""} p.created_at DESC,p.id DESC LIMIT ? OFFSET ?`, userId, ...accessParams, ...params, limit, offset);
 }

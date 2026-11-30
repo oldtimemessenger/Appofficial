@@ -73,18 +73,18 @@ export function recorderMime(isSupported = t => globalThis.MediaRecorder?.isType
   }
   return "";
 }
-export function friendlyError(error, fallback = "Something went wrong. Your Status is still here; try again.") {
+export function friendlyError(error, fallback = "Something went wrong. Please try again.") {
   const name = error?.name || "";
   const expectedCameraError = name === "NotAllowedError" || name === "SecurityError" || name === "NotFoundError" || name === "OverconstrainedError" || name === "NotReadableError" || name === "AbortError";
   if (!expectedCameraError) console.warn("[status-capture]", error);
-  if (name === "NotAllowedError" || name === "SecurityError") return "Camera access is off. You can still choose from your gallery, write a text Status, or open Studio Pro.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "No camera was found. You can still choose from your gallery, write a text Status, or open Studio Pro.";
-  if (name === "NotReadableError") return "The camera is busy in another app. Close it and try again, or use the gallery.";
+  if (name === "NotAllowedError" || name === "SecurityError") return "Camera access is off. Choose from your library or enable camera access.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "No camera detected. Choose from your library instead.";
+  if (name === "NotReadableError") return "Camera is currently in use. Close other apps and try again, or choose from your library.";
   if (/add people to close friends before sharing privately/i.test(String(error?.message || ""))) {
-    return "Add people to Close Friends in Story settings before sharing privately. Your Status is still here.";
+    return "Add people to Close Friends in Story settings before sharing privately.";
   }
   if (/not a valid JavaScript MIME type|Failed to fetch dynamically imported module|Importing a module script failed/i.test(String(error?.message || ""))) {
-    return "The app just updated. Refresh the page and try sending your Status again.";
+    return "Please refresh the page and try again.";
   }
   return fallback;
 }
@@ -111,6 +111,7 @@ const ICON = {
   muted: lucideIcons.mute,
   audience: lucideIcons.users,
   studio: lucideIcons.sparkles,
+  galleryPicker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="15" height="14" rx="3"/><circle cx="8" cy="9" r="1.4" fill="currentColor" stroke="none"/><path d="M4.5 15.5l4-4 3 3 2.2-2.2 3.8 3.7"/><path d="M21 8.5v9A3.5 3.5 0 0 1 17.5 21H8.5"/></svg>`,
 };
 
 export const STATUS_TEXT_STYLES = ["classic", "plain", "box"];
@@ -247,7 +248,9 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
   // Gallery must be opened synchronously to keep the user activation.
   const fileInput = document.createElement("input");
   fileInput.type = "file";
-  fileInput.accept = isVideoNote ? "video/mp4,video/webm,video/quicktime,video/*" : "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";
+  fileInput.accept = isVideoNote
+    ? "image/jpeg,image/png,image/webp,image/*,video/mp4,video/webm,video/quicktime,video/*"
+    : "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";
   fileInput.hidden = true;
   if (source === "gallery") { document.body.append(fileInput); try { fileInput.click(); } catch {} }
 
@@ -259,7 +262,7 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
 
   const owned = new Set(); // blob URLs we created
   const cleanups = [];
-  let closed = false, stream = null, facing = "user", recorder = null, recordTimer = null, holdTimer = null, recordStart = 0;
+  let closed = false, stream = null, livePortrait = null, facing = "user", recorder = null, recordTimer = null, holdTimer = null, recordStart = 0;
   let recordToken = 0, recordPending = false, cameraFrameRate = null, cameraRequest = 0;
   let busy = false, sent = false, isPrivate = false, audience = defaultAudience(false, visibility), privacyKnown = false;
   let mods = null; // lazily loaded renderer modules
@@ -291,7 +294,11 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
     isPrivate = !!priv; privacyKnown = true; audience = defaultAudience(isPrivate, visibility); renderAudience();
   }).catch(error => { console.error("[status-capture] privacy", error); privacyKnown = true; renderAudience(); });
 
-  function stopStream() { for (const track of stream?.getTracks() || []) track.stop(); stream = null; }
+  function stopStream() {
+    livePortrait?.dispose(); livePortrait = null;
+    for (const track of stream?.getTracks() || []) track.stop();
+    stream = null;
+  }
   function cleanupAll() {
     closed = true; cancelAnimationFrame(raf); clearTimeout(holdTimer); clearTimeout(recordTimer); clearTimeout(closeFriendsSearchTimer);
     closeFriendsSearchVersion++;
@@ -324,21 +331,48 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
     stopStream(); cancelAnimationFrame(raf);
     root.classList.remove("sc-typing"); editingId = null; project = null; source = "landing";
     root.innerHTML = ""; root.append(fileInput, overlayInput);
+    const cameraEmblem = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5l-2-3Z"/>
+      <circle cx="12" cy="13" r="3.6"/>
+    </svg>`;
+    const galleryEmblem = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="15" height="15" rx="3.2"/>
+      <path d="M18 8h1.2A2.8 2.8 0 0 1 22 10.8v8.4A2.8 2.8 0 0 1 19.2 22h-8.4A2.8 2.8 0 0 1 8 19.2V19"/>
+      <circle cx="8" cy="9" r="1.35" fill="currentColor" stroke="none"/>
+      <path d="m4.2 16.2 3.8-3.6a1.3 1.3 0 0 1 1.85.04l2.15 2.2 1.8-1.6a1.2 1.2 0 0 1 1.65.06l2.45 2.5"/>
+    </svg>`;
     root.insertAdjacentHTML("beforeend", `
       <section class="sc-stage sc-choice" data-testid="status-choice">
         <header class="sc-choice-header">
           <button type="button" class="sc-choice-close" data-act="close" aria-label="Close" data-testid="button-close-status">${ICON.close}</button>
           <h1>New Status</h1>
         </header>
-        <div class="sc-choice-intro"><h2>Share a moment</h2><p>Choose how to create your Status.</p></div>
-        <div class="sc-choice-options">
-          ${[
-            ["camera", "Camera", "Take a photo or record a video", `<span class="sc-choice-camera-glyph">${lucideIcons.camera}</span>`],
-            ["gallery", "Photo or video", "Choose from your library", `<img src="${esc(galleryGlyph)}" alt="" draggable="false">`],
-            ["text", "Text", "Write a text Status", tipIllustration("note")],
-          ].map(([act, title, detail, art]) => `<button type="button" class="sc-choice-option" data-act="${act}" data-testid="status-choice-${act}">
-            <span class="sc-choice-art" aria-hidden="true">${art}</span><span class="sc-choice-copy"><b>${title}</b><small>${detail}</small></span>
-            <span class="sc-choice-arrow">${lucideIcons.chevronRight}</span></button>`).join("")}
+        <div class="sc-choice-body">
+          <div class="sc-choice-bento">
+            <button type="button" class="sc-choice-tile sc-choice-tile--camera" data-act="camera" data-testid="status-choice-camera">
+              <span class="sc-choice-tile-icon" aria-hidden="true">${cameraEmblem}</span>
+              <span class="sc-choice-tile-copy">
+                <b>Camera</b>
+                <small>Photo or video</small>
+              </span>
+            </button>
+            <div class="sc-choice-row">
+              <button type="button" class="sc-choice-tile sc-choice-tile--gallery" data-act="gallery" data-testid="status-choice-gallery">
+                <span class="sc-choice-tile-icon" aria-hidden="true">${galleryEmblem}</span>
+                <span class="sc-choice-tile-copy">
+                  <b>Gallery</b>
+                  <small>Library</small>
+                </span>
+              </button>
+              <button type="button" class="sc-choice-tile sc-choice-tile--text" data-act="text" data-testid="status-choice-text">
+                <span class="sc-choice-tile-icon sc-choice-aa" aria-hidden="true">Aa</span>
+                <span class="sc-choice-tile-copy">
+                  <b>Text</b>
+                  <small>Create</small>
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>`);
   }
@@ -405,6 +439,54 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
     };
   }
 
+  function showPhotoNoteReview(blob) {
+    stopStream();
+    cancelAnimationFrame(raf);
+    openSeq++;
+    const previewUrl = own(blob);
+    const r = 132;
+    const circ = (2 * Math.PI * r).toFixed(2);
+    root.innerHTML = "";
+    root.append(fileInput, overlayInput);
+    root.insertAdjacentHTML("beforeend", `
+      <section class="sc-stage sc-capture is-video-note is-video-note-review" data-testid="video-note-review">
+        <header class="sc-top">
+          <button type="button" class="sc-icon" data-act="close" aria-label="Close">${ICON.close}</button>
+          <span class="sc-vnote-badge">Photo note</span>
+          <span style="width:40px"></span>
+        </header>
+        <div class="sc-vnote-center">
+          <div class="sc-vnote-circle-frame">
+            <svg class="sc-vnote-ring-svg" viewBox="0 0 280 280" aria-hidden="true">
+              <circle class="sc-vnote-ring-bg" cx="140" cy="140" r="${r}" />
+              <circle class="sc-vnote-ring-fg" cx="140" cy="140" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="0" />
+            </svg>
+            <div class="sc-vnote-mask">
+              <img class="sc-vnote-review-video" src="${esc(previewUrl)}" alt="Selected photo" />
+            </div>
+          </div>
+          <p class="sc-vnote-review-hint">Photo ready for your note</p>
+        </div>
+        <footer class="sc-vnote-review-actions">
+          <button type="button" class="sc-vnote-btn is-secondary" id="sc-vnote-retake">Choose another</button>
+          <button type="button" class="sc-vnote-btn is-primary" id="sc-vnote-use">Use photo</button>
+        </footer>
+      </section>`);
+    root.querySelector("#sc-vnote-retake").onclick = () => { showCapture(); startCamera(); };
+    root.querySelector("#sc-vnote-use").onclick = async () => {
+      let photoUrl = "";
+      try {
+        photoUrl = await blobToNoteDataUrl(blob);
+      } catch {
+        photoUrl = URL.createObjectURL(blob);
+      }
+      sent = true;
+      const payload = { photoUrl, mediaKind: "image", blob };
+      cleanupAll();
+      try { onVideoNoteCaptured?.(payload); } catch (e) { console.error(e); }
+    };
+  }
+
   function showCapture(message = "") {
     openSeq++; root.classList.remove("sc-typing"); editingId = null;
     project = null; cancelAnimationFrame(raf);
@@ -431,13 +513,13 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
               </div>
             </div>
             <div class="sc-cam-note sc-vnote-cam-note" data-testid="text-camera-message" ${message ? "" : "hidden"}>
-              <p>${esc(message || "Camera access is off — pick a video from your library (20s max).")}</p>
-              <button type="button" class="sc-pill" data-act="gallery" data-testid="button-choose-media">Choose video</button>
+              <p>${esc(message || "Camera access is off. Choose a photo or video from your library.")}</p>
+              <button type="button" class="sc-pill" data-act="gallery" data-testid="button-choose-media">Choose photo or video</button>
               <button type="button" class="sc-pill sc-pill-ghost" data-act="retry-camera" data-testid="button-retry-camera">Try camera again</button>
             </div>
           </div>
           <footer class="sc-shutter-row">
-            <button type="button" class="sc-thumb" data-act="gallery" aria-label="Choose video from gallery" data-testid="button-gallery"><span></span></button>
+            <button type="button" class="sc-thumb" data-act="gallery" aria-label="Choose photo or video from library" title="Choose photo or video" data-testid="button-gallery">${ICON.galleryPicker}</button>
             <button type="button" class="sc-shutter is-vnote-shutter" aria-label="Tap to record video note" data-testid="button-shutter"><i></i></button>
             <span class="sc-vnote-cap-tag">20s max</span>
           </footer>
@@ -479,7 +561,7 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
           <button type="button" class="sc-icon" data-act="flip" aria-label="Switch camera" data-testid="button-flip-camera">${ICON.flip}</button>
         </header>
         <footer class="sc-shutter-row">
-          <button type="button" class="sc-thumb" data-act="gallery" aria-label="Choose from gallery" data-testid="button-gallery"><span></span></button>
+          <button type="button" class="sc-thumb" data-act="gallery" aria-label="Choose photo or video from library" title="Choose photo or video" data-testid="button-gallery">${ICON.galleryPicker}</button>
           <button type="button" class="sc-shutter" aria-label="Tap for photo, hold for video" data-testid="button-shutter"><i></i></button>
           <button type="button" class="sc-aa" data-act="text" aria-label="Text Status" data-testid="button-aa">Aa</button>
         </footer>
@@ -496,7 +578,7 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
   async function startCamera() {
     const request = ++cameraRequest, captureSequence = openSeq;
     const live = root.querySelector(".sc-live"), note = root.querySelector(".sc-cam-note");
-    if (!navigator.mediaDevices?.getUserMedia) { showCapture("This browser can't open the camera. You can still choose from your gallery, write a text Status, or open Studio Pro."); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { showCapture("Camera unavailable. Choose from your library instead."); return; }
     try {
       stopStream();
       const videoConstraints = isVideoNote
@@ -518,6 +600,34 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
       cameraFrameRate = Number.isFinite(fr) && fr > 0 ? Math.round(fr * 100) / 100 : null; live.classList.toggle("sc-mirror", facing === "user");
       await live.play().catch(() => {});
       if (note) note.hidden = true;
+      if (!isVideoNote && !closed && !project && request === cameraRequest && captureSequence === openSeq) {
+        void import("./portrait-camera-ui.js").then(({ mountLivePortraitCamera, openPhotoFixStudio }) => {
+          if (closed || project || request !== cameraRequest || captureSequence !== openSeq || !stream) return;
+          const stageEl = root.querySelector(".sc-capture");
+          if (!stageEl || !live.isConnected) return;
+          livePortrait?.dispose();
+          livePortrait = mountLivePortraitCamera({
+            stageEl,
+            videoEl: live,
+            isMirrored: () => facing === "user",
+            compact: true,
+            toast,
+            onFixPhoto: () => {
+              openPhotoFixStudio({
+                confirmLabel: "Use for Story",
+                toast,
+                onApply: ({ blob }) => {
+                  if (blob && !closed) {
+                    source = "gallery";
+                    void openEditor("image", blob);
+                    toast("Photo enhanced for your Story");
+                  }
+                },
+              });
+            },
+          });
+        }).catch(() => {});
+      }
     } catch (error) { if (!closed && captureSequence === openSeq && request === cameraRequest) showCapture(friendlyError(error)); }
   }
   async function ensureAudio() {
@@ -526,7 +636,7 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!stream) { for (const t of mic.getTracks()) t.stop(); return; }
       for (const t of mic.getAudioTracks()) stream.addTrack(t);
-    } catch { toast("Recording without sound — microphone access is off."); }
+    } catch { toast("Microphone is off. Recording without audio."); }
   }
   function shutterDown(event) {
     if (!stream || busy || recorder) return;
@@ -543,10 +653,15 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
   function takePhoto() {
     const live = root.querySelector(".sc-live");
     if (!stream || !live?.videoWidth) return;
-    const c = document.createElement("canvas"); c.width = live.videoWidth; c.height = live.videoHeight;
-    const ctx = c.getContext("2d");
-    if (facing === "user") { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-    ctx.drawImage(live, 0, 0);
+    let c;
+    if (!isVideoNote && livePortrait?.isActive()) {
+      c = livePortrait.capturePhotoCanvas(live.videoWidth, live.videoHeight);
+    } else {
+      c = document.createElement("canvas"); c.width = live.videoWidth; c.height = live.videoHeight;
+      const ctx = c.getContext("2d");
+      if (facing === "user") { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(live, 0, 0);
+    }
     c.toBlob(blob => { c.width = 0; if (blob) openEditor("image", blob); else toast("Couldn't take the photo. Try again."); }, "image/png");
   }
   async function startRecording(token) {
@@ -559,7 +674,14 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
     const ringCircumference = 2 * Math.PI * 132;
     const mimeType = recorderMime();
     const chunks = [];
-    try { recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined); }
+    let recordStream = stream;
+    if (!isVideoNote && livePortrait?.isActive()) {
+      const processed = livePortrait.captureStream(30);
+      if (processed && processed.getVideoTracks().length) {
+        recordStream = new MediaStream([...processed.getVideoTracks(), ...stream.getAudioTracks()]);
+      }
+    }
+    try { recorder = new MediaRecorder(recordStream, mimeType ? { mimeType } : undefined); }
     catch (error) { toast(friendlyError(error, "Video recording couldn't start. Try choosing a video instead.")); return; }
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     recorder.onstop = () => {
@@ -634,7 +756,11 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
     const file = fileInput.files?.[0]; if (!file) return;
     const kind = mediaKind(file);
     if (isVideoNote) {
-      if (kind !== "video") { toast("Choose a video (up to 20 seconds)."); return; }
+      if (kind === "image") {
+        showPhotoNoteReview(file);
+        return;
+      }
+      if (kind !== "video") { toast("Choose a photo or video (up to 20 seconds)."); return; }
       const probeUrl = URL.createObjectURL(file);
       const probe = document.createElement("video");
       probe.preload = "metadata";

@@ -13,10 +13,77 @@ export interface Database {
   prepare(sql: string): Statement;
   batch<T = unknown>(statements: Statement[]): Promise<D1Result<T>[]>;
 }
+export const IMMUTABLE_MEDIA_CACHE_CONTROL = "public, max-age=31536000, immutable";
+export interface EdgeWaitUntilContext {
+  waitUntil(task: Promise<unknown>): void;
+}
+interface EdgeCacheStorage {
+  match(request: Request): Promise<Response | null>;
+  put(request: Request, response: Response): Promise<void>;
+}
+export async function withPublicEdgeCache(
+  request: Request,
+  context: EdgeWaitUntilContext | undefined,
+  options: { ttlSeconds: number; staleWhileRevalidateSeconds?: number; immutable?: boolean },
+  producer: () => Promise<Response>,
+): Promise<Response> {
+  if (!["GET", "HEAD"].includes(request.method)) return producer();
+  // Never share edge cache entries for authenticated or cookie-bearing requests.
+  if (request.headers.get("authorization") || request.headers.get("cookie")) return producer();
+  const edgeCache = (globalThis as typeof globalThis & { caches?: { default?: EdgeCacheStorage } }).caches?.default;
+  if (!edgeCache) return producer();
+  const url = new URL(request.url);
+  const cacheKey = new Request(url.toString(), { method: "GET" });
+  try {
+    const cached = await edgeCache.match(cacheKey);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      headers.set("X-Edge-Cache", "HIT");
+      return new Response(request.method === "HEAD" ? null : cached.body, {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers,
+      });
+    }
+  } catch {
+    // Fall through to origin producer if edge cache lookup fails.
+  }
+  const response = await producer();
+  if (response.status === 200) {
+    const ttl = Math.max(1, Math.trunc(options.ttlSeconds));
+    const swr = Math.max(0, Math.trunc(options.staleWhileRevalidateSeconds ?? 0));
+    const cacheControl = options.immutable
+      ? IMMUTABLE_MEDIA_CACHE_CONTROL
+      : `public, max-age=${Math.min(ttl, 60)}, s-maxage=${ttl}${swr > 0 ? `, stale-while-revalidate=${swr}` : ""}`;
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", cacheControl);
+    headers.set("X-Edge-Cache", "MISS");
+    const responseToReturn = new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+    if (request.method === "GET") {
+      const cacheHeaders = new Headers(headers);
+      cacheHeaders.delete("X-Edge-Cache");
+      const putPromise = edgeCache.put(
+        cacheKey,
+        new Response(responseToReturn.clone().body, { status: 200, headers: cacheHeaders }),
+      );
+      if (context) {
+        try { context.waitUntil(putPromise.catch(() => undefined)); } catch { void putPromise.catch(() => undefined); }
+      } else {
+        void putPromise.catch(() => undefined);
+      }
+    }
+    return responseToReturn;
+  }
+  return response;
+}
 export interface R2Object {
   key: string; size: number; etag: string; httpEtag: string;
   uploaded?: Date;
-  httpMetadata?: { contentType?: string };
+  httpMetadata?: { contentType?: string; cacheControl?: string };
 }
 export interface R2ObjectBody extends R2Object { body: ReadableStream<Uint8Array> }
 export interface R2ListResult {
@@ -35,9 +102,9 @@ export interface MediaBucket {
   head(key: string): Promise<R2Object | null>;
   get(key: string, options?: {range?: {offset:number;length:number}}): Promise<R2ObjectBody | null>;
   list(options?: R2ListOptions): Promise<R2ListResult>;
-  put(key: string, value: Uint8Array | ReadableStream, options?: {httpMetadata?:{contentType:string}}): Promise<R2Object | null>;
+  put(key: string, value: Uint8Array | ReadableStream, options?: {httpMetadata?:{contentType:string;cacheControl?:string}}): Promise<R2Object | null>;
   delete(key: string | string[]): Promise<void>;
-  createMultipartUpload(key:string,options?:{httpMetadata?:{contentType:string}}):Promise<MultipartUpload>;
+  createMultipartUpload(key:string,options?:{httpMetadata?:{contentType:string;cacheControl?:string}}):Promise<MultipartUpload>;
   resumeMultipartUpload(key:string,uploadId:string):MultipartUpload;
 }
 export class ApiError extends Error {
@@ -119,12 +186,8 @@ export const visiblePost = `p.archived_at IS NULL AND (${notBlocked}) AND u.is_v
   AND (u.is_private=0 OR p.author_id=${V} OR EXISTS (
     SELECT 1 FROM user_follows f WHERE f.follower_id=${V} AND f.followed_id=p.author_id) OR
     (p.visibility='connections' AND EXISTS(SELECT 1 FROM friendships f WHERE
-      (f.member_low_id=${V} AND f.member_high_id=p.author_id) OR (f.member_high_id=${V} AND f.member_low_id=p.author_id))) OR
-    EXISTS(SELECT 1 FROM club_members cm WHERE cm.club_id=p.club_id AND cm.user_id=${V} AND cm.status='active')) AND
-  (p.club_id IS NULL OR
-    EXISTS(SELECT 1 FROM club_members cm WHERE cm.club_id=p.club_id AND cm.user_id=${V} AND cm.status='active') OR
-    (p.show_in_main_feed=1 AND p.visibility='public' AND p.destination IN ('main','both') AND u.is_private=0
-      AND EXISTS(SELECT 1 FROM clubs c WHERE c.id=p.club_id AND c.privacy='public' AND c.status='active')))`;
+      (f.member_low_id=${V} AND f.member_high_id=p.author_id) OR (f.member_high_id=${V} AND f.member_low_id=p.author_id))))
+  AND p.club_id IS NULL`;
 export const visibleStory = `s.media_ready=1 AND NOT EXISTS(SELECT 1 FROM account_blocks b
   WHERE (b.owner_id=${V} AND b.blocked_id=s.author_id) OR (b.blocked_id=${V} AND b.owner_id=s.author_id))
   AND NOT EXISTS(SELECT 1 FROM account_state hidden WHERE hidden.user_id=s.author_id

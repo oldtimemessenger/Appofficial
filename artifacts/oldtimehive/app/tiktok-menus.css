@@ -13,14 +13,14 @@
   --tk-crimson-soft: #fff0f3;
   --tk-blue: #0066ff;
   --tk-blue-soft: #eaf2ff;
-  --tk-indigo: #4f46e5;
-  --tk-indigo-soft: #eef0ff;
+  --tk-indigo: #007aff;
+  --tk-indigo-soft: #eaf2ff;
   --tk-emerald: #10b981;
   --tk-emerald-soft: #e7faf3;
   --tk-amber: #f59e0b;
   --tk-amber-soft: #fef6e4;
-  --tk-violet: #8b5cf6;
-  --tk-violet-soft: #f3eefe;
+  --tk-violet: #17191c;
+  --tk-violet-soft: #eef1f6;
   --tk-slate: #1c2029;
   --tk-slate-soft: #eef1f6;
   --tk-sheet-bg: linear-gradient(180deg, #ffffff 0%, #f6f7fb 100%);
@@ -111,21 +111,21 @@
   min-height: 48px !important;
   margin-top: 12px !important;
   padding: 12px 16px !important;
-  border: 1px solid rgba(17, 19, 24, 0.06) !important;
+  border: 0 !important;
   border-radius: 16px !important;
-  background: #ffffff !important;
-  color: #111318 !important;
+  background: #17191c !important;
+  color: #ffffff !important;
   font-size: 15px !important;
-  font-weight: 660 !important;
+  font-weight: 700 !important;
   letter-spacing: -0.01em;
   text-align: center !important;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 12px rgba(17, 19, 24, 0.14);
   cursor: pointer;
   transition: background-color 140ms ease, transform 110ms ease;
 }
 
 #app .tk-sheet-cancel:hover {
-  background: #eff1f6 !important;
+  background: #272b33 !important;
 }
 
 #app .tk-sheet-cancel:active {

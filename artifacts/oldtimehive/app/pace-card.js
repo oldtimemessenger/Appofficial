@@ -1,10 +1,10 @@
-// New Heights — Professional Shareable Route Card Studio
-// Supports 5 Strava-beating professional card templates:
-// 1. "photo-overlay" — Editorial Photo + Translucent Route Overlay (camera or gallery photo!)
-// 2. "skyline-3d"    — Full 3D Map Capture + High-Contrast Athletic Telemetry
-// 3. "minimal-glass" — Clean Transparent-Style Vector Route & Elevation Poster
-// 4. "side-by-side"  — Split-Screen Head-to-Head Comparison (Group or Personal Best)
-// 5. "group-recap"   — Full Squad Leaderboard & Combined Route Recap
+// New Heights — Shareable Activity & Co-Run Card Studio
+// Templates:
+// 1. "signature-orange" — Warm Athletic Orange Telemetry + Route Canvas
+// 2. "photo-overlay"    — Editorial Photo + Translucent Route Overlay
+// 3. "skyline-3d"       — Full 3D Map Capture + High-Contrast Athletic Telemetry
+// 4. "side-by-side"     — Split-Screen Head-to-Head Comparison
+// 5. "group-recap"      — Full Squad Leaderboard & Combined Route Recap
 
 import {
   PACE_SPORTS,
@@ -14,14 +14,15 @@ import {
   formatPace,
   formatSpeed,
   formatShortDate,
+  formatScheduleWhen,
 } from "./pace-store.js";
 
 export const SHARE_CARD_TEMPLATES = [
+  { id: "signature-orange", label: "Signature Orange", desc: "Athletic orange & route telemetry" },
   { id: "photo-overlay", label: "Photo Overlay", desc: "Your photo + translucent route" },
-  { id: "skyline-3d", label: "3D Skyline", desc: "Full 3D map capture" },
-  { id: "minimal-glass", label: "Minimal Route", desc: "Clean editorial poster" },
-  { id: "side-by-side", label: "Side by Side", desc: "Split comparison card" },
-  { id: "group-recap", label: "Group Recap", desc: "Squad totals & ranks" },
+  { id: "skyline-3d", label: "3D Map", desc: "Full 3D map capture" },
+  { id: "side-by-side", label: "Co-Run Split", desc: "Side-by-side live comparison" },
+  { id: "group-recap", label: "Squad Recap", desc: "Combined distance & ranks" },
 ];
 
 function loadImage(src) {
@@ -56,18 +57,27 @@ function drawCoverImage(ctx, img, x, y, w, h) {
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
-function drawVectorRoute(ctx, coords, x, y, w, h, accent, { secondaryCoords = null, secondaryColor = "#38bdf8", drawGrid = true } = {}) {
+function drawVectorRoute(
+  ctx,
+  coords,
+  x,
+  y,
+  w,
+  h,
+  accent,
+  { secondaryCoords = null, secondaryColor = "#0ea5e9", drawGrid = true } = {}
+) {
   ctx.save();
   if (drawGrid) {
-    ctx.strokeStyle = "rgba(255,255,255,0.09)";
-    ctx.lineWidth = 2;
-    for (let gx = x - h; gx < x + w + h; gx += 54) {
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.lineWidth = 1.5;
+    for (let gx = x - h; gx < x + w + h; gx += 58) {
       ctx.beginPath();
       ctx.moveTo(gx, y);
-      ctx.lineTo(gx + h * 0.36, y + h);
+      ctx.lineTo(gx + h * 0.34, y + h);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(gx + h * 0.36, y);
+      ctx.moveTo(gx + h * 0.34, y);
       ctx.lineTo(gx, y + h);
       ctx.stroke();
     }
@@ -75,6 +85,17 @@ function drawVectorRoute(ctx, coords, x, y, w, h, accent, { secondaryCoords = nu
 
   const allPts = [...(coords || []), ...(secondaryCoords || [])];
   if (allPts.length < 2) {
+    // Draw a subtle futuristic horizon pulse when GPS track has <2 points
+    const midY = y + h * 0.56;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 5;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.moveTo(x + 70, midY);
+    ctx.bezierCurveTo(x + w * 0.3, midY - 70, x + w * 0.65, midY + 60, x + w - 70, midY - 30);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
     ctx.restore();
     return;
   }
@@ -101,7 +122,7 @@ function drawVectorRoute(ctx, coords, x, y, w, h, accent, { secondaryCoords = nu
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.shadowColor = color;
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 26;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -113,15 +134,14 @@ function drawVectorRoute(ctx, coords, x, y, w, h, accent, { secondaryCoords = nu
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    // Soft glowing jet-flame tip at end of route
     const [ex, ey] = proj(track[track.length - 1]);
-    const glow = ctx.createRadialGradient(ex, ey, 2, ex, ey, 22);
-    glow.addColorStop(0, "#fff8dc");
+    const glow = ctx.createRadialGradient(ex, ey, 2, ex, ey, 24);
+    glow.addColorStop(0, "#ffffff");
     glow.addColorStop(0.35, color);
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(ex, ey, 22, 0, Math.PI * 2);
+    ctx.arc(ex, ey, 24, 0, Math.PI * 2);
     ctx.fill();
   };
 
@@ -135,11 +155,11 @@ function drawNewHeightsMark(ctx, x, y, size, accent) {
   ctx.translate(x, y);
   const s = size / 40;
   ctx.scale(s, s);
-  drawRoundedRect(ctx, 1, 1, 38, 38, 11);
-  ctx.fillStyle = "rgba(12, 18, 28, 0.88)";
+  drawRoundedRect(ctx, 1, 1, 38, 38, 12);
+  ctx.fillStyle = "rgba(10, 14, 22, 0.92)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.22)";
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(255,255,255,0.18)";
+  ctx.lineWidth = 1.4;
   ctx.stroke();
 
   ctx.beginPath();
@@ -148,7 +168,7 @@ function drawNewHeightsMark(ctx, x, y, size, accent) {
   ctx.lineTo(19.8, 20.4);
   ctx.lineTo(25.6, 11.4);
   ctx.lineTo(33.5, 23.2);
-  ctx.strokeStyle = "rgba(255,255,255,0.28)";
+  ctx.strokeStyle = "rgba(255,255,255,0.24)";
   ctx.lineWidth = 2.2;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -163,9 +183,9 @@ function drawNewHeightsMark(ctx, x, y, size, accent) {
   ctx.lineCap = "round";
   ctx.stroke();
 
-  ctx.fillStyle = "#ffb423";
+  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.arc(31.7, 11.6, 2.8, 0, Math.PI * 2);
+  ctx.arc(31.7, 11.6, 2.7, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -197,7 +217,7 @@ export async function renderPaceShareCardCanvas(
   activity,
   {
     format = "feed",
-    template = "photo-overlay",
+    template = "signature-orange",
     mapSnapshot = null,
     photoDataUrl = null,
     displayName = "",
@@ -210,7 +230,7 @@ export async function renderPaceShareCardCanvas(
   const W = 1080;
   const H = isStory ? 1920 : 1350;
   const sport = PACE_SPORTS[activity.sport_type] || PACE_SPORTS.run;
-  const accent = sport.accent;
+  const accent = sport.accent || "#fc4c02";
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -223,42 +243,144 @@ export async function renderPaceShareCardCanvas(
     loadImage(avatarUrl),
   ]);
 
-  const athleteLabel = displayName || (username ? `@${username.replace(/^@/, "")}` : "New Heights Athlete");
-  const safeLocation = hideStreetNames ? "Private Route · Location Protected" : (activity.location_name || "Miami, Florida");
+  const athleteLabel = displayName || (username ? `@${username.replace(/^@/, "")}` : "Runner");
+  const safeLocation = hideStreetNames ? "Private Route" : (activity.location_name || "Recorded Route");
+  const partnerNames = (activity.group_participants || []).map((g) => g.name).filter(Boolean);
 
-  // TEMPLATE 1: EDITORIAL PHOTO OVERLAY (Directly inspired by Strava transparent photo card!)
+  // TEMPLATE 1: SIGNATURE ORANGE TELEMETRY CARD
+  if (template === "signature-orange") {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#140e0c");
+    bg.addColorStop(0.5, "#191315");
+    bg.addColorStop(1, "#0d0f14");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Warm athletic orange radial depth
+    const glowTop = ctx.createRadialGradient(W * 0.85, H * 0.12, 10, W * 0.85, H * 0.12, 540);
+    glowTop.addColorStop(0, "rgba(252, 76, 2, 0.34)");
+    glowTop.addColorStop(1, "rgba(252, 76, 2, 0)");
+    ctx.fillStyle = glowTop;
+    ctx.fillRect(0, 0, W, H);
+
+    const glowBot = ctx.createRadialGradient(W * 0.16, H * 0.86, 10, W * 0.16, H * 0.86, 520);
+    glowBot.addColorStop(0, "rgba(255, 148, 56, 0.22)");
+    glowBot.addColorStop(1, "rgba(255, 148, 56, 0)");
+    ctx.fillStyle = glowBot;
+    ctx.fillRect(0, 0, W, H);
+
+    const padX = 72;
+    const topY = isStory ? 136 : 76;
+    drawNewHeightsMark(ctx, padX, topY, 64, accent);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 30px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("New Heights", padX + 84, topY + 28);
+    ctx.fillStyle = "rgba(203, 213, 225, 0.78)";
+    ctx.font = "600 22px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(`${sport.label} · ${formatShortDate(activity.completed_at)}`, padX + 84, topY + 58);
+
+    // Big hero title & distance
+    const heroY = topY + 148;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 62px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(String(activity.title || "Evening Run").slice(0, 22), padX, heroY);
+
+    ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
+    ctx.font = "600 26px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+    const subLine = partnerNames.length
+      ? `${safeLocation} · With ${partnerNames.slice(0, 2).join(", ")}`
+      : safeLocation;
+    ctx.fillText(subLine, padX, heroY + 46);
+
+    // Map / Route Stage Card
+    const mapY = heroY + 84;
+    const mapH = isStory ? 840 : 510;
+    ctx.save();
+    drawRoundedRect(ctx, padX, mapY, W - padX * 2, mapH, 36);
+    ctx.clip();
+    if (mapImg && !hideStreetNames) {
+      drawCoverImage(ctx, mapImg, padX, mapY, W - padX * 2, mapH);
+      ctx.fillStyle = "rgba(7, 10, 16, 0.24)";
+      ctx.fillRect(padX, mapY, W - padX * 2, mapH);
+    } else {
+      ctx.fillStyle = "#0b101b";
+      ctx.fillRect(padX, mapY, W - padX * 2, mapH);
+    }
+    const partnerTrail = activity.group_participants?.[0]?.trail || null;
+    drawVectorRoute(ctx, activity.route_coordinates, padX, mapY, W - padX * 2, mapH, accent, {
+      secondaryCoords: partnerTrail,
+      secondaryColor: "#0ea5e9",
+      drawGrid: !mapImg || hideStreetNames,
+    });
+    ctx.restore();
+
+    drawRoundedRect(ctx, padX, mapY, W - padX * 2, mapH, 36);
+    ctx.strokeStyle = "rgba(252, 76, 2, 0.42)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Warm Orange Athletic Telemetry Banner
+    const bannerY = mapY + mapH + 34;
+    const bannerH = isStory ? 270 : 210;
+    const bannerGrad = ctx.createLinearGradient(padX, bannerY, W - padX, bannerY + bannerH);
+    bannerGrad.addColorStop(0, "rgba(252, 76, 2, 0.22)");
+    bannerGrad.addColorStop(1, "rgba(255, 138, 61, 0.10)");
+    drawRoundedRect(ctx, padX, bannerY, W - padX * 2, bannerH, 32);
+    ctx.fillStyle = bannerGrad;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(252, 76, 2, 0.34)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const metrics = primaryTriplet(activity);
+    const colW = (W - padX * 2 - 64) / metrics.length;
+    metrics.forEach((m, idx) => {
+      const mx = padX + 40 + idx * colW;
+      ctx.fillStyle = "rgba(203, 213, 225, 0.78)";
+      ctx.font = "600 24px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText(m.label, mx, bannerY + (isStory ? 84 : 68));
+
+      ctx.fillStyle = idx === 0 ? accent : "#ffffff";
+      ctx.font = "800 54px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText(m.value, mx, bannerY + (isStory ? 164 : 142));
+    });
+
+    // Footer athlete & elevation/calories
+    const footY = H - (isStory ? 112 : 66);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 26px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(athleteLabel, padX, footY);
+    ctx.textAlign = "right";
+    ctx.fillStyle = accent;
+    ctx.font = "700 24px -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(`+${activity.elevation_gain || 0} ft · ${activity.calories || 0} kcal`, W - padX, footY);
+    ctx.textAlign = "left";
+    return canvas;
+  }
+
+  // TEMPLATE 2: EDITORIAL PHOTO OVERLAY
   if (template === "photo-overlay") {
     if (photoImg) {
       drawCoverImage(ctx, photoImg, 0, 0, W, H);
-      // Balanced cinematic scrim so white editorial typography pops over any photo
       const scrim = ctx.createLinearGradient(0, 0, 0, H);
       scrim.addColorStop(0, "rgba(8,10,14,0.62)");
       scrim.addColorStop(0.35, "rgba(8,10,14,0.34)");
       scrim.addColorStop(0.75, "rgba(8,10,14,0.28)");
-      scrim.addColorStop(1, "rgba(8,10,14,0.68)");
+      scrim.addColorStop(1, "rgba(8,10,14,0.72)");
       ctx.fillStyle = scrim;
       ctx.fillRect(0, 0, W, H);
     } else {
-      // Textured urban asphalt diagonal road stripe backdrop when user hasn't added a photo yet
       const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, "#15171c");
-      bg.addColorStop(0.5, "#1f2229");
-      bg.addColorStop(1, "#0e1014");
+      bg.addColorStop(0, "#10141f");
+      bg.addColorStop(0.5, "#191f30");
+      bg.addColorStop(1, "#090c14");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
-
-      ctx.save();
-      ctx.translate(W * 0.5, H * 0.42);
-      ctx.rotate(-0.54);
-      ctx.fillStyle = "rgba(245, 158, 11, 0.78)";
-      ctx.fillRect(-W, -32, W * 2, 64);
-      ctx.restore();
     }
 
-    const padX = 92;
-    const headY = isStory ? 290 : 140;
+    const padX = 84;
+    const headY = isStory ? 260 : 120;
 
-    // Athlete avatar + name + timestamp
     ctx.save();
     ctx.beginPath();
     ctx.arc(padX + 42, headY + 42, 42, 0, Math.PI * 2);
@@ -266,10 +388,10 @@ export async function renderPaceShareCardCanvas(
     if (avatarImg) {
       drawCoverImage(ctx, avatarImg, padX, headY, 84, 84);
     } else {
-      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.fillStyle = "rgba(252,76,2,0.22)";
       ctx.fillRect(padX, headY, 84, 84);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 34px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+      ctx.fillStyle = accent;
+      ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(athleteLabel.slice(0, 1).toUpperCase(), padX + 42, headY + 54);
       ctx.textAlign = "left";
@@ -277,44 +399,39 @@ export async function renderPaceShareCardCanvas(
     ctx.restore();
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "700 34px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+    ctx.font = "700 34px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(athleteLabel, padX + 108, headY + 34);
-
     ctx.fillStyle = "rgba(241, 245, 249, 0.85)";
-    ctx.font = "500 26px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+    ctx.font = "500 26px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(`${sport.label} · ${formatShortDate(activity.completed_at)}`, padX + 108, headY + 72);
 
-    // Editorial Activity Title
-    const titleY = headY + 180;
+    const titleY = headY + 178;
     ctx.fillStyle = "#ffffff";
-    ctx.font = "800 62px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+    ctx.font = "800 62px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(String(activity.title || "Morning Run").slice(0, 24), padX, titleY);
 
-    // Clean 3-column Strava-beating editorial stat strip
     const metrics = primaryTriplet(activity);
     const statY = titleY + 86;
     const colW = (W - padX * 2) / 3;
     metrics.forEach((m, idx) => {
       const mx = padX + idx * colW;
       ctx.fillStyle = "rgba(226, 232, 240, 0.82)";
-      ctx.font = "500 28px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+      ctx.font = "500 28px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.fillText(m.label, mx, statY);
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 44px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+      ctx.fillStyle = idx === 0 ? accent : "#ffffff";
+      ctx.font = "800 44px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.fillText(m.value, mx, statY + 58);
     });
 
-    // Translucent dark-glass route map cutout floating cleanly over the photo!
     const boxX = padX;
     const boxY = statY + 132;
     const boxW = W - padX * 2;
     const boxH = isStory ? 620 : 490;
 
     ctx.save();
-    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 24);
+    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
     ctx.clip();
-
     if (mapImg && !hideStreetNames) {
       ctx.globalAlpha = 0.56;
       drawCoverImage(ctx, mapImg, boxX, boxY, boxW, boxH);
@@ -325,33 +442,34 @@ export async function renderPaceShareCardCanvas(
       ctx.fillStyle = "rgba(12, 16, 24, 0.52)";
       ctx.fillRect(boxX, boxY, boxW, boxH);
     }
-    drawVectorRoute(ctx, activity.route_coordinates, boxX, boxY, boxW, boxH, accent, { drawGrid: !mapImg || hideStreetNames });
+    drawVectorRoute(ctx, activity.route_coordinates, boxX, boxY, boxW, boxH, accent, {
+      drawGrid: !mapImg || hideStreetNames,
+    });
     ctx.restore();
 
-    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 24);
-    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
+    ctx.strokeStyle = "rgba(255,255,255,0.2)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Footer watermark
     const footY = H - (isStory ? 118 : 68);
     drawNewHeightsMark(ctx, padX, footY - 46, 52, accent);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText("NEW HEIGHTS", padX + 68, footY - 12);
+    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("New Heights", padX + 68, footY - 12);
     ctx.textAlign = "right";
     ctx.fillStyle = "rgba(241,245,249,0.78)";
-    ctx.font = "600 24px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+    ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(safeLocation, W - padX, footY - 12);
     ctx.textAlign = "left";
     return canvas;
   }
 
-  // TEMPLATE 4: SIDE-BY-SIDE COMPARISON CARD (Group live rival or Personal Best!)
+  // TEMPLATE 4: SIDE-BY-SIDE CO-RUN COMPARISON
   if (template === "side-by-side") {
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#090d14");
-    bg.addColorStop(1, "#111a2c");
+    bg.addColorStop(0, "#070910");
+    bg.addColorStop(1, "#11162a");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -359,11 +477,11 @@ export async function renderPaceShareCardCanvas(
     const topY = isStory ? 120 : 70;
     drawNewHeightsMark(ctx, padX, topY, 58, accent);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "800 30px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText("NEW HEIGHTS · SIDE BY SIDE", padX + 76, topY + 26);
+    ctx.font = "800 30px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("New Heights · Co-Run", padX + 76, topY + 26);
     ctx.fillStyle = accent;
-    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText(`${String(activity.title || "Group Session").toUpperCase()} · ${safeLocation}`, padX + 76, topY + 54);
+    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`${String(activity.title || "Partner Run")} · ${safeLocation}`, padX + 76, topY + 54);
 
     const mate = activity.group_participants?.[0] || {
       name: "Personal Best",
@@ -371,7 +489,7 @@ export async function renderPaceShareCardCanvas(
       duration: Math.round(activity.duration * 1.04),
       average_pace: Math.round((activity.average_pace || 510) * 1.03),
       average_speed: Number((Math.max(1, activity.average_speed || 7.2) * 0.96).toFixed(1)),
-      color: "#38bdf8",
+      color: "#a855f7",
     };
 
     const mapY = topY + 98;
@@ -379,22 +497,23 @@ export async function renderPaceShareCardCanvas(
     ctx.save();
     drawRoundedRect(ctx, padX, mapY, W - padX * 2, mapH, 30);
     ctx.clip();
-    if (mapImg) {
+    if (mapImg && !hideStreetNames) {
       drawCoverImage(ctx, mapImg, padX, mapY, W - padX * 2, mapH);
       ctx.fillStyle = "rgba(9,13,20,0.22)";
       ctx.fillRect(padX, mapY, W - padX * 2, mapH);
     } else {
-      ctx.fillStyle = "#0d1524";
+      ctx.fillStyle = "#0b1120";
       ctx.fillRect(padX, mapY, W - padX * 2, mapH);
-      const offsetCoords = (activity.route_coordinates || []).map((pt) => [pt[0] + 0.0004, pt[1] - 0.0003]);
+      const secondary = mate.trail?.length >= 2
+        ? mate.trail
+        : (activity.route_coordinates || []).map((pt) => [pt[0] + 0.0004, pt[1] - 0.0003]);
       drawVectorRoute(ctx, activity.route_coordinates, padX, mapY, W - padX * 2, mapH, accent, {
-        secondaryCoords: offsetCoords,
-        secondaryColor: mate.color || "#38bdf8",
+        secondaryCoords: secondary,
+        secondaryColor: mate.color || "#a855f7",
       });
     }
     ctx.restore();
 
-    // Split Comparison Columns
     const colY = mapY + mapH + 44;
     const colGap = 24;
     const colW = (W - padX * 2 - colGap) / 2;
@@ -403,20 +522,20 @@ export async function renderPaceShareCardCanvas(
     const competitors = [
       {
         label: athleteLabel,
-        tag: "YOU",
+        tag: "You",
         color: accent,
         dist: `${formatDistance(activity.distance)} mi`,
         dur: formatDuration(activity.duration),
-        thirdLabel: activity.sport_type === "ride" ? "AVG SPEED" : "AVG PACE",
+        thirdLabel: activity.sport_type === "ride" ? "Avg Speed" : "Avg Pace",
         thirdVal: activity.sport_type === "ride" ? `${formatSpeed(activity.average_speed)} mph` : `${formatPace(activity.average_pace)} /mi`,
       },
       {
         label: mate.name,
-        tag: activity.group_participants?.length ? "SQUAD" : "TARGET",
-        color: mate.color || "#38bdf8",
+        tag: activity.group_participants?.length ? "Partner" : "Target",
+        color: mate.color || "#a855f7",
         dist: `${formatDistance(mate.distance)} mi`,
         dur: formatDuration(mate.duration),
-        thirdLabel: activity.sport_type === "ride" ? "AVG SPEED" : "AVG PACE",
+        thirdLabel: activity.sport_type === "ride" ? "Avg Speed" : "Avg Pace",
         thirdVal: activity.sport_type === "ride" ? `${formatSpeed(mate.average_speed)} mph` : `${formatPace(mate.average_pace)} /mi`,
       },
     ];
@@ -424,33 +543,33 @@ export async function renderPaceShareCardCanvas(
     competitors.forEach((comp, i) => {
       const cx = padX + i * (colW + colGap);
       drawRoundedRect(ctx, cx, colY, colW, colH, 28);
-      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      ctx.fillStyle = "rgba(255,255,255,0.04)";
       ctx.fill();
       ctx.strokeStyle = comp.color;
       ctx.lineWidth = 3;
       ctx.stroke();
 
       ctx.fillStyle = comp.color;
-      ctx.font = "800 22px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+      ctx.font = "800 22px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.fillText(comp.tag, cx + 34, colY + 52);
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 36px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+      ctx.font = "800 36px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.fillText(comp.label.slice(0, 16), cx + 34, colY + 98);
 
       const rows = [
-        ["DISTANCE", comp.dist],
-        ["DURATION", comp.dur],
+        ["Distance", comp.dist],
+        ["Duration", comp.dur],
         [comp.thirdLabel, comp.thirdVal],
       ];
       rows.forEach(([lbl, val], rIdx) => {
         const ry = colY + 178 + rIdx * 110;
         ctx.fillStyle = "rgba(148,163,184,0.85)";
-        ctx.font = "700 20px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+        ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
         ctx.fillText(lbl, cx + 34, ry);
 
         ctx.fillStyle = rIdx === 0 ? comp.color : "#ffffff";
-        ctx.font = "900 48px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+        ctx.font = "900 48px -apple-system, BlinkMacSystemFont, sans-serif";
         ctx.fillText(val, cx + 34, ry + 54);
       });
     });
@@ -458,11 +577,11 @@ export async function renderPaceShareCardCanvas(
     return canvas;
   }
 
-  // TEMPLATE 5: GROUP RECAP SQUAD CARD
+  // TEMPLATE 5: SQUAD RECAP CARD
   if (template === "group-recap") {
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#080c14");
-    bg.addColorStop(1, "#121b2e");
+    bg.addColorStop(0, "#070910");
+    bg.addColorStop(1, "#12172b");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -470,11 +589,11 @@ export async function renderPaceShareCardCanvas(
     const topY = isStory ? 120 : 72;
     drawNewHeightsMark(ctx, padX, topY, 60, accent);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "800 32px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText("NEW HEIGHTS · GROUP SESSION", padX + 78, topY + 28);
+    ctx.font = "800 32px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("New Heights · Squad Run", padX + 78, topY + 28);
     ctx.fillStyle = accent;
-    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText(safeLocation.toUpperCase(), padX + 78, topY + 56);
+    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(safeLocation, padX + 78, topY + 56);
 
     const squad = [
       { name: athleteLabel, distance: activity.distance, duration: activity.duration, average_pace: activity.average_pace, color: accent },
@@ -485,21 +604,21 @@ export async function renderPaceShareCardCanvas(
 
     const heroY = topY + 130;
     ctx.fillStyle = "rgba(148,163,184,0.88)";
-    ctx.font = "700 24px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText(`COMBINED DISTANCE · ${squad.length} ATHLETE${squad.length === 1 ? "" : "S"}`, padX, heroY);
+    ctx.font = "700 24px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`Combined Distance · ${squad.length} runner${squad.length === 1 ? "" : "s"}`, padX, heroY);
 
     ctx.fillStyle = accent;
-    ctx.font = "900 94px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText(`${formatDistance(totalSquadMiles)} MI`, padX, heroY + 96);
+    ctx.font = "900 94px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`${formatDistance(totalSquadMiles)} mi`, padX, heroY + 96);
 
     const mapY = heroY + 132;
     const mapH = isStory ? 680 : 420;
     ctx.save();
     drawRoundedRect(ctx, padX, mapY, W - padX * 2, mapH, 28);
     ctx.clip();
-    if (mapImg) drawCoverImage(ctx, mapImg, padX, mapY, W - padX * 2, mapH);
+    if (mapImg && !hideStreetNames) drawCoverImage(ctx, mapImg, padX, mapY, W - padX * 2, mapH);
     else {
-      ctx.fillStyle = "#0d1626";
+      ctx.fillStyle = "#0b1120";
       ctx.fillRect(padX, mapY, W - padX * 2, mapH);
       drawVectorRoute(ctx, activity.route_coordinates, padX, mapY, W - padX * 2, mapH, accent);
     }
@@ -513,16 +632,16 @@ export async function renderPaceShareCardCanvas(
       ctx.fill();
 
       ctx.fillStyle = p.color || accent;
-      ctx.font = "900 34px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+      ctx.font = "900 34px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.fillText(`#${idx + 1}`, padX + 28, ry + 57);
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 32px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-      ctx.fillText(String(p.name || "Athlete").slice(0, 18), padX + 104, ry + 56);
+      ctx.font = "800 32px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(String(p.name || "Runner").slice(0, 18), padX + 104, ry + 56);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 32px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+      ctx.font = "800 32px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.fillText(`${formatDistance(p.distance)} mi · ${formatDuration(p.duration)}`, W - padX - 28, ry + 56);
       ctx.textAlign = "left";
     });
@@ -530,32 +649,30 @@ export async function renderPaceShareCardCanvas(
     return canvas;
   }
 
-  // TEMPLATES 2 & 3: 3D SKYLINE & MINIMAL ROUTE
-  const isMinimal = template === "minimal-glass";
+  // TEMPLATE 3: 3D MAP CAPTURE
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, isMinimal ? "#0a0c10" : "#090d14");
-  bg.addColorStop(1, isMinimal ? "#141821" : "#111a2c");
+  bg.addColorStop(0, "#080b12");
+  bg.addColorStop(1, "#101728");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
   const padX = 72;
   const topY = isStory ? 132 : 76;
   drawNewHeightsMark(ctx, padX, topY, 64, accent);
-
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 30px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-  ctx.fillText("NEW HEIGHTS", padX + 84, topY + 28);
+  ctx.font = "800 30px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText("New Heights", padX + 84, topY + 28);
   ctx.fillStyle = accent;
-  ctx.font = "700 20px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-  ctx.fillText(`${sport.label.toUpperCase()} · ${formatShortDate(activity.completed_at).toUpperCase()}`, padX + 84, topY + 56);
+  ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(`${sport.label} · ${formatShortDate(activity.completed_at)}`, padX + 84, topY + 56);
 
   const titleY = topY + 132;
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 66px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-  ctx.fillText(String(activity.title || "Morning Run").toUpperCase().slice(0, 22), padX, titleY);
+  ctx.font = "900 66px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(String(activity.title || "Morning Run").slice(0, 22), padX, titleY);
 
   ctx.fillStyle = "rgba(226, 232, 240, 0.78)";
-  ctx.font = "600 28px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+  ctx.font = "600 28px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.fillText(safeLocation, padX, titleY + 46);
 
   const mapTop = titleY + 84;
@@ -563,12 +680,12 @@ export async function renderPaceShareCardCanvas(
   ctx.save();
   drawRoundedRect(ctx, padX, mapTop, W - padX * 2, mapH, 34);
   ctx.clip();
-  if (!isMinimal && mapImg) {
+  if (mapImg && !hideStreetNames) {
     drawCoverImage(ctx, mapImg, padX, mapTop, W - padX * 2, mapH);
   } else {
-    ctx.fillStyle = "#0e1420";
+    ctx.fillStyle = "#0b1120";
     ctx.fillRect(padX, mapTop, W - padX * 2, mapH);
-    drawVectorRoute(ctx, activity.route_coordinates, padX, mapTop, W - padX * 2, mapH, accent, { drawGrid: !isMinimal });
+    drawVectorRoute(ctx, activity.route_coordinates, padX, mapTop, W - padX * 2, mapH, accent, { drawGrid: true });
   }
   ctx.restore();
   drawRoundedRect(ctx, padX, mapTop, W - padX * 2, mapH, 34);
@@ -582,25 +699,117 @@ export async function renderPaceShareCardCanvas(
   metrics.forEach((m, idx) => {
     const cx = padX + idx * colW;
     ctx.fillStyle = "rgba(148, 163, 184, 0.88)";
-    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText(m.label.toUpperCase(), cx, statsTop);
+    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(m.label, cx, statsTop);
 
     ctx.fillStyle = idx === 0 ? accent : "#ffffff";
-    ctx.font = "900 56px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+    ctx.font = "900 56px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(m.value, cx, statsTop + 68);
   });
 
   const footY = H - (isStory ? 112 : 66);
   ctx.fillStyle = "rgba(226,232,240,0.74)";
-  ctx.font = "600 25px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+  ctx.font = "600 25px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.fillText(athleteLabel, padX, footY);
   ctx.textAlign = "right";
   ctx.fillStyle = accent;
-  ctx.font = "700 24px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-  ctx.fillText(`+${activity.elevation_gain || 0} FT · ${activity.calories || 0} KCAL`, W - padX, footY);
+  ctx.font = "700 24px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(`+${activity.elevation_gain || 0} ft · ${activity.calories || 0} kcal`, W - padX, footY);
   ctx.textAlign = "left";
 
   return canvas;
+}
+
+// Generate a shareable Invite Card PNG for a Scheduled Activity
+export async function buildScheduledRunCardAsset(schedule, { hostName = "Runner" } = {}) {
+  const W = 1080;
+  const H = 1350;
+  const sport = PACE_SPORTS[schedule.sport] || PACE_SPORTS.run;
+  const accent = sport.accent || "#fc4c02";
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#170f0c");
+  bg.addColorStop(0.55, "#1b1414");
+  bg.addColorStop(1, "#0f1116");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W * 0.5, H * 0.35, 20, W * 0.5, H * 0.35, 520);
+  glow.addColorStop(0, "rgba(252, 76, 2, 0.34)");
+  glow.addColorStop(0.5, "rgba(255, 138, 61, 0.14)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  const padX = 80;
+  drawNewHeightsMark(ctx, padX, 88, 66, accent);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 32px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText("New Heights", padX + 86, 118);
+  ctx.fillStyle = accent;
+  ctx.font = "700 24px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(`Scheduled ${sport.label} Invite`, padX + 86, 150);
+
+  // Main glass invite frame
+  drawRoundedRect(ctx, padX, 240, W - padX * 2, 820, 40);
+  ctx.fillStyle = "rgba(24, 18, 17, 0.88)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(252, 76, 2, 0.48)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.font = "800 32px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(formatScheduleWhen(schedule.scheduledAt), padX + 54, 336);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 72px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(String(schedule.title || "Group Run").slice(0, 18), padX + 54, 434);
+
+  ctx.fillStyle = "rgba(226, 218, 212, 0.86)";
+  ctx.font = "600 32px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(String(schedule.location || "Live Shared Map").slice(0, 34), padX + 54, 496);
+
+  const statsY = 610;
+  const items = [
+    ["Goal", `${schedule.targetMiles || 3.1} mi`],
+    ["Activity", sport.label],
+    ["Host", String(schedule.hostName || hostName).slice(0, 14)],
+  ];
+  items.forEach(([lbl, val], i) => {
+    const ix = padX + 54 + i * 280;
+    ctx.fillStyle = "rgba(186, 174, 166, 0.86)";
+    ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(lbl, ix, statsY);
+    ctx.fillStyle = i === 0 ? accent : "#ffffff";
+    ctx.font = "800 44px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(val, ix, statsY + 58);
+  });
+
+  if (schedule.note) {
+    ctx.fillStyle = "rgba(241, 234, 228, 0.88)";
+    ctx.font = "500 30px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`“${String(schedule.note).slice(0, 44)}”`, padX + 54, 790);
+  }
+
+  // Signature Orange CTA pill visual
+  drawRoundedRect(ctx, padX + 54, 900, W - padX * 2 - 108, 102, 51);
+  ctx.fillStyle = accent;
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Join Live Map on New Heights", W / 2, 963);
+  ctx.textAlign = "left";
+
+  const dataUrl = canvas.toDataURL("image/png");
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  const file = blob ? new File([blob], `new-heights-invite-${Date.now()}.png`, { type: "image/png" }) : null;
+  return { dataUrl, blob, file };
 }
 
 export async function buildPaceCardAsset(activity, options = {}) {

@@ -38,6 +38,7 @@ import { openCreativeMaskRefiner } from "./creative-mask-refiner.js";
 import { setOriginalAudioMuted } from "./video-audio-policy.js";
 import { bindStudioWorkspace } from "./creative-studio-workspace.js";
 import { migrateLook, previewLookPixels } from "./creative-look.js";
+import { mountLivePortraitCamera, openPhotoFixStudio, closePhotoFixStudio } from "./portrait-camera-ui.js";
 
 let currentEditor = null;
 export function closeCreativeEditor() { currentEditor?.(); }
@@ -75,7 +76,7 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
   const viewport = bindViewport({ editor });
   let selectedId = project.layers.find(item => item.kind !== "sticker")?.id || null, time = 0, measurements = new Map(), raf;
   const initialCaptureMode=project.background?.kind==="video"?"video":"photo";
-  let closed = false, busy = false, recording = null, live = null, facing = "user", drawing = false, preview = false, playing = false,cameraMode=initialCaptureMode,cameraOpen=false;
+  let closed = false, busy = false, recording = null, live = null, livePortrait = null, facing = "user", drawing = false, preview = false, playing = false,cameraMode=initialCaptureMode,cameraOpen=false;
   let playbackStart = 0, recordingStart = 0, inline, tools, pages, mediaTools, captureModes, previousCamera = null, captureTimer = null, cameraRequest = 0;
   let shutterHoldTimer = null, ignoreNextShutterClick = false;
   editor.dataset.createMode="camera";
@@ -84,6 +85,7 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
   soundVideoPreview.style.cssText="position:fixed;left:-2px;top:-2px;width:1px;height:1px;opacity:.001;pointer-events:none;z-index:-1";
   editor.append(soundVideoPreview);
   let detailsOpen=false,closeDetails=()=>{};let sheets=null,quoteReturn=null,quoteDraft=null,quoteCaption="",closeMaskRefiner=null;
+  let openPhotoFixFlow = async () => {};
   const replaceProject=value=>{for(const key of Object.keys(project))delete project[key];Object.assign(project,structuredClone(value));};
   const layer = () => project.layers.find(item => item.id === selectedId && item.kind !== "sticker");
   const edgeTarget = () => {
@@ -273,6 +275,7 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
   const exportAudioTracks=async scene=>Promise.all((scene.audioTracks||[]).map(async track=>({...track,media:await mediaUrl(track.media)})));
   const backgroundVideo = () => assets.get(project.background.media)?.tagName === "VIDEO" ? assets.get(project.background.media) : null;
   const stopLive = () => {
+    livePortrait?.dispose(); livePortrait = null;
     for (const track of live?.getTracks() || []) track.stop();
     const preview=assets.get("live-camera");
     if(preview?.classList?.contains("cs-live-camera")){
@@ -412,6 +415,7 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
     if (closed) return;
     closed = true; playing = false; soundPreview.pause();soundVideoPreview.pause();soundPreview.removeAttribute("src");soundVideoPreview.removeAttribute("src");soundPreview.load();soundVideoPreview.load();soundVideoPreview.remove();cancelAnimationFrame(raf); mentionCleanup(); unbind();textBar?.dispose();unbindTheme();mediaTools?.dispose();workspace?.dispose();
     closeMaskRefiner?.();closeMaskRefiner=null;
+    closePhotoFixStudio();
     if (recording?.state !== "inactive") recording?.stop();
     stopLive(); closeEmojiPicker(); assets.dispose();
     strip?.dispose();
@@ -603,7 +607,15 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       if(editor.classList.contains("is-create-v2")){
         video.className="cs-live-camera";
         video.style.transform=facing==="user"&&mirrorOn?"scaleX(-1)":"none";
-        root.querySelector(".ce-stage").prepend(video);
+        const stageEl = root.querySelector(".ce-stage");
+        stageEl.prepend(video);
+        livePortrait = mountLivePortraitCamera({
+          stageEl,
+          videoEl: video,
+          isMirrored: () => facing === "user" && (q("camera-mirror") ? q("camera-mirror").checked : true),
+          onFixPhoto: () => { void openPhotoFixFlow(""); },
+          toast,
+        });
       }
       project.background = { kind: "video", media: "live-camera", color: "#17191d", mirror: facing === "user" && mirrorOn };q("zoom").value=1;
       q("record").disabled = false; q("photo").disabled = false; q("flip").hidden = false; time = 0;
@@ -696,7 +708,7 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
 
   const capturePhoto=async()=>{
     const video=assets.get("live-camera");if(!live||!video?.videoWidth)return;
-    try{busy=true;refreshControls();const photo=captureFrame(document.createElement("canvas"),video,project.width,project.height,facing);const blob=await canvasBlob(photo);
+    try{busy=true;refreshControls();const photo=livePortrait?.isActive()?livePortrait.capturePhotoCanvas(project.width,project.height):captureFrame(document.createElement("canvas"),video,project.width,project.height,facing);const blob=await canvasBlob(photo);
       await setBackground(blob,"photo");
       if (editor.classList.contains("is-create-v2") && !closed) {
         const photoUrl = project.background.media;
@@ -718,7 +730,14 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
         try{const audio=await navigator.mediaDevices.getUserMedia({audio:true});if(closed||!live){audio.getTracks().forEach(track=>track.stop());return;}audio.getAudioTracks().forEach(track=>live.addTrack(track));}
         catch{error("Microphone unavailable. This video will be recorded without sound.");}
       }
-      const chunks = [], recorder = new MediaRecorder(live, { mimeType: videoMime(), videoBitsPerSecond: 8_000_000 });
+      let recordSource = live;
+      if (livePortrait?.isActive()) {
+        const processedStream = livePortrait.captureStream(30);
+        if (processedStream && processedStream.getVideoTracks().length) {
+          recordSource = new MediaStream([...processedStream.getVideoTracks(), ...live.getAudioTracks()]);
+        }
+      }
+      const chunks = [], recorder = new MediaRecorder(recordSource, { mimeType: videoMime(), videoBitsPerSecond: 8_000_000 });
       busy=false;
       recording = recorder; recordingStart = performance.now();
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
@@ -1787,6 +1806,38 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       q("upload").multiple = true;
       q("upload").click();
     };
+    openPhotoFixFlow = async (initialUrl = "") => {
+      if (busy || recording || closed) return;
+      openPhotoFixStudio({
+        imageUrl: initialUrl,
+        confirmLabel: "Use Photo",
+        toast,
+        onApply: async ({ blob }) => {
+          if (!blob || closed) return;
+          try {
+            busy = true;
+            refreshControls();
+            await setBackground(blob, "photo", { adoptFrame: true });
+            if (editor.classList.contains("is-create-v2") && !closed) {
+              const photoUrl = project.background.media;
+              busy = false;
+              changed();
+              showQuickSnap("photo", photoUrl);
+              toast("Photo enhanced and ready to share");
+              return;
+            }
+          } catch (err) {
+            error(err);
+          } finally {
+            busy = false;
+            if (!closed) changed();
+          }
+        },
+      });
+    };
+    root.querySelectorAll("[data-cs-qs-fix-photo]").forEach(btn => {
+      btn.onclick = () => { void openPhotoFixFlow(""); };
+    });
     root.querySelectorAll("[data-cs-qs-upload], [data-cs-cam-upload]").forEach(btn => {
       btn.onclick = triggerMediaUpload;
     });
@@ -1815,7 +1866,9 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
       try {
         if (live && assets.get("live-camera")?.videoWidth) {
           const liveVid = assets.get("live-camera");
-          const snap = captureFrame(document.createElement("canvas"), liveVid, project.width, project.height, facing);
+          const snap = livePortrait?.isActive()
+            ? livePortrait.capturePhotoCanvas(project.width, project.height)
+            : captureFrame(document.createElement("canvas"), liveVid, project.width, project.height, facing);
           seedUrl = snap.toDataURL("image/png", 0.94);
         } else if (project.background?.media || project.layers?.length) {
           render(time);
@@ -1831,6 +1884,15 @@ export function openCreativeEditor({ postId, commentId, destination = "post", st
         if (busy) return;
         closeQuickSnap();
         void camera();
+      };
+    }
+    const qsFixPhoto = q("qs-fix-photo");
+    if (qsFixPhoto) {
+      qsFixPhoto.onclick = () => {
+        if (busy) return;
+        const seed = project.background.kind === "photo" ? project.background.media : "";
+        closeQuickSnap();
+        void openPhotoFixFlow(seed);
       };
     }
     const qsEditPro = q("qs-edit-pro");

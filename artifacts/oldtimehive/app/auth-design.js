@@ -8,6 +8,7 @@ const esc = value => String(value ?? "").replace(/&/g, "&amp;").replace(/"/g, "&
 const art = url => `<div class="ot-art"><img src="${esc(url)}" alt="Oldtime logo" /><span class="ot-brand-name">Oldtime</span></div>`;
 
 export function loginMarkup(brandArtUrl) {
+  const showPreviewLogin = !import.meta.env?.PROD || import.meta.env?.VITE_ENABLE_PREVIEW_LOGIN === "true";
   return `<div class="stage"><div class="phone"><div class="auth ot-auth ot-auth-login">
     ${art(brandArtUrl)}
     <h1>Sign in</h1>
@@ -23,7 +24,7 @@ export function loginMarkup(brandArtUrl) {
       <p class="sub" id="err" role="alert"></p>
       <p class="sub auth-success" id="auth-status" role="status" aria-live="polite"></p>
       <button class="btn primary" id="login" type="submit">Sign in</button>
-      <button class="btn ghost preview-enter-btn" id="preview-enter" type="button">Continue as Krysti (@kiki)</button>
+      ${showPreviewLogin ? '<button class="btn ghost preview-enter-btn" id="preview-enter" type="button">Continue as Krysti (@kiki)</button>' : ""}
     </form>
     <div class="ot-switch">
       <span>New to Oldtime?</span>

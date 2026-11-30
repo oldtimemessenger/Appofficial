@@ -1,0 +1,2029 @@
+/* Oldtime Live Radio & Audio Story ("ON AIR") */
+
+.ot-radio-section {
+  width: 100%;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.14);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.ot-radio-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: nowrap;
+}
+
+.ot-radio-bar-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ot-radio-bar-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink, #111318);
+  white-space: nowrap;
+}
+
+.ot-radio-bar-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted, #6b7280);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-radio-dial-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.11);
+  flex-shrink: 0;
+}
+
+.ot-radio-dial-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted, #6b7280);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.ot-radio-dial-btn.is-active {
+  background: var(--card, #ffffff);
+  color: var(--ink, #111318);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.ot-radio-rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ot-radio-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-radio-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 78px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  text-align: center;
+}
+
+.ot-radio-bubble:focus-visible {
+  outline: 2px solid #ff5a1f;
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+
+.ot-radio-ring-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+}
+
+.ot-radio-ring-live {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 2.5px;
+  background: conic-gradient(from 0deg, #ff5a1f, #ff9b3d, #ff3b5c, #ff5a1f);
+  animation: ot-radio-spin 4.5s linear infinite;
+}
+
+.ot-radio-ring-live::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 90, 31, 0.42);
+  animation: ot-radio-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.ot-radio-ring-inner {
+  position: relative;
+  z-index: 1;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.5px solid var(--bg, #ffffff);
+  background: #141720;
+  display: grid;
+  place-items: center;
+}
+
+.ot-radio-ring-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-radio-go-live-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #161822 0%, #242736 100%);
+  border: 1.5px dashed rgba(255, 90, 31, 0.65);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+}
+
+.ot-radio-bubble:hover .ot-radio-go-live-circle {
+  transform: scale(1.04);
+  border-color: #ff5a1f;
+}
+
+.ot-radio-onair-tag {
+  position: absolute;
+  z-index: 2;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ff4518;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  box-shadow: 0 2px 8px rgba(255, 69, 24, 0.45);
+  white-space: nowrap;
+}
+
+.ot-radio-mini-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 8px;
+}
+
+.ot-radio-mini-eq span {
+  width: 1.8px;
+  background: #ffffff;
+  border-radius: 1px;
+  animation: ot-eq-bounce 0.85s ease-in-out infinite alternate;
+}
+
+.ot-radio-mini-eq span:nth-child(2) { animation-delay: 0.2s; }
+.ot-radio-mini-eq span:nth-child(3) { animation-delay: 0.4s; }
+
+.ot-radio-bubble-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink, #111318);
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.ot-radio-bubble-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted, #6b7280);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ot-radio-live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff4518;
+  flex-shrink: 0;
+}
+
+/* Playable Radio Episode Cards in Home Feed */
+.ot-radio-episodes-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ot-radio-episode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #0d0f16;
+  color: #f4f6fb;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.ot-radio-episode-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ot-radio-episode-cover {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #1b1f2c;
+}
+
+.ot-radio-episode-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ot-radio-episode-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0 0 3px;
+}
+
+.ot-radio-episode-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: rgba(244, 246, 251, 0.68);
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-radio-play-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: #ff5a1f;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.ot-radio-play-btn:hover {
+  background: #ff6e38;
+  transform: scale(1.04);
+}
+
+.ot-radio-scrub-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ot-radio-waveform-scrub {
+  flex: 1;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  cursor: pointer;
+  touch-action: none;
+  padding: 2px 0;
+}
+
+.ot-radio-wave-bar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background-color 100ms ease;
+}
+
+.ot-radio-wave-bar.is-played {
+  background: #ff6b35;
+}
+
+.ot-radio-time-readout {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(244, 246, 251, 0.72);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Go On Air Modal & Full-Screen Live Radio Deck */
+.ot-radio-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(4, 5, 10, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@media (min-width: 720px) {
+  .ot-radio-overlay.is-sheet {
+    align-items: center;
+    padding: 24px;
+  }
+}
+
+.ot-radio-composer {
+  width: 100%;
+  max-width: 460px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: #0c0e15;
+  color: #f6f7fb;
+  border-radius: 26px 26px 0 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 20px 20px max(24px, env(safe-area-inset-bottom, 24px));
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.55);
+}
+
+@media (min-width: 720px) {
+  .ot-radio-composer {
+    border-radius: 24px;
+    padding: 24px;
+  }
+}
+
+.ot-radio-composer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.ot-radio-composer-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ot-radio-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f6f7fb;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.ot-radio-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ot-radio-field {
+  margin-bottom: 16px;
+}
+
+.ot-radio-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(246, 247, 251, 0.72);
+  margin-bottom: 8px;
+}
+
+.ot-radio-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 500;
+  outline: none;
+}
+
+.ot-radio-input:focus {
+  border-color: #ff5a1f;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ot-radio-privacy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ot-radio-privacy-opt {
+  min-height: 62px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(246, 247, 251, 0.8);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.ot-radio-privacy-opt.is-selected {
+  border-color: #ff5a1f;
+  background: rgba(255, 90, 31, 0.14);
+  color: #ffffff;
+}
+
+.ot-radio-privacy-opt strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ot-radio-privacy-opt span {
+  font-size: 11.5px;
+  color: rgba(246, 247, 251, 0.62);
+}
+
+.ot-radio-cover-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.ot-radio-cover-choice {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  padding: 0;
+  background: #171a24;
+  cursor: pointer;
+}
+
+.ot-radio-cover-custom {
+  border: 1.5px dashed rgba(246, 247, 251, 0.28);
+  color: rgba(246, 247, 251, 0.84);
+  display: grid;
+  place-items: center;
+}
+
+.ot-radio-cover-upload-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ot-radio-cover-custom-badge {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(9, 11, 16, 0.78);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ot-radio-cover-choice.is-selected {
+  border-style: solid;
+  border-color: #ff5a1f;
+}
+
+.ot-radio-cover-choice img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-radio-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 18px;
+}
+
+.ot-radio-toggle-row strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.ot-radio-toggle-row span {
+  display: block;
+  font-size: 11.5px;
+  color: rgba(246, 247, 251, 0.62);
+  margin-top: 2px;
+}
+
+.ot-radio-switch {
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 180ms ease;
+}
+
+.ot-radio-switch.is-on {
+  background: #ff5a1f;
+}
+
+.ot-radio-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ot-radio-switch.is-on::after {
+  transform: translateX(20px);
+}
+
+.ot-radio-primary-btn {
+  width: 100%;
+  min-height: 50px;
+  border: none;
+  border-radius: 14px;
+  background: #ff5a1f;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.ot-radio-primary-btn:hover {
+  background: #ff6e38;
+}
+
+.ot-radio-primary-btn:active {
+  transform: scale(0.985);
+}
+
+.ot-radio-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Full-Screen Dark-Mode Radio Deck */
+.ot-radio-deck {
+  position: fixed;
+  inset: 0;
+  z-index: 9600;
+  background: #07080d;
+  color: #f6f7fb;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.ot-radio-deck-backdrop {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(48px) saturate(1.25) brightness(0.45);
+  transform: scale(1.12);
+  pointer-events: none;
+}
+
+.ot-radio-deck-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(7, 8, 13, 0.62) 0%,
+    rgba(7, 8, 13, 0.84) 48%,
+    rgba(7, 8, 13, 0.97) 100%
+  );
+  pointer-events: none;
+}
+
+.ot-radio-deck-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 780px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: max(14px, env(safe-area-inset-top, 14px)) 18px max(18px, env(safe-area-inset-bottom, 18px));
+}
+
+.ot-radio-deck-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.ot-radio-deck-meta-center {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.ot-radio-deck-station-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-radio-deck-subline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: rgba(246, 247, 251, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-radio-airtime-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-radio-airtime-bar.is-warning {
+  background: rgba(255, 69, 24, 0.2);
+  border-color: rgba(255, 90, 31, 0.55);
+}
+
+.ot-radio-airtime-cta {
+  border: none;
+  background: #ffffff;
+  color: #0b0d14;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Live WebRTC Frequency Visualizer */
+.ot-radio-visualizer-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  height: 76px;
+  padding: 12px 8px;
+  margin: 6px 0 14px;
+}
+
+.ot-radio-vis-bar {
+  width: 4px;
+  max-width: 6px;
+  flex: 1;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffb169 0%, #ff5a1f 100%);
+  transform-origin: bottom;
+  transition: transform 75ms linear, opacity 120ms ease;
+}
+
+/* 3-Speaker Stage (Editorial Studio Cards — NOT a Clubhouse Grid) */
+.ot-radio-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.ot-radio-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .ot-radio-stage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ot-radio-speaker-card.is-host {
+    grid-column: span 2;
+    flex-direction: row;
+    text-align: left;
+    justify-content: flex-start;
+    padding: 16px 18px;
+  }
+}
+
+.ot-radio-speaker-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 14px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  text-align: center;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ot-radio-speaker-card.is-speaking {
+  border-color: rgba(255, 110, 56, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 90, 31, 0.4), 0 12px 32px rgba(255, 90, 31, 0.22);
+}
+
+.ot-radio-speaker-card.is-empty {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.025);
+  color: rgba(246, 247, 251, 0.5);
+  min-height: 152px;
+}
+
+.ot-radio-speaker-avatar-ring {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.ot-radio-speaker-card.is-speaking .ot-radio-speaker-avatar-ring {
+  background: linear-gradient(135deg, #ff5a1f, #ffb169);
+  box-shadow: 0 0 22px rgba(255, 90, 31, 0.55);
+}
+
+.ot-radio-speaker-avatar-ring img,
+.ot-radio-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #1a1e2a;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.ot-radio-mic-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #11131b;
+  border: 2px solid #0b0d14;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.ot-radio-mic-badge.is-muted {
+  background: #272b38;
+  color: #ff6b6b;
+}
+
+.ot-radio-mic-badge.is-live {
+  background: #ff5a1f;
+  color: #ffffff;
+}
+
+.ot-radio-speaker-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-radio-speaker-role {
+  font-size: 11.5px;
+  color: rgba(246, 247, 251, 0.65);
+  margin-top: 2px;
+}
+
+.ot-radio-speaker-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ot-radio-mini-action {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Crowd Pile & Drawer */
+.ot-radio-crowd-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f6f7fb;
+  cursor: pointer;
+  text-align: left;
+  margin-top: 6px;
+}
+
+.ot-radio-avatar-pile {
+  display: flex;
+  align-items: center;
+}
+
+.ot-radio-avatar-pile-item {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #0b0d14;
+  margin-left: -8px;
+  overflow: hidden;
+  background: #1f2433;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ot-radio-avatar-pile-item:first-child {
+  margin-left: 0;
+}
+
+.ot-radio-avatar-pile-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Floating Sticker Reactions */
+.ot-radio-reactions-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+
+.ot-radio-floating-reaction {
+  position: absolute;
+  bottom: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  animation: ot-radio-float 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.ot-radio-floating-glyph {
+  font-size: 32px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.ot-radio-floating-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+/* Bottom Thumb-Zone Controls & Sticker Launcher */
+.ot-radio-sticker-tray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  background: rgba(16, 19, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ot-radio-sticker-btn {
+  min-height: 48px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.ot-radio-sticker-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 90, 31, 0.22);
+}
+
+.ot-radio-sticker-btn span:first-child {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.ot-radio-sticker-btn span:last-child {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(246, 247, 251, 0.78);
+}
+
+.ot-radio-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.ot-radio-dock-primary {
+  flex: 1;
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 16px;
+  border: none;
+  background: #ff5a1f;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ot-radio-dock-primary.is-muted {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.ot-radio-dock-primary.is-raised {
+  background: #ffb169;
+  color: #0b0d14;
+}
+
+.ot-radio-dock-btn {
+  min-width: 50px;
+  min-height: 50px;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ot-radio-dock-btn.is-danger {
+  border-color: rgba(255, 77, 77, 0.45);
+  background: rgba(255, 77, 77, 0.16);
+  color: #ff8080;
+}
+
+/* Crowd Sheet Drawer inside Deck */
+.ot-radio-crowd-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  max-height: 68dvh;
+  overflow-y: auto;
+  background: #10131d;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 24px 24px 0 0;
+  padding: 18px 18px max(22px, env(safe-area-inset-bottom, 22px));
+}
+
+.ot-radio-crowd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ot-radio-crowd-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ot-radio-crowd-user img,
+.ot-radio-crowd-fallback {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #1f2433;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* Floating Minimized Radio Bar */
+.ot-radio-mini-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 8400;
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 18px;
+  background: rgba(11, 13, 20, 0.94);
+  border: 1px solid rgba(255, 90, 31, 0.42);
+  color: #ffffff;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.ot-radio-mini-bar-main {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+}
+
+.ot-radio-mini-bar-cover {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: center;
+  flex-shrink: 0;
+  background: #141824;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+/* Rail Corner Mic Badge */
+.ot-radio-corner-mic {
+  position: absolute;
+  z-index: 3;
+  top: 2px;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff5a1f, #ff9b3d);
+  color: #ffffff;
+  border: 2px solid var(--bg, #ffffff);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(255, 90, 31, 0.45);
+}
+
+/* Upgraded Header Actions, REC pill & More Popover */
+.ot-radio-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ot-radio-icon-btn.is-compact {
+  min-width: 38px;
+  min-height: 38px;
+  width: 38px;
+  height: 38px;
+}
+
+.ot-radio-header-leave {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ot-radio-header-leave.is-danger {
+  border-color: rgba(255, 77, 77, 0.48);
+  background: rgba(255, 77, 77, 0.18);
+  color: #ff8585;
+}
+
+.ot-radio-rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 90, 31, 0.48);
+  background: rgba(255, 90, 31, 0.16);
+  color: #ff8b66;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.ot-radio-more-wrap {
+  position: relative;
+}
+
+.ot-radio-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.ot-radio-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 25;
+  width: 224px;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(18, 21, 31, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ot-radio-more-item {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: #f4f6fb;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+
+.ot-radio-more-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ot-radio-more-item.is-danger {
+  color: #ff8080;
+}
+
+.ot-radio-menu-state {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(244, 246, 251, 0.52);
+}
+
+.ot-radio-menu-state.is-on {
+  color: #ff8b54;
+}
+
+/* Pinned Live Topic Card & Inline Editor */
+.ot-radio-topic-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: rgba(255, 90, 31, 0.12);
+  border: 1px solid rgba(255, 118, 66, 0.34);
+}
+
+.ot-radio-topic-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(255, 90, 31, 0.24);
+  color: #ffb169;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ot-radio-topic-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.ot-radio-topic-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #ffb169;
+  margin-bottom: 1px;
+}
+
+.ot-radio-topic-text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.35;
+}
+
+.ot-radio-topic-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ot-radio-topic-add {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(246, 247, 251, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ot-radio-topic-add:hover {
+  border-color: rgba(255, 110, 56, 0.55);
+  color: #ffffff;
+}
+
+.ot-radio-topic-editor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ot-radio-topic-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 110, 56, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 13px;
+  outline: none;
+}
+
+.ot-radio-mini-action.is-accent {
+  background: #ff5a1f;
+  border-color: #ff5a1f;
+  color: #ffffff;
+}
+
+/* Live Speaking Mini-EQ inside Speaker Role */
+.ot-radio-speaking-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.ot-radio-speaking-eq span {
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: #ff784f;
+  animation: ot-eq-bounce 0.65s ease-in-out infinite alternate;
+}
+
+.ot-radio-speaking-eq span:nth-child(2) { animation-delay: 0.18s; }
+.ot-radio-speaking-eq span:nth-child(3) { animation-delay: 0.34s; }
+
+/* Unified Listeners 4-Column Grid */
+.ot-radio-listeners-section {
+  margin-top: 6px;
+  padding: 12px 12px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ot-radio-listeners-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ot-radio-listeners-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(246, 247, 251, 0.85);
+}
+
+.ot-radio-hand-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffb169;
+}
+
+.ot-radio-listeners-all-btn {
+  border: none;
+  background: transparent;
+  color: #ff8b54;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.ot-radio-listeners-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 6px;
+}
+
+.ot-radio-listener-tile {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 4px 2px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 140ms ease;
+}
+
+.ot-radio-listener-tile:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ot-radio-listener-avatar {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #1c2030;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  color: #ffffff;
+  overflow: visible;
+}
+
+.ot-radio-listener-tile.is-raised .ot-radio-listener-avatar {
+  border-color: #ffb169;
+  box-shadow: 0 0 14px rgba(255, 177, 105, 0.35);
+}
+
+.ot-radio-listener-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.ot-radio-listener-hand {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #141722;
+  border: 1.5px solid #ffb169;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+}
+
+.ot-radio-listener-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f6f7fb;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-radio-listener-sub {
+  font-size: 10px;
+  color: rgba(246, 247, 251, 0.56);
+}
+
+.ot-radio-crowd-empty-bar {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(246, 247, 251, 0.78);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* Live Captions Ticker */
+.ot-radio-captions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: rgba(11, 13, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f6f7fb;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+/* Live Chat Preview Strip & Dock Unread Badge */
+.ot-radio-chat-preview {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f6f7fb;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ot-radio-chat-preview-icon {
+  color: #ff8b54;
+  flex-shrink: 0;
+}
+
+.ot-radio-chat-preview-author {
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ot-radio-chat-preview-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(246, 247, 251, 0.78);
+}
+
+.ot-radio-chat-preview-new {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ff5a1f;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.ot-radio-dock-btn.is-active {
+  border-color: rgba(255, 110, 56, 0.6);
+  background: rgba(255, 90, 31, 0.2);
+}
+
+.ot-radio-chat-btn {
+  position: relative;
+}
+
+.ot-radio-unread-badge {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ff4518;
+  color: #ffffff;
+  border: 2px solid #0b0d14;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 420px) {
+  .ot-radio-dock-label-sm {
+    display: none;
+  }
+  .ot-radio-dock-btn {
+    padding: 0 11px;
+  }
+}
+
+/* Real-Time Live Chat Slide-Up Drawer */
+.ot-radio-drawer-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: -4px auto 12px;
+}
+
+.ot-radio-drawer-sub {
+  display: block;
+  font-size: 11.5px;
+  color: rgba(246, 247, 251, 0.58);
+  margin-top: 2px;
+}
+
+.ot-radio-chat-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  height: min(68dvh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: rgba(14, 17, 26, 0.97);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 26px 26px 0 0;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom, 16px));
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 -20px 54px rgba(0, 0, 0, 0.62);
+}
+
+.ot-radio-chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 2px 10px;
+}
+
+.ot-radio-chat-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 28px 18px;
+  color: rgba(246, 247, 251, 0.56);
+  font-size: 13px;
+}
+
+.ot-radio-chat-empty p {
+  margin: 0;
+  max-width: 260px;
+  line-height: 1.45;
+}
+
+.ot-radio-chat-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.ot-radio-chat-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #1f2433;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ot-radio-chat-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ot-radio-chat-body {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ot-radio-chat-msg.is-self .ot-radio-chat-body {
+  background: rgba(255, 90, 31, 0.14);
+  border-color: rgba(255, 110, 56, 0.25);
+}
+
+.ot-radio-chat-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  flex-wrap: wrap;
+}
+
+.ot-radio-chat-author {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ot-radio-role-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ot-radio-role-tag.is-host {
+  background: rgba(255, 90, 31, 0.25);
+  color: #ff9c6e;
+}
+
+.ot-radio-role-tag.is-speaker {
+  background: rgba(99, 102, 241, 0.25);
+  color: #a5b4fc;
+}
+
+.ot-radio-chat-time {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: rgba(246, 247, 251, 0.45);
+}
+
+.ot-radio-chat-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: rgba(246, 247, 251, 0.92);
+  word-break: break-word;
+}
+
+.ot-radio-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 0 8px;
+}
+
+.ot-radio-quick-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-radio-quick-chip {
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(246, 247, 251, 0.88);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ot-radio-quick-chip:active {
+  background: rgba(255, 90, 31, 0.24);
+  border-color: rgba(255, 110, 56, 0.5);
+}
+
+.ot-radio-chat-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.ot-radio-chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+}
+
+.ot-radio-chat-input:focus {
+  border-color: #ff5a1f;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ot-radio-chat-send {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: #ff5a1f;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ot-radio-chat-send:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ot-radio-crowd-scroll {
+  max-height: 42dvh;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.ot-radio-share-cta {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ot-radio-share-cta:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* Recording Info / About Subsheet */
+.ot-radio-subsheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: rgba(4, 5, 10, 0.66);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+}
+
+.ot-radio-subsheet {
+  width: 100%;
+  max-width: 480px;
+  background: #121521;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 26px 26px 0 0;
+  padding: 18px 22px max(24px, env(safe-area-inset-bottom, 24px));
+  text-align: center;
+}
+
+.ot-radio-subsheet-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 90, 31, 0.18);
+  color: #ff8b54;
+  display: grid;
+  place-items: center;
+  margin: 4px auto 12px;
+}
+
+.ot-radio-subsheet h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ot-radio-subsheet p {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(246, 247, 251, 0.72);
+}
+
+@keyframes ot-radio-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ot-radio-pulse {
+  0% { transform: scale(0.96); opacity: 0.7; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+
+@keyframes ot-eq-bounce {
+  0% { height: 2px; }
+  100% { height: 8px; }
+}
+
+@keyframes ot-radio-float {
+  0% { transform: translate(-50%, 0) scale(0.75); opacity: 0; }
+  12% { transform: translate(-50%, -26px) scale(1.08); opacity: 1; }
+  100% { transform: translate(-50%, -320px) scale(0.95); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-radio-ring-live,
+  .ot-radio-ring-live::after,
+  .ot-radio-mini-eq span,
+  .ot-radio-speaking-eq span,
+  .ot-radio-floating-reaction {
+    animation: none;
+  }
+}

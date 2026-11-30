@@ -33,6 +33,7 @@ export function renderCreateStudio({ destination = "post", hasSource = false, ha
             <span class="cs-qs-eyebrow">Studio Pro</span>
             <div class="cs-qs-icon-grid">
               <button type="button" class="cs-qs-btn is-primary" data-cs-qs-upload aria-label="Upload photo or video" title="Upload">${I.gallery}</button>
+              <button type="button" class="cs-qs-btn" data-cs-qs-fix-photo aria-label="Fix and beautify a photo" title="Fix Photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/></svg></button>
               <button type="button" class="cs-qs-btn" data-cs-qs-canvas aria-label="Canvas" title="Canvas">${I.canvasArtboard}</button>
               <button type="button" class="cs-qs-btn" data-cs-qs-templates aria-label="Templates" title="Templates">${I.templatesGrid}</button>
               <button type="button" class="cs-qs-btn" data-cs-qs-studio-one aria-label="Studio One Pro" title="Studio One Pro">${I.studioOne}</button>
@@ -238,6 +239,7 @@ export function renderCreateStudio({ destination = "post", hasSource = false, ha
       <header class="cs-qsnap-top">
         <button type="button" id="ce-qs-retake" class="cs-round" aria-label="Retake" title="Retake">${I.close}</button>
         <div class="cs-qsnap-tools">
+          <button type="button" id="ce-qs-fix-photo" class="cs-round" aria-label="Fix and retouch photo" title="Fix Photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/></svg></button>
           <button type="button" id="ce-qs-edit-pro" class="cs-round cs-qsnap-pro-btn" aria-label="Edit in Studio Pro" title="Studio Pro">${I.studioPro}</button>
           <button type="button" id="ce-qs-edit-one" class="cs-round cs-qsnap-one-btn" aria-label="Edit in Studio One Pro" title="Studio One Pro">${I.studioOne}</button>
         </div>

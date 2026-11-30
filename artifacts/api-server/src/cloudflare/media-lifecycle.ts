@@ -8,7 +8,6 @@ export const unusedMedia=`NOT EXISTS(SELECT 1 FROM post_media_assets pm WHERE pm
   AND NOT EXISTS(SELECT 1 FROM user_media_assets parent WHERE parent.thumbnail_id=m.id)
   AND NOT EXISTS(SELECT 1 FROM stories s WHERE s.media_path=m.object_key)
   AND NOT EXISTS(SELECT 1 FROM media_references r WHERE r.media_id=m.id)
-  AND NOT EXISTS(SELECT 1 FROM clubs c WHERE c.cover_media_id=m.id)
   AND NOT EXISTS(SELECT 1 FROM account_state a WHERE
     json_extract(a.data,'$.profile.avatar')='oldtime-media:'||m.id OR
     json_extract(a.data,'$.profile.cover')='oldtime-media:'||m.id)`;

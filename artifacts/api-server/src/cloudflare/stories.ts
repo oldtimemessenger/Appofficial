@@ -156,7 +156,7 @@ async function upload(request:Request,db:Database,bucket:MediaBucket,userId:stri
   const id=crypto.randomUUID(),key=`stories/${userId}/${id}`;
   const digest=createHash("sha256").update(data).digest("hex");
   try{
-    await bucket.put(key,data,{httpMetadata:{contentType:type}});
+    await bucket.put(key,data,{httpMetadata:{contentType:type,cacheControl:"public, max-age=31536000, immutable"}});
     await moderatePublication(ai,bucket,s.text,[{
       id,object_key:key,content_type:type,size:data.byteLength,sha256:digest,thumbnail_id:null,
     }]);

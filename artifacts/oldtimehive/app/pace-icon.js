@@ -10,17 +10,17 @@ export const PACE_ICON_SVG = `<svg class="ot-pace-brand-svg" viewBox="0 0 24 24"
 export const PACE_EMBLEM_SVG = `<svg class="ot-pace-emblem-svg" viewBox="0 0 40 40" fill="none" aria-hidden="true">
   <defs>
     <linearGradient id="otPaceBg" x1="4" y1="3" x2="36" y2="37" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0f2523"/>
-      <stop offset="55%" stop-color="#101826"/>
-      <stop offset="100%" stop-color="#1d1428"/>
+      <stop offset="0%" stop-color="#2a140c"/>
+      <stop offset="55%" stop-color="#171214"/>
+      <stop offset="100%" stop-color="#11131a"/>
     </linearGradient>
     <linearGradient id="otPaceStroke" x1="7" y1="30" x2="33" y2="9" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#10f29a"/>
-      <stop offset="55%" stop-color="#22d3ee"/>
+      <stop offset="0%" stop-color="#fc4c02"/>
+      <stop offset="55%" stop-color="#ff7a29"/>
       <stop offset="100%" stop-color="#ffb423"/>
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#otPaceBg)" stroke="rgba(255,255,255,0.14)" stroke-width="1.2"/>
+  <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#otPaceBg)" stroke="rgba(252,76,2,0.34)" stroke-width="1.2"/>
   <path d="M6.5 29.5L14.2 15.5a1.5 1.5 0 0 1 2.58-.08l3.1 4.85 4.42-8.4a1.5 1.5 0 0 1 2.66-.04l6.54 11.4" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M6.8 29.4c5.2-4.6 9.8-3.8 14.3-6.6 3.5-2.15 6.8-5.9 10.6-11.2" stroke="url(#otPaceStroke)" stroke-width="2.8" stroke-linecap="round"/>
   <circle cx="31.7" cy="11.6" r="2.6" fill="#ffb423"/>

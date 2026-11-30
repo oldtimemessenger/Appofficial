@@ -36,6 +36,8 @@ import {
 } from "./avatar-studio.js";
 import "./pace-studio.css";
 import { openOldTimePace } from "./pace-studio.js";
+import { mountNewHeightsSocial } from "./pace-social.js";
+import { encodeRunChatCard } from "./pace-store.js";
 import { PACE_ICON_SVG } from "./pace-icon.js";
 import "./create-flow-picker.css";
 import "./profile-editor-refinement.css";
@@ -63,6 +65,7 @@ import { followingPosts, followedAuthorPosts, relationshipPosts, skipFeedFeedbac
 import "./service-worker-registration.js";
 import { installVideoMediaSession } from "./media-session.js";
 import { mountStoryInteractions } from "./story-interactions.js";
+import { syncLiveRadioMount, openLiveRadioComposer, unmountLiveRadio } from "../src/radio/mountRadio.tsx";
 import "./story-interactions.css";
 import "./story-visual-refinement.css";
 import "./ecosystem-consistency.css";
@@ -104,6 +107,7 @@ import { listSavedPosts, setPostSaved } from "./saved-collections.js";
 import { audioSource, audioTitle, canReuseAudio } from "./audio-library.js";
 import { isLocalMedia, renderMediaUrl, hydrateLocalMedia, observeCloudMedia, mediaUrl, loadFeedVideo, putLocalMedia, deleteLocalMedia } from "./local-media.js";
 import { FEED_VIDEO_PREFETCH_ROOT_MARGIN, prefetchFeedVideoMetadata, shouldPrefetchFeedVideo } from "./feed-video-prefetch.js";
+import { observeFeedPredictivePreload, preloadNextFeedPosts, preloadStoryRailMedia } from "./feed-predictive-preloader.js";
 import { rankHomeRecommendations } from "./home-feed-ranking.js";
 import { readFeedSoundMuted, saveFeedSoundMuted } from "./feed-sound-preference.js";
 import { finishStartup } from "./startup.js";
@@ -520,7 +524,7 @@ document.addEventListener("error", event => {
     const notice = document.createElement("div");
     notice.className = "media-fallback";
     const message = document.createElement("span");
-    message.textContent = media.error?.code === 4 ? "This browser could not play this media."
+    message.textContent = media.error?.code === 4 ? "This media couldn't be played."
       : media.error?.code === 3 ? "This media could not be decoded." : "Media could not load.";
     const retry = document.createElement("button");
     retry.type = "button"; retry.textContent = "Retry";
@@ -1938,7 +1942,7 @@ function usePlacesLocation() {
   if (nearbyLocationStatus === "requesting") return;
   if (!navigator.geolocation) {
     nearbyLocationStatus = "unavailable";
-    placesBrowse = { ...placesBrowse, locationLabel: "Location is not available in this browser." };
+    placesBrowse = { ...placesBrowse, locationLabel: "Location services unavailable." };
     render();
     return;
   }
@@ -3812,11 +3816,19 @@ bindSectionSwipes({
   navigate: section => { if (tab === "updates") { homeView = section; render(); } else navigateMainSection(section); },
 });
 
+// Strict startup gate: prevent login screen, empty states, or wrong tabs from
+// briefly flashing before initial auth/session and first-screen state resolve.
+let isAppInitializing = true;
+let feedPredictivePreloadCleanup = null;
+
 function render() {
+  if (isAppInitializing) return;
   storiesPreviewObserver?.disconnect();
   storiesPreviewObserver = null;
   profileMoreObserver?.disconnect();
   profileMoreObserver = null;
+  feedPredictivePreloadCleanup?.();
+  feedPredictivePreloadCleanup = null;
   try {
     return renderScreen();
   } catch (error) {
@@ -3835,6 +3847,25 @@ window.addEventListener("hashchange", () => {
   activePasswordRecoveryToken = recoveryToken;
   render();
 });
+function liveRadioCallbacks() {
+  return {
+    getAuthToken: () => api.cloudAccessToken(),
+    getCurrentUser: () => {
+      const me = api.me();
+      if (!me) return null;
+      return {
+        id: me.cloudAccountId || me.id,
+        username: me.username || "",
+        displayName: me.name || me.username || "Member",
+        avatar: me.avatar || "",
+      };
+    },
+    onOpenVerification: () => {
+      void navigateFromDrawer("blue-badge");
+    },
+    onToast: message => toast(message),
+  };
+}
 function renderScreen() {
   if (!activePasswordRecoveryToken) {
     const recoveryToken = new URLSearchParams(location.hash.slice(1)).get("password-reset");
@@ -3905,7 +3936,7 @@ function renderScreen() {
     searchQ = "";
     creatorSessionAccount = creatorAccount;
   }
-    if (!api.me() || !api.cloudAccountId()) { resetCreatorAnnouncements(); return auth(); }
+    if (!api.me() || !api.cloudAccountId()) { unmountLiveRadio(); resetCreatorAnnouncements(); return auth(); }
   const stateOwner = api.cloudAccountId();
   if (stateOwner && !api.cloudAccountStateLoaded() && !api.cloudAccountStateLoading() &&
     app.dataset.accountStateAttempt !== stateOwner) {
@@ -3923,8 +3954,22 @@ function renderScreen() {
    if (pendingStoryId) void resolvePendingStoryLink();
    if(pendingPlaceId)queueMicrotask(resolvePendingPlaceLink);
   mountComms({ toast, esc });
+  mountNewHeightsSocial({
+    toast,
+    openNewHeights: (opts) => launchOldTimePace(opts),
+    sendRunCardToFriend: async (friend, cardPayload) => {
+      if (!friend?.id || !cardPayload) return;
+      try {
+        const chatMod = loadedChatModule || (await loadChatModule());
+        chatMod.sendDirectRunCard?.(friend.id, encodeRunChatCard(cardPayload));
+      } catch {}
+    },
+  });
   homePullToRefreshCleanup?.();
   homePullToRefreshCleanup = null;
+  if (viewer || tab !== "updates" || profileId) {
+    syncLiveRadioMount(null, liveRadioCallbacks());
+  }
   if (viewer) return postViewer(viewer);
   const toolsContext = { shell, app, esc, toast, navigate: navigateFromDrawer,
     back: () => { if (!navigateBack()) navigateFromDrawer("settings"); } };
@@ -4076,6 +4121,9 @@ function storiesLibrary() {
   };
   const createStory = () => openStoryPageCamera();
   app.querySelectorAll("[data-stories-create]").forEach(button => { button.onclick = createStory; });
+  app.querySelectorAll("[data-stories-on-air]").forEach(button => {
+    button.onclick = () => openLiveRadioComposer(liveRadioCallbacks());
+  });
   const openStoriesFindFriends = () => {
     openFindFriendsScreen({
       api,
@@ -4292,7 +4340,7 @@ function auth() {
         await api.startPreviewSession();
         render();
       } catch (e) {
-        if (error) error.textContent = e.message || "Preview could not open.";
+        if (error) error.textContent = e.message || "Couldn't sign in right now. Please try again.";
       } finally {
         if (previewBtn.isConnected) previewBtn.disabled = false;
       }
@@ -4575,7 +4623,7 @@ function updates() {
     : "";
   const visibleCloudPosts = api.cloudPosts();
   const cloudEmpty = api.authMode() === "cloud" && !visibleCloudPosts.length
-    ? cloudStatus.loading
+    ? (cloudStatus.loading || (!cloudStatus.loaded && !cloudStatus.error))
       ? `<div class="feed-loading-skeletons" role="status" aria-label="Loading posts">${Array.from({ length: 2 }, () => `
           <div class="feed-loading-skeleton-post" aria-hidden="true">
             <div class="feed-loading-skeleton-author"><i></i><span></span></div>
@@ -4647,7 +4695,7 @@ function updates() {
       ? posts.map(post => homeTimelinePostCard(post)).join("") || cloudEmpty || homeEmpty
       : posts.map((post, index) => postCard(post, "main") + (index === 2 && posts.length >= 4 ? `<div class="ev-feed-slot" id="ev-feed-slot" data-ev-slot data-managed-slot></div>` : "")).join("") || cloudEmpty || homeEmpty;
       shell(`<section class="screen on home-screen" data-places-view="${homeView === "nearby"}" data-rectangle-feed="${rectangularHomeFeed}" data-home-reference-feed="${rectangularHomeFeed}" data-scroll-context="home:${homeView}:${homeTopic}">
-        <div class="feed" id="feed" data-scroll-preserve="home-feed">${homeStoryCarouselMarkup}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
+        <div class="feed" id="feed" data-scroll-preserve="home-feed">${homeView === "nearby" ? "" : `<div id="oldtime-radio-bar-mount" data-managed-slot></div>`}${homeStoryCarouselMarkup}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
     ${homeView === "nearby" ? "" : `<header class="home-discovery-header">
       <div class="home-primary-row">
         ${rectangularHomeFeed ? "" : homeStoriesMarkup}
@@ -4661,6 +4709,7 @@ function updates() {
       </div>
     </header>`}
   </section>`);
+  syncLiveRadioMount(homeView === "nearby" ? null : app.querySelector("#oldtime-radio-bar-mount"), liveRadioCallbacks());
   const feedScroller = $("#feed");
   const bindHomeStoryRail = () => {
     app.querySelectorAll("[data-home-story-group]").forEach(button => {
@@ -4779,6 +4828,12 @@ function updates() {
   app.querySelector("[data-nearby-locate]")?.addEventListener("click", requestNearbyLocation);
   bindPosts();
   bindPlacesActions();
+  if (homeView !== "nearby") {
+    preloadStoryRailMedia(homeStoryGroups, { count: 4 });
+    if (feedScroller && posts.length) {
+      feedPredictivePreloadCleanup = observeFeedPredictivePreload(feedScroller, posts, { ahead: 4 });
+    }
+  }
   if (homeView !== "nearby") mountEmailVerificationReminder(app.querySelector(".home-screen"), {
     isBusy: () => Boolean(storyUi || document.querySelector(".creative-editor") || $("#sheet")?.classList.contains("on") || tab !== "updates" || viewer),
     sheet: () => $("#sheet"), toast, esc,
@@ -6269,17 +6324,47 @@ async function like(id, forceLike = null, rerender = true) {
   }
 }
 const savingPostIds = new Set();
+function syncSaveButtons(id, saved, count) {
+  app.querySelectorAll("[data-save]").forEach(button => {
+    if (button.dataset.save !== id) return;
+    button.classList.toggle(button.closest(".community-post-card") ? "is-active" : "on", saved);
+    button.setAttribute("aria-pressed", String(saved));
+    button.setAttribute("aria-label", saved ? "Remove saved post" : "Save post");
+    const isCommunityPost = Boolean(button.closest(".community-post-card"));
+    const isOfficialRail = Boolean(button.closest(".ot-video-official-rail"));
+    const mark = isCommunityPost
+      ? (saved ? ic.bookmarkOn : ic.bookmark)
+      : isOfficialRail
+        ? OFFICIAL_VIDEO_ICONS.bookmark
+        : (saved ? ic.mediaBookmarkOn : ic.mediaBookmark);
+    if (isCommunityPost) button.innerHTML = `${mark}<span>${count > 0 ? fmt(count) : ""}</span>`;
+    else if (button.closest(".post-viewer-actions-menu")) button.innerHTML = `${mark}<span>${saved ? "Remove saved post" : "Save post"}</span>`;
+    else if (isOfficialRail || button.closest(".home-reference-action[data-save]")) {
+      button.innerHTML = `${mark}<span class="act-count">${fmt(count)}</span>`;
+      button.setAttribute("aria-label", `${saved ? "Remove saved post" : "Save post"}, ${fmt(count)} saves`);
+    } else if (button.closest(".rail")) button.innerHTML = `<span class="bubble">${mark}</span><span class="act-count">${fmt(count)}</span>`;
+    else button.innerHTML = `${mark}<span class="act-count">${fmt(count)}</span>`;
+  });
+}
 async function save(id) {
   const me = api.me();
   const post = api.post(id);
   if (!me || !post) return toast("This post is unavailable. Try again.");
   if (savingPostIds.has(id)) return;
   const wasSaved = Boolean(post.saves?.includes(me.id) || me.savedPostIds?.includes(id));
+  const nextSaved = !wasSaved;
+  const previousCount = Math.max(
+    Number.isSafeInteger(Number(post.saveCount)) && Number(post.saveCount) >= 0 ? Number(post.saveCount) : 0,
+    new Set(Array.isArray(post.saves) ? post.saves : []).size,
+  );
+  const optimisticCount = Math.max(0, previousCount + (nextSaved ? 1 : -1));
   const initialButtons = [...app.querySelectorAll("[data-save]")].filter(button => button.dataset.save === id);
   savingPostIds.add(id);
-  initialButtons.forEach(button => { button.disabled = true; button.setAttribute("aria-busy", "true"); });
+  // 0ms optimistic UI update before waiting for the backend response.
+  syncSaveButtons(id, nextSaved, optimisticCount);
+  initialButtons.forEach(button => { button.setAttribute("aria-busy", "true"); });
   try {
-    await setPostSaved(id, !wasSaved);
+    await setPostSaved(id, nextSaved);
     const updated = api.post(id) || post;
     const saved = Boolean(updated.saves?.includes(me.id) || api.me()?.savedPostIds?.includes(id));
     const declaredCount = Number(updated.saveCount);
@@ -6287,33 +6372,15 @@ async function save(id) {
       Number.isSafeInteger(declaredCount) && declaredCount >= 0 ? declaredCount : 0,
       new Set(Array.isArray(updated.saves) ? updated.saves : []).size,
     );
-    app.querySelectorAll("[data-save]").forEach(button => {
-      if (button.dataset.save !== id) return;
-      button.classList.toggle(button.closest(".community-post-card") ? "is-active" : "on", saved);
-      button.setAttribute("aria-pressed", String(saved));
-      button.setAttribute("aria-label", saved ? "Remove saved post" : "Save post");
-      const isCommunityPost = Boolean(button.closest(".community-post-card"));
-      const isOfficialRail = Boolean(button.closest(".ot-video-official-rail"));
-      const mark = isCommunityPost
-        ? (saved ? ic.bookmarkOn : ic.bookmark)
-        : isOfficialRail
-          ? OFFICIAL_VIDEO_ICONS.bookmark
-          : (saved ? ic.mediaBookmarkOn : ic.mediaBookmark);
-      if (isCommunityPost) button.innerHTML = `${mark}<span>${count > 0 ? fmt(count) : ""}</span>`;
-      else if (button.closest(".post-viewer-actions-menu")) button.innerHTML = `${mark}<span>${saved ? "Remove saved post" : "Save post"}</span>`;
-      else if (isOfficialRail || button.closest(".home-reference-action[data-save]")) {
-        button.innerHTML = `${mark}<span class="act-count">${fmt(count)}</span>`;
-        button.setAttribute("aria-label", `${saved ? "Remove saved post" : "Save post"}, ${fmt(count)} saves`);
-      } else if (button.closest(".rail")) button.innerHTML = `<span class="bubble">${mark}</span><span class="act-count">${fmt(count)}</span>`;
-      else button.innerHTML = `${mark}<span class="act-count">${fmt(count)}</span>`;
-    });
+    syncSaveButtons(id, saved, count);
     toast(saved ? "Saved" : "Removed from saved");
   } catch (error) {
+    // Revert optimistic bookmark state cleanly on failure.
+    syncSaveButtons(id, wasSaved, previousCount);
     toast(error.message || "Could not update Saved. Try again.");
   } finally {
     savingPostIds.delete(id);
     initialButtons.forEach(button => {
-      button.disabled = false;
       button.removeAttribute("aria-busy");
     });
   }
@@ -10518,9 +10585,97 @@ function postViewer(id) {
     comments(id, commentId);
   }
 }
-function launchOldTimePace({ onShareToChat = null, chatTargetLabel = "" } = {}) {
+function collectPaceFriends() {
   const currentUser = api.me();
-  const friends = (api.db()?.users || []).filter(u => u && u.id && u.id !== currentUser?.id && !api.blocked(currentUser?.id, u.id));
+  if (!currentUser) return [];
+  const db = api.db() || {};
+  const convos = Array.isArray(db.convos) ? db.convos : [];
+  const friendSet = new Set(Array.isArray(currentUser.friends) ? currentUser.friends : []);
+  const followingSet = new Set(Array.isArray(currentUser.following) ? currentUser.following : []);
+  const followerSet = new Set(Array.isArray(currentUser.followers) ? currentUser.followers : []);
+  const dmByUserId = new Map();
+  const byId = new Map();
+
+  const registerPerson = (person, priorityBoost = 0, fallbackTag = "") => {
+    if (!person) return;
+    const id = String(person.id || person.accountId || "").trim();
+    if (!id || id === currentUser.id || id === currentUser.cloudAccountId) return;
+    if (api.blocked(currentUser.id, id)) return;
+    const prev = byId.get(id);
+    const isMutual = friendSet.has(id) || (person.cloudAccountId && friendSet.has(person.cloudAccountId));
+    const isFollowing = followingSet.has(id) || (person.cloudAccountId && followingSet.has(person.cloudAccountId));
+    const isFollower = followerSet.has(id) || (person.cloudAccountId && followerSet.has(person.cloudAccountId));
+    const relationLabel = isMutual
+      ? "Friend"
+      : isFollowing
+        ? "Following"
+        : isFollower
+          ? "Follower"
+          : fallbackTag || (person.city || "On Oldtime");
+    const rank = (isMutual ? 40 : 0) + (isFollowing ? 25 : 0) + (isFollower ? 15 : 0) + priorityBoost;
+    const convoId = dmByUserId.get(id) || (person.cloudAccountId ? dmByUserId.get(person.cloudAccountId) : "") || prev?.convoId || "";
+    const merged = {
+      ...(prev || {}),
+      ...person,
+      id,
+      name: person.name || person.displayName || prev?.name || person.username || "Friend",
+      username: person.username || prev?.username || "",
+      avatar: person.avatar || person.avatarUrl || prev?.avatar || "",
+      city: person.city || prev?.city || "",
+      convoId,
+      relationLabel: prev && prev._rank > rank ? prev.relationLabel : relationLabel,
+      _rank: Math.max(prev?._rank || 0, rank + (convoId ? 20 : 0)),
+    };
+    byId.set(id, merged);
+  };
+
+  for (const c of convos) {
+    if (!c || c.group || c.legacyArchive || !Array.isArray(c.members) || c.members.length !== 2) continue;
+    if (!c.members.includes(currentUser.id)) continue;
+    const otherId = c.members.find(mid => mid && mid !== currentUser.id);
+    if (!otherId) continue;
+    dmByUserId.set(otherId, c.id);
+    const otherUser = api.user(otherId);
+    if (otherUser) registerPerson(otherUser, 22, "Direct Chat");
+  }
+
+  for (const uid of [...friendSet, ...followingSet, ...followerSet]) {
+    const u = api.user(uid);
+    if (u) registerPerson(u, 12);
+  }
+
+  for (const u of (db.users || [])) {
+    registerPerson(u, 0);
+  }
+
+  for (const p of (communityDiscovery?.people || [])) {
+    registerPerson(p, 2, "Suggested");
+  }
+
+  return [...byId.values()]
+    .sort((a, b) => (b._rank - a._rank) || String(a.name).localeCompare(String(b.name)))
+    .map(({ _rank, ...rest }) => rest);
+}
+
+function launchOldTimePace({
+  onShareToChat = null,
+  chatTargetLabel = "",
+  initialTab = "map",
+  sport = "run",
+  autoStartWithSession = null,
+  scheduleFriendId = "",
+} = {}) {
+  const currentUser = api.me();
+  const friends = collectPaceFriends();
+  const refreshFriends = async () => {
+    try {
+      await Promise.allSettled([
+        api.refreshCloudRelationships?.(),
+        api.refreshCloudChats?.(),
+      ]);
+    } catch {}
+    return collectPaceFriends();
+  };
   return openOldTimePace({
     userId: currentUser?.id || "guest",
     displayName: currentUser?.name || currentUser?.username || "",
@@ -10528,24 +10683,49 @@ function launchOldTimePace({ onShareToChat = null, chatTargetLabel = "" } = {}) 
     avatarUrl: currentUser?.avatar || "",
     defaultCity: currentUser?.city || "Miami, Florida",
     friends,
+    refreshFriends,
     toast,
     onShareToChat,
     chatTargetLabel,
-    onShareToStory: async ({ caption, blob, dataUrl }) => {
+    initialTab,
+    sport,
+    autoStartWithSession,
+    scheduleFriendId,
+    onShareToFriend: async ({ friend, caption, file, blob, dataUrl, mediaType = "photo" }) => {
+      const chatMod = await loadChatModule();
+      const uploadFile = file || blob;
+      const isVideo = mediaType === "video" || String(uploadFile?.type || "").startsWith("video/");
+      const cid = await chatMod.sendDirectMediaMessage(friend.id, {
+        kind: isVideo ? "video" : "photo",
+        file,
+        blob,
+        dataUrl,
+        caption,
+        fileName: file?.name || (isVideo ? "new-heights-flyover.webm" : "new-heights-card.png"),
+      });
+      const label = friend.name || friend.username || "friend";
+      tab = "chat";
+      chatId = cid;
+      render();
+      toast(isVideo ? `3D Flyover video sent to ${label}` : `Activity card sent to ${label}`);
+    },
+    onShareToStory: async ({ caption, file, blob, dataUrl, mediaType = "photo" }) => {
+      const uploadTarget = file || blob;
+      const isVideo = mediaType === "video" || String(uploadTarget?.type || "").startsWith("video/");
       if (api.authMode() === "cloud") {
         await api.createCloudStory({
           text: caption,
           visibility: "public",
-          mediaBlob: blob || undefined,
-          mediaDataUrl: dataUrl || "",
+          mediaBlob: uploadTarget || undefined,
+          mediaDataUrl: isVideo ? "" : (dataUrl || ""),
         });
       } else {
-        const storedMedia = blob ? await putLocalMedia(blob) : dataUrl;
+        const storedMedia = uploadTarget ? await putLocalMedia(uploadTarget) : dataUrl;
         mutate(db => {
           db.stories.unshift({
             id: "s" + Date.now(),
             author: api.me().id,
-            kind: "photo",
+            kind: isVideo ? "video" : "photo",
             media: storedMedia,
             text: caption,
             visibility: "public",
@@ -10557,10 +10737,11 @@ function launchOldTimePace({ onShareToChat = null, chatTargetLabel = "" } = {}) 
       profileId = null;
       tab = "updates";
       render();
-      toast("Route shared to your Story");
+      toast(isVideo ? "3D Flyover video shared to your Story" : "Activity card shared to your Story");
     },
-    onShareToUpdates: async ({ activity, caption, file, blob, dataUrl }) => {
+    onShareToUpdates: async ({ activity, caption, file, blob, dataUrl, mediaType = "photo" }) => {
       const uploadTarget = file || blob;
+      const isVideo = mediaType === "video" || String(uploadTarget?.type || "").startsWith("video/");
       if (api.authMode() === "cloud") {
         const reference = uploadTarget ? await putLocalMedia(uploadTarget) : "";
         const uploadedId = String(reference || "").replace(/^oldtime-media:/, "");
@@ -10575,9 +10756,9 @@ function launchOldTimePace({ onShareToChat = null, chatTargetLabel = "" } = {}) 
           db.posts.unshift({
             id: "p" + Date.now(),
             author: api.me().id,
-            kind: "photo",
+            kind: isVideo ? "video" : "photo",
             caption,
-            tags: ["#OldTimePace", "#NewHeights"],
+            tags: ["#NewHeights"],
             media: storedMedia ? [storedMedia] : [],
             sound: "Original audio",
             location: activity?.location_name || "",
@@ -10597,7 +10778,7 @@ function launchOldTimePace({ onShareToChat = null, chatTargetLabel = "" } = {}) 
       profileId = null;
       tab = "updates";
       render();
-      toast("Route shared to Updates");
+      toast(isVideo ? "3D Flyover video shared to Updates" : "Activity card shared to Updates");
     },
   });
 }
@@ -11618,18 +11799,18 @@ function communityPostCard(post) {
   const friendRepostCount = Number.isSafeInteger(post.friendRepostCount) ? post.friendRepostCount : friendReposts.length;
   const repostSummary = compactRepostSummary(friendReposts, friendRepostCount);
   const repostAttribution = repostSummary
-    ? `<div class="community-repost-attribution" aria-label="${esc(repostSummary.label)}"><span aria-hidden="true">${ic.repost}</span><span>Reposted by <b>${esc(repostSummary.firstName)}${repostSummary.extraLabel ? ` ${esc(repostSummary.extraLabel)}` : ""}</b></span></div>`
+    ? `<div class="community-repost-attribution" aria-label="${esc(repostSummary.label)}"><span aria-hidden="true">${ic.communityRepost}</span><span>Reposted by <b>${esc(repostSummary.firstName)}${repostSummary.extraLabel ? ` ${esc(repostSummary.extraLabel)}` : ""}</b></span></div>`
     : "";
   const items = communityMediaItems(post, media);
   const layout = communityMediaLayout(items);
   const posterAttr = posterReference => isLocalMedia(posterReference)
     ? `data-local-poster="${esc(posterReference)}"`
     : posterReference ? `poster="${esc(renderMediaUrl(posterReference))}"` : "";
-  const likeButton = `<button type="button" class="${liked ? "is-active" : ""}" data-like="${esc(post.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${liked ? ic.heartOn : ic.heart}<span>${likeCount > 0 ? fmt(likeCount) : ""}</span></button>`;
-  const repostButton = `<button type="button" class="${reposted ? "is-active" : ""}" data-repost="${esc(post.id)}" aria-label="${reposted ? "Remove repost" : "Repost"}" aria-pressed="${reposted}">${ic.repost}<span>${repostCount > 0 ? fmt(repostCount) : ""}</span></button>`;
-  const commentButton = `<button type="button" data-community-reply="${esc(post.id)}" aria-label="Reply to post">${ic.comment}<span>${commentCount > 0 ? fmt(commentCount) : ""}</span></button>`;
-  const saveButton = `<button type="button" class="${saved ? "is-active" : ""}" data-save="${esc(post.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.bookmarkOn : ic.bookmark}<span>${saveCount > 0 ? fmt(saveCount) : ""}</span></button>`;
-  const shareButton = `<button type="button" data-share="${esc(post.id)}" aria-label="Share post">${ic.share}</button>`;
+  const likeButton = `<button type="button" class="cpa-btn cpa-like${liked ? " is-active" : ""}" data-like="${esc(post.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${liked ? ic.communityHeartOn : ic.communityHeart}<span>${likeCount > 0 ? fmt(likeCount) : ""}</span></button>`;
+  const repostButton = `<button type="button" class="cpa-btn cpa-repost${reposted ? " is-active" : ""}" data-repost="${esc(post.id)}" aria-label="${reposted ? "Remove repost" : "Repost"}" aria-pressed="${reposted}">${ic.communityRepost}<span>${repostCount > 0 ? fmt(repostCount) : ""}</span></button>`;
+  const commentButton = `<button type="button" class="cpa-btn cpa-comment" data-community-reply="${esc(post.id)}" aria-label="Reply to post">${ic.communityComment}<span>${commentCount > 0 ? fmt(commentCount) : ""}</span></button>`;
+  const saveButton = `<button type="button" class="cpa-btn cpa-save${saved ? " is-active" : ""}" data-save="${esc(post.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.communityBookmarkOn : ic.communityBookmark}<span>${saveCount > 0 ? fmt(saveCount) : ""}</span></button>`;
+  const shareButton = `<button type="button" class="cpa-btn cpa-share" data-share="${esc(post.id)}" aria-label="Share post">${ic.communityShare}</button>`;
   const isOwner = post.author === currentUser?.id;
   const followMarkup = feedFollowButton({
     author,
@@ -12132,7 +12313,7 @@ function searchLandingMarkup() {
   return `<div class="search-landing">${recent}<section class="search-landing-section" aria-labelledby="search-suggested-title">
       <div class="search-landing-heading"><h2 id="search-suggested-title">You may like</h2></div>${suggestedContent}
     </section><div class="search-voice-search">
-      <p data-voice-search-status>Hold to speak · Your browser’s speech service transcribes audio.</p>
+      <p data-voice-search-status>Hold to speak</p>
       <button type="button" data-voice-search aria-label="Hold to speak to search" aria-pressed="false">${ic.mic}</button>
     </div></div>`;
 }
@@ -12844,9 +13025,9 @@ function search() {
         };
         engine.onerror = errorEvent => {
           speechError = errorEvent.error === "not-allowed" || errorEvent.error === "service-not-allowed"
-            ? "Microphone access is blocked. Check your browser permission."
+            ? "Microphone access is off. Enable it in settings."
             : errorEvent.error === "network"
-              ? "The browser speech service is unavailable. Try typing instead."
+              ? "Voice search is unavailable. Try typing instead."
               : "Speech wasn’t detected. Hold to try again.";
         };
         engine.onend = () => {
@@ -14170,7 +14351,7 @@ function settings() {
     },
   }));
   $("#reset") && ($("#reset").onclick = () => {
-    if (!confirm("Permanently delete all Oldtime data in this browser, including accounts, posts, stories, messages, and settings?")) return;
+    if (!confirm("Clear all cached Oldtime data on this device? Your account stays intact.")) return;
     api.reset();
     settingsView = "home";
     tab = "updates";
@@ -14266,8 +14447,26 @@ void (async () => {
         await api.startPreviewSession();
       }
     }
+    // Pre-warm initial Home feed, stories, and relationships while the startup
+    // splash covers the viewport (bounded to 1400ms) so the first painted frame
+    // shows settled tabs and populated posts instead of flashing empty/wrong views.
+    if (api.me() && api.cloudAccountId() && api.authMode() === "cloud" &&
+        !viewer && !pendingProfileUsername && !pendingStoryId && !pendingPlaceId) {
+      const initialSurface = defaultHomeView(api.me()) === "following" ? "following" : "main";
+      await Promise.race([
+        Promise.allSettled([
+          api.refreshCloudRelationships().catch(() => {}),
+          api.refreshCloudFeed(initialSurface).catch(() => {}),
+          api.refreshCloudStories().catch(() => {}),
+        ]),
+        new Promise(resolve => setTimeout(resolve, 1400)),
+      ]);
+      const warmedPosts = api.cloudPosts();
+      if (warmedPosts.length) preloadNextFeedPosts(warmedPosts, 0, { ahead: 4 });
+    }
   }
   catch (error) { failure = error.message || "Secure sign-in could not be completed."; }
+  isAppInitializing = false;
   render();
   if (failure) {
     const field = $("#err");

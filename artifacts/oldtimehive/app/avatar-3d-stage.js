@@ -1153,38 +1153,187 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
   const soleMat = new THREE.MeshStandardMaterial({ color: "#e5e7eb", roughness: 0.55 });
 
   // ==========================================================================
-  // 1. FEET & SHOES (Grounded flush at y = 0.0)
+  // 1. FEET, SOCKS, SANDALS, SLIPPERS & SHOES (Grounded flush at y = 0.0)
   // ==========================================================================
   const isBoot = ["boots", "chelsea", "heels"].includes(cfg.shoes);
   const isHighTop = cfg.shoes === "high-tops";
+  const isSandal = ["strappy-sandals", "platform-sandals", "flip-flops", "sport-slides", "slides"].includes(cfg.shoes);
+  const isSlipper = ["piggy-slippers", "plaid-slippers", "bear-slippers", "shearling-clogs"].includes(cfg.shoes);
+  const corkMat = new THREE.MeshStandardMaterial({ color: 0xb98b5b, roughness: 0.85 });
+  const fleeceMat = new THREE.MeshStandardMaterial({ color: 0xfaf7f2, roughness: 0.95 });
+
   for (const side of [-1, 1]) {
     const sx = side * (hipW * 0.56);
     const shoeGroup = new THREE.Group();
     shoeGroup.position.set(sx, 0, 0.015);
     shoeGroup.rotation.y = side * -0.07;
 
-    // Outsole
-    const soleH = cfg.shoes === "chunky" || cfg.shoes === "boots" ? 0.038 : 0.026;
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.095, soleH, 0.225), cfg.shoes === "boots" ? darkMetalMat : soleMat);
-    sole.position.set(0, soleH * 0.5, 0.028);
-    sole.castShadow = true;
-    sole.receiveShadow = true;
-    shoeGroup.add(sole);
+    // Optional 3D Socks (wrapping lower calf / ankle)
+    const sockId = cfg.socks || "none";
+    if (sockId !== "none") {
+      const sockColor = sockId === "black-crew" ? 0x18181f
+        : sockId === "pastel-ankle" ? 0xfbcfe8
+        : sockId === "fuzzy-cozy" ? 0xfef3c7
+        : 0xf8fafc;
+      const sockH = sockId === "pastel-ankle" ? 0.11 : 0.21;
+      const sockMat = new THREE.MeshStandardMaterial({ color: sockColor, roughness: sockId === "fuzzy-cozy" ? 0.96 : 0.84 });
+      const sockCyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(legR * 0.78, legR * 0.72, sockH, 18),
+        sockMat
+      );
+      sockCyl.position.set(0, 0.06 + sockH * 0.5, -0.015);
+      sockCyl.castShadow = true;
+      shoeGroup.add(sockCyl);
+      if (sockId === "striped-crew") {
+        const stripeMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.8 });
+        for (const sy of [0.225, 0.248]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(legR * 0.785, 0.0055, 8, 20), stripeMat);
+          ring.rotation.x = Math.PI * 0.5;
+          ring.position.set(0, sy, -0.015);
+          shoeGroup.add(ring);
+        }
+      }
+      if (sockId === "fuzzy-cozy") {
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(legR * 0.8, 0.014, 10, 20), sockMat);
+        cuff.rotation.x = Math.PI * 0.5;
+        cuff.position.set(0, 0.06 + sockH, -0.015);
+        shoeGroup.add(cuff);
+      }
+    }
 
-    // Shoe upper + rounded toe cap
-    const upperH = isBoot ? 0.14 : isHighTop ? 0.1 : 0.068;
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.095, 8, 16), shoeMat);
-    upper.rotation.x = Math.PI * 0.5;
-    upper.scale.set(1.0, 1.05, 0.72);
-    upper.position.set(0, soleH + 0.032, 0.032);
-    upper.castShadow = true;
-    shoeGroup.add(upper);
+    if (isSandal) {
+      // Sculpted bare foot + subtle toes resting cleanly on sandal footbed!
+      const soleH = cfg.shoes === "platform-sandals" ? 0.046 : 0.018;
+      const footbedMat = cfg.shoes === "platform-sandals" ? corkMat : shoeMat;
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.092, soleH, 0.228), footbedMat);
+      sole.position.set(0, soleH * 0.5, 0.026);
+      sole.castShadow = true;
+      sole.receiveShadow = true;
+      shoeGroup.add(sole);
 
-    // Ankle collar / boot shaft
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, upperH, 16), shoeMat);
-    shaft.position.set(0, soleH + upperH * 0.5, -0.018);
-    shaft.castShadow = true;
-    shoeGroup.add(shaft);
+      const footMat = (cfg.socks && cfg.socks !== "none")
+        ? new THREE.MeshStandardMaterial({ color: cfg.socks === "black-crew" ? 0x18181f : 0xf8fafc, roughness: 0.85 })
+        : skinMat;
+      const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.11, 8, 14), footMat);
+      foot.rotation.x = Math.PI * 0.5;
+      foot.scale.set(1.06, 1.0, 0.62);
+      foot.position.set(0, soleH + 0.024, 0.022);
+      foot.castShadow = true;
+      shoeGroup.add(foot);
+
+      const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.09, 14), footMat);
+      ankle.position.set(0, soleH + 0.055, -0.018);
+      shoeGroup.add(ankle);
+
+      // Distinct strap architecture per sandal style
+      if (cfg.shoes === "flip-flops") {
+        for (const sSide of [-1, 1]) {
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, soleH + 0.018, 0.095),
+            new THREE.Vector3(sSide * 0.028, soleH + 0.044, 0.048),
+            new THREE.Vector3(sSide * 0.044, soleH + 0.012, 0.002),
+          ]);
+          shoeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.0065, 6, false), shoeMat));
+        }
+      } else if (cfg.shoes === "sport-slides" || cfg.shoes === "slides") {
+        const band = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.048, 0.048, 0.072, 18, 1, true, -Math.PI * 0.52, Math.PI * 1.04),
+          shoeMat
+        );
+        band.rotation.x = Math.PI * 0.5;
+        band.scale.set(1.0, 1.0, 0.76);
+        band.position.set(0, soleH + 0.014, 0.042);
+        band.material.side = THREE.DoubleSide;
+        shoeGroup.add(band);
+      } else {
+        // Strappy or Platform Sandals: toe strap + criss-cross instep + ankle buckle strap
+        for (const sz of [0.078, 0.025]) {
+          const strap = new THREE.Mesh(
+            new THREE.TorusGeometry(0.043, 0.007, 8, 18, Math.PI),
+            shoeMat
+          );
+          strap.position.set(0, soleH + 0.016, sz);
+          strap.scale.set(1.02, 0.85, 1);
+          shoeGroup.add(strap);
+        }
+        const ankleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.0065, 8, 20), shoeMat);
+        ankleStrap.rotation.x = Math.PI * 0.5;
+        ankleStrap.position.set(0, soleH + 0.088, -0.016);
+        shoeGroup.add(ankleStrap);
+      }
+    } else if (isSlipper) {
+      // Plush character slippers & cozy shearling clogs!
+      const soleH = 0.024;
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.105, soleH, 0.235), soleMat);
+      sole.position.set(0, soleH * 0.5, 0.03);
+      sole.castShadow = true;
+      shoeGroup.add(sole);
+
+      const slipColor = cfg.shoes === "piggy-slippers" ? 0xf9a8d4
+        : cfg.shoes === "bear-slippers" ? 0x92623a
+        : cfg.shoes === "plaid-slippers" ? 0xbe123c
+        : 0xc2956e;
+      const slipMat = cfg.shoes === "plaid-slippers"
+        ? makeGarmentMat("#be123c", "#18181b", "flannel", "plaid")
+        : new THREE.MeshStandardMaterial({ color: slipColor, roughness: 0.94 });
+
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.095, 10, 18), slipMat);
+      body.rotation.x = Math.PI * 0.5;
+      body.scale.set(1.06, 1.04, 0.78);
+      body.position.set(0, soleH + 0.04, 0.032);
+      body.castShadow = true;
+      shoeGroup.add(body);
+
+      if (cfg.shoes === "plaid-slippers" || cfg.shoes === "shearling-clogs") {
+        const fluff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.016, 10, 20), fleeceMat);
+        fluff.rotation.x = Math.PI * 0.5;
+        fluff.position.set(0, soleH + 0.072, -0.018);
+        shoeGroup.add(fluff);
+      } else if (cfg.shoes === "piggy-slippers" || cfg.shoes === "bear-slippers") {
+        const snoutMat = new THREE.MeshStandardMaterial({
+          color: cfg.shoes === "piggy-slippers" ? 0xf472b6 : 0xd6b189,
+          roughness: 0.75,
+        });
+        const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.022, 16), snoutMat);
+        snout.rotation.x = Math.PI * 0.5;
+        snout.position.set(0, soleH + 0.044, 0.132);
+        shoeGroup.add(snout);
+        const dotMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.35 });
+        for (const eSide of [-1, 1]) {
+          // Cute plush eyes on top of slipper toe
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), dotMat);
+          eye.position.set(eSide * 0.022, soleH + 0.076, 0.088);
+          shoeGroup.add(eye);
+          // Plush ears
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), slipMat);
+          ear.scale.set(0.9, cfg.shoes === "piggy-slippers" ? 1.25 : 0.95, 0.55);
+          ear.position.set(eSide * 0.042, soleH + 0.088, 0.045);
+          ear.rotation.z = eSide * -0.35;
+          shoeGroup.add(ear);
+        }
+      }
+    } else {
+      // Standard sneakers, high-tops, chunky runners, boots, loafers
+      const soleH = cfg.shoes === "chunky" || cfg.shoes === "boots" ? 0.038 : 0.026;
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.095, soleH, 0.225), cfg.shoes === "boots" ? darkMetalMat : soleMat);
+      sole.position.set(0, soleH * 0.5, 0.028);
+      sole.castShadow = true;
+      sole.receiveShadow = true;
+      shoeGroup.add(sole);
+
+      const upperH = isBoot ? 0.14 : isHighTop ? 0.1 : 0.068;
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.095, 8, 16), shoeMat);
+      upper.rotation.x = Math.PI * 0.5;
+      upper.scale.set(1.0, 1.05, 0.72);
+      upper.position.set(0, soleH + 0.032, 0.032);
+      upper.castShadow = true;
+      shoeGroup.add(upper);
+
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, upperH, 16), shoeMat);
+      shaft.position.set(0, soleH + upperH * 0.5, -0.018);
+      shaft.castShadow = true;
+      shoeGroup.add(shaft);
+    }
 
     root.add(shoeGroup);
   }
@@ -1251,14 +1400,15 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
   }
 
   // ==========================================================================
-  // 3. TORSO, TOPS & ARMS (y: 0.86 -> 1.44)
+  // 3. TORSO, TOPS, VESTS, DRESSES & ARMS (y: 0.86 -> 1.44)
   // ==========================================================================
+  const isDress = ["sundress", "tennis-dress"].includes(cfg.top);
+  const isVest = ["vest-layer", "zip-vest", "fleece-vest", "puffer-vest"].includes(cfg.top);
   const isCrop = ["crop-top", "crop-hoodie", "corset"].includes(cfg.top);
-  const longSleeve = !["tee", "oversized-tee", "tank", "crop-top", "corset", "jersey", "polo"].includes(cfg.top);
-  const sleeveless = ["tank", "corset", "jersey"].includes(cfg.top);
+  const longSleeve = !["tee", "oversized-tee", "tank", "crop-top", "corset", "jersey", "polo", "sundress", "tennis-dress"].includes(cfg.top);
+  const sleeveless = ["tank", "corset", "jersey", "sundress", "tennis-dress"].includes(cfg.top);
 
   if (isCrop) {
-    // Sculpted bare midriff waist
     const midriff = new THREE.Mesh(new THREE.CylinderGeometry(waistW * 0.98, hipW * 0.92, 0.18, 22), skinMat);
     midriff.scale.set(1, 1, 0.68);
     midriff.position.set(0, 0.95, 0);
@@ -1266,17 +1416,27 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
     root.add(midriff);
   }
 
-  // Main upper torso lathe/cylinder
   const torsoBotY = isCrop ? 1.02 : 0.86;
   const torsoH = 1.39 - torsoBotY;
-  const torsoGeo = new THREE.CylinderGeometry(chestW * (cfg.top === "puffer" ? 1.18 : 1.05), waistW * (isCrop ? 1.0 : 1.08), torsoH, 28, 6);
+  const torsoGeo = new THREE.CylinderGeometry(chestW * (cfg.top === "puffer" || cfg.top === "puffer-vest" ? 1.18 : 1.05), waistW * (isCrop ? 1.0 : 1.08), torsoH, 28, 6);
   torsoGeo.scale(1, 1, 0.68);
   const torso = new THREE.Mesh(torsoGeo, topMat);
   torso.position.set(0, torsoBotY + torsoH * 0.5, 0);
   torso.castShadow = true;
   root.add(torso);
 
-  // Subtle bust contour when bust slider > 35
+  // Flowing dress skirt extension for sundress / tennis-dress
+  if (isDress) {
+    const dressSkirtH = cfg.top === "sundress" ? 0.44 : 0.30;
+    const dressSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(waistW * 1.04, hipW * 1.52, dressSkirtH, 28),
+      topMat
+    );
+    dressSkirt.position.set(0, 0.88 - dressSkirtH * 0.5, 0);
+    dressSkirt.castShadow = true;
+    root.add(dressSkirt);
+  }
+
   if (bustN > 0.32) {
     const bRad = 0.056 + bustN * 0.026;
     for (const side of [-1, 1]) {
@@ -1287,15 +1447,14 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
     }
   }
 
-  // Shoulders & Deltoids
-  const shoulderBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, shHalf * 1.45, 10, 18), sleeveless ? skinMat : topMat);
+  const shoulderBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, shHalf * 1.45, 10, 18), sleeveless ? skinMat : isVest ? accentMat : topMat);
   shoulderBar.rotation.z = Math.PI * 0.5;
   shoulderBar.scale.set(1, 1, 0.76);
   shoulderBar.position.set(0, 1.36, 0);
   shoulderBar.castShadow = true;
   root.add(shoulderBar);
 
-  // Garment architectural details (Hoodie hood, Puffer baffles, Blazer lapels, Moto zip, Overalls)
+  // Garment architectural details (Hoodie hood, Puffer baffles, Vests, Blazer lapels, Turtleneck)
   if (cfg.top === "hoodie" || cfg.top === "crop-hoodie" || cfg.top === "zip-hoodie") {
     const hood = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.036, 12, 24), topMat);
     hood.rotation.x = Math.PI * 0.42;
@@ -1307,16 +1466,29 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
       string.position.set(sx, 1.31, 0.102);
       root.add(string);
     }
-  } else if (cfg.top === "puffer") {
+  } else if (cfg.top === "puffer" || cfg.top === "puffer-vest") {
     for (const by of [0.98, 1.1, 1.22, 1.32]) {
-      const baffle = new THREE.Mesh(new THREE.TorusGeometry(chestW * 0.92, 0.036, 10, 26), topMat);
+      const baffle = new THREE.Mesh(new THREE.TorusGeometry(chestW * 0.92, 0.034, 10, 26), topMat);
       baffle.rotation.x = Math.PI * 0.5;
       baffle.scale.set(1.06, 0.74, 1);
       baffle.position.set(0, by, 0);
       root.add(baffle);
     }
+  } else if (cfg.top === "zip-vest" || cfg.top === "fleece-vest") {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.082, 0.068, 20), topMat);
+    collar.position.set(0, 1.42, 0);
+    root.add(collar);
+    const zipLine = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.48, 0.015), darkMetalMat);
+    zipLine.position.set(0, 1.13, 0.108);
+    root.add(zipLine);
+    if (cfg.top === "zip-vest") {
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(waistW * 1.05, 0.016, 10, 24), darkMetalMat);
+      belt.rotation.x = Math.PI * 0.5;
+      belt.scale.set(1.0, 0.72, 1);
+      belt.position.set(0, 0.97, 0);
+      root.add(belt);
+    }
   } else if (cfg.top === "moto-jacket" || cfg.top === "blazer" || cfg.top === "trench") {
-    // Inner shirt V-front
     const inner = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.03), accentMat);
     inner.position.set(0, 1.22, 0.095);
     root.add(inner);
@@ -1344,7 +1516,7 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
   }
 
   // Arms & Hands (relaxed natural slight bend)
-  const sleeveMat = cfg.top === "varsity" ? accentMat : topMat;
+  const sleeveMat = (cfg.top === "varsity" || isVest) ? accentMat : topMat;
   for (const side of [-1, 1]) {
     const ax = side * (shHalf + 0.02);
     const armGroup = new THREE.Group();
@@ -1443,11 +1615,63 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
     root.add(tie);
   }
 
+  // Dedicated 3D Bags (crossbody, tote, mini-backpack, belt-bag)
+  const bagId = cfg.bag || "none";
+  if (bagId !== "none") {
+    const bagMat = new THREE.MeshPhysicalMaterial({
+      color: bagId === "tote" ? 0xf3efe6 : bagId === "mini-backpack" ? 0x1e293b : 0x18181f,
+      roughness: bagId === "tote" ? 0.88 : 0.42,
+      clearcoat: bagId === "tote" ? 0 : 0.35,
+    });
+    if (bagId === "crossbody") {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.11, 1.4, 0.06),
+        new THREE.Vector3(0.02, 1.18, 0.116),
+        new THREE.Vector3(0.15, 0.94, 0.085),
+      ]);
+      root.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.015, 8, false), bagMat));
+      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.115, 0.052), bagMat);
+      pouch.position.set(0.155, 0.93, 0.085);
+      pouch.castShadow = true;
+      root.add(pouch);
+    } else if (bagId === "tote") {
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.01, 8, 22), bagMat);
+      strap.rotation.y = Math.PI * 0.5;
+      strap.scale.set(0.7, 1.45, 1);
+      strap.position.set(shHalf + 0.03, 1.2, 0);
+      root.add(strap);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.24, 0.21), bagMat);
+      body.position.set(shHalf + 0.06, 0.92, -0.01);
+      body.castShadow = true;
+      root.add(body);
+    } else if (bagId === "mini-backpack") {
+      const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.14, 10, 18), bagMat);
+      pack.scale.set(1.05, 1.0, 0.65);
+      pack.position.set(0, 1.16, -0.155);
+      pack.castShadow = true;
+      root.add(pack);
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.045), accentMat);
+      pocket.position.set(0, 1.07, -0.205);
+      root.add(pocket);
+    } else if (bagId === "belt-bag") {
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(waistW * 1.1, 0.014, 8, 24), bagMat);
+      strap.rotation.x = Math.PI * 0.5;
+      strap.scale.set(1, 0.72, 1);
+      strap.position.set(0, 0.92, 0);
+      root.add(strap);
+      const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.11, 8, 14), bagMat);
+      pack.rotation.z = Math.PI * 0.5;
+      pack.position.set(0.02, 0.92, 0.125);
+      root.add(pack);
+    }
+  }
+
   // ==========================================================================
-  // 4. SCULPTED 3D HEAD & REALISTIC FACIAL FEATURES (Head Center y = 1.62)
+  // 4. SCULPTED 3D STYLIZED CARTOON HEAD & FEATURES (Head Center y = 1.635)
   // ==========================================================================
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.62, 0);
+  headGroup.position.set(0, 1.635, 0);
+  headGroup.scale.setScalar(1.12);
   headGroup.name = "avatarHeadGroup";
 
   const headMesh = new THREE.Mesh(buildSculptedHeadGeometry(cfg), skinMat);
@@ -1803,6 +2027,58 @@ function buildAvatarCharacter(cfg, moodId, maxAniso) {
         wing.position.set(side * 0.052, 0.175, 0.01);
         headGroup.add(wing);
       }
+    } else if (hw === "bear-beanie") {
+      const bMat = new THREE.MeshStandardMaterial({ color: 0x7c4d2b, roughness: 0.9 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.148, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.56), bMat);
+      dome.scale.set(0.98, 1.14, 1.06);
+      dome.position.set(0, 0.026, -0.008);
+      headGroup.add(dome);
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.138, 0.024, 12, 28), bMat);
+      cuff.rotation.x = Math.PI * 0.5;
+      cuff.position.set(0, 0.078, -0.005);
+      headGroup.add(cuff);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), bMat);
+        ear.scale.set(1, 1, 0.58);
+        ear.position.set(side * 0.095, 0.182, 0);
+        headGroup.add(ear);
+      }
+    } else if (hw === "frog-hat") {
+      const frogMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.88 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+      const pupilMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.2 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.148, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.55), frogMat);
+      dome.scale.set(1.0, 1.12, 1.06);
+      dome.position.set(0, 0.028, -0.006);
+      headGroup.add(dome);
+      for (const side of [-1, 1]) {
+        const bump = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), frogMat);
+        bump.position.set(side * 0.068, 0.175, 0.048);
+        headGroup.add(bump);
+        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), whiteMat);
+        eyeW.position.set(side * 0.068, 0.178, 0.072);
+        headGroup.add(eyeW);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), pupilMat);
+        pupil.position.set(side * 0.068, 0.178, 0.091);
+        headGroup.add(pupil);
+      }
+    } else if (hw === "turkey-hat") {
+      const roastMat = new THREE.MeshPhysicalMaterial({ color: 0xb45309, roughness: 0.34, clearcoat: 0.45 });
+      const frillMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.148, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.58), roastMat);
+      body.scale.set(1.06, 1.24, 1.15);
+      body.position.set(0, 0.038, -0.008);
+      headGroup.add(body);
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.11, 8, 14), roastMat);
+        leg.position.set(side * 0.115, 0.165, 0.015);
+        leg.rotation.z = side * -0.45;
+        headGroup.add(leg);
+        const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.016, 0.042, 14), frillMat);
+        frill.position.set(side * 0.148, 0.242, 0.018);
+        frill.rotation.z = side * -0.45;
+        headGroup.add(frill);
+      }
     }
   }
 
@@ -1896,7 +2172,10 @@ function buildStudioEnvironment(backdropSpec) {
   podiumGroup.add(outerRing);
   studioGroup.add(podiumGroup);
 
-  // 4. Physical 3D Studio Softbox Light Stands (placed cleanly in back-left & back-right)
+  // 4. Dark-Stage Props Group (hidden automatically in bright daylight studio!)
+  const darkPropsGroup = new THREE.Group();
+  darkPropsGroup.visible = !backdropSpec.isLight;
+
   const standMat = new THREE.MeshStandardMaterial({ color: 0x161822, metalness: 0.7, roughness: 0.34 });
   const softboxEmitMat = new THREE.MeshBasicMaterial({ color: 0xf8fbff });
   for (const side of [-1, 1]) {
@@ -1904,12 +2183,10 @@ function buildStudioEnvironment(backdropSpec) {
     sb.position.set(side * 2.15, -0.05, -2.05);
     sb.lookAt(0, 1.15, 0);
 
-    // Pole
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 2.05, 10), standMat);
     pole.position.y = 1.02;
     sb.add(pole);
 
-    // Tripod legs
     for (let leg = 0; leg < 3; leg++) {
       const a = (leg / 3) * Math.PI * 2;
       const l = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.56, 8), standMat);
@@ -1919,7 +2196,6 @@ function buildStudioEnvironment(backdropSpec) {
       sb.add(l);
     }
 
-    // Softbox housing + luminous diffuser face
     const housing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.14), standMat);
     housing.position.set(0, 2.05, 0);
     sb.add(housing);
@@ -1927,10 +2203,9 @@ function buildStudioEnvironment(backdropSpec) {
     face.position.set(0, 2.05, 0.072);
     sb.add(face);
 
-    studioGroup.add(sb);
+    darkPropsGroup.add(sb);
   }
 
-  // 5. Rear Architectural Acoustic Light Pillars (gives rich 360° studio depth when spinning!)
   const pillarLightMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(backdropSpec.ringColor),
     transparent: true,
@@ -1942,20 +2217,57 @@ function buildStudioEnvironment(backdropSpec) {
     const pz = Math.cos(angle) * 3.85;
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 3.1, 10), standMat);
     pillar.position.set(px, 1.5, pz);
-    studioGroup.add(pillar);
+    darkPropsGroup.add(pillar);
     const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.5, 8), pillarLightMat);
     strip.position.set(px * 0.985, 1.5, pz * 0.985);
-    studioGroup.add(strip);
+    darkPropsGroup.add(strip);
   }
 
-  // 6. Overhead Studio Halo Ring
   const halo = new THREE.Mesh(
     new THREE.TorusGeometry(1.35, 0.018, 10, 64),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 })
   );
   halo.rotation.x = Math.PI * 0.5;
   halo.position.set(0, 2.75, 0);
-  studioGroup.add(halo);
+  darkPropsGroup.add(halo);
+  studioGroup.add(darkPropsGroup);
+
+  // Soft minimal ground contact disc for bright daylight studio mode
+  const lightFloorMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(backdropSpec.floorColor || "#e4e9f2"),
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  const lightFloor = new THREE.Mesh(new THREE.CircleGeometry(7.5, 64), lightFloorMat);
+  lightFloor.rotation.x = -Math.PI * 0.5;
+  lightFloor.position.y = -0.003;
+  lightFloor.receiveShadow = true;
+  lightFloor.visible = Boolean(backdropSpec.isLight);
+  studioGroup.add(lightFloor);
+
+  // Soft contact shadow oval directly beneath feet in daylight mode
+  const shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = 256;
+  shadowCanvas.height = 256;
+  const sCtx = shadowCanvas.getContext("2d");
+  const sGrad = sCtx.createRadialGradient(128, 128, 12, 128, 128, 118);
+  sGrad.addColorStop(0, "rgba(15, 23, 42, 0.24)");
+  sGrad.addColorStop(0.55, "rgba(15, 23, 42, 0.09)");
+  sGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+  sCtx.fillStyle = sGrad;
+  sCtx.fillRect(0, 0, 256, 256);
+  const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.18, 0.95),
+    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+  );
+  contactShadow.rotation.x = -Math.PI * 0.5;
+  contactShadow.position.y = 0.002;
+  contactShadow.visible = Boolean(backdropSpec.isLight);
+  studioGroup.add(contactShadow);
+
+  floor.visible = !backdropSpec.isLight;
+  podiumGroup.visible = !backdropSpec.isLight;
 
   return {
     studioGroup,
@@ -1966,9 +2278,16 @@ function buildStudioEnvironment(backdropSpec) {
     outerRingMat,
     pillarLightMat,
     updateBackdrop(spec) {
+      const isLight = Boolean(spec.isLight);
       domeMat.uniforms.uTop.value.set(spec.bgTop);
       domeMat.uniforms.uMid.value.set(spec.bgMid);
       domeMat.uniforms.uBot.value.set(spec.bgBottom);
+      darkPropsGroup.visible = !isLight;
+      floor.visible = !isLight;
+      podiumGroup.visible = !isLight;
+      lightFloor.visible = isLight;
+      contactShadow.visible = isLight;
+      lightFloorMat.color.set(spec.floorColor || "#e4e9f2");
       ledMat.color.set(spec.ringColor);
       outerRingMat.color.set(spec.ringColor);
       pillarLightMat.color.set(spec.ringColor);
@@ -1982,14 +2301,15 @@ function buildStudioEnvironment(backdropSpec) {
 }
 
 // ============================================================================
-// Camera Presets for 360° Interactive Studio Stage
+// Camera Presets for 360° Interactive Studio Stage (Framed Above Bottom Drawer)
 // ============================================================================
 const CAMERA_PRESETS = {
-  full: { pos: [0, 1.18, 3.05], target: [0, 0.94, 0] },
-  headshot: { pos: [0, 1.62, 0.98], target: [0, 1.61, 0] },
-  threeQuarter: { pos: [1.65, 1.24, 2.48], target: [0, 0.96, 0] },
-  side: { pos: [2.85, 1.18, 0.15], target: [0, 0.96, 0] },
-  back: { pos: [0, 1.22, -2.95], target: [0, 0.96, 0] },
+  full: { pos: [0, 1.05, 3.72], target: [0, 0.52, 0] },
+  headshot: { pos: [0, 1.66, 1.12], target: [0, 1.48, 0] },
+  feet: { pos: [0.36, 0.34, 1.56], target: [0, -0.02, 0] },
+  threeQuarter: { pos: [1.75, 1.1, 3.15], target: [0, 0.54, 0] },
+  side: { pos: [3.45, 1.06, 0.16], target: [0, 0.54, 0] },
+  back: { pos: [0, 1.1, -3.55], target: [0, 0.54, 0] },
 };
 
 function disposeObject3D(obj) {
@@ -2023,7 +2343,7 @@ export function mountAvatar3DStage(containerEl, initialConfig = {}, {
 
   const scene = new THREE.Scene();
   const initBackdrop = getBackdropSpec(cfg.backdrop);
-  scene.fog = new THREE.FogExp2(initBackdrop.bgBottom, 0.048);
+  scene.fog = new THREE.FogExp2(initBackdrop.bgBottom, initBackdrop.isLight ? 0.012 : 0.048);
 
   const width = Math.max(240, containerEl.clientWidth || 380);
   const height = Math.max(220, containerEl.clientHeight || 420);
@@ -2059,10 +2379,14 @@ export function mountAvatar3DStage(containerEl, initialConfig = {}, {
   pmrem.dispose();
 
   // 3-Point Studio Lighting Rig
-  const hemiLight = new THREE.HemisphereLight(initBackdrop.fillColor, initBackdrop.bgBottom, 0.78);
+  const hemiLight = new THREE.HemisphereLight(
+    initBackdrop.fillColor,
+    initBackdrop.bgBottom,
+    initBackdrop.isLight ? 1.18 : 0.78
+  );
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(initBackdrop.keyColor, 2.2);
+  const keyLight = new THREE.DirectionalLight(initBackdrop.keyColor, initBackdrop.isLight ? 1.95 : 2.2);
   keyLight.position.set(2.4, 3.6, 2.9);
   keyLight.castShadow = !IS_SOFTWARE_GL;
   keyLight.shadow.mapSize.width = 1024;
@@ -2234,9 +2558,12 @@ export function mountAvatar3DStage(containerEl, initialConfig = {}, {
         const spec = getBackdropSpec(cfg.backdrop);
         studio.updateBackdrop(spec);
         scene.fog.color.set(spec.bgBottom);
+        scene.fog.density = spec.isLight ? 0.012 : 0.048;
         hemiLight.color.set(spec.fillColor);
         hemiLight.groundColor.set(spec.bgBottom);
+        hemiLight.intensity = spec.isLight ? 1.18 : 0.78;
         keyLight.color.set(spec.keyColor);
+        keyLight.intensity = spec.isLight ? 1.95 : 2.2;
         fillLight.color.set(spec.fillColor);
         rimLight.color.set(spec.rimColor);
       }

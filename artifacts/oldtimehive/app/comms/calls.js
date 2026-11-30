@@ -185,6 +185,31 @@ export function toggleCamera() {
   }
   session.cameraOn = !session.cameraOn;
   tracks.forEach(t => t.enabled = session.cameraOn);
+  session.processedStream?.getVideoTracks().forEach(t => t.enabled = session.cameraOn);
+  onChange();
+}
+
+export async function setProcessedVideoStream(processedStream) {
+  if (!session) return;
+  const active = session;
+  active.processedStream = processedStream || null;
+  if (active.screenSharing) {
+    onChange();
+    return;
+  }
+  const nextTrack =
+    (active.processedStream?.getVideoTracks()?.find(t => t.readyState === "live")) ||
+    (active.localStream?.getVideoTracks()?.find(t => t.readyState === "live")) ||
+    null;
+  if (nextTrack) nextTrack.enabled = !!active.cameraOn;
+  const videoTransceiver = active.pc?.getTransceivers?.().find(item =>
+    item.receiver?.track?.kind === "video" && !item.stopped
+  );
+  if (videoTransceiver?.sender && nextTrack && videoTransceiver.sender.track !== nextTrack) {
+    try {
+      await videoTransceiver.sender.replaceTrack(nextTrack);
+    } catch {}
+  }
   onChange();
 }
 
@@ -201,7 +226,8 @@ export async function flipCamera() {
   const videoTransceiver = active.pc.getTransceivers().find(item =>
     item.receiver.track.kind === "video" && !item.stopped
   );
-  if (videoTransceiver) await videoTransceiver.sender.replaceTrack(next);
+  const outgoingTrack = active.processedStream?.getVideoTracks()?.find(t => t.readyState === "live") || next;
+  if (videoTransceiver && !active.screenSharing) await videoTransceiver.sender.replaceTrack(outgoingTrack);
   active.localStream?.getVideoTracks().forEach(t => t.stop());
   if (active.localStream) active.localStream.addTrack(next);
   active.video = true;
@@ -303,9 +329,10 @@ async function stopScreenShareInternal(active) {
     item.receiver?.track?.kind === "video" && !item.stopped
   );
   if (videoTransceiver?.sender) {
-    const restoreTrack = active.prevCameraTrack && active.prevCameraTrack.readyState === "live"
-      ? active.prevCameraTrack
-      : (active.localStream?.getVideoTracks()?.find(t => t.readyState === "live") || null);
+    const restoreTrack =
+      active.processedStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
+      (active.prevCameraTrack && active.prevCameraTrack.readyState === "live" ? active.prevCameraTrack : null) ||
+      (active.localStream?.getVideoTracks()?.find(t => t.readyState === "live") || null);
     try {
       await videoTransceiver.sender.replaceTrack(restoreTrack);
     } catch {}
@@ -318,6 +345,7 @@ function buildCallRecordingStream(active) {
   const preferredVideo =
     active.screenStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
     active.remoteStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
+    active.processedStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
     active.localStream?.getVideoTracks()?.find(t => t.readyState === "live") ||
     null;
 
@@ -540,7 +568,7 @@ function blank(convoId, peer, video, phase) {
     recording: false, recordingStarted: 0, recorder: null, recordingChunks: [],
     recordingAudioCtx: null, recordingCanvasStop: null,
     minimized: false, background: document.hidden, started: 0,
-    detail: "", localStream: null, remoteStream: new MediaStream(),
+    detail: "", localStream: null, processedStream: null, remoteStream: new MediaStream(),
     pc: null, pendingIce: [], outgoingIce: [], signalingReady: false, remoteOffer: null, timer: null,
     transport: "unknown", iceRestartTimer: null, iceRecoveryTimeout: null,
     iceRestartAttempts: 0, iceRestarting: false, iceRestartRequested: false
@@ -821,6 +849,7 @@ function endLocal(reason, log) {
   clearIceRecoveryTimers(snap);
   stopRecordingInternal(snap);
   cleanupStream(snap.screenStream);
+  snap.processedStream = null;
   snap.pc?.close();
   cleanupStream(snap.localStream);
   const isUnanswered = ["no answer", "declined", "busy"].includes(reason);

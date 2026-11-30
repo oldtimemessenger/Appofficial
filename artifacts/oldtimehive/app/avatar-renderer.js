@@ -1179,3 +1179,256 @@ export function renderFacePreviewSvg(shape) {
     { mode: "headshot" }
   );
 }
+
+// --- Clean 3-Column Fashion Drawer Item Thumbnails (Sandals, Slippers, Socks, Tops, Bags, Hats) ---
+export function renderFashionItemPreviewSvg(category, itemId, cfg = DEFAULT_AVATAR_CONFIG) {
+  const skin = findSkinTone(cfg.skinTone || "s11");
+  const legSkin = skin.base;
+  const legHi = skin.hi;
+  const col = category === "tops"
+    ? (cfg.topColor || "#1f2937")
+    : category === "bottoms"
+    ? (cfg.bottomColor || "#18181b")
+    : category === "shoes"
+    ? (cfg.shoeColor || "#1f2937")
+    : "#1f2937";
+  const accent = cfg.topAccent || "#f8fafc";
+  const stroke = "#1e293b";
+
+  if (itemId === "none") {
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="60" cy="60" r="24" fill="none" stroke="#94a3b8" stroke-width="3.2"/>
+      <line x1="43" y1="43" x2="77" y2="77" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  // Footwear: cropped lower legs + detailed pair of sandals, plush slippers, clogs, sneakers, or boots
+  if (category === "shoes") {
+    const legPair = `
+      <rect x="29" y="6" width="18" height="58" rx="8" fill="${legSkin}"/>
+      <rect x="33" y="8" width="5" height="50" rx="3" fill="${legHi}" opacity="0.45"/>
+      <rect x="73" y="6" width="18" height="58" rx="8" fill="${legSkin}"/>
+      <rect x="77" y="8" width="5" height="50" rx="3" fill="${legHi}" opacity="0.45"/>
+    `;
+
+    const drawShoeAt = (cx, flip = 1) => {
+      const tx = `translate(${cx}, 0) scale(${flip}, 1)`;
+      if (itemId === "piggy-slippers") {
+        return `<g transform="${tx}">
+          <ellipse cx="0" cy="86" rx="18" ry="15" fill="#f9a8d4" stroke="#db2777" stroke-width="1.8"/>
+          <ellipse cx="-10" cy="70" rx="5" ry="7" transform="rotate(-18 -10 70)" fill="#f472b6" stroke="#db2777" stroke-width="1.4"/>
+          <ellipse cx="10" cy="70" rx="5" ry="7" transform="rotate(18 10 70)" fill="#f472b6" stroke="#db2777" stroke-width="1.4"/>
+          <circle cx="-6" cy="81" r="2.2" fill="#18181b"/>
+          <circle cx="6" cy="81" r="2.2" fill="#18181b"/>
+          <ellipse cx="0" cy="91" rx="8" ry="5.5" fill="#f472b6" stroke="#db2777" stroke-width="1.3"/>
+          <circle cx="-2.6" cy="91" r="1.4" fill="#9d174d"/>
+          <circle cx="2.6" cy="91" r="1.4" fill="#9d174d"/>
+        </g>`;
+      }
+      if (itemId === "bear-slippers") {
+        return `<g transform="${tx}">
+          <ellipse cx="0" cy="86" rx="18" ry="15" fill="#92623a" stroke="#5c3a21" stroke-width="1.8"/>
+          <circle cx="-11" cy="71" r="5.8" fill="#92623a" stroke="#5c3a21" stroke-width="1.4"/>
+          <circle cx="11" cy="71" r="5.8" fill="#92623a" stroke="#5c3a21" stroke-width="1.4"/>
+          <circle cx="-6" cy="81" r="2.2" fill="#18181b"/>
+          <circle cx="6" cy="81" r="2.2" fill="#18181b"/>
+          <ellipse cx="0" cy="90" rx="7.5" ry="5.2" fill="#e2c3a1"/>
+          <ellipse cx="0" cy="88" rx="3.2" ry="2.2" fill="#3d2218"/>
+        </g>`;
+      }
+      if (itemId === "plaid-slippers") {
+        return `<g transform="${tx}">
+          <ellipse cx="0" cy="88" rx="17" ry="13" fill="#be123c" stroke="#18181b" stroke-width="1.8"/>
+          <path d="M-12 83 L12 83 M-13 90 L13 90 M-5 76 L-5 100 M5 76 L5 100" stroke="#18181b" stroke-width="2" opacity="0.65"/>
+          <ellipse cx="0" cy="74" rx="13" ry="5.5" fill="#faf7f2" stroke="#cbd5e1" stroke-width="1.4"/>
+        </g>`;
+      }
+      if (itemId === "shearling-clogs") {
+        return `<g transform="${tx}">
+          <ellipse cx="0" cy="89" rx="16.5" ry="13" fill="#c2956e" stroke="#785334" stroke-width="1.7"/>
+          <ellipse cx="0" cy="75" rx="13" ry="5" fill="#faf7f2" stroke="#d6cfc4" stroke-width="1.5"/>
+          <rect x="-14" y="96" width="28" height="6" rx="3" fill="#785334"/>
+        </g>`;
+      }
+      if (itemId === "strappy-sandals" || itemId === "platform-sandals") {
+        const platH = itemId === "platform-sandals" ? 10 : 4.5;
+        return `<g transform="${tx}">
+          <ellipse cx="0" cy="84" rx="11.5" ry="16" fill="${legSkin}"/>
+          <rect x="-13" y="${96 - platH + 4}" width="26" height="${platH}" rx="3.5" fill="${itemId === "platform-sandals" ? "#b98b5b" : col}" stroke="${stroke}" stroke-width="1.4"/>
+          <path d="M-11 66 Q0 70 11 66" fill="none" stroke="${col}" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M-12 79 Q0 85 12 79" fill="none" stroke="${col}" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M-11 89 Q0 94 11 89" fill="none" stroke="${col}" stroke-width="3.6" stroke-linecap="round"/>
+        </g>`;
+      }
+      if (itemId === "flip-flops") {
+        return `<g transform="${tx}">
+          <ellipse cx="0" cy="86" rx="13" ry="17" fill="${col}" stroke="${stroke}" stroke-width="1.4"/>
+          <ellipse cx="0" cy="84" rx="10" ry="14" fill="${legSkin}"/>
+          <path d="M-10 80 L0 94 L10 80" fill="none" stroke="${col}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>`;
+      }
+      if (itemId === "sport-slides" || itemId === "slides") {
+        return `<g transform="${tx}">
+          <rect x="-13" y="70" width="26" height="32" rx="10" fill="${col}" stroke="${stroke}" stroke-width="1.4"/>
+          <ellipse cx="0" cy="85" rx="9.5" ry="13" fill="${legSkin}"/>
+          <rect x="-13.5" y="79" width="27" height="12" rx="4" fill="${col}" stroke="${stroke}" stroke-width="1.4"/>
+          <line x1="-10" y1="85" x2="10" y2="85" stroke="#ffffff" stroke-width="2" opacity="0.8"/>
+        </g>`;
+      }
+      if (itemId === "boots" || itemId === "chelsea" || itemId === "heels") {
+        return `<g transform="${tx}">
+          <rect x="-12" y="48" width="24" height="44" rx="7" fill="${col}" stroke="${stroke}" stroke-width="1.6"/>
+          <ellipse cx="0" cy="91" rx="15" ry="11" fill="${col}" stroke="${stroke}" stroke-width="1.6"/>
+          <rect x="-15" y="96" width="30" height="7" rx="3" fill="#18181b"/>
+        </g>`;
+      }
+      // Sneakers / High-Tops / Chunky / Loafers / Skate
+      const tall = itemId === "high-tops" ? 58 : 68;
+      return `<g transform="${tx}">
+        <rect x="-11.5" y="${tall}" width="23" height="${92 - tall}" rx="6" fill="${col}" stroke="${stroke}" stroke-width="1.5"/>
+        <ellipse cx="0" cy="90" rx="15.5" ry="11" fill="${col}" stroke="${stroke}" stroke-width="1.5"/>
+        <rect x="-15.5" y="94" width="31" height="${itemId === "chunky" ? 9 : 6}" rx="3.5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+        <line x1="-6" y1="81" x2="6" y2="81" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+        <line x1="-6" y1="86" x2="6" y2="86" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+      </g>`;
+    };
+
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      ${legPair}
+      ${drawShoeAt(38, 1)}
+      ${drawShoeAt(82, -1)}
+    </svg>`;
+  }
+
+  // Socks preview
+  if (category === "socks") {
+    const sCol = itemId === "black-crew" ? "#18181f"
+      : itemId === "pastel-ankle" ? "#fbcfe8"
+      : itemId === "fuzzy-cozy" ? "#fef3c7"
+      : "#ffffff";
+    const sTop = itemId === "pastel-ankle" ? 64 : 36;
+    const drawSock = cx => `<g transform="translate(${cx},0)">
+      <rect x="-9" y="8" width="18" height="60" rx="7" fill="${legSkin}"/>
+      <path d="M-10 ${sTop} L10 ${sTop} L11 82 Q13 96 2 98 L-10 98 Q-14 97 -12 84 Z" fill="${sCol}" stroke="#94a3b8" stroke-width="1.6"/>
+      ${itemId === "striped-crew" ? `<line x1="-10" y1="${sTop + 8}" x2="10" y2="${sTop + 8}" stroke="#0ea5e9" stroke-width="3"/><line x1="-10" y1="${sTop + 14}" x2="10" y2="${sTop + 14}" stroke="#0ea5e9" stroke-width="3"/>` : ""}
+      ${itemId === "fuzzy-cozy" ? `<ellipse cx="0" cy="${sTop}" rx="12" ry="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>` : ""}
+    </g>`;
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      ${drawSock(38)}${drawSock(82)}
+    </svg>`;
+  }
+
+  // Tops, Vests, Jackets & Dresses preview (clean mannequin torso)
+  if (category === "tops") {
+    const isDress = itemId === "sundress" || itemId === "tennis-dress";
+    const isVest = ["vest-layer", "zip-vest", "fleece-vest", "puffer-vest"].includes(itemId);
+    const isHoodie = itemId.includes("hoodie");
+    const isCrop = itemId.includes("crop") || itemId === "corset";
+    const isTank = itemId === "tank" || itemId === "corset" || isDress;
+    const bodyBottom = isCrop ? 82 : isDress ? 110 : 104;
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="51" y="10" width="18" height="22" rx="7" fill="${legSkin}"/>
+      ${!isTank ? `<path d="M28 32 L14 68 L28 72 L35 46" fill="${isVest ? accent : col}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M92 32 L106 68 L92 72 L85 46" fill="${isVest ? accent : col}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>` : `<path d="M29 36 L19 72 L29 74 L36 46" fill="${legSkin}"/><path d="M91 36 L101 72 L91 74 L84 46" fill="${legSkin}"/>`}
+      <path d="M30 30 Q60 22 90 30 L${isDress ? 98 : 88} ${bodyBottom} L${isDress ? 22 : 32} ${bodyBottom} Z" fill="${col}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+      ${isHoodie ? `<path d="M44 27 Q60 40 76 27" fill="none" stroke="${stroke}" stroke-width="2"/><line x1="54" y1="36" x2="54" y2="54" stroke="${accent}" stroke-width="2.2" stroke-linecap="round"/><line x1="66" y1="36" x2="66" y2="54" stroke="${accent}" stroke-width="2.2" stroke-linecap="round"/>` : ""}
+      ${(itemId === "zip-vest" || itemId === "fleece-vest" || itemId === "zip-hoodie") ? `<line x1="60" y1="28" x2="60" y2="${bodyBottom}" stroke="#0f172a" stroke-width="2.2"/>` : ""}
+      ${itemId === "zip-vest" ? `<rect x="31" y="76" width="58" height="8" rx="3" fill="#0f172a"/>` : ""}
+      ${(itemId === "puffer" || itemId === "puffer-vest") ? `<line x1="33" y1="48" x2="87" y2="48" stroke="#0f172a" stroke-width="1.6" opacity="0.35"/><line x1="33" y1="68" x2="87" y2="68" stroke="#0f172a" stroke-width="1.6" opacity="0.35"/><line x1="33" y1="86" x2="87" y2="86" stroke="#0f172a" stroke-width="1.6" opacity="0.35"/>` : ""}
+      ${(itemId === "blazer" || itemId === "moto-jacket" || itemId === "trench") ? `<polygon points="48,29 60,58 72,29" fill="${accent}"/>` : ""}
+    </svg>`;
+  }
+
+  // Bottoms preview
+  if (category === "bottoms") {
+    const isSkirt = itemId.includes("skirt");
+    const isShorts = itemId.includes("shorts");
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      ${isSkirt
+        ? `<path d="M36 22 L84 22 L96 76 L24 76 Z" fill="${col}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+           <rect x="40" y="76" width="14" height="34" rx="6" fill="${legSkin}"/><rect x="66" y="76" width="14" height="34" rx="6" fill="${legSkin}"/>`
+        : isShorts
+        ? `<path d="M34 22 L86 22 L90 66 L64 66 L60 48 L56 66 L30 66 Z" fill="${col}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+           <rect x="36" y="66" width="16" height="44" rx="7" fill="${legSkin}"/><rect x="68" y="66" width="16" height="44" rx="7" fill="${legSkin}"/>`
+        : `<path d="M34 18 L86 18 L92 106 L66 106 L60 52 L54 106 L28 106 Z" fill="${col}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+           ${itemId === "cargo" || itemId === "parachute" ? `<rect x="29" y="54" width="10" height="18" rx="3" fill="${col}" stroke="${stroke}" stroke-width="1.4"/><rect x="81" y="54" width="10" height="18" rx="3" fill="${col}" stroke="${stroke}" stroke-width="1.4"/>` : ""}`
+      }
+    </svg>`;
+  }
+
+  // Bags preview
+  if (category === "bags") {
+    const svgInner = itemId === "tote"
+      ? `<path d="M44 46 C44 22 76 22 76 46" fill="none" stroke="#92400e" stroke-width="5" stroke-linecap="round"/><rect x="30" y="44" width="60" height="58" rx="10" fill="#f3efe6" stroke="#78350f" stroke-width="2"/>`
+      : itemId === "mini-backpack"
+      ? `<path d="M48 30 C48 18 72 18 72 30" fill="none" stroke="#1e293b" stroke-width="5"/><rect x="32" y="28" width="56" height="72" rx="18" fill="#1e293b" stroke="#0f172a" stroke-width="2"/><rect x="42" y="64" width="36" height="24" rx="8" fill="#38bdf8"/>`
+      : itemId === "belt-bag"
+      ? `<line x1="16" y1="62" x2="104" y2="62" stroke="#18181b" stroke-width="7" stroke-linecap="round"/><rect x="32" y="46" width="56" height="32" rx="15" fill="#1f2937" stroke="#0f172a" stroke-width="2"/><line x1="42" y1="58" x2="78" y2="58" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>`
+      : `<line x1="22" y1="22" x2="88" y2="88" stroke="#18181b" stroke-width="6" stroke-linecap="round"/><rect x="48" y="50" width="40" height="48" rx="10" fill="#18181f" stroke="#334155" stroke-width="2"/>`;
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${svgInner}</svg>`;
+  }
+
+  // Headwear preview (includes Roast Turkey Hat, Frog Plush Hat, Bear-Ear Beanie, Caps, Crown)
+  if (category === "headwear") {
+    const headBase = `<circle cx="60" cy="72" r="26" fill="#d1d5db"/>`;
+    let hat = `<path d="M32 62 C32 32 88 32 88 62 Z" fill="#1f2937" stroke="${stroke}" stroke-width="1.8"/><rect x="30" y="56" width="60" height="11" rx="5" fill="#111827"/>`;
+    if (itemId === "turkey-hat") {
+      hat = `<ellipse cx="60" cy="46" rx="28" ry="20" fill="#b45309" stroke="#78350f" stroke-width="1.8"/>
+        <ellipse cx="30" cy="34" rx="9" ry="16" transform="rotate(-24 30 34)" fill="#c25e10" stroke="#78350f" stroke-width="1.6"/>
+        <ellipse cx="90" cy="34" rx="9" ry="16" transform="rotate(24 90 34)" fill="#c25e10" stroke="#78350f" stroke-width="1.6"/>
+        <rect x="19" y="14" width="12" height="10" rx="3" transform="rotate(-24 25 19)" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+        <rect x="89" y="14" width="12" height="10" rx="3" transform="rotate(24 95 19)" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>`;
+    } else if (itemId === "frog-hat") {
+      hat = `<path d="M32 62 C32 32 88 32 88 62 Z" fill="#4ade80" stroke="#15803d" stroke-width="1.8"/>
+        <circle cx="44" cy="35" r="9.5" fill="#4ade80" stroke="#15803d" stroke-width="1.6"/><circle cx="44" cy="35" r="5.5" fill="#ffffff"/><circle cx="44" cy="35" r="3" fill="#111827"/>
+        <circle cx="76" cy="35" r="9.5" fill="#4ade80" stroke="#15803d" stroke-width="1.6"/><circle cx="76" cy="35" r="5.5" fill="#ffffff"/><circle cx="76" cy="35" r="3" fill="#111827"/>`;
+    } else if (itemId === "bear-beanie") {
+      hat = `<circle cx="38" cy="36" r="10" fill="#7c4d2b" stroke="#451a03" stroke-width="1.6"/><circle cx="82" cy="36" r="10" fill="#7c4d2b" stroke="#451a03" stroke-width="1.6"/>
+        <path d="M32 62 C32 34 88 34 88 62 Z" fill="#7c4d2b" stroke="#451a03" stroke-width="1.8"/><rect x="30" y="56" width="60" height="11" rx="5" fill="#5c361c"/>`;
+    } else if (itemId === "cap" || itemId === "cap-back") {
+      hat = `<path d="M32 62 C32 36 88 36 88 62 Z" fill="#18181f" stroke="${stroke}" stroke-width="1.8"/>
+        <path d="${itemId === "cap-back" ? "M16 61 L50 57 L50 64 L16 65 Z" : "M70 57 L104 61 L104 65 L70 64 Z"}" fill="#0f172a"/>`;
+    } else if (itemId === "crown") {
+      hat = `<path d="M34 56 L38 30 L50 44 L60 26 L70 44 L82 30 L86 56 Z" fill="#f59e0b" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round"/>`;
+    } else if (itemId === "headphones") {
+      hat = `<path d="M30 70 C30 28 90 28 90 70" fill="none" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+        <rect x="22" y="62" width="13" height="24" rx="6" fill="#0ea5e9"/><rect x="85" y="62" width="13" height="24" rx="6" fill="#0ea5e9"/>`;
+    } else if (itemId === "bucket") {
+      hat = `<path d="M38 34 L82 34 L86 56 L34 56 Z" fill="#334155"/><path d="M22 64 L34 54 L86 54 L98 64 Z" fill="#475569"/>`;
+    } else if (itemId === "beret") {
+      hat = `<ellipse cx="64" cy="48" rx="32" ry="13" transform="rotate(-12 64 48)" fill="#9f1239"/>`;
+    } else if (itemId === "bow") {
+      hat = `<ellipse cx="46" cy="40" rx="15" ry="9" transform="rotate(-16 46 40)" fill="#f472b6"/><ellipse cx="74" cy="40" rx="15" ry="9" transform="rotate(16 74 40)" fill="#f472b6"/><circle cx="60" cy="42" r="5" fill="#db2777"/>`;
+    } else if (itemId === "headband") {
+      hat = `<rect x="33" y="54" width="54" height="11" rx="5" fill="#0ea5e9"/>`;
+    }
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${headBase}${hat}</svg>`;
+  }
+
+  // Eyewear preview
+  if (category === "eyewear") {
+    const lensCol = itemId === "y2k-shield" ? "#38bdf8"
+      : itemId === "heart-shades" ? "#f472b6"
+      : itemId === "tinted-amber" ? "#f59e0b"
+      : itemId === "clear-rect" || itemId === "round-wire" ? "rgba(255,255,255,0.65)"
+      : "#111827";
+    const fStroke = itemId === "round-wire" || itemId === "aviator" ? "#d97706" : "#111827";
+    const shape = itemId === "y2k-shield"
+      ? `<rect x="16" y="44" width="88" height="30" rx="14" fill="${lensCol}" stroke="#0284c7" stroke-width="2.4"/>`
+      : itemId === "round-wire"
+      ? `<circle cx="38" cy="60" r="17" fill="${lensCol}" stroke="${fStroke}" stroke-width="3"/><circle cx="82" cy="60" r="17" fill="${lensCol}" stroke="${fStroke}" stroke-width="3"/><line x1="55" y1="60" x2="65" y2="60" stroke="${fStroke}" stroke-width="3"/>`
+      : `<rect x="18" y="45" width="36" height="28" rx="8" fill="${lensCol}" stroke="${fStroke}" stroke-width="3"/><rect x="66" y="45" width="36" height="28" rx="8" fill="${lensCol}" stroke="${fStroke}" stroke-width="3"/><line x1="54" y1="56" x2="66" y2="56" stroke="${fStroke}" stroke-width="3"/>`;
+    return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${shape}</svg>`;
+  }
+
+  // Accessories (jewelry, pearls, chains, scarf, tie)
+  const accSvg = itemId === "pearls"
+    ? `<circle cx="60" cy="60" r="24" fill="none" stroke="#f8fafc" stroke-width="7" stroke-dasharray="1 10" stroke-linecap="round"/><circle cx="60" cy="60" r="24" fill="none" stroke="#cbd5e1" stroke-width="1.4"/>`
+    : itemId === "scarf"
+    ? `<rect x="28" y="42" width="64" height="22" rx="11" fill="#0ea5e9"/><rect x="64" y="54" width="18" height="44" rx="7" fill="#0284c7"/>`
+    : itemId === "tie"
+    ? `<polygon points="54,26 66,26 63,40 70,86 60,100 50,86 57,40" fill="#18181f"/>`
+    : `<circle cx="60" cy="56" r="24" fill="none" stroke="#f59e0b" stroke-width="${itemId === "cuban" ? 7 : 4}"/>${itemId === "pendant" ? `<polygon points="60,72 67,84 60,94 53,84" fill="#fbbf24" stroke="#b45309" stroke-width="1.4"/>` : ""}`;
+  return `<svg class="ot-av-svg ot-av-item-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${accSvg}</svg>`;
+}
+
