@@ -7,6 +7,7 @@ import { WebSocketServer, type WebSocket as NodeWebSocket } from "ws";
 import type { Database, MediaBucket, R2Object, R2ObjectBody, Statement } from "./artifacts/api-server/src/cloudflare/runtime.ts";
 import { HEARTBEAT_INTERVAL_MS, RadioRoomCore, type RadioRoomNamespace } from "./artifacts/api-server/src/cloudflare/RadioRoomDO.ts";
 import { PulsePresenceCore, type PulsePresenceNamespace } from "./artifacts/api-server/src/cloudflare/PulsePresenceDO.ts";
+import { createLocalPreviewRealtimeGateway } from "./artifacts/api-server/src/local-preview-realtime.ts";
 import worker from "./artifacts/api-server/src/cloudflare/worker.ts";
 import { handlePreviewSession, seedPreviewEnvironment } from "./server-preview-seed.ts";
 
@@ -694,10 +695,14 @@ export class ErrorOverlay extends BaseElement {}
 
   // Real WebSocket server for Live Radio rooms (/api/radio/stations/:id/ws?ticket=...)
   const radioWss = new WebSocketServer({ noServer: true });
+  const realtimeWss = new WebSocketServer({ noServer: true });
+  const localRealtimeGateway = createLocalPreviewRealtimeGateway(db, realtimeWss);
   server.on("upgrade", async (req, socket, head) => {
     try {
       const host = req.headers.host || `127.0.0.1:${port}`;
       const parsedUrl = new URL(req.url || "/", `http://${host}`);
+
+      if (await localRealtimeGateway.handleUpgrade(req, socket, head, parsedUrl)) return;
 
       if (parsedUrl.pathname === "/api/pulse/ws") {
         const ticket = parsedUrl.searchParams.get("ticket") || "";
@@ -813,6 +818,7 @@ export class ErrorOverlay extends BaseElement {}
       if (entry.timer) clearInterval(entry.timer);
     }
     radioWss.close();
+    realtimeWss.close();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 5000).unref();
   };
