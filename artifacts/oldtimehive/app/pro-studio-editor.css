@@ -718,58 +718,6 @@
   border-color: #facc15;
 }
 
-/* Filters Strip */
-.ps-filter-strip {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 4px 0;
-}
-
-.ps-filter-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.ps-filter-card {
-  flex: 0 0 68px;
-  border: 0;
-  background: transparent;
-  color: #ffffff;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-}
-
-.ps-filter-thumb {
-  width: 64px;
-  height: 64px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 2px solid transparent;
-  background: #232630;
-}
-
-.ps-filter-card.is-on .ps-filter-thumb {
-  border-color: #facc15;
-}
-
-.ps-filter-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.ps-filter-card span {
-  font-size: 11px;
-  font-weight: 650;
-  color: rgba(255, 255, 255, 0.8);
-}
-
 /* Sliders */
 .ps-slider-row {
   display: flex;

@@ -1,6 +1,6 @@
 // Studio Pro — Full-Blown Photoshop-Grade & Creator Studio Editor
 // Tap & edit everything: 120 branded templates (6 categories x 20), rich text styling,
-// canvas backdrops, categorized filters, Lightroom/Photoshop color grading, real Layers stack
+// canvas backdrops, manual color adjustments, real Layers stack
 // with blend modes, interactive pin tags, 8-brush doodle engine, cutout masks, crop & transform.
 import "./pro-studio-editor.css";
 import { renderIcon } from "./icons.js";
@@ -10,7 +10,6 @@ import {
   STUDIO_FONT_GROUPS,
   STUDIO_TEXT_BOX_STYLES,
   STUDIO_SWATCHES,
-  STUDIO_FILTER_CATEGORIES,
   STUDIO_ADJUST_DEFS,
   STUDIO_STICKER_GROUPS,
   STUDIO_BLEND_MODES,
@@ -70,8 +69,6 @@ function createSlide(imageUrl = "", bgColor = "#14161c", bgBackdrop = "obsidian"
     imageUrl: String(imageUrl || ""),
     bgColor,
     bgBackdrop,
-    filterId: "none",
-    filterIntensity: 100,
     adjust: defaultAdjust(),
     cropRatio: "free", // free | 1:1 | 4:5 | 3:4 | 9:16 | 16:9
     rotation: 0, // 0, 90, 180, 270
@@ -182,11 +179,10 @@ export function openProStudioEditor({
   const slide = () => slides[activeSlideIdx] || slides[0];
 
   // Editor UI State
-  let activeTool = null; // templates | text | stickers | filters | adjust | layers | tags | doodle | cutout | crop
+  let activeTool = null; // templates | text | stickers | adjust | layers | tags | doodle | cutout | crop
   let tplCategory = "viral-pulse";
   let textSubTab = "presets"; // presets | fonts | customize
   let fontGroup = "trendy";
-  let filterCat = "viral";
   let stickerGroup = "stamps";
   let activeAdjustKey = "brightness";
   let selectedLayerId = null;
@@ -227,7 +223,6 @@ export function openProStudioEditor({
     ["text", "Text", "text"],
     ["canvas", "Canvas", "palette"],
     ["stickers", "Stickers", "sticker"],
-    ["filters", "Filters", "filters"],
     ["adjust", "Adjust", "sliders"],
     ["layers", "Layers", "layers"],
     ["tags", "Tags", "location"],
@@ -364,21 +359,9 @@ export function openProStudioEditor({
     if (layerCountEl) layerCountEl.textContent = String(count);
   }
 
-  function findFilterCss(filterId) {
-    for (const cat of STUDIO_FILTER_CATEGORIES) {
-      const hit = cat.items.find(f => f.id === filterId);
-      if (hit) return hit.filter;
-    }
-    return "none";
-  }
-
   function computeCanvasFilter(s) {
     if (comparingOriginal) return "none";
     const parts = [];
-    const baseFilter = findFilterCss(s.filterId);
-    if (baseFilter && baseFilter !== "none" && s.filterIntensity > 0) {
-      parts.push(baseFilter);
-    }
     const a = s.adjust || defaultAdjust();
     const bright = 1 + (a.brightness + a.exposure * 0.7) / 100;
     const cont = 1 + (a.contrast + a.structure * 0.35) / 100;
@@ -794,7 +777,7 @@ export function openProStudioEditor({
       targetCtx.fillRect(0, 0, w, h);
     }
 
-    // 2. Base image with crop/rotation/flip/filters/cutout mask
+    // 2. Base image with crop/rotation/flip/adjustments/cutout mask
     targetCtx.save();
     if (!comparingOriginal && s.cutoutMode !== "none") {
       applyCutoutPath(targetCtx, s.cutoutMode, w, h);
@@ -821,26 +804,6 @@ export function openProStudioEditor({
       targetCtx.fillRect(0, 0, w, h);
     }
     targetCtx.restore();
-
-    // Universal filter reinforcement pass for mobile WebViews (Safari / iOS) where ctx.filter is sometimes skipped
-    if (!comparingOriginal && s.filterId && s.filterId !== "none" && s.filterIntensity > 0) {
-      const k = (s.filterIntensity ?? 100) / 100;
-      targetCtx.save();
-      if (["sunbeam", "kodak", "portra", "peach", "savory", "glaze"].includes(s.filterId)) {
-        targetCtx.globalCompositeOperation = "soft-light";
-        targetCtx.fillStyle = `rgba(255, 186, 96, ${(0.18 * k).toFixed(3)})`;
-        targetCtx.fillRect(0, 0, w, h);
-      } else if (["velvet", "crisp", "blockbuster", "dusk", "matrix"].includes(s.filterId)) {
-        targetCtx.globalCompositeOperation = "overlay";
-        targetCtx.fillStyle = `rgba(35, 20, 15, ${(0.20 * k).toFixed(3)})`;
-        targetCtx.fillRect(0, 0, w, h);
-      } else if (["noir", "silver"].includes(s.filterId)) {
-        targetCtx.globalCompositeOperation = "color";
-        targetCtx.fillStyle = "#777777";
-        targetCtx.fillRect(0, 0, w, h);
-      }
-      targetCtx.restore();
-    }
 
     // Polaroid frame stroke if polaroid cutout
     if (!comparingOriginal && s.cutoutMode === "polaroid") {
@@ -1156,7 +1119,6 @@ export function openProStudioEditor({
       templates: "Templates",
       text: "Text Studio",
       stickers: "Stickers & Stamps",
-      filters: "Filters",
       adjust: "Adjust & Grade",
       layers: "Layers & Blend",
       tags: "Interactive Tags",
@@ -1434,36 +1396,6 @@ export function openProStudioEditor({
       return;
     }
 
-    if (activeTool === "filters") {
-      const cat = STUDIO_FILTER_CATEGORIES.find(c => c.id === filterCat) || STUDIO_FILTER_CATEGORIES[0];
-      const thumbSrc = s.imageUrl || "";
-      sheetBody.innerHTML = `
-        <div class="ps-tabs">
-          ${STUDIO_FILTER_CATEGORIES.map(c => `<button type="button" class="ps-tab${c.id === filterCat ? " is-on" : ""}" data-ps-fcat="${c.id}">${esc(c.label)}</button>`).join("")}
-        </div>
-        <div class="ps-filter-strip">
-          ${cat.items.map(f => `
-            <button type="button" class="ps-filter-card${s.filterId === f.id ? " is-on" : ""}" data-ps-filter="${f.id}">
-              <span class="ps-filter-thumb">
-                ${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="" style="filter:${esc(f.filter)}">` : `<span style="display:block;width:100%;height:100%;background:linear-gradient(135deg,#3b82f6,#f97316);filter:${esc(f.filter)}"></span>`}
-              </span>
-              <span>${esc(f.label)}</span>
-            </button>
-          `).join("")}
-        </div>
-      `;
-      sheetBody.querySelectorAll("[data-ps-fcat]").forEach(b => {
-        b.onclick = () => { filterCat = b.dataset.psFcat; renderSheet(); };
-      });
-      sheetBody.querySelectorAll("[data-ps-filter]").forEach(b => {
-        b.onclick = () => {
-          s.filterId = b.dataset.psFilter;
-          pushHistory(); drawCanvas(); renderSheet();
-        };
-      });
-      return;
-    }
-
     if (activeTool === "adjust") {
       const def = STUDIO_ADJUST_DEFS.find(d => d.key === activeAdjustKey) || STUDIO_ADJUST_DEFS[0];
       const curVal = s.adjust[def.key] ?? def.def;
@@ -1474,10 +1406,6 @@ export function openProStudioEditor({
           <span class="ps-slider-val" data-ps-adj-val>${curVal}</span>
         </div>
         <div class="ps-adj-rail">
-          <button type="button" class="ps-adj-btn" data-ps-auto-enhance>
-            <span>Auto</span>
-            <small style="font-size:9px;opacity:.7">Enhance</small>
-          </button>
           <button type="button" class="ps-adj-btn" data-ps-adj-reset>
             <span>Reset</span>
             <small style="font-size:9px;opacity:.7">All</small>
@@ -1496,15 +1424,6 @@ export function openProStudioEditor({
         drawCanvas();
       };
       range.onchange = () => pushHistory();
-      sheetBody.querySelector("[data-ps-auto-enhance]").onclick = () => {
-        s.adjust.brightness = 8;
-        s.adjust.contrast = 16;
-        s.adjust.saturation = 14;
-        s.adjust.structure = 18;
-        s.adjust.warmth = 6;
-        pushHistory(); drawCanvas(); renderSheet();
-        toast("Auto Enhance applied");
-      };
       sheetBody.querySelector("[data-ps-adj-reset]").onclick = () => {
         s.adjust = defaultAdjust();
         pushHistory(); drawCanvas(); renderSheet();

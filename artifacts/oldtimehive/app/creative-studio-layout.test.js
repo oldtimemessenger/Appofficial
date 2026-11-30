@@ -52,7 +52,7 @@ test("background removal is the first Edit action and remains connected to the c
 });
 
 test("shared Oldtime tool icons replace the locally drawn Studio toolbar set", () => {
-  for (const [tool, key] of [["edit", "edit"], ["audio", "music"], ["text", "template"], ["overlay", "layers"], ["filters", "filters"], ["adjust", "sliders"], ["canvas", "crop"]]) {
+  for (const [tool, key] of [["edit", "edit"], ["audio", "music"], ["text", "template"], ["overlay", "layers"], ["adjust", "sliders"], ["canvas", "crop"]]) {
     assert.match(studioIcons, new RegExp(`${tool}: icon\\("${key}"\\)`));
   }
   assert.match(css, /@media \(max-width: 380px\)[\s\S]*?\.cs-studio \.cs-tool \{ flex:1 1 0; min-width:0/);

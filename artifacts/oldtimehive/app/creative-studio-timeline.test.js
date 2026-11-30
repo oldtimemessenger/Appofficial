@@ -30,5 +30,5 @@ test("trim keeps a minimum length inside the project, move preserves length",()=
 });
 test("scrub maps fractions to clamped time and the seven bottom tools exist",()=>{
   assert.equal(timeAtFraction(.5,8),4);assert.equal(timeAtFraction(2,8),8);assert.equal(timeAtFraction(-1,8),0);
-  assert.deepEqual(STUDIO_TOOLS.map(t=>t[1]),["Edit","Audio","Text","Overlay","Filters","Adjust","Canvas"]);
+  assert.deepEqual(STUDIO_TOOLS.map(t=>t[1]),["Edit","Audio","Text","Overlay","Adjust","Canvas"]);
 });

@@ -2,9 +2,9 @@
 import { svg, I, STUDIO_ICONS as ICON } from "./creative-view-icons.js";
 import { clamp } from "./creative-project.js";
 import { clipDuration } from "./creative-video-edit.js";
-import { ADJUSTMENTS, FILTER_PRESETS, readLook, readGeometry, setAdjust, resetAdjust, resetAllAdjust, setPreset, syncLookMarker, applyLookPixels, drawBackgroundSource } from "./creative-look.js";
+import { ADJUSTMENTS, readLook, readGeometry, setAdjust, resetAdjust, resetAllAdjust, syncLookMarker } from "./creative-look.js";
 
-export const STUDIO_TOOLS = [["edit", "Edit"], ["audio", "Audio"], ["text", "Text"], ["overlay", "Overlay"], ["filters", "Filters"], ["adjust", "Adjust"], ["canvas", "Canvas"]];
+export const STUDIO_TOOLS = [["edit", "Edit"], ["audio", "Audio"], ["text", "Text"], ["overlay", "Overlay"], ["adjust", "Adjust"], ["canvas", "Canvas"]];
 const LANES = [["media", "Video"], ["text", "Text"], ["overlay", "Overlay"], ["audio", "Audio"]];
 
 export function renderStudioWorkspace() {
@@ -81,7 +81,7 @@ export const timeAtFraction = (fraction, duration) => clamp(fraction, 0, 1) * du
 /* ---------- binding ---------- */
 export function bindStudioWorkspace({ root, editor, q, project, assets, history, changed, seek, time, select, selectedId, stop, canEdit, rail, onCompare }) {
   const sheet = q("ws-sheet"), body = q("ws-sheet-body"), track = q("tl-track"), head = q("tl-head");
-  let open = null, signature = "", thumbs = { key: "", urls: new Map() }, disposed = false, comparing = false;
+  let open = null, signature = "", disposed = false, comparing = false;
   const fire = (el, type) => el?.dispatchEvent(new Event(type, { bubbles: true }));
   const el = id => q(id);
 
@@ -302,21 +302,6 @@ export function bindStudioWorkspace({ root, editor, q, project, assets, history,
     overlay() {
       return [section("Overlay", actionGrid([delegate("Photo / GIF", I.image, '[data-ce-rail="overlay"]'), delegate("Emoji", I.emoji, '[data-ce-add="emoji"]'), delegate("Draw", I.draw, '[data-ce-rail="draw"]'), delegate("Comment card", I.caption, '[data-ce-add="comment"]')]))];
     },
-    filters() {
-      const look = readLook(bg()), grid = document.createElement("div"); grid.className = "cs-filters"; grid.setAttribute("role", "radiogroup"); grid.setAttribute("aria-label", "Filter presets");
-      const urls = filterThumbs();
-      for (const preset of FILTER_PRESETS) {
-        const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(look.preset === preset.id)); b.className = "cs-filter";
-        b.innerHTML = `<span class="cs-filter-img"></span><span class="cs-filter-name"></span>`; b.lastChild.textContent = preset.name;
-        const url = urls.get(preset.id); if (url) b.firstChild.style.backgroundImage = `url(${url})`;
-        b.onclick = () => { history.record(); setPreset(bg(), preset.id); afterLook(); rebuild(); };
-        grid.append(b);
-      }
-      const intensity = sliderRow({ id: "ce-ws-intensity", label: "Intensity", min: 0, max: 100, value: look.intensity, format: v => `${Math.round(v)}%`,
-        onStart: () => history.record(), onInput: v => { setPreset(bg(), readLook(bg()).preset, v); afterLook(); }, onReset: () => { history.record(); setPreset(bg(), readLook(bg()).preset, 100); afterLook(); rebuild(); } });
-      intensity.classList.toggle("is-disabled", look.preset === "none"); intensity.querySelector("input").disabled = look.preset === "none";
-      return [hasMedia() ? null : note("Filters apply to your photo or video. On a solid canvas they tint the background colour."), grid, section(null, intensity)];
-    },
     adjust() {
       const look = readLook(bg()), list = document.createElement("div"); list.className = "cs-adjust-list";
       for (const a of ADJUSTMENTS) list.append(sliderRow({ id: `ce-ws-adj-${a.key}`, label: a.label, min: a.min, max: a.max, value: look.adjust[a.key], format: v => (a.min < 0 && v > 0 ? "+" : "") + Math.round(v),
@@ -348,27 +333,6 @@ export function bindStudioWorkspace({ root, editor, q, project, assets, history,
     },
   };
 
-  // Filter thumbnails come from the live media frame, rendered once into a small base and cached per source/geometry.
-  const filterThumbs = () => {
-    const source = hasMedia() ? assets.get(bg().media, time()) : null;
-    const key = JSON.stringify([bg().media || bg().color, bg().crop, bg().transform, bg().kind === "video" ? Math.round(time()) : 0, project.width, project.height]);
-    if (thumbs.key === key && thumbs.urls.size) return thumbs.urls;
-    thumbs = { key, urls: new Map() };
-    try {
-      const w = 72, h = Math.round(72 * project.height / project.width), base = document.createElement("canvas"); base.width = w; base.height = h;
-      const ctx = base.getContext("2d", { willReadFrequently: true }); ctx.fillStyle = bg().color || "#000"; ctx.fillRect(0, 0, w, h);
-      if (source) drawBackgroundSource(ctx, source, w, h, bg());
-      const original = ctx.getImageData(0, 0, w, h);
-      for (const preset of FILTER_PRESETS) {
-        const copy = new ImageData(new Uint8ClampedArray(original.data), w, h);
-        applyLookPixels(copy.data, w, h, { preset: preset.id, intensity: 100 }); ctx.putImageData(copy, 0, 0);
-        thumbs.urls.set(preset.id, base.toDataURL("image/jpeg", .72));
-      }
-      base.width = base.height = 0;
-    } catch { /* Cross-origin media: presets still apply; thumbnails fall back to swatches. */ }
-    return thumbs.urls;
-  };
-
   const rebuild = () => { if (!open) return; const scroll = body.scrollTop; body.replaceChildren(...builders[open]().filter(Boolean)); body.scrollTop = scroll; };
   function openSheet(tool) {
     if (!canEdit()) return;
@@ -381,7 +345,7 @@ export function bindStudioWorkspace({ root, editor, q, project, assets, history,
     open = tool; q("ws-sheet-title").textContent = titles[tool];
     sheet.hidden = false; sheet.dataset.tool = tool; editor.classList.add("has-ws-sheet");
     root.querySelectorAll("[data-cs-tool]").forEach(b => b.setAttribute("aria-expanded", String(b.dataset.csTool === tool)));
-    rebuild(); q("compare").hidden = !(tool === "filters" || tool === "adjust" || tool === "canvas") || !hasMedia() && tool !== "filters" && tool !== "adjust";
+    rebuild(); q("compare").hidden = !(tool === "adjust" || tool === "canvas") || !hasMedia() && tool !== "adjust";
     q("ws-sheet-close").focus({ preventScroll: true });
   }
   function closeSheet(focus = true) {
@@ -409,5 +373,5 @@ export function bindStudioWorkspace({ root, editor, q, project, assets, history,
     const pub = q("studio-publish"); if (pub) pub.disabled = q("publish").disabled;
     if (open && !drag && !body.contains(document.activeElement)) rebuild();
   };
-  return { refresh, tick, openSheet, closeSheet, isComparing: () => comparing, dispose() { disposed = true; closeSheet(false); thumbs.urls.clear(); } };
+  return { refresh, tick, openSheet, closeSheet, isComparing: () => comparing, dispose() { disposed = true; closeSheet(false); } };
 }

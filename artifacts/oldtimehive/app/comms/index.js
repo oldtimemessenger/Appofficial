@@ -8,20 +8,7 @@ import {
   toggleScreenShare, toggleScreenRecording, recordingDuration,
   setProcessedVideoStream,
 } from "./calls.js";
-import {
-  CallFaceStudioEngine,
-  PORTRAIT_FILTERS,
-  PORTRAIT_FILTER_CATEGORIES,
-  CALL_BEAUTY_SLIDERS,
-  BEAUTY_TOOL_ICONS,
-  BACKDROP_PRESETS,
-  ANIMATED_GLASSES,
-  HAIRSTYLE_CATALOG,
-  HAIR_COLORS,
-  FUNNY_ACCESSORIES,
-  CARTOON_MASCOTS,
-  AVATAR_OPTIONS,
-} from "./call-face-studio.js";
+import { BasicCallImageAdjustmentEngine, IMAGE_ADJUSTMENT_CONTROLS } from "../basic-image-adjustments.js";
 import { openVoiceNote, closeVoiceNote, voiceBody, bindVoice } from "./voice-notes.js";
 import { maintainSignalConnection } from "./signaling.js";
 
@@ -33,65 +20,37 @@ const CALL_EXTRA_SVGS = {
   more: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/></svg>`,
   users: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
   captions: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h4M7 15h6M14 11h3"/></svg>`,
-  sparkles: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3v3M20.5 4.5h-3M5 17v3M6.5 18.5h-3"/></svg>`,
-  shuffle: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>`,
-  check: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
-  reset: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
+  adjust: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>`,
 };
 
 const CALL_REACTIONS = ["👏", "😂", "😍", "❤️", "🔥"];
 
-const STUDIO_TABS = [
-  { id: "faces", label: "Faces" },
-  { id: "glasses", label: "Glasses" },
-  { id: "hair", label: "Hair" },
-  { id: "fun", label: "Fun" },
-  { id: "looks", label: "Looks" },
-  { id: "glow", label: "Glow" },
-  { id: "blur", label: "Blur" },
-  { id: "avatar", label: "Avatar" },
-];
-
-const AVATAR_PART_TABS = [
-  { id: "skinTone", label: "Skin" },
-  { id: "hairStyle", label: "Hair" },
-  { id: "hairColor", label: "Color" },
-  { id: "eyeStyle", label: "Eyes" },
-  { id: "eyeColor", label: "Iris" },
-  { id: "faceShape", label: "Shape" },
-  { id: "mood", label: "Mood" },
-  { id: "blush", label: "Cheeks" },
-  { id: "outfitColor", label: "Top" },
-];
-
 let ctxRef = { toast() {}, esc: value => String(value ?? "") };
 let tick = null;
 let postCallSummary = null;
-let studioEngine = null;
+let adjustmentEngine = null;
 
 const callUiState = {
   reactionsOpen: false,
   moreSheetOpen: false,
   captionsOn: false,
-  studioOpen: false,
-  studioTab: "faces",
-  filterCategory: "all",
-  beautyKey: "smooth",
-  avatarPart: "skinTone",
+  adjustmentsOpen: false,
+  adjustmentKey: "brightness",
   pipExpanded: false,
 };
 
-function getStudioEngine() {
-  if (!studioEngine) studioEngine = new CallFaceStudioEngine();
-  return studioEngine;
+function getAdjustmentEngine() {
+  if (!adjustmentEngine) adjustmentEngine = new BasicCallImageAdjustmentEngine();
+  return adjustmentEngine;
 }
 
-function syncStudioWithCall(call) {
+function syncAdjustmentsWithCall(call) {
   if (!call) {
-    studioEngine?.stop();
+    adjustmentEngine?.stop();
+    adjustmentEngine = null;
     return;
   }
-  const engine = getStudioEngine();
+  const engine = getAdjustmentEngine();
   const hasRawVideo = call.localStream?.getVideoTracks()?.some(t => t.readyState === "live");
   if (!hasRawVideo) {
     if (call.processedStream) void setProcessedVideoStream(null);
@@ -114,15 +73,16 @@ export function mountComms(ctx) {
     callUiState.reactionsOpen = false;
     callUiState.moreSheetOpen = false;
     callUiState.captionsOn = false;
-    callUiState.studioOpen = false;
+    callUiState.adjustmentsOpen = false;
     callUiState.pipExpanded = false;
-    studioEngine?.stop();
+    adjustmentEngine?.stop();
+    adjustmentEngine = null;
     postCallSummary = { ...call, phase: "rating", rating: 0, message: "" };
     draw();
   });
   onCallChange(() => {
     const active = currentCall();
-    syncStudioWithCall(active);
+    syncAdjustmentsWithCall(active);
     draw();
   });
   if (!tick) tick = setInterval(() => {
@@ -137,7 +97,7 @@ export function placeCall(ctx, convoId, video) {
   postCallSummary = null;
   callUiState.reactionsOpen = false;
   callUiState.moreSheetOpen = false;
-  callUiState.studioOpen = false;
+  callUiState.adjustmentsOpen = false;
   callUiState.pipExpanded = false;
   startCall(convoId, video).catch(error => ctxRef.toast(error.message || "Call failed"));
 }
@@ -188,7 +148,7 @@ function draw() {
   const avatar = ctxRef.esc(peer?.avatar || "");
   const myAvatar = ctxRef.esc(me?.avatar || "");
   const myInitial = ctxRef.esc((me?.name || me?.username || "M").slice(0, 1).toUpperCase());
-  const studioCount = studioEngine ? studioEngine.activeCount() : 0;
+  const adjustmentsActive = Boolean(adjustmentEngine?.isActive());
 
   if (call.minimized) {
     root.className = "ot-call min";
@@ -204,7 +164,7 @@ function draw() {
     call.id, call.phase, call.video, call.muted, call.speaker,
     call.cameraOn, call.facing, call.screenSharing, call.recording, name, call.detail,
     callUiState.reactionsOpen, callUiState.moreSheetOpen, callUiState.captionsOn,
-    callUiState.studioOpen, callUiState.pipExpanded, callUiState.studioOpen ? -1 : studioCount,
+    callUiState.adjustmentsOpen, callUiState.adjustmentKey, callUiState.pipExpanded, adjustmentsActive,
   ]);
 
   if (root.dataset.signature === signature && root.querySelector(".ot-call-active")) {
@@ -223,10 +183,10 @@ function draw() {
 
   const status = callStatus(call.phase);
   const timerText = call.phase === "connected" ? duration() : ctxRef.esc(status);
-  const showSelfPip = Boolean(call.video || call.screenSharing || callUiState.studioOpen);
+  const showSelfPip = Boolean(call.video || call.screenSharing || callUiState.adjustmentsOpen);
   const isIncoming = call.phase === "incoming";
 
-  root.innerHTML = `<section class="ot-call-active ot-call-ios ${call.video ? "is-video" : "is-voice"}${call.screenSharing ? " is-sharing-screen" : ""}${call.recording ? " is-recording" : ""}${callUiState.studioOpen ? " is-studio-open" : ""}${callUiState.pipExpanded ? " is-pip-expanded" : ""}">
+  root.innerHTML = `<section class="ot-call-active ot-call-ios ${call.video ? "is-video" : "is-voice"}${call.screenSharing ? " is-sharing-screen" : ""}${call.recording ? " is-recording" : ""}${callUiState.adjustmentsOpen ? " is-adjustments-open" : ""}${callUiState.pipExpanded ? " is-pip-expanded" : ""}">
     <div class="ot-ios-backdrop" aria-hidden="true">${avatar ? `<img src="${avatar}" alt="" />` : ""}</div>
     <video id="ot-remote" class="ot-ios-remote-video" autoplay playsinline></video>
     <div class="ot-ios-scrim-top" aria-hidden="true"></div>
@@ -263,27 +223,24 @@ function draw() {
     </div>
     <audio id="ot-remote-audio" autoplay playsinline aria-hidden="true"></audio>
 
-    <div class="ot-ios-pip ot-self-view${call.screenSharing ? " is-screen-preview" : ""}${callUiState.pipExpanded ? " is-expanded" : ""}${callUiState.studioOpen ? " is-studio-stage" : ""}" id="ot-self-view" ${showSelfPip ? "" : "hidden"}>
+    <div class="ot-ios-pip ot-self-view${call.screenSharing ? " is-screen-preview" : ""}${callUiState.pipExpanded ? " is-expanded" : ""}${callUiState.adjustmentsOpen ? " is-adjustments-stage" : ""}" id="ot-self-view" ${showSelfPip ? "" : "hidden"}>
       <video id="ot-local" autoplay playsinline muted ${(call.cameraOn || call.screenSharing) ? "" : "hidden"}></video>
       <div class="ot-ios-pip-off ot-self-off" ${(call.cameraOn || call.screenSharing) ? "hidden" : ""}>
         ${myAvatar
           ? `<img class="ot-ios-pip-avatar" src="${myAvatar}" alt="" />`
           : `<span class="ot-ios-pip-avatar ot-ios-pip-initial">${myInitial}</span>`}
         <span>Camera Off</span>
-        ${callUiState.studioOpen ? `<button type="button" id="ot-stage-cam-on" class="ot-stage-cam-btn">Turn Camera On</button>` : ""}
+        ${callUiState.adjustmentsOpen ? `<button type="button" id="ot-stage-cam-on" class="ot-stage-cam-btn">Turn Camera On</button>` : ""}
       </div>
-      ${call.muted && !callUiState.studioOpen ? `<span class="ot-ios-pip-muted" aria-hidden="true">${ic.mute}</span>` : ""}
-      ${!callUiState.studioOpen && call.video && call.cameraOn && !call.screenSharing
+      ${call.muted && !callUiState.adjustmentsOpen ? `<span class="ot-ios-pip-muted" aria-hidden="true">${ic.mute}</span>` : ""}
+      ${!callUiState.adjustmentsOpen && call.video && call.cameraOn && !call.screenSharing
         ? `<button type="button" id="ot-pip-flip" class="ot-ios-pip-flip" aria-label="Switch camera" title="Switch camera">${ic.flip}</button>`
-        : ""}
-      ${studioCount > 0 && !callUiState.studioOpen
-        ? `<span class="ot-ios-pip-fx-dot" aria-label="${studioCount} filters active">${CALL_EXTRA_SVGS.sparkles}</span>`
         : ""}
     </div>
 
     <div class="ot-ios-react-host" id="ot-cm-react-float-host" aria-hidden="true"></div>
 
-    <div class="ot-ios-bottom"${callUiState.studioOpen ? " hidden" : ""}>
+    <div class="ot-ios-bottom"${callUiState.adjustmentsOpen ? " hidden" : ""}>
       ${callUiState.captionsOn ? `<div class="ot-ios-captions" role="status">Live Captions On · Listening…</div>` : ""}
 
       <div class="ot-ios-reaction-tray" id="ot-cm-reaction-tray" ${callUiState.reactionsOpen ? "" : "hidden"}>
@@ -291,9 +248,9 @@ function draw() {
       </div>
 
       ${!isIncoming ? `<div class="ot-ios-quickbar" role="toolbar" aria-label="Quick call extras">
-        <button id="ot-studio-toggle" class="ot-ios-qbtn${studioCount > 0 ? " is-active" : ""}" type="button" aria-label="Open Face Filters">
-          ${CALL_EXTRA_SVGS.sparkles}
-          <span>${studioCount > 0 ? `Filters · ${studioCount}` : "Filters"}</span>
+        <button id="ot-adjust-toggle" class="ot-ios-qbtn${adjustmentsActive ? " is-active" : ""}" type="button" aria-label="Open basic image adjustments">
+          ${CALL_EXTRA_SVGS.adjust}
+          <span>Adjust</span>
         </button>
         <button id="ot-cm-react-toggle" class="ot-ios-qbtn${callUiState.reactionsOpen ? " is-active" : ""}" type="button" aria-label="Reactions" aria-pressed="${callUiState.reactionsOpen}">
           ${CALL_EXTRA_SVGS.smile}
@@ -338,15 +295,15 @@ function draw() {
       <div class="ot-ios-home-bar" aria-hidden="true"></div>
     </div>
 
-    <div id="ot-studio-host" class="ot-studio-host"${callUiState.studioOpen ? "" : " hidden"}></div>
+    <div id="ot-adjustments-host" class="ot-adjustments-host"${callUiState.adjustmentsOpen ? "" : " hidden"}></div>
 
     <div class="ot-ios-sheet-backdrop" id="ot-cm-sheet-backdrop" ${callUiState.moreSheetOpen ? "" : "hidden"}>
       <div class="ot-ios-sheet" role="menu" aria-label="Call options">
         <div class="ot-ios-sheet-grab" aria-hidden="true"></div>
         <div class="ot-ios-sheet-group">
-          <button type="button" class="ot-ios-sheet-row" id="ot-sheet-studio">
-            <span class="ot-ios-sheet-left">${CALL_EXTRA_SVGS.sparkles}<span>Filters &amp; Faces</span></span>
-            <span class="ot-ios-sheet-val">${studioCount > 0 ? `${studioCount} active` : "Faces, Hair & Blur"}</span>
+          <button type="button" class="ot-ios-sheet-row" id="ot-sheet-adjust">
+            <span class="ot-ios-sheet-left">${CALL_EXTRA_SVGS.adjust}<span>Image Adjustments</span></span>
+            <span class="ot-ios-sheet-val">${adjustmentsActive ? "On" : "Brightness &amp; contrast"}</span>
           </button>
           <button type="button" class="ot-ios-sheet-row" id="ot-share-screen">
             <span class="ot-ios-sheet-left">${CALL_EXTRA_SVGS.screenShare}<span>${call.screenSharing ? "Stop Sharing" : "Share Screen"}</span></span>
@@ -393,9 +350,9 @@ function draw() {
     handleFlip();
   });
 
-  // Tapping self-view PiP expands/collapses it when Studio drawer isn't open
+  // Tapping self-view PiP expands/collapses it when adjustment controls are closed.
   root.querySelector("#ot-self-view")?.addEventListener("click", () => {
-    if (callUiState.studioOpen) return;
+    if (callUiState.adjustmentsOpen) return;
     callUiState.pipExpanded = !callUiState.pipExpanded;
     draw();
   });
@@ -404,15 +361,15 @@ function draw() {
     addVideo().catch(err => ctxRef.toast(err?.message || "Camera unavailable"))
   );
 
-  const openStudio = () => {
-    callUiState.studioOpen = true;
+  const openAdjustments = () => {
+    callUiState.adjustmentsOpen = true;
     callUiState.moreSheetOpen = false;
     callUiState.reactionsOpen = false;
     callUiState.pipExpanded = false;
     draw();
   };
-  root.querySelector("#ot-studio-toggle")?.addEventListener("click", openStudio);
-  root.querySelector("#ot-sheet-studio")?.addEventListener("click", openStudio);
+  root.querySelector("#ot-adjust-toggle")?.addEventListener("click", openAdjustments);
+  root.querySelector("#ot-sheet-adjust")?.addEventListener("click", openAdjustments);
 
   root.querySelector("#ot-cm-react-toggle")?.addEventListener("click", () => {
     callUiState.reactionsOpen = !callUiState.reactionsOpen;
@@ -483,302 +440,74 @@ function draw() {
     }
   });
 
-  if (callUiState.studioOpen) {
-    renderStudioDrawer(root, call);
+  if (callUiState.adjustmentsOpen) {
+    renderAdjustmentDrawer(root, call);
   }
   attachStreams(root, call);
 }
 
-// ======================= SNAPCHAT-STYLE FLOATING LENS CAROUSEL =======================
-function renderStudioDrawer(root, call) {
-  const host = root.querySelector("#ot-studio-host");
+function renderAdjustmentDrawer(root, call) {
+  const host = root.querySelector("#ot-adjustments-host");
   if (!host) return;
-  const engine = getStudioEngine();
-  const st = engine.getState();
-  const activeCount = engine.activeCount();
-  const tab = callUiState.studioTab;
-
-  const updateStudio = (patch) => {
-    engine.updateState(patch);
-    syncStudioWithCall(currentCall());
-    renderStudioDrawer(root, currentCall() || call);
-    updateStudioBadgeOnly(root);
-  };
-
-  let miniBarHtml = "";
-  let carouselHtml = "";
-
-  if (tab === "faces") {
-    carouselHtml = CARTOON_MASCOTS.map(c => {
-      const on = !st.useCustomAvatar && st.cartoonId === c.id;
-      return `<button type="button" class="ot-lens-item${on ? " is-on" : ""}" data-st-cartoon="${c.id}">
-        <span class="ot-lens-orb" style="background:linear-gradient(145deg,${c.bg[0]},${c.bg[1]})">${c.svg}</span>
-        <span class="ot-lens-name">${c.name}</span>
-      </button>`;
-    }).join("");
-  } else if (tab === "glasses") {
-    carouselHtml = ANIMATED_GLASSES.map(g => {
-      const on = st.glassesId === g.id;
-      return `<button type="button" class="ot-lens-item${on ? " is-on" : ""}" data-st-glasses="${g.id}">
-        <span class="ot-lens-orb" style="background:linear-gradient(145deg,${g.bg[0]},${g.bg[1]})">${g.svg}</span>
-        <span class="ot-lens-name">${g.name}</span>
-      </button>`;
-    }).join("");
-  } else if (tab === "hair") {
-    const activeColor = HAIR_COLORS.find(c => c.id === st.hairColor) || HAIR_COLORS[0];
-    const tint = activeColor.id === "jet" ? "#e5e7eb" : activeColor.hex;
-    miniBarHtml = `<div class="ot-lens-color-strip" role="radiogroup" aria-label="Hair color">
-      ${HAIR_COLORS.map(c => `<button type="button" class="ot-lens-dot${st.hairColor === c.id ? " is-on" : ""}" data-st-hcolor="${c.id}" aria-label="${c.name}" title="${c.name}" style="background:${c.hex}"></button>`).join("")}
-    </div>`;
-    carouselHtml = HAIRSTYLE_CATALOG.map(h => {
-      const on = st.hairId === h.id;
-      return `<button type="button" class="ot-lens-item${on ? " is-on" : ""}" data-st-hair="${h.id}">
-        <span class="ot-lens-orb is-hair" style="color:${h.id === "none" ? "#ffffff" : tint}">${h.svg}</span>
-        <span class="ot-lens-name">${h.name}</span>
-      </button>`;
-    }).join("");
-  } else if (tab === "fun") {
-    const activeProps = new Set(st.accessories || []);
-    carouselHtml = FUNNY_ACCESSORIES.map(a => {
-      const on = activeProps.has(a.id);
-      return `<button type="button" class="ot-lens-item${on ? " is-on" : ""}" data-st-acc="${a.id}" aria-pressed="${on}">
-        <span class="ot-lens-orb" style="background:linear-gradient(145deg,${a.bg[0]},${a.bg[1]})">${a.svg}</span>
-        <span class="ot-lens-name">${a.name}</span>
-      </button>`;
-    }).join("");
-  } else if (tab === "looks") {
-    const cat = callUiState.filterCategory;
-    const filtered = PORTRAIT_FILTERS.filter(f => f.id === "none" || cat === "all" || f.category === cat);
-    miniBarHtml = `<div class="ot-lens-mini-row">
-      <div class="ot-lens-segs" role="tablist" aria-label="Filter collections">
-        ${PORTRAIT_FILTER_CATEGORIES.map(c => `<button type="button" class="ot-lens-seg${cat === c.id ? " is-on" : ""}" data-st-fcat="${c.id}">${c.label}</button>`).join("")}
+  const engine = getAdjustmentEngine();
+  const state = engine.getState();
+  const control = IMAGE_ADJUSTMENT_CONTROLS.find(item => item.key === callUiState.adjustmentKey)
+    || IMAGE_ADJUSTMENT_CONTROLS[0];
+  host.innerHTML = `<div class="ot-call-adjust-dock" role="dialog" aria-label="Basic image adjustments">
+    <div class="ot-call-adjust-header">
+      <strong>Image Adjustments</strong>
+      <div>
+        <button type="button" data-call-adjust-reset>Reset</button>
+        <button type="button" data-call-adjust-done>Done</button>
       </div>
-      <button type="button" class="ot-lens-pill${st.retouch.autoFix ? " is-on" : ""}" id="ot-st-autofix">
-        ${CALL_EXTRA_SVGS.sparkles}<span>Auto</span>
-      </button>
     </div>
-    ${st.retouch.filterId !== "none" ? `<div class="ot-lens-slider-wrap">
-      <input type="range" min="0" max="100" value="${st.retouch.intensity}" data-st-retouch="intensity" aria-label="Filter strength" />
-      <output data-st-val="intensity">${st.retouch.intensity}%</output>
-    </div>` : ""}`;
-    carouselHtml = filtered.map(f => {
-      const on = st.retouch.filterId === f.id;
-      const sw = f.swatch || ["#333", "#111"];
-      return `<button type="button" class="ot-lens-item${on ? " is-on" : ""}" data-st-filter="${f.id}">
-        <span class="ot-lens-orb" style="background:linear-gradient(145deg,${sw[0]},${sw[1] || sw[0]})">
-          ${f.id === "none" ? `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="16" cy="16" r="10.5" opacity="0.45"/><path d="M9.5 22.5L22.5 9.5"/></svg>` : ""}
-        </span>
-        <span class="ot-lens-name">${ctxRef.esc(f.name)}</span>
-      </button>`;
-    }).join("");
-  } else if (tab === "glow") {
-    const tools = CALL_BEAUTY_SLIDERS.slice(1);
-    const activeTool = tools.find(t => t.key === callUiState.beautyKey) || tools[0];
-    const currentVal = st.retouch[activeTool.key] ?? activeTool.def;
-    miniBarHtml = `<div class="ot-lens-slider-wrap">
-      <span class="ot-lens-slider-lbl">${activeTool.label}</span>
-      <input type="range" min="${activeTool.min}" max="${activeTool.max}" value="${currentVal}" data-st-retouch="${activeTool.key}" aria-label="${activeTool.label}" />
-      <output data-st-val="${activeTool.key}">${currentVal}</output>
-    </div>`;
-    carouselHtml = `<button type="button" class="ot-lens-item${st.retouch.autoFix ? " is-on" : ""}" id="ot-st-autofix">
-      <span class="ot-lens-orb is-glow">${CALL_EXTRA_SVGS.sparkles}</span>
-      <span class="ot-lens-name">Auto Fix</span>
-    </button>` + tools.map(t => {
-      const val = st.retouch[t.key] ?? t.def;
-      const picked = callUiState.beautyKey === t.key;
-      const changed = val !== 0;
-      return `<button type="button" class="ot-lens-item${picked ? " is-on" : ""}${changed ? " has-val" : ""}" data-st-btool="${t.key}">
-        <span class="ot-lens-orb is-glow">${BEAUTY_TOOL_ICONS[t.key] || ""}</span>
-        <span class="ot-lens-name">${t.label}</span>
-      </button>`;
-    }).join("");
-  } else if (tab === "blur") {
-    carouselHtml = BACKDROP_PRESETS.map(b => {
-      const on = st.backdrop === b.id;
-      return `<button type="button" class="ot-lens-item${on ? " is-on" : ""}" data-st-bg="${b.id}">
-        <span class="ot-lens-orb" style="background:linear-gradient(145deg,${b.swatch[0]},${b.swatch[1]})">${b.svg}</span>
-        <span class="ot-lens-name">${b.name}</span>
-      </button>`;
-    }).join("");
-  } else if (tab === "avatar") {
-    const av = st.customAvatar;
-    const part = callUiState.avatarPart;
-    miniBarHtml = `<div class="ot-lens-mini-row">
-      <button type="button" class="ot-lens-pill${st.useCustomAvatar ? " is-on" : ""}" id="ot-av-toggle">
-        ${st.useCustomAvatar ? `${CALL_EXTRA_SVGS.check}<span>Wearing</span>` : "Wear Avatar"}
-      </button>
-      <div class="ot-lens-part-strip">
-        ${AVATAR_PART_TABS.map(p => `<button type="button" class="ot-lens-seg${part === p.id ? " is-on" : ""}" data-av-part="${p.id}">${p.label}</button>`).join("")}
-      </div>
-      <button type="button" class="ot-lens-pill" id="ot-av-random" aria-label="Randomize avatar">${CALL_EXTRA_SVGS.shuffle}</button>
-    </div>`;
-
-    if (part === "skinTone") {
-      carouselHtml = AVATAR_OPTIONS.skinTones.map(s => `<button type="button" class="ot-lens-item${av.skinTone === s.id ? " is-on" : ""}" data-av-key="skinTone" data-av-val="${s.id}">
-        <span class="ot-lens-orb" style="background:${s.hex}"></span>
-        <span class="ot-lens-name">${s.id.split("-")[0]}</span>
-      </button>`).join("");
-    } else if (part === "hairStyle") {
-      const avHairCol = (HAIR_COLORS.find(c => c.id === av.hairColor) || HAIR_COLORS[0]);
-      const avTint = avHairCol.id === "jet" ? "#e5e7eb" : avHairCol.hex;
-      carouselHtml = AVATAR_OPTIONS.hairStyles.map(h => {
-        const cat = HAIRSTYLE_CATALOG.find(item => item.id === h.id);
-        return `<button type="button" class="ot-lens-item${av.hairStyle === h.id ? " is-on" : ""}" data-av-key="hairStyle" data-av-val="${h.id}">
-          <span class="ot-lens-orb is-hair" style="color:${h.id === "none" ? "#ffffff" : avTint}">${cat ? cat.svg : ""}</span>
-          <span class="ot-lens-name">${h.label}</span>
-        </button>`;
-      }).join("");
-    } else if (part === "hairColor") {
-      carouselHtml = HAIR_COLORS.map(c => `<button type="button" class="ot-lens-item${av.hairColor === c.id ? " is-on" : ""}" data-av-key="hairColor" data-av-val="${c.id}">
-        <span class="ot-lens-orb" style="background:${c.hex}"></span>
-        <span class="ot-lens-name">${c.name}</span>
-      </button>`).join("");
-    } else if (part === "eyeColor") {
-      carouselHtml = AVATAR_OPTIONS.eyeColors.map(c => `<button type="button" class="ot-lens-item${av.eyeColor === c.id ? " is-on" : ""}" data-av-key="eyeColor" data-av-val="${c.id}">
-        <span class="ot-lens-orb" style="background:${c.hex}"></span>
-        <span class="ot-lens-name">${c.id}</span>
-      </button>`).join("");
-    } else if (part === "outfitColor") {
-      carouselHtml = AVATAR_OPTIONS.outfitColors.map((hex, idx) => `<button type="button" class="ot-lens-item${av.outfitColor === hex ? " is-on" : ""}" data-av-key="outfitColor" data-av-val="${hex}">
-        <span class="ot-lens-orb" style="background:${hex}"></span>
-        <span class="ot-lens-name">Style ${idx + 1}</span>
-      </button>`).join("");
-    } else {
-      const list = part === "faceShape" ? AVATAR_OPTIONS.faceShapes
-        : part === "eyeStyle" ? AVATAR_OPTIONS.eyeStyles
-        : part === "mood" ? AVATAR_OPTIONS.moods
-        : AVATAR_OPTIONS.blushes;
-      carouselHtml = list.map(opt => `<button type="button" class="ot-lens-item${av[part] === opt.id ? " is-on" : ""}" data-av-key="${part}" data-av-val="${opt.id}">
-        <span class="ot-lens-orb is-text-orb">${opt.label.slice(0, 2)}</span>
-        <span class="ot-lens-name">${opt.label}</span>
-      </button>`).join("");
-    }
-  }
-
-  host.innerHTML = `<div class="ot-lens-dock" role="dialog" aria-label="Face Filters">
-    <div class="ot-lens-top-actions">
-      ${activeCount > 0 ? `<button type="button" class="ot-lens-action-btn" id="ot-st-reset">${CALL_EXTRA_SVGS.reset}<span>Clear (${activeCount})</span></button>` : `<span></span>`}
-      <button type="button" class="ot-lens-done-btn" id="ot-st-done">${CALL_EXTRA_SVGS.check}<span>Done</span></button>
+    <div class="ot-call-adjust-tabs" role="tablist" aria-label="Choose an adjustment">
+      ${IMAGE_ADJUSTMENT_CONTROLS.map(item => `<button type="button"
+        class="${item.key === control.key ? "is-active" : ""}"
+        role="tab"
+        aria-selected="${item.key === control.key}"
+        data-call-adjust-key="${item.key}">${item.label}</button>`).join("")}
     </div>
-
-    ${miniBarHtml ? `<div class="ot-lens-mini">${miniBarHtml}</div>` : ""}
-
-    <div class="ot-lens-carousel" role="listbox" aria-label="Effects">${carouselHtml}</div>
-
-    <nav class="ot-lens-tabs" role="tablist" aria-label="Filter categories">
-      ${STUDIO_TABS.map(t => `<button type="button" role="tab" aria-selected="${tab === t.id}" class="ot-lens-tab${tab === t.id ? " is-on" : ""}" data-st-tab="${t.id}">${t.label}</button>`).join("")}
-    </nav>
+    <label class="ot-call-adjust-slider">
+      <span>${control.label}</span>
+      <input type="range" min="${control.min}" max="${control.max}" step="1"
+        value="${state[control.key] ?? 0}" data-call-adjust-value="${control.key}"
+        aria-label="${control.label}" />
+      <output data-call-adjust-output>${state[control.key] ?? 0}</output>
+    </label>
+    ${call?.cameraOn ? "" : `<p class="ot-call-adjust-note">Turn on your camera to preview these adjustments.</p>`}
   </div>`;
 
-  // Done & Clear
-  host.querySelector("#ot-st-done")?.addEventListener("click", () => {
-    callUiState.studioOpen = false;
+  host.querySelector("[data-call-adjust-done]")?.addEventListener("click", () => {
+    callUiState.adjustmentsOpen = false;
     draw();
   });
-  host.querySelector("#ot-st-reset")?.addEventListener("click", () => {
-    engine.resetAll();
-    syncStudioWithCall(currentCall());
-    renderStudioDrawer(root, currentCall() || call);
-    updateStudioBadgeOnly(root);
+  host.querySelector("[data-call-adjust-reset]")?.addEventListener("click", () => {
+    engine.reset();
+    syncAdjustmentsWithCall(currentCall());
+    renderAdjustmentDrawer(root, currentCall() || call);
+    updateAdjustmentButton(root);
   });
-
-  // Category Tabs
-  host.querySelectorAll("[data-st-tab]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      callUiState.studioTab = btn.dataset.stTab;
-      renderStudioDrawer(root, currentCall() || call);
+  host.querySelectorAll("[data-call-adjust-key]").forEach(button => {
+    button.addEventListener("click", () => {
+      callUiState.adjustmentKey = button.dataset.callAdjustKey;
+      renderAdjustmentDrawer(root, currentCall() || call);
     });
   });
-
-  // Filters & Auto Fix
-  host.querySelectorAll("[data-st-fcat]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      callUiState.filterCategory = btn.dataset.stFcat;
-      renderStudioDrawer(root, currentCall() || call);
-    });
-  });
-  host.querySelectorAll("[data-st-filter]").forEach(btn => {
-    btn.addEventListener("click", () => updateStudio({ retouch: { filterId: btn.dataset.stFilter } }));
-  });
-  host.querySelector("#ot-st-autofix")?.addEventListener("click", () => {
-    updateStudio({ retouch: { autoFix: !st.retouch.autoFix } });
-  });
-  host.querySelectorAll("[data-st-btool]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      callUiState.beautyKey = btn.dataset.stBtool;
-      renderStudioDrawer(root, currentCall() || call);
-    });
-  });
-
-  // Non-clobbering live slider
-  host.querySelectorAll("[data-st-retouch]").forEach(input => {
-    input.addEventListener("input", () => {
-      const key = input.dataset.stRetouch;
-      const val = Number(input.value);
-      engine.updateState({ retouch: { [key]: val } });
-      syncStudioWithCall(currentCall());
-      const out = host.querySelector(`[data-st-val="${key}"]`);
-      if (out) out.textContent = key === "intensity" ? `${val}%` : String(val);
-      updateStudioBadgeOnly(root);
-    });
-  });
-
-  // Lenses: Faces, Glasses, Hair, Hair Color, Fun Props, Blur
-  host.querySelectorAll("[data-st-cartoon]").forEach(btn => {
-    btn.addEventListener("click", () => updateStudio({ cartoonId: btn.dataset.stCartoon, useCustomAvatar: false }));
-  });
-  host.querySelectorAll("[data-st-glasses]").forEach(btn => {
-    btn.addEventListener("click", () => updateStudio({ glassesId: btn.dataset.stGlasses }));
-  });
-  host.querySelectorAll("[data-st-hair]").forEach(btn => {
-    btn.addEventListener("click", () => updateStudio({ hairId: btn.dataset.stHair }));
-  });
-  host.querySelectorAll("[data-st-hcolor]").forEach(btn => {
-    btn.addEventListener("click", () => updateStudio({ hairColor: btn.dataset.stHcolor }));
-  });
-  host.querySelectorAll("[data-st-acc]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      engine.toggleAccessory(btn.dataset.stAcc);
-      syncStudioWithCall(currentCall());
-      renderStudioDrawer(root, currentCall() || call);
-      updateStudioBadgeOnly(root);
-    });
-  });
-  host.querySelectorAll("[data-st-bg]").forEach(btn => {
-    btn.addEventListener("click", () => updateStudio({ backdrop: btn.dataset.stBg }));
-  });
-
-  // Avatar Creator
-  host.querySelector("#ot-av-toggle")?.addEventListener("click", () => {
-    updateStudio({ useCustomAvatar: !st.useCustomAvatar });
-  });
-  host.querySelector("#ot-av-random")?.addEventListener("click", () => {
-    engine.randomizeAvatar();
-    syncStudioWithCall(currentCall());
-    renderStudioDrawer(root, currentCall() || call);
-    updateStudioBadgeOnly(root);
-  });
-  host.querySelectorAll("[data-av-part]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      callUiState.avatarPart = btn.dataset.avPart;
-      renderStudioDrawer(root, currentCall() || call);
-    });
-  });
-  host.querySelectorAll("[data-av-key]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      updateStudio({ customAvatar: { [btn.dataset.avKey]: btn.dataset.avVal }, useCustomAvatar: true });
-    });
+  host.querySelector("[data-call-adjust-value]")?.addEventListener("input", event => {
+    const key = event.target.dataset.callAdjustValue;
+    const value = Number(event.target.value);
+    engine.updateState({ [key]: value });
+    syncAdjustmentsWithCall(currentCall());
+    const output = host.querySelector("[data-call-adjust-output]");
+    if (output) output.value = String(value);
+    updateAdjustmentButton(root);
   });
 }
 
-function updateStudioBadgeOnly(root) {
-  const count = studioEngine ? studioEngine.activeCount() : 0;
-  const qBtn = root.querySelector("#ot-studio-toggle");
-  if (qBtn) {
-    qBtn.classList.toggle("is-active", count > 0);
-    const span = qBtn.querySelector("span");
-    if (span) span.textContent = count > 0 ? `Filters · ${count}` : "Filters";
-  }
+function updateAdjustmentButton(root) {
+  const button = root.querySelector("#ot-adjust-toggle");
+  button?.classList.toggle("is-active", Boolean(adjustmentEngine?.isActive()));
 }
 
 function callStatus(phase) {
@@ -836,7 +565,7 @@ function attachStreams(root, call) {
     if (off) off.hidden = !local.hidden;
   }
   const selfView = root.querySelector(".ot-self-view");
-  if (selfView) selfView.hidden = !(call.video || call.screenSharing || callUiState.studioOpen);
+  if (selfView) selfView.hidden = !(call.video || call.screenSharing || callUiState.adjustmentsOpen);
 }
 
 const POST_CALL_SVGS = {

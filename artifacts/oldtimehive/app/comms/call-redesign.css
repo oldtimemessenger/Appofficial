@@ -1,7 +1,7 @@
-/* Oldtime Video & Voice Call UI + Face Filters Studio
+/* Oldtime Video & Voice Call UI + Basic Image Adjustments
  * Full-bleed edge-to-edge video canvas, tappable portrait PiP self-view,
  * balanced 5-orb translucent glass dock + quick action bar,
- * and live multi-effect Face Studio bottom drawer.
+ * and live global color controls.
  */
 
 #ot-call.ot-call:not(.min):not(.ot-call-post) {
@@ -237,7 +237,7 @@
 }
 
 .ot-call-ios.has-remote-video .ot-ios-center-stage,
-.ot-call-ios.is-studio-open .ot-ios-center-stage {
+.ot-call-ios.is-adjustments-open .ot-ios-center-stage {
   opacity: 0;
   pointer-events: none;
 }
@@ -324,8 +324,8 @@
   border-radius: 26px;
 }
 
-/* When Filters are open, expand live self camera full-bleed behind the floating Snapchat lens bar */
-.ot-call-ios .ot-ios-pip.is-studio-stage {
+/* Expand the local preview while basic image adjustments are open. */
+.ot-call-ios .ot-ios-pip.is-adjustments-stage {
   inset: 0;
   top: 0;
   left: 0;
@@ -377,11 +377,11 @@
   text-align: center;
 }
 
-.ot-call-ios .ot-ios-pip.is-studio-stage .ot-ios-pip-off {
+.ot-call-ios .ot-ios-pip.is-adjustments-stage .ot-ios-pip-off {
   padding-bottom: 180px;
 }
 
-.ot-call-ios .ot-ios-pip.is-studio-stage .ot-ios-pip-avatar {
+.ot-call-ios .ot-ios-pip.is-adjustments-stage .ot-ios-pip-avatar {
   width: 78px;
   height: 78px;
   font-size: 28px;
@@ -471,26 +471,6 @@
   height: 12px;
 }
 
-.ot-ios-pip-fx-dot {
-  position: absolute;
-  left: 7px;
-  top: 7px;
-  z-index: 3;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(10, 132, 255, 0.9);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ot-ios-pip-fx-dot svg {
-  width: 13px;
-  height: 13px;
-}
-
 /* Live Captions Strip */
 .ot-ios-captions {
   position: relative;
@@ -577,7 +557,7 @@
   transform: scale(1.22);
 }
 
-/* Floating Quick Action Bar (Filters · React · Captions) */
+/* Floating Quick Action Bar (Adjust · React · Captions) */
 .ot-ios-quickbar {
   display: inline-flex;
   align-items: center;
@@ -1225,11 +1205,124 @@
 @media (prefers-reduced-motion: reduce) {
   .ot-ios-pip,
   .ot-ios-ctl-orb,
-  .ot-ios-qbtn,
-  .ot-lens-orb,
-  .ot-lens-dot,
-  .ot-lens-dock {
+  .ot-ios-qbtn {
     transition: none;
-    animation: none;
   }
+}
+
+.ot-adjustments-host {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+}
+
+.ot-adjustments-host[hidden] {
+  display: none;
+}
+
+.ot-call-adjust-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  gap: 14px;
+  padding: 22px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(0deg, rgba(8, 9, 13, 0.96), rgba(8, 9, 13, 0.82));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  pointer-events: auto;
+}
+
+.ot-call-adjust-header,
+.ot-call-adjust-header > div {
+  display: flex;
+  align-items: center;
+}
+
+.ot-call-adjust-header {
+  justify-content: space-between;
+  gap: 12px;
+  color: #fff;
+  font-size: 14px;
+}
+
+.ot-call-adjust-header > div {
+  gap: 8px;
+}
+
+.ot-call-adjust-header button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ot-call-adjust-header button:last-child {
+  background: #fff;
+  color: #111318;
+}
+
+.ot-call-adjust-tabs {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ot-call-adjust-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-call-adjust-tabs button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.78);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.ot-call-adjust-tabs button.is-active {
+  border-color: #fff;
+  background: #fff;
+  color: #111318;
+}
+
+.ot-call-adjust-slider {
+  display: grid;
+  grid-template-columns: 70px minmax(90px, 1fr) 36px;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ot-call-adjust-slider input {
+  width: 100%;
+  accent-color: #fff;
+}
+
+.ot-call-adjust-slider output {
+  color: rgba(255, 255, 255, 0.82);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ot-call-adjust-note {
+  margin: -4px 0 0;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
 }

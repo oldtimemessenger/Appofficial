@@ -1,4 +1,4 @@
-// Oldtime look pipeline: filter presets + adjustments + geometry for the background media.
+// Oldtime image pipeline: manual adjustments + geometry for the background media.
 // One pure math definition is shared by the WebGL stage (preview + export) and the CPU fallback,
 // so the published pixels always match what the editor showed.
 
@@ -17,43 +17,15 @@ export const ADJUSTMENTS = [
 ];
 const RANGE = Object.fromEntries(ADJUSTMENTS.map(item => [item.key, item]));
 
-// Twenty original presets. Values are adjustment deltas at 100% intensity.
-export const FILTER_PRESETS = [
-  { id: "none", name: "Original", adjust: {} },
-  { id: "harbor", name: "Harbor", adjust: { warmth: -22, contrast: 12, saturation: -8, shadows: 10 } },
-  { id: "porch", name: "Porch Light", adjust: { warmth: 30, exposure: 6, highlights: -14, saturation: 6 } },
-  { id: "ledger", name: "Ledger", adjust: { saturation: -100, contrast: 22, grain: 18 } },
-  { id: "tintype", name: "Tintype", adjust: { saturation: -88, warmth: 26, contrast: 18, vignette: 44, grain: 26 } },
-  { id: "parlor", name: "Parlor", adjust: { warmth: 16, tint: 12, contrast: -8, shadows: 18, vignette: 22 } },
-  { id: "almanac", name: "Almanac", adjust: { warmth: 22, saturation: -30, contrast: -12, brightness: 8, grain: 14 } },
-  { id: "riverstone", name: "Riverstone", adjust: { saturation: -40, warmth: -10, contrast: 8, highlights: -10 } },
-  { id: "brick", name: "Brick Lane", adjust: { tint: 18, warmth: 12, contrast: 20, saturation: 10 } },
-  { id: "matinee", name: "Matinee", adjust: { contrast: 28, saturation: 14, vignette: 30, shadows: -12 } },
-  { id: "frost", name: "Frost Window", adjust: { warmth: -34, brightness: 10, contrast: -10, saturation: -16 } },
-  { id: "orchard", name: "Orchard", adjust: { saturation: 24, warmth: 14, highlights: -8, shadows: 8 } },
-  { id: "dusk", name: "Late Supper", adjust: { exposure: -10, warmth: 24, tint: 10, vignette: 34 } },
-  { id: "cobalt", name: "Cobalt Hour", adjust: { warmth: -40, tint: 8, contrast: 16, exposure: -6 } },
-  { id: "linen", name: "Linen", adjust: { brightness: 14, contrast: -22, saturation: -20, highlights: -12 } },
-  { id: "newsprint", name: "Newsprint", adjust: { saturation: -100, contrast: 46, sharpen: 30, grain: 34 } },
-  { id: "kodiak", name: "Kodiak", adjust: { contrast: 18, warmth: 8, saturation: 18, sharpen: 16 } },
-  { id: "velvet", name: "Velvet", adjust: { tint: 22, saturation: -6, shadows: 14, contrast: 10 } },
-  { id: "meadow", name: "Meadow", adjust: { tint: -18, saturation: 16, brightness: 6 } },
-  { id: "drive-in", name: "Drive-In", adjust: { contrast: 24, saturation: 30, warmth: 18, vignette: 26, grain: 12 } },
-];
-export const PRESET_BY_ID = Object.fromEntries(FILTER_PRESETS.map(item => [item.id, item]));
-
 const clampN = (value, min, max) => { const n = Number(value); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : min < 0 ? 0 : min; };
 export const clampAdjust = (key, value) => { const r = RANGE[key]; return r ? clampN(value, r.min, r.max) : 0; };
-export const clampIntensity = value => clampN(value ?? 100, 0, 100);
 
-export function defaultLook() { return { preset: "none", intensity: 100, adjust: Object.fromEntries(ADJUSTMENTS.map(a => [a.key, 0])) }; }
+export function defaultLook() { return { adjust: Object.fromEntries(ADJUSTMENTS.map(a => [a.key, 0])) }; }
 
 // Read a look without mutating; legacy percentage adjustments (100 = neutral) are migrated.
 export function readLook(background = {}) {
   const look = defaultLook(), source = background?.look;
   if (source) {
-    look.preset = PRESET_BY_ID[source.preset] ? source.preset : "none";
-    look.intensity = clampIntensity(source.intensity);
     for (const a of ADJUSTMENTS) look.adjust[a.key] = clampAdjust(a.key, source.adjust?.[a.key] ?? 0);
   } else if (background?.adjustments) {
     for (const key of ["brightness", "contrast", "saturation"]) {
@@ -70,7 +42,7 @@ export function readGeometry(background = {}) {
 }
 export const geometryActive = background => { const g = readGeometry(background); return g.rotate !== 0 || g.straighten !== 0; };
 
-// Keep a single canonical state on the background. The `filter` marker makes the
+// Keep a single canonical state on the background. The marker makes the
 // publication path re-render instead of reusing the untouched original file.
 export function writeLook(background, look) {
   const next = readLook({ look });
@@ -80,8 +52,8 @@ export function writeLook(background, look) {
   return next;
 }
 export function syncLookMarker(background) {
-  if (lookActive(readLook(background)) || geometryActive(background)) background.filter = background.look?.preset && background.look.preset !== "none" ? background.look.preset : "adjusted";
-  else if (background.filter === "adjusted" || PRESET_BY_ID[background.filter]) delete background.filter;
+  if (lookActive(readLook(background)) || geometryActive(background)) background.filter = "adjusted";
+  else if (background.filter) delete background.filter;
 }
 export function migrateLook(background) {
   if (!background || background.look || !background.adjustments) return background;
@@ -90,8 +62,8 @@ export function migrateLook(background) {
 }
 
 export function effectiveAdjust(look) {
-  const l = readLook({ look }), preset = PRESET_BY_ID[l.preset]?.adjust || {}, k = l.intensity / 100, out = {};
-  for (const a of ADJUSTMENTS) out[a.key] = clampAdjust(a.key, l.adjust[a.key] + (preset[a.key] || 0) * k);
+  const l = readLook({ look }), out = {};
+  for (const a of ADJUSTMENTS) out[a.key] = clampAdjust(a.key, l.adjust[a.key]);
   return out;
 }
 export const lookActive = look => Object.values(effectiveAdjust(look)).some(v => Math.abs(v) > 1e-6);
@@ -100,12 +72,6 @@ export const lookKey = look => JSON.stringify(effectiveAdjust(look));
 export function setAdjust(background, key, value) { const l = readLook(background); l.adjust[key] = clampAdjust(key, value); return writeLook(background, l); }
 export function resetAdjust(background, key) { return setAdjust(background, key, 0); }
 export function resetAllAdjust(background) { const l = readLook(background); l.adjust = defaultLook().adjust; return writeLook(background, l); }
-export function setPreset(background, id, intensity) {
-  const l = readLook(background); l.preset = PRESET_BY_ID[id] ? id : "none";
-  if (intensity !== undefined) l.intensity = clampIntensity(intensity);
-  return writeLook(background, l);
-}
-
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const grainNoise = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
 

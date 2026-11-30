@@ -65,9 +65,9 @@ test("v2 Create renders the dedicated studio shell, not the legacy dock", () => 
   assert.match(html, /data-ce-audience="connections"[^>]*>.*?Friends only/s);
   assert.match(html, /data-ce-audience="close-friends"[^>]*>.*?Close Friends/s);
   assert.match(html, /<option value="story"/);
-  // The latest studio request supersedes the old "no Filters" rule: Filters is now a bottom tool sheet.
   assert.doesNotMatch(html, /ce-filter-button|ce-crop-overlay|Crop \/ Reframe|draft restored/i);
-  for (const tool of ["edit", "audio", "text", "overlay", "filters", "adjust", "canvas"]) assert.match(html, new RegExp(`data-cs-tool="${tool}"`));
+  for (const tool of ["edit", "audio", "text", "overlay", "adjust", "canvas"]) assert.match(html, new RegExp(`data-cs-tool="${tool}"`));
+  assert.doesNotMatch(html, /data-cs-tool="filters"/);
   for (const lane of ["media", "text", "overlay", "audio"]) assert.match(html, new RegExp(`data-lane="${lane}"`));
   assert.match(html, /id="ce-studio-publish"[^>]*>Publish/);
   assert.match(html, /id="ce-ws-sheet"[^>]*role="dialog"/);

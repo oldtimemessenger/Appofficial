@@ -1,785 +1,533 @@
-/* Oldtime Live Portrait Camera & Photo Fix Studio
-   Zero-AI, Open-Source Face-Aware Camera Lens Carousel + Auto-Fix & Retouch Studio.
-   Zero paid paywalls, >=44px mobile touch hitboxes, clean dark camera ergonomics. */
+.ot-basic-camera-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  color: #fff;
+  font-family: inherit;
+}
 
-.ot-portrait-live-canvas {
+.ot-basic-camera-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  pointer-events: none !important;
-  z-index: 1;
-  display: block;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* Right-side live portrait tool rail (Auto Fix, Retouch, Hold Compare, Fix Photo) */
-.ot-cam-beauty-rail {
+.ot-basic-camera-canvas.is-visible {
+  opacity: 1;
+}
+
+.ot-basic-camera-actions {
   position: absolute;
-  right: 12px;
-  top: 64px;
-  z-index: 24;
+  top: max(88px, calc(env(safe-area-inset-top) + 84px));
+  right: max(12px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
   pointer-events: auto;
 }
 
-.ot-cam-rail-btn {
+.ot-basic-camera-button {
+  min-width: 76px;
+  min-height: 62px;
+  padding: 9px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  background: rgba(18, 20, 25, 0.76);
+  color: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 5px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 16px;
-  background: rgba(15, 17, 22, 0.56);
-  color: #ffffff;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  cursor: pointer;
-  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.ot-cam-rail-btn svg {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-}
-
-.ot-cam-rail-btn span {
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
-.ot-cam-rail-btn:active {
-  transform: scale(0.93);
-}
-
-.ot-cam-rail-btn[aria-pressed="true"] {
-  background: #ffffff;
-  color: #111318;
-  border-color: #ffffff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-}
-
-.ot-cam-rail-btn.is-autofix[aria-pressed="true"] {
-  background: #f59e0b;
-  color: #111318;
-  border-color: #fde68a;
-}
-
-/* Quiet top-left face-lock & auto-fix readout inside camera stage */
-.ot-cam-status-line {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  z-index: 12;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 12px;
-  background: rgba(12, 14, 18, 0.52);
-  color: rgba(255, 255, 255, 0.92);
+  gap: 5px;
+  font-family: inherit;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.1;
   letter-spacing: 0.01em;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  white-space: nowrap;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.ot-cam-status-line.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+.ot-basic-camera-button svg {
+  width: 22px;
+  height: 22px;
 }
 
-/* Bottom Lens Carousel Overlay (sits cleanly inside camera stage above shutter dock) */
-.ot-cam-lens-dock {
+.ot-basic-camera-button:active,
+.ot-basic-camera-button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.ot-basic-camera-button:focus-visible,
+.ot-basic-camera-ui button:focus-visible,
+.ot-photo-adjust-studio button:focus-visible,
+.ot-photo-adjust-studio input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.ot-basic-camera-drawer {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 72px;
-  z-index: 25;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 16px 0 8px;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.62) 40%, rgba(0, 0, 0, 0.88) 100%);
-  pointer-events: none;
-}
-
-.ot-cam-lens-dock > * {
+  left: 12px;
+  right: 100px;
+  bottom: calc(var(--ot-camera-capture-reserve, 162px) + env(safe-area-inset-bottom) + 10px);
+  max-width: 540px;
+  margin-inline: auto;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  background: rgba(16, 18, 23, 0.86);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   pointer-events: auto;
 }
 
-.ot-cam-look-readout {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
-  white-space: nowrap;
-}
-
-.ot-cam-look-readout small {
-  color: rgba(255, 255, 255, 0.72);
-  font-weight: 500;
-  font-size: 11px;
-}
-
-.ot-cam-lens-strip {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 4px 16px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
-}
-
-.ot-cam-lens-strip::-webkit-scrollbar {
+.ot-basic-camera-drawer[hidden] {
   display: none;
 }
 
-.ot-lens-item {
-  flex: 0 0 auto;
-  scroll-snap-align: center;
+.ot-basic-camera-drawer-top {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.82);
-  cursor: pointer;
-  min-width: 56px;
-  -webkit-tap-highlight-color: transparent;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
 }
 
-.ot-lens-orb {
-  width: 50px;
-  height: 50px;
+.ot-basic-camera-drawer-top button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+.ot-basic-camera-drawer-top svg {
+  width: 14px;
+  height: 14px;
+}
+
+.camera-adjust-tabs,
+.photo-adjust-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.camera-adjust-tabs::-webkit-scrollbar,
+.photo-adjust-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.camera-adjust-tab,
+.photo-adjust-tab {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.76);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.camera-adjust-tab.is-active,
+.photo-adjust-tab.is-active {
+  background: #fff;
+  border-color: #fff;
+  color: #111318;
+}
+
+.camera-adjust-slider-row,
+.photo-adjust-slider-row {
+  display: grid;
+  grid-template-columns: minmax(62px, auto) minmax(80px, 1fr) 34px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.camera-adjust-slider-row[hidden],
+.photo-adjust-slider-row[hidden] {
+  display: none;
+}
+
+.camera-adjust-slider-row input,
+.photo-adjust-slider-row input {
+  width: 100%;
+  accent-color: #fff;
+}
+
+.camera-adjust-slider-row output,
+.photo-adjust-slider-row output {
+  color: rgba(255, 255, 255, 0.82);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ot-basic-camera-status {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--ot-camera-capture-reserve, 162px) + env(safe-area-inset-bottom) + 6px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.48);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.ot-basic-camera-ui.is-compact .ot-basic-camera-actions {
+  top: auto;
+  right: 10px;
+  bottom: calc(var(--ot-camera-capture-reserve, 150px) + env(safe-area-inset-bottom) + 8px);
+  flex-direction: row;
+}
+
+.ot-basic-camera-ui.is-compact .ot-basic-camera-button {
+  min-width: 62px;
+  min-height: 52px;
+  border-radius: 15px;
+  font-size: 10px;
+}
+
+.ot-basic-camera-ui.is-compact .ot-basic-camera-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ot-basic-camera-ui.is-compact .ot-basic-camera-drawer {
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--ot-camera-capture-reserve, 150px) + env(safe-area-inset-bottom) + 66px);
+}
+
+.ot-basic-camera-ui.is-compact .ot-basic-camera-status {
+  display: none;
+}
+
+.ot-photo-adjust-studio {
+  --photo-bg: #0b0d11;
+  --photo-panel: #15181f;
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--photo-bg);
+  color: #f7f7f8;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  overscroll-behavior: contain;
+}
+
+.ot-photo-adjust-header {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ot-photo-adjust-header > div {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+
+.ot-photo-adjust-header strong {
+  font-size: 15px;
+}
+
+.ot-photo-adjust-header small {
+  color: #a9adb7;
+  font-size: 11px;
+}
+
+.ot-photo-adjust-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 50%;
-  padding: 2px;
-  border: 2px solid rgba(255, 255, 255, 0.34);
-  background: rgba(17, 19, 24, 0.6);
+  background: var(--photo-panel);
+  color: inherit;
+}
+
+.ot-photo-adjust-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ot-photo-adjust-icon:disabled {
+  opacity: 0.35;
+}
+
+.ot-photo-adjust-main {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+
+.ot-photo-adjust-preview {
+  position: relative;
+  width: min(100%, 1120px);
+  height: 100%;
+  min-height: 180px;
   display: grid;
   place-items: center;
   overflow: hidden;
-  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+  border-radius: 16px;
+  background:
+    linear-gradient(45deg, #15181e 25%, transparent 25%),
+    linear-gradient(-45deg, #15181e 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #15181e 75%),
+    linear-gradient(-45deg, transparent 75%, #15181e 75%),
+    #101217;
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
 }
 
-.ot-lens-orb svg {
+.ot-photo-adjust-preview canvas {
+  display: block;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  display: block;
-}
-
-.ot-lens-item.is-active .ot-lens-orb {
-  transform: scale(1.13);
-  border-color: #ffffff;
-  border-width: 2.5px;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.24), 0 6px 18px rgba(0, 0, 0, 0.55);
-}
-
-.ot-lens-label {
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.1;
-  max-width: 64px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-}
-
-.ot-lens-item.is-active .ot-lens-label {
-  color: #ffffff;
-  font-weight: 700;
-}
-
-/* Interactive category tabs below carousel (All · Women · Men) */
-.ot-cam-cat-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 12px;
-}
-
-.ot-cam-cat-btn {
-  min-height: 32px;
-  padding: 0 13px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(15, 17, 22, 0.45);
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.ot-cam-cat-btn[aria-selected="true"] {
-  background: #ffffff;
-  color: #111318;
-  border-color: #ffffff;
-}
-
-/* Slide-up Retouch Sliders Drawer inside Live Camera */
-.ot-cam-retouch-drawer {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  z-index: 22;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px 14px;
-  border-radius: 22px;
-  background: rgba(16, 18, 24, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.55);
-  pointer-events: auto;
-}
-
-.ot-cam-retouch-drawer[hidden] {
-  display: none !important;
-}
-
-.ot-retouch-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ot-retouch-head b {
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.ot-retouch-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ot-retouch-chip {
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ot-retouch-chip.is-primary {
-  background: #ffffff;
-  color: #111318;
-  border-color: #ffffff;
-}
-
-.ot-retouch-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: 2px;
-  touch-action: pan-x;
-}
-
-.ot-retouch-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.ot-retouch-tab {
-  flex: 0 0 auto;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ot-retouch-tab[aria-selected="true"] {
-  background: #ffffff;
-  color: #111318;
-  border-color: #ffffff;
-}
-
-.ot-retouch-tab.has-value:not([aria-selected="true"]) {
-  border-color: rgba(245, 158, 11, 0.72);
-  color: #fde68a;
-}
-
-.ot-retouch-slider-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-}
-
-.ot-retouch-slider-row label {
-  font-size: 12px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.88);
-  white-space: nowrap;
-}
-
-.ot-retouch-slider-row input[type="range"] {
-  width: 100%;
-  accent-color: #f59e0b;
-  height: 28px;
-  cursor: pointer;
-}
-
-.ot-retouch-slider-row output {
-  min-width: 34px;
-  text-align: right;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-}
-
-/* Move camera zoom buttons slightly up when lens dock is open so nothing overlaps */
-.cs-studio.is-camera-open.has-live-camera .cs-camera-zoom {
-  bottom: auto !important;
-  top: calc(var(--cs-top) + 56px) !important;
-}
-
-/* ==========================================================================
-   OLDTIME PHOTO FIX & PORTRAIT STUDIO (Standalone Destination to Fix Any Photo)
-   ========================================================================== */
-.ot-fix-studio {
-  position: fixed;
-  inset: 0;
-  z-index: 1550;
-  display: flex;
-  flex-direction: column;
-  background: #0a0b0f;
-  color: #ffffff;
-  font-family: var(--font, "Plus Jakarta Sans", system-ui, sans-serif);
-  touch-action: manipulation;
-  overscroll-behavior: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.ot-fix-top {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: max(10px, env(safe-area-inset-top)) 14px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(10, 11, 15, 0.94);
-}
-
-.ot-fix-top-left,
-.ot-fix-top-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ot-fix-title {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.ot-fix-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ot-fix-icon-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.ot-fix-icon-btn.is-primary {
-  background: #ffffff;
-  color: #111318;
-  border-color: #ffffff;
-}
-
-.ot-fix-icon-btn:disabled {
-  opacity: 0.45;
-}
-
-.ot-fix-stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 14px;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, #161923 0%, #090a0e 76%);
-}
-
-.ot-fix-canvas-wrap {
-  position: relative;
-  max-width: 100%;
-  max-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
-}
-
-.ot-fix-canvas {
-  display: block;
-  max-width: min(94vw, 680px);
-  max-height: 100%;
-  width: auto;
-  height: auto;
   object-fit: contain;
 }
 
-/* Interactive draggable Before / After split curtain */
-.ot-fix-split-line {
+.ot-photo-adjust-preview canvas[hidden] {
+  display: none;
+}
+
+.ot-photo-adjust-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.ot-photo-adjust-empty[hidden] {
+  display: none;
+}
+
+.ot-photo-adjust-empty > span {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: #222631;
+}
+
+.ot-photo-adjust-empty svg {
+  width: 24px;
+  height: 24px;
+}
+
+.ot-photo-adjust-empty strong {
+  font-size: 17px;
+}
+
+.ot-photo-adjust-empty small {
+  max-width: 280px;
+  color: #a9adb7;
+}
+
+.ot-photo-adjust-empty button,
+.ot-photo-adjust-primary {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f5f5;
+  color: #121318;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.ot-photo-adjust-original {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ot-photo-adjust-split {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 50%;
+  z-index: 2;
   width: 2px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 12px rgba(0, 0, 0, 0.65);
+  background: #fff;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
   pointer-events: none;
-  z-index: 4;
 }
 
-.ot-fix-split-line[hidden] {
-  display: none !important;
-}
-
-.ot-fix-split-handle {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #ffffff;
-  color: #111318;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 900;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  pointer-events: auto;
-  cursor: ew-resize;
-  touch-action: none;
-}
-
-.ot-fix-meta-row {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  z-index: 5;
+.ot-photo-compare {
+  width: min(100%, 720px);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-}
-
-.ot-fix-info-text {
-  padding: 5px 10px;
-  border-radius: 10px;
-  background: rgba(12, 14, 18, 0.64);
-  color: rgba(255, 255, 255, 0.92);
+  gap: 12px;
+  padding: 12px 2px 0;
+  color: #b8bbc3;
   font-size: 11px;
-  font-weight: 600;
-  backdrop-filter: blur(8px);
-}
-
-.ot-fix-stage-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  pointer-events: auto;
-}
-
-.ot-fix-stage-btn {
-  min-height: 34px;
-  padding: 0 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(12, 14, 18, 0.68);
-  color: #ffffff;
-  font-size: 11.5px;
   font-weight: 700;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
 }
 
-.ot-fix-stage-btn[aria-pressed="true"] {
-  background: #ffffff;
-  color: #111318;
-  border-color: #ffffff;
-}
-
-/* Empty state if opened without a photo yet */
-.ot-fix-empty {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 28px 24px;
-  text-align: center;
-  max-width: 340px;
-}
-
-.ot-fix-empty h3 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.ot-fix-empty p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.ot-fix-upload-cta {
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 999px;
-  border: 0;
-  background: #ffffff;
-  color: #111318;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-/* Bottom Controls Panel in Photo Fix Studio */
-.ot-fix-controls {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px max(14px, env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
-  background: #12141b;
-}
-
-.ot-fix-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ot-fix-mode-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ot-fix-mode-btn {
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ot-fix-mode-btn[aria-selected="true"] {
-  background: #ffffff;
-  color: #111318;
-  border-color: #ffffff;
-}
-
-.ot-fix-autofix-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(245, 158, 11, 0.55);
-  background: rgba(245, 158, 11, 0.16);
-  color: #fde68a;
-  font-size: 12.5px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ot-fix-autofix-btn[aria-pressed="true"] {
-  background: #f59e0b;
-  color: #111318;
-  border-color: #fde68a;
-}
-
-.ot-fix-autofix-btn svg {
-  width: 15px;
-  height: 15px;
-}
-
-.ot-fix-pane[hidden] {
-  display: none !important;
-}
-
-.ot-fix-filter-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 4px 2px;
-  scrollbar-width: none;
-  touch-action: pan-x;
-}
-
-.ot-fix-filter-strip::-webkit-scrollbar {
+.ot-photo-compare[hidden] {
   display: none;
 }
 
-@media (min-width: 900px) {
-  .ot-fix-studio {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    grid-template-columns: 1fr 380px;
-  }
-  .ot-fix-top {
-    grid-column: 1 / -1;
-  }
-  .ot-fix-stage {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .ot-fix-controls {
-    grid-column: 2;
-    grid-row: 2;
-    border-top: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.09);
-    overflow-y: auto;
-    padding: 18px 18px 24px;
-    gap: 14px;
-  }
-  .ot-fix-filter-strip {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    overflow-x: visible;
-    gap: 12px 8px;
-  }
+.ot-photo-compare input {
+  flex: 1;
+  accent-color: #fff;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ot-cam-rail-btn,
-  .ot-lens-orb,
-  .ot-cam-status-line {
-    transition: none !important;
-  }
+.ot-photo-adjust-footer {
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(11, 13, 17, 0.82), var(--photo-bg) 25%);
 }
 
-.ot-cam-ar-strip {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 4px 16px;
-  scrollbar-width: none;
+.ot-photo-adjust-tools {
+  width: min(100%, 720px);
+  margin: 0 auto 12px;
 }
-.ot-cam-ar-strip::-webkit-scrollbar {
-  display: none;
-}
-.ot-ar-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  border: 1.5px solid rgba(255, 255, 255, 0.16);
-  background: rgba(15, 17, 22, 0.65);
-  color: #fff;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
-  flex-shrink: 0;
+
+.ot-photo-adjust-tools .photo-adjust-tabs {
   justify-content: center;
 }
-.ot-ar-item span {
-  font-size: 20px;
-  line-height: 1;
-}
-.ot-ar-item small {
-  font-size: 9.5px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.85);
-}
-.ot-ar-item.is-active {
-  border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.22);
-  transform: scale(1.06);
+
+.ot-photo-adjust-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 860px);
+  margin: 0 auto;
 }
 
+.ot-photo-adjust-secondary {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: #181b22;
+  color: #f7f7f8;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ot-photo-adjust-secondary svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ot-photo-adjust-secondary[aria-pressed="true"] {
+  background: #2b303a;
+}
+
+.ot-photo-adjust-primary {
+  flex: 0 0 auto;
+  min-width: 112px;
+  cursor: pointer;
+}
+
+.ot-photo-adjust-primary:disabled {
+  opacity: 0.45;
+}
+
+@media (max-width: 560px) {
+  .ot-basic-camera-actions {
+    top: max(84px, calc(env(safe-area-inset-top) + 78px));
+    right: 8px;
+    gap: 6px;
+  }
+
+  .ot-basic-camera-button {
+    min-width: 66px;
+    min-height: 56px;
+    border-radius: 15px;
+    font-size: 10px;
+  }
+
+  .ot-basic-camera-drawer {
+    left: 8px;
+    right: 82px;
+    padding: 10px;
+  }
+
+  .ot-photo-adjust-main {
+    padding: 8px;
+  }
+
+  .ot-photo-adjust-preview {
+    border-radius: 10px;
+  }
+
+  .ot-photo-adjust-footer {
+    padding-inline: 10px;
+  }
+
+  .ot-photo-adjust-actions {
+    gap: 5px;
+  }
+
+  .ot-photo-adjust-secondary {
+    min-height: 40px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .ot-photo-adjust-secondary span {
+    display: none;
+  }
+
+  .ot-photo-adjust-secondary svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .ot-photo-adjust-primary {
+    min-width: 104px;
+    min-height: 40px;
+  }
+}

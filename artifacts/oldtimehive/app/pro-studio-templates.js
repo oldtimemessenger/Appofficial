@@ -1,5 +1,5 @@
 // Studio Pro — 6 Original Branded Categories x 20 Catchy Templates = 120 Tap-to-Edit Templates
-// Plus curated Fonts, Text Presets, Pro Photo Filters, Stickers, and Lightroom/Photoshop Adjustment Definitions.
+// Plus curated fonts, text styles, stickers, and manual adjustment definitions.
 
 export const STUDIO_TEMPLATE_CATEGORIES = [
   { id: "viral-pulse", label: "Viral Pulse" },
@@ -215,63 +215,6 @@ export const STUDIO_SWATCHES = [
   "#ffffff", "#111318", "#facc15", "#f97316", "#ef4444", "#ec4899",
   "#a855f7", "#3b82f6", "#06b6d4", "#10b981", "#fef3c7", "#fecdd3",
   "#e0e7ff", "#d1fae5",
-];
-
-export const STUDIO_FILTER_CATEGORIES = [
-  {
-    id: "viral",
-    label: "Pulse",
-    items: [
-      { id: "none", label: "Original", filter: "none" },
-      { id: "sunbeam", label: "Sunbeam", filter: "brightness(1.06) contrast(1.08) saturate(1.24) sepia(0.12)" },
-      { id: "velvet", label: "Velvet", filter: "contrast(1.16) saturate(0.88) brightness(0.96) sepia(0.08)" },
-      { id: "crisp", label: "HD Crisp", filter: "contrast(1.18) saturate(1.14) brightness(1.03)" },
-      { id: "peach", label: "Peach", filter: "brightness(1.08) saturate(1.18) sepia(0.18) hue-rotate(-8deg)" },
-      { id: "prism", label: "Prism", filter: "contrast(1.14) saturate(1.36) hue-rotate(8deg)" },
-    ],
-  },
-  {
-    id: "fresh",
-    label: "Fresh",
-    items: [
-      { id: "air", label: "Airy", filter: "brightness(1.12) contrast(0.94) saturate(1.08)" },
-      { id: "minty", label: "Dew", filter: "brightness(1.05) saturate(1.12) hue-rotate(14deg)" },
-      { id: "cloud", label: "Cloud", filter: "brightness(1.08) contrast(0.92) saturate(0.85)" },
-      { id: "bloom", label: "Bloom", filter: "brightness(1.09) saturate(1.25) contrast(1.04)" },
-      { id: "nordic", label: "Nordic", filter: "contrast(1.08) saturate(0.78) hue-rotate(-14deg) brightness(1.04)" },
-    ],
-  },
-  {
-    id: "plate",
-    label: "Food",
-    items: [
-      { id: "savory", label: "Savory", filter: "contrast(1.15) saturate(1.35) sepia(0.1)" },
-      { id: "espresso", label: "Roast", filter: "contrast(1.2) saturate(0.92) sepia(0.26) brightness(0.95)" },
-      { id: "matcha", label: "Matcha", filter: "saturate(1.22) contrast(1.06) hue-rotate(18deg)" },
-      { id: "glaze", label: "Glaze", filter: "brightness(1.07) contrast(1.12) saturate(1.28)" },
-    ],
-  },
-  {
-    id: "cinema",
-    label: "Cinema",
-    items: [
-      { id: "teal-amber", label: "Blockbuster", filter: "contrast(1.22) saturate(1.15) sepia(0.16) hue-rotate(-10deg)" },
-      { id: "noir", label: "Noir B&W", filter: "grayscale(1) contrast(1.35) brightness(0.96)" },
-      { id: "silver", label: "Silver", filter: "grayscale(1) contrast(1.08) brightness(1.1)" },
-      { id: "dusk", label: "Dusk", filter: "contrast(1.18) brightness(0.9) saturate(1.2) hue-rotate(-18deg)" },
-      { id: "matrix", label: "Midnight", filter: "contrast(1.26) brightness(0.88) saturate(0.92) hue-rotate(16deg)" },
-    ],
-  },
-  {
-    id: "film",
-    label: "35mm",
-    items: [
-      { id: "kodak", label: "Gold 200", filter: "sepia(0.24) contrast(1.1) saturate(1.24) brightness(1.04)" },
-      { id: "portra", label: "Portra", filter: "sepia(0.14) contrast(1.04) saturate(1.12) brightness(1.06)" },
-      { id: "disposable", label: "90s Cam", filter: "contrast(1.18) saturate(1.16) sepia(0.2) hue-rotate(6deg)" },
-      { id: "faded", label: "Faded Tape", filter: "contrast(0.86) brightness(1.08) sepia(0.22) saturate(0.86)" },
-    ],
-  },
 ];
 
 export const STUDIO_ADJUST_DEFS = [

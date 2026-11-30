@@ -404,7 +404,7 @@
 .cs-studio .cs-qs-btn:active { transform:scale(.94); }
 
 /* Camera viewport & floating zoom pill */
-.cs-studio.is-camera-open { --cs-dock-h:162px; }
+.cs-studio.is-camera-open { --cs-dock-h:clamp(188px,22dvh,232px); }
 .cs-studio .cs-camera-zoom { display:none; }
 .cs-studio.is-camera-open.has-live-camera .cs-camera-zoom {
   position:absolute;
@@ -476,7 +476,7 @@
 
 /* Bottom capture controls: Icon-only Upload + Shutter + Canvas + Icon-only mode dock */
 .cs-studio.is-camera-open .cs-capture {
-  --cs-dock-h:162px;
+  --cs-dock-h:clamp(188px,22dvh,232px);
   position:absolute;
   z-index:26;
   left:0;
@@ -698,7 +698,24 @@
   .cs-studio .cs-create-mode-dock button { width:40px; height:38px; }
 }
 @media (max-height:520px) and (orientation:landscape) {
-  .cs-studio.is-camera-open .cs-capture { padding:10px 14px 10px; gap:8px; }
+  .cs-studio.is-camera-open .cs-capture {
+    left:auto;
+    right:0;
+    top:0;
+    bottom:0;
+    width:140px;
+    height:100%;
+    padding:10px 14px 10px;
+    gap:8px;
+  }
+  .cs-studio.is-camera-open .cs-capture-row {
+    width:auto;
+    grid-template-columns:none;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+  }
   .cs-studio.is-camera-open .cs-shutter { width:62px; height:62px; }
   .cs-studio .cs-qs-card { padding:12px 14px; gap:8px; }
 }

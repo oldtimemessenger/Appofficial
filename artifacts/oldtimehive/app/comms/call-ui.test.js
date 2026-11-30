@@ -30,3 +30,11 @@ test("call screen uses a photo backdrop and has no boxes around the action row",
   assert.match(callStyles, /\.ot-control > span\s*\{[^}]*border-radius:50%[^}]*backdrop-filter:blur/);
   assert.match(callStyles, /#ot-self-view > video#ot-local\s*\{[^}]*inset:0[^}]*width:100%[^}]*height:100%[^}]*object-fit:cover/);
 });
+
+test("video calls expose only basic image adjustments, not face or AR effects", () => {
+  assert.match(comms, /BasicCallImageAdjustmentEngine/);
+  assert.match(comms, /Image Adjustments/);
+  assert.match(comms, /data-call-adjust-key="\$\{item\.key\}"/);
+  assert.doesNotMatch(comms, /CallFaceStudioEngine|Face Filters|data-st-filter|data-st-cartoon|data-st-glasses|data-st-bg/);
+  assert.doesNotMatch(comms, /PORTRAIT_FILTERS|ANIMATED_GLASSES|CARTOON_MASCOTS|BACKDROP_PRESETS/);
+});
