@@ -497,12 +497,12 @@ const paths = {
   collapse: L.minimize2,
   split: L.columns2,
 
-  // Modern sculpted Community post action icons (sleek contemporary social geometry)
-  communityHeart: '<path d="M12 20.6c-.45 0-.9-.16-1.26-.47C6.64 16.58 3.25 13.45 3.25 9.15 3.25 6.08 5.6 3.75 8.55 3.75c1.5 0 2.72.66 3.45 1.72.73-1.06 1.95-1.72 3.45-1.72 2.95 0 5.3 2.33 5.3 5.4 0 4.3-3.39 7.43-7.49 10.98-.36.31-.81.47-1.26.47Z"/>',
-  communityComment: '<path d="M20.25 11.6c0 4.35-3.7 7.85-8.25 7.85-1.25 0-2.44-.27-3.51-.75L4.1 20.15c-.58.19-1.13-.36-.94-.94l1.45-4.38a7.48 7.48 0 0 1-.86-3.23c0-4.35 3.7-7.85 8.25-7.85s8.25 3.5 8.25 7.85Z"/>',
-  communityRepost: '<path d="M17.5 4.25 20.75 7.5 17.5 10.75"/><path d="M4.25 11.5v-1a3 3 0 0 1 3-3h13.5"/><path d="M6.5 19.75 3.25 16.5 6.5 13.25"/><path d="M19.75 12.5v1a3 3 0 0 1-3 3H3.25"/>',
-  communityBookmark: '<path d="M6.25 4.75A2.25 2.25 0 0 1 8.5 2.5h7a2.25 2.25 0 0 1 2.25 2.25v16.1a.65.65 0 0 1-1.04.52L12 17.75l-4.71 3.62a.65.65 0 0 1-1.04-.52V4.75Z"/>',
-  communityShare: '<path d="M21.2 4.1 10.4 14.9"/><path d="M21.2 4.1 14.4 20.4a.55.55 0 0 1-1.03-.04l-2.97-5.46-5.46-2.97a.55.55 0 0 1-.04-1.03L21.2 4.1Z"/>',
+  // Community post action icons (exact unified app icons matching full-screen post view)
+  communityHeart: '<path d="M12 20.5C11.65 20.5 11.3 20.38 11 20.14C6.2 16.25 2.5 12.95 2.5 8.75C2.5 5.6 5 3.4 8.05 3.4C9.8 3.4 11.28 4.25 12 5.6C12.72 4.25 14.2 3.4 15.95 3.4C19 3.4 21.5 5.6 21.5 8.75C21.5 12.95 17.8 16.25 13 20.14C12.7 20.38 12.35 20.5 12 20.5Z"/>',
+  communityComment: '<path d="M12 3.5C17.19 3.5 21.4 6.86 21.4 11C21.4 15.14 17.19 18.5 12 18.5C10.75 18.5 9.55 18.32 8.48 17.95C7.1 18.95 5.5 19.65 4.2 19.9C4.95 18.65 5.25 17.35 5.02 16.02C3.5 14.7 2.6 12.95 2.6 11C2.6 6.86 6.81 3.5 12 3.5Z"/>',
+  communityRepost: '<path d="M3.4 9.2L6.8 5.8L10.2 9.2"/><path d="M6.8 5.8V16C6.8 17.2 7.8 18.2 9 18.2H13.2"/><path d="M20.6 14.8L17.2 18.2L13.8 14.8"/><path d="M17.2 18.2V8C17.2 6.8 16.2 5.8 15 5.8H10.8"/>',
+  communityBookmark: '<path d="M5.2 5.2C5.2 3.98 6.18 3 7.4 3H16.6C17.82 3 18.8 3.98 18.8 5.2V20.5L12 15.8L5.2 20.5V5.2Z"/>',
+  communityShare: '<path d="M13.2 4.1L21.2 11.4L13.2 18.7V14.7C8.8 14.7 5.4 16.2 3.2 19.6C3.6 12.6 7.4 8.2 13.2 8.2V4.1Z"/>',
 };
 
 export const ICON_STROKE_WIDTH = 1.75;
@@ -544,11 +544,11 @@ icons.playOn = icons.playFilled;
 icons.commentFilled = icon("comment");
 icons.repost = icon("repost");
 icons.share = icon("share");
-icons.communityHeart = icon("communityHeart", false, 1.9);
-icons.communityHeartOn = icon("communityHeart", true, 1.9);
-icons.communityComment = icon("communityComment", false, 1.9);
-icons.communityRepost = icon("communityRepost", false, 1.95);
-icons.communityBookmark = icon("communityBookmark", false, 1.9);
-icons.communityBookmarkOn = icon("communityBookmark", true, 1.9);
-icons.communityShare = icon("communityShare", false, 1.9);
+icons.communityHeart = icons.heart;
+icons.communityHeartOn = icons.heartOn;
+icons.communityComment = icons.comment;
+icons.communityRepost = icons.repost;
+icons.communityBookmark = icons.bookmark;
+icons.communityBookmarkOn = icons.bookmarkOn;
+icons.communityShare = icons.share;
 export const messageIcons = { ...icons, comment: icons.messages };

@@ -520,8 +520,22 @@ export function renderStashedNotesMarkup({
     </section>
   `;
 
+  const goOnAirBanner = `
+    <div class="ot-notes-air-banner">
+      <button type="button" class="ot-notes-air-btn" data-go-on-air aria-label="Go On Air with Live Audio Room">
+        <span class="ot-notes-air-circle">${renderIcon("mic")}</span>
+        <span class="ot-notes-air-copy">
+          <b>Go On Air</b>
+          <span>Start a live audio room &amp; invite friends</span>
+        </span>
+        <span class="ot-notes-air-arrow">›</span>
+      </button>
+    </div>
+  `;
+
   return `
     <div class="ot-stashed-notes-wrap">
+      ${goOnAirBanner}
       ${bubbleStrip}
       ${inlineComposer}
       ${yourNotesSection}

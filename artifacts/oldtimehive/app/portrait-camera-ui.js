@@ -18,6 +18,7 @@ import {
   isPortraitEnhancementActive,
   PortraitBeautyRenderer,
 } from "./portrait-beauty-filters.js";
+import { OldtimeARFilterEngine, AR_3D_FILTERS } from "./ar-filter-engine.js";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -73,6 +74,17 @@ export function mountLivePortraitCamera({
   liveCanvas.setAttribute("aria-hidden", "true");
   stageEl.appendChild(liveCanvas);
 
+  // 3D AR Canvas overlay for Three.js 3D accessories (MediaPipe FaceMesh + Three.js)
+  const arCanvas = document.createElement("canvas");
+  arCanvas.className = "ot-ar-three-canvas";
+  arCanvas.setAttribute("aria-hidden", "true");
+  arCanvas.style.cssText = "position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2;";
+  stageEl.appendChild(arCanvas);
+
+  const arEngine = new OldtimeARFilterEngine(videoEl, arCanvas, stageEl);
+  void arEngine.init();
+  let active3DId = "none";
+
   // Quiet status readout (Face locked / Auto Fix)
   const statusLine = document.createElement("div");
   statusLine.className = "ot-cam-status-line";
@@ -99,12 +111,20 @@ export function mountLivePortraitCamera({
   `;
   stageEl.appendChild(rail);
 
-  // Bottom circular lens carousel + category tabs (inspired by Snapchat/FaceApp lens bar)
+  // Bottom circular lens carousel + 3D AR strip + category tabs
   const dock = document.createElement("div");
   dock.className = "ot-cam-lens-dock";
   if (compact) dock.style.paddingBottom = "8px";
   dock.innerHTML = `
     <div class="ot-cam-look-readout" data-ot-readout></div>
+    <div class="ot-cam-ar-strip" role="listbox" aria-label="3D AR accessories" data-ot-ar-strip>
+      ${AR_3D_FILTERS.map(ar => `
+        <button type="button" class="ot-ar-item${ar.id === active3DId ? " is-active" : ""}" data-ot-ar="${ar.id}" role="option" aria-selected="${ar.id === active3DId}">
+          <span>${ar.icon}</span>
+          <small>${esc(ar.name)}</small>
+        </button>
+      `).join("")}
+    </div>
     <div class="ot-cam-lens-strip" role="listbox" aria-label="Portrait filters" data-ot-strip></div>
     <div class="ot-cam-cat-tabs" role="tablist" aria-label="Filter categories" data-ot-cats>
       ${PORTRAIT_FILTER_CATEGORIES.map(c => `
@@ -113,6 +133,20 @@ export function mountLivePortraitCamera({
     </div>
   `;
   stageEl.appendChild(dock);
+
+  dock.addEventListener("click", e => {
+    const btn = e.target.closest("[data-ot-ar]");
+    if (!btn) return;
+    e.stopPropagation();
+    active3DId = btn.dataset.otAr;
+    arEngine.setFilter(active3DId);
+    dock.querySelectorAll("[data-ot-ar]").forEach(b => {
+      b.classList.toggle("is-active", b.dataset.otAr === active3DId);
+      b.setAttribute("aria-selected", String(b.dataset.otAr === active3DId));
+    });
+    const selectedAr = AR_3D_FILTERS.find(a => a.id === active3DId);
+    toast(selectedAr ? `3D AR: ${selectedAr.name}` : "3D AR off");
+  });
 
   // Slide-up Retouch Drawer
   const drawer = document.createElement("div");
@@ -374,6 +408,10 @@ export function mountLivePortraitCamera({
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(rafId);
+      arEngine.dispose();
+      arCanvas.width = 0;
+      arCanvas.height = 0;
+      arCanvas.remove();
       tracker.dispose();
       renderer.dispose();
       liveCanvas.width = 0;

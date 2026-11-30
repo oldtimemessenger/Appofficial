@@ -116,10 +116,13 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overflow-x: clip;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: calc(68px + env(safe-area-inset-top, 0px)) 16px calc(92px + env(safe-area-inset-bottom, 0px));
+  padding: calc(76px + env(safe-area-inset-top, 0px)) 20px calc(110px + env(safe-area-inset-bottom, 0px));
   background: #ffffff;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Sticky bottom counter with soft white fade */
@@ -176,6 +179,9 @@
   width: 100%;
   color: #111318;
   background: transparent;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ot-ip-hero {

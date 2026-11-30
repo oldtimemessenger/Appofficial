@@ -2627,7 +2627,7 @@ function shell(inner, mode, { hideNav = false } = {}) {
     };
   });
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => navigateMainSection(b.dataset.tab));
-  if (app.querySelector("#create-open")) app.querySelector("#create-open").onclick = () => openHomeCreate();
+  if (app.querySelector("#create-open")) app.querySelector("#create-open").onclick = () => openCameraLanding();
   app.querySelectorAll('#back, #playall').forEach(button => {
     const symbols = { "←": ["back", "Back"], "✕": ["close", "Close"], "▶": ["play", "Play"] };
     const replacement = symbols[button.textContent.trim()];
@@ -4121,8 +4121,10 @@ function storiesLibrary() {
   };
   const createStory = () => openStoryPageCamera();
   app.querySelectorAll("[data-stories-create]").forEach(button => { button.onclick = createStory; });
-  app.querySelectorAll("[data-stories-on-air]").forEach(button => {
-    button.onclick = () => openLiveRadioComposer(liveRadioCallbacks());
+  app.querySelectorAll("[data-go-on-air]").forEach(button => {
+    button.onclick = () => {
+      openLiveRadioComposer();
+    };
   });
   const openStoriesFindFriends = () => {
     openFindFriendsScreen({
@@ -5153,20 +5155,21 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
       : "";
     const communityRepostCount = Number(p.repostCount ?? (p.reposts || []).length);
     const communityReposted = Boolean(p.repostedByMe) || (p.reposts || []).includes(me.id);
-    const communityRepostAction = communityPostContext && !mediaViewer
+    const communityRepostAction = communityPostContext
       ? `<button class="act ${communityReposted ? "on" : ""}" data-repost="${esc(p.id)}" aria-label="${communityReposted ? "Remove repost" : "Repost"}" aria-pressed="${communityReposted}">${ic.repost}<span class="act-count">${fmt(communityRepostCount)}</span></button>`
-      : "";
-    const communityViewsAction = communityPostContext && !mediaViewer && Number.isSafeInteger(p.measuredViews) && p.measuredViews >= 0
-      ? `<span class="ot-view-metric" aria-label="${fmt(p.measuredViews)} views" title="${fmt(p.measuredViews)} views">${ic.viewBars}<span>${fmt(p.measuredViews)}</span></span>`
       : "";
      const unifiedMediaActions = renderKind !== "text" && (!communityPostContext || mediaViewer);
      const actions = homeMediaViewer
        ? `${likeAction}${commentAction}${shareIconButton}${homeViewerRemixAction}`
+       : communityPostContext && !placesViewer
+       ? `${commentAction}
+        ${communityRepostAction}
+        ${likeAction}
+        ${saveAction}
+        ${shareIconButton}`
        : unifiedMediaActions
        ? `${likeAction}
-        ${communityRepostAction}
         ${commentAction}
-        ${communityViewsAction}
         ${saveAction}
         ${shareIconButton}`
       : profileViewer
@@ -7993,7 +7996,7 @@ function openShareDetailsWhenReady(editorResult) {
 
 function openCameraLanding() {
   stopCameraLanding();
-  openUniversalCreation({startCamera:true});
+  legacyCameraLanding();
 }
 function legacyCameraLanding() {
   stopCameraLanding();
@@ -11799,18 +11802,18 @@ function communityPostCard(post) {
   const friendRepostCount = Number.isSafeInteger(post.friendRepostCount) ? post.friendRepostCount : friendReposts.length;
   const repostSummary = compactRepostSummary(friendReposts, friendRepostCount);
   const repostAttribution = repostSummary
-    ? `<div class="community-repost-attribution" aria-label="${esc(repostSummary.label)}"><span aria-hidden="true">${ic.communityRepost}</span><span>Reposted by <b>${esc(repostSummary.firstName)}${repostSummary.extraLabel ? ` ${esc(repostSummary.extraLabel)}` : ""}</b></span></div>`
+    ? `<div class="community-repost-attribution" aria-label="${esc(repostSummary.label)}"><span aria-hidden="true">${ic.repost}</span><span>Reposted by <b>${esc(repostSummary.firstName)}${repostSummary.extraLabel ? ` ${esc(repostSummary.extraLabel)}` : ""}</b></span></div>`
     : "";
   const items = communityMediaItems(post, media);
   const layout = communityMediaLayout(items);
   const posterAttr = posterReference => isLocalMedia(posterReference)
     ? `data-local-poster="${esc(posterReference)}"`
     : posterReference ? `poster="${esc(renderMediaUrl(posterReference))}"` : "";
-  const likeButton = `<button type="button" class="cpa-btn cpa-like${liked ? " is-active" : ""}" data-like="${esc(post.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${liked ? ic.communityHeartOn : ic.communityHeart}<span>${likeCount > 0 ? fmt(likeCount) : ""}</span></button>`;
-  const repostButton = `<button type="button" class="cpa-btn cpa-repost${reposted ? " is-active" : ""}" data-repost="${esc(post.id)}" aria-label="${reposted ? "Remove repost" : "Repost"}" aria-pressed="${reposted}">${ic.communityRepost}<span>${repostCount > 0 ? fmt(repostCount) : ""}</span></button>`;
-  const commentButton = `<button type="button" class="cpa-btn cpa-comment" data-community-reply="${esc(post.id)}" aria-label="Reply to post">${ic.communityComment}<span>${commentCount > 0 ? fmt(commentCount) : ""}</span></button>`;
-  const saveButton = `<button type="button" class="cpa-btn cpa-save${saved ? " is-active" : ""}" data-save="${esc(post.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.communityBookmarkOn : ic.communityBookmark}<span>${saveCount > 0 ? fmt(saveCount) : ""}</span></button>`;
-  const shareButton = `<button type="button" class="cpa-btn cpa-share" data-share="${esc(post.id)}" aria-label="Share post">${ic.communityShare}</button>`;
+  const likeButton = `<button type="button" class="cpa-btn cpa-like${liked ? " is-active" : ""}" data-like="${esc(post.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${liked ? ic.heartOn : ic.heart}<span>${likeCount > 0 ? fmt(likeCount) : ""}</span></button>`;
+  const repostButton = `<button type="button" class="cpa-btn cpa-repost${reposted ? " is-active" : ""}" data-repost="${esc(post.id)}" aria-label="${reposted ? "Remove repost" : "Repost"}" aria-pressed="${reposted}">${ic.repost}<span>${repostCount > 0 ? fmt(repostCount) : ""}</span></button>`;
+  const commentButton = `<button type="button" class="cpa-btn cpa-comment" data-community-reply="${esc(post.id)}" aria-label="Reply to post">${ic.comment}<span>${commentCount > 0 ? fmt(commentCount) : ""}</span></button>`;
+  const saveButton = `<button type="button" class="cpa-btn cpa-save${saved ? " is-active" : ""}" data-save="${esc(post.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.bookmarkOn : ic.bookmark}<span>${saveCount > 0 ? fmt(saveCount) : ""}</span></button>`;
+  const shareButton = `<button type="button" class="cpa-btn cpa-share" data-share="${esc(post.id)}" aria-label="Share post">${ic.share}</button>`;
   const isOwner = post.author === currentUser?.id;
   const followMarkup = feedFollowButton({
     author,

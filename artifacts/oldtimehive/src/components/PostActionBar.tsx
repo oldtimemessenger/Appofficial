@@ -1,17 +1,57 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowUp,
-  Bookmark,
   Check,
   CornerUpLeft,
   Heart,
-  MessageCircle,
-  Share2,
   ThumbsDown,
   Trash2,
   X,
 } from 'lucide-react';
 import { ShareBottomSheet } from './ShareBottomSheet';
+
+function CommentIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3.5C17.19 3.5 21.4 6.86 21.4 11C21.4 15.14 17.19 18.5 12 18.5C10.75 18.5 9.55 18.32 8.48 17.95C7.1 18.95 5.5 19.65 4.2 19.9C4.95 18.65 5.25 17.35 5.02 16.02C3.5 14.7 2.6 12.95 2.6 11C2.6 6.86 6.81 3.5 12 3.5Z" />
+    </svg>
+  );
+}
+
+function RepostIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.4 9.2L6.8 5.8L10.2 9.2" />
+      <path d="M6.8 5.8V16C6.8 17.2 7.8 18.2 9 18.2H13.2" />
+      <path d="M20.6 14.8L17.2 18.2L13.8 14.8" />
+      <path d="M17.2 18.2V8C17.2 6.8 16.2 5.8 15 5.8H10.8" />
+    </svg>
+  );
+}
+
+function HeartActionIcon({ className, filled = false }: { className?: string; filled?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20.5C11.65 20.5 11.3 20.38 11 20.14C6.2 16.25 2.5 12.95 2.5 8.75C2.5 5.6 5 3.4 8.05 3.4C9.8 3.4 11.28 4.25 12 5.6C12.72 4.25 14.2 3.4 15.95 3.4C19 3.4 21.5 5.6 21.5 8.75C21.5 12.95 17.8 16.25 13 20.14C12.7 20.38 12.35 20.5 12 20.5Z" />
+    </svg>
+  );
+}
+
+function BookmarkActionIcon({ className, filled = false }: { className?: string; filled?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5.2 5.2C5.2 3.98 6.18 3 7.4 3H16.6C17.82 3 18.8 3.98 18.8 5.2V20.5L12 15.8L5.2 20.5V5.2Z" />
+    </svg>
+  );
+}
+
+function ShareActionIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M13.2 4.1L21.2 11.4L13.2 18.7V14.7C8.8 14.7 5.4 16.2 3.2 19.6C3.6 12.6 7.4 8.2 13.2 8.2V4.1Z" />
+    </svg>
+  );
+}
 
 export interface PostComment {
   id: string;
@@ -357,26 +397,6 @@ export function PostActionBar({
       >
         <div className="flex items-center gap-1">
           <button
-            type="button"
-            onClick={handleLike}
-            aria-pressed={liked}
-            aria-label={liked ? `Unlike post (${likeCount} likes)` : `Like post (${likeCount} likes)`}
-            className={`group inline-flex ${buttonHeight} items-center gap-1.5 rounded-xl font-semibold tabular-nums transition-all duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] ${
-              liked
-                ? 'bg-[#fe2c55]/10 text-[#fe2c55] hover:bg-[#fe2c55]/15 active:bg-[#fe2c55]/20'
-                : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
-            }`}
-          >
-            <Heart
-              className={`${iconClass} transition-transform duration-150 group-hover:scale-110 group-active:scale-95 ${
-                liked ? 'fill-[#fe2c55] text-[#fe2c55]' : ''
-              }`}
-              strokeWidth={1.85}
-            />
-            <span>{likeCount > 0 ? likeCount.toLocaleString() : 'Like'}</span>
-          </button>
-
-          <button
             ref={commentButtonRef}
             type="button"
             onClick={handleCommentButtonClick}
@@ -389,59 +409,96 @@ export function PostActionBar({
                 : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
             }`}
           >
-            <MessageCircle
+            <CommentIcon
               className={`${iconClass} transition-transform duration-150 group-hover:scale-105 ${
-                isCommentPanelOpen ? 'fill-[#007aff]/15 text-[#007aff]' : ''
+                isCommentPanelOpen ? 'text-[#007aff]' : ''
               }`}
-              strokeWidth={1.85}
             />
             <span>{totalCommentCount > 0 ? totalCommentCount.toLocaleString() : 'Comment'}</span>
           </button>
 
           <button
-            ref={shareButtonRef}
             type="button"
-            onClick={handleShare}
-            aria-expanded={isShareSheetOpen}
-            aria-controls={`share-sheet-${postId}`}
-            aria-label={sharedRecently ? 'Post shared' : `Share post (${shareCount})`}
+            onClick={() => handleRepostToggle(!reposted)}
+            aria-pressed={reposted}
+            aria-label={reposted ? 'Undo repost' : 'Repost'}
             className={`group inline-flex ${buttonHeight} items-center gap-1.5 rounded-xl font-semibold tabular-nums transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] ${
-              sharedRecently
+              reposted
                 ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80'
-                : isShareSheetOpen
-                  ? 'bg-[#007aff]/10 text-[#007aff] hover:bg-[#007aff]/15'
-                  : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
+                : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
             }`}
           >
-            {sharedRecently ? (
-              <Check className={iconClass} strokeWidth={2} />
-            ) : (
-              <Share2
-                className={`${iconClass} transition-transform duration-150 group-hover:scale-105`}
-                strokeWidth={1.85}
-              />
-            )}
-            <span>
-              {sharedRecently ? 'Shared' : shareCount > 0 ? shareCount.toLocaleString() : 'Share'}
-            </span>
+            <RepostIcon
+              className={`${iconClass} transition-transform duration-150 group-hover:scale-105 ${
+                reposted ? 'text-emerald-600' : ''
+              }`}
+            />
+            <span>Repost</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLike}
+            aria-pressed={liked}
+            aria-label={liked ? `Unlike post (${likeCount} likes)` : `Like post (${likeCount} likes)`}
+            className={`group inline-flex ${buttonHeight} items-center gap-1.5 rounded-xl font-semibold tabular-nums transition-all duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] ${
+              liked
+                ? 'bg-[#fe2c55]/10 text-[#fe2c55] hover:bg-[#fe2c55]/15 active:bg-[#fe2c55]/20'
+                : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
+            }`}
+          >
+            <HeartActionIcon
+              filled={liked}
+              className={`${iconClass} transition-transform duration-150 group-hover:scale-110 group-active:scale-95 ${
+                liked ? 'text-[#fe2c55]' : ''
+              }`}
+            />
+            <span>{likeCount > 0 ? likeCount.toLocaleString() : 'Like'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSave}
+            aria-pressed={saved}
+            aria-label={saved ? 'Remove from saved' : 'Save post'}
+            className={`inline-flex ${compact ? 'h-9 w-9' : 'h-11 w-11'} items-center justify-center rounded-xl transition-all duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] ${
+              saved
+                ? 'bg-[#111318]/[0.08] text-[#111318] hover:bg-[#111318]/[0.12]'
+                : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
+            }`}
+          >
+            <BookmarkActionIcon
+              filled={saved}
+              className={`${iconClass} ${saved ? 'text-[#111318]' : ''}`}
+            />
           </button>
         </div>
 
         <button
+          ref={shareButtonRef}
           type="button"
-          onClick={handleSave}
-          aria-pressed={saved}
-          aria-label={saved ? 'Remove from saved' : 'Save post'}
-          className={`inline-flex ${compact ? 'h-9 w-9' : 'h-11 w-11'} items-center justify-center rounded-xl transition-all duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] ${
-            saved
-              ? 'bg-[#111318]/[0.08] text-[#111318] hover:bg-[#111318]/[0.12]'
-              : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
+          onClick={handleShare}
+          aria-expanded={isShareSheetOpen}
+          aria-controls={`share-sheet-${postId}`}
+          aria-label={sharedRecently ? 'Post shared' : `Share post (${shareCount})`}
+          className={`group inline-flex ${buttonHeight} items-center gap-1.5 rounded-xl font-semibold tabular-nums transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] ${
+            sharedRecently
+              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80'
+              : isShareSheetOpen
+                ? 'bg-[#007aff]/10 text-[#007aff] hover:bg-[#007aff]/15'
+                : 'text-[#6c727f] hover:bg-[#eff1f6] hover:text-[#111318] active:bg-[#e5e8f0]'
           }`}
         >
-          <Bookmark
-            className={`${iconClass} ${saved ? 'fill-[#111318] text-[#111318]' : ''}`}
-            strokeWidth={1.85}
-          />
+          {sharedRecently ? (
+            <Check className={iconClass} strokeWidth={2} />
+          ) : (
+            <ShareActionIcon
+              className={`${iconClass} transition-transform duration-150 group-hover:scale-105`}
+            />
+          )}
+          <span>
+            {sharedRecently ? 'Shared' : shareCount > 0 ? shareCount.toLocaleString() : 'Share'}
+          </span>
         </button>
       </div>
 

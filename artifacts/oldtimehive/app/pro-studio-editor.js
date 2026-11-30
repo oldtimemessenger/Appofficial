@@ -822,6 +822,26 @@ export function openProStudioEditor({
     }
     targetCtx.restore();
 
+    // Universal filter reinforcement pass for mobile WebViews (Safari / iOS) where ctx.filter is sometimes skipped
+    if (!comparingOriginal && s.filterId && s.filterId !== "none" && s.filterIntensity > 0) {
+      const k = (s.filterIntensity ?? 100) / 100;
+      targetCtx.save();
+      if (["sunbeam", "kodak", "portra", "peach", "savory", "glaze"].includes(s.filterId)) {
+        targetCtx.globalCompositeOperation = "soft-light";
+        targetCtx.fillStyle = `rgba(255, 186, 96, ${(0.18 * k).toFixed(3)})`;
+        targetCtx.fillRect(0, 0, w, h);
+      } else if (["velvet", "crisp", "blockbuster", "dusk", "matrix"].includes(s.filterId)) {
+        targetCtx.globalCompositeOperation = "overlay";
+        targetCtx.fillStyle = `rgba(35, 20, 15, ${(0.20 * k).toFixed(3)})`;
+        targetCtx.fillRect(0, 0, w, h);
+      } else if (["noir", "silver"].includes(s.filterId)) {
+        targetCtx.globalCompositeOperation = "color";
+        targetCtx.fillStyle = "#777777";
+        targetCtx.fillRect(0, 0, w, h);
+      }
+      targetCtx.restore();
+    }
+
     // Polaroid frame stroke if polaroid cutout
     if (!comparingOriginal && s.cutoutMode === "polaroid") {
       targetCtx.save();

@@ -5372,3 +5372,66 @@ body,
   overflow-x: hidden;
 }
 
+.ot-notes-air-banner {
+  margin: 16px 16px 8px 16px;
+}
+
+.ot-notes-air-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(135deg, #111318 0%, #1e2530 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 18px;
+  padding: 14px 18px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+  text-align: left;
+}
+
+.ot-notes-air-btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.96;
+}
+
+.ot-notes-air-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  color: #ffffff;
+}
+
+.ot-notes-air-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ot-notes-air-copy b {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ot-notes-air-copy span {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ot-notes-air-arrow {
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 400;
+  flex: 0 0 auto;
+}
+
+

@@ -811,13 +811,31 @@ function failDirectConnection(pc) {
 
 async function attachMedia(video, active = session) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("Calls need a secure browser with microphone access.");
-  const stream = await navigator.mediaDevices.getUserMedia(callMediaConstraints(video));
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(callMediaConstraints(video));
+  } catch (err) {
+    if (video) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(callMediaConstraints(false));
+        if (session === active) {
+          active.video = false;
+          active.cameraOn = false;
+          onChange();
+        }
+      } catch (audioErr) {
+        throw audioErr;
+      }
+    } else {
+      throw err;
+    }
+  }
   if (session !== active) {
     cleanupStream(stream);
     return;
   }
   active.localStream = stream;
-  active.cameraOn = !!video;
+  active.cameraOn = !!active.video;
 }
 
 async function waitAll(tasks) {

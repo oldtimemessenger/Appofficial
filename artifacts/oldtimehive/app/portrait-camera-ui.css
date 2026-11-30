@@ -8,17 +8,17 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  pointer-events: none;
-  z-index: 2;
+  pointer-events: none !important;
+  z-index: 1;
   display: block;
 }
 
 /* Right-side live portrait tool rail (Auto Fix, Retouch, Hold Compare, Fix Photo) */
 .ot-cam-beauty-rail {
   position: absolute;
-  right: 10px;
-  top: 56px;
-  z-index: 14;
+  right: 12px;
+  top: 64px;
+  z-index: 24;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -107,19 +107,19 @@
   transform: translateY(0);
 }
 
-/* Bottom Lens Carousel Overlay (sits cleanly inside camera stage right above shutter dock) */
+/* Bottom Lens Carousel Overlay (sits cleanly inside camera stage above shutter dock) */
 .ot-cam-lens-dock {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  z-index: 15;
+  bottom: 72px;
+  z-index: 25;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 20px 0 10px;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 42%, rgba(0, 0, 0, 0.82) 100%);
+  padding: 16px 0 8px;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.62) 40%, rgba(0, 0, 0, 0.88) 100%);
   pointer-events: none;
 }
 
@@ -739,3 +739,47 @@
     transition: none !important;
   }
 }
+
+.ot-cam-ar-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 16px;
+  scrollbar-width: none;
+}
+.ot-cam-ar-strip::-webkit-scrollbar {
+  display: none;
+}
+.ot-ar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 17, 22, 0.65);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.ot-ar-item span {
+  font-size: 20px;
+  line-height: 1;
+}
+.ot-ar-item small {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+.ot-ar-item.is-active {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.22);
+  transform: scale(1.06);
+}
+
