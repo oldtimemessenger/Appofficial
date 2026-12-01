@@ -1,0 +1,1 @@
+- [App cost expectations](live-media-costs.md) — user wants the cheapest architecture for 100k users under $100; do not promise unlimited free live media.

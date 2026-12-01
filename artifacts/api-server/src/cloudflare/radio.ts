@@ -240,10 +240,14 @@ async function callCloudflareSfu(
     body: JSON.stringify(payload),
   });
   const parsed = await res.json().catch(() => ({})) as Record<string, unknown>;
-  if (!res.ok) {
-    throw new ApiError(502, typeof parsed.errorDescription === "string"
-      ? parsed.errorDescription
-      : "Live audio edge server could not negotiate tracks.");
+  const trackFailure = Array.isArray(parsed.tracks)
+    ? parsed.tracks.find(track => isRecord(track) && track.errorCode)
+    : null;
+  if (!res.ok || parsed.errorCode || trackFailure) {
+    const failure = isRecord(trackFailure) ? trackFailure : parsed;
+    throw new ApiError(502, typeof failure.errorDescription === "string"
+      ? failure.errorDescription
+      : "Live media edge server could not negotiate tracks.");
   }
   return parsed;
 }

@@ -21,7 +21,7 @@ import {
   Radio,
   SendHorizontal,
   Share2,
-  Sparkles,
+  Smile,
   Users,
   Volume2,
   VolumeX,
@@ -1256,7 +1256,7 @@ export function RadioApp({
                 aria-expanded={stickerTrayOpen}
                 aria-label="Toggle sticker reactions"
               >
-                <Sparkles size={18} />
+                <Smile size={18} />
                 <span className="ot-radio-dock-label-sm">React</span>
               </button>
 
