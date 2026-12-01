@@ -104,6 +104,7 @@ export function renderStoriesLibrary({
     </header>
     ${activeSection === "stories" ? `<button type="button" class="stories-library-search-pill" data-stories-search aria-label="Search friends’ active Stories"><span class="stories-library-search-pill-inner">${icon("search")}<span>Search friends...</span></span></button>` : ""}
     ${nav}
+    <div id="oldtime-radio-bar-mount" data-managed-slot></div>
     <div class="stories-library-scroll">
       ${activeSection === "notes"
         ? stashedNotesMarkup

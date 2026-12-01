@@ -15,6 +15,12 @@ Live broadcasts should be audio-only, like TikTok Live without video, with comme
 
 **How to apply:** Keep live broadcasting separate from direct video calls. Do not reintroduce broadcast cameras or server-side recording/transcoding. Listener microphone capture is reserved for promotion to active speaker.
 
+Live broadcast listings and recorded episodes must appear only inside the Stories page, never in Following, Interests, or other feeds. Avatars may show a live indicator anywhere, and tapping it should open that person's live broadcast; do not render broadcast cards outside Stories.
+
+**Why:** The user explicitly set this as a strict product rule and wants live discovery through the Stories page or a live avatar.
+
+**How to apply:** Keep the On Air and Recorded Episodes sections inside Stories. Outside Stories, only show a compact live state on a person's avatar with a direct join action.
+
 The user corrected the audience requirement: "it can be as many people just like a tiktok live." Do not replace the old audience limit with another fixed listener limit.
 
 **Why:** They explicitly rejected a proposed 1,000-person cap. This is an app admission rule, not a promise of infinite provider capacity or a capped bill.

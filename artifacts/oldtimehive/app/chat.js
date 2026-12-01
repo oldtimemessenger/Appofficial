@@ -1219,7 +1219,7 @@ export function openThread(id, ctx) {
         ${totalOtherUnread > 0 ? `<span class="chat-back-unread-pill">${totalOtherUnread > 999 ? "999+" : totalOtherUnread}</span>` : ""}
       </button>
       <button id="info" class="chat-identity chat-liquid-identity" aria-label="${c.legacyArchive ? "Archived conversation" : "Open chat details"}"${c.legacyArchive ? " disabled" : ""}>
-        <span class="chat-avatar-wrap${c.group ? " is-group-avatar-wrap" : ""}">
+        <span class="chat-avatar-wrap${c.group ? " is-group-avatar-wrap" : ""}"${c.group ? "" : ` data-live-avatar-user-id="${ctxEsc(other.cloudAccountId || other.id)}"`}>
           ${c.group
             ? renderGroupAvatarCluster(c.members.filter(x => x !== me.id).map(api.user).filter(Boolean), nameOf(c, me))
             : `<span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((other.name || other.username || "O").trim().slice(0, 1).toUpperCase())}</span><img class="chat-avatar" ${mediaSource({media:other.avatar, author:other.id})} alt="${ctxEsc(other.name || other.username || "Profile photo")}" />`}

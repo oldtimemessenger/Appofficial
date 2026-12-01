@@ -10,11 +10,20 @@ import React from "react";
 import {createRoot} from "react-dom/client";
 import {useLiveRadio} from "/src/radio/useLiveRadio.ts";
 import {RadioApp} from "/src/radio/RadioApp.tsx";
+import {installLiveAvatarPresence} from "/app/live-avatar-presence.js";
 const callbacks = {
   getAuthToken: () => "test",
   getCurrentUser: () => ({id:"host",username:"host",displayName:"Host",avatar:""}),
   onToast: () => {},
 };
+const liveAvatar = document.createElement("button");
+liveAvatar.id = "live-avatar-test";
+liveAvatar.dataset.avatarProfile = "host";
+liveAvatar.setAttribute("aria-label", "Open host profile");
+liveAvatar.style.cssText = "display:block;width:72px;height:72px";
+liveAvatar.innerHTML = '<span class="home-story-avatar" style="display:block;width:64px;height:64px">Host</span>';
+document.body.append(liveAvatar);
+installLiveAvatarPresence({root: document.body});
 function Harness() {
   window.radio = useLiveRadio(callbacks);
   return React.createElement("div", null, window.radio.connectionState);
@@ -208,11 +217,17 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
   await page.goto(`http://127.0.0.1:${port}/__radio_camera_test?ui&listener`);
-  await page.getByRole("button", { name: /Tune in to Camera test/ }).click();
+  await page.waitForFunction(() => document.querySelector("#live-avatar-test .home-story-avatar")?.classList.contains("is-radio-live"));
+  assert.match(await page.locator("#live-avatar-test").getAttribute("aria-label"), /Open host profile\. Live now/);
+  await page.locator("#live-avatar-test").click();
+  await page.locator(".ot-radio-deck").waitFor();
   await page.getByLabel("Write a live broadcast comment").fill("Listening now");
   await page.getByRole("button", { name: "Send comment", exact: true }).click();
   await page.locator(".ot-radio-live-chat").getByText("Listening now", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.mediaCalls.length), 0);
   assert.equal(await page.evaluate(() => window.peer.getSenders().filter(sender => sender.track).length), 0);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("oldtime-radio-live-stations", {detail:[]})));
+  await page.waitForFunction(() => !document.querySelector("#live-avatar-test .home-story-avatar")?.classList.contains("is-radio-live"));
+  assert.equal(await page.locator("#live-avatar-test").getAttribute("aria-label"), "Open host profile");
   assert.deepEqual(errors, []);
 });

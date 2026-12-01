@@ -165,11 +165,6 @@
   overflow: hidden;
 }
 
-#app .home-screen .home-story-audio-header > #oldtime-radio-bar-mount {
-  width: 100%;
-  min-width: 0;
-}
-
 #app .home-screen .home-story-carousel-track {
   display: flex;
   align-items: flex-start;

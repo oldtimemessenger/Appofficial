@@ -68,22 +68,26 @@ interface RadioAppProps {
   showBar?: boolean;
   barPortalTarget?: HTMLElement | null;
   openComposerTrigger?: number;
+  inStoriesPage?: boolean;
+  screenKey?: string;
 }
 
 /**
  * Full Live Radio & Audio Story Experience:
- * - Top Story-Style ON AIR Frequency Bar (with Friends/Public dial)
+ * - Stories-only ON AIR Frequency Bar (with Friends/Public dial)
  * - Go On Air Modal (Privacy toggle, Cover art, Record Broadcast toggle)
  * - Full-Screen Dark-Mode Live Radio Deck (4-speaker stage, uncapped crowd,
  *   live frequency visualizer, floating sticker reactions, 18-min countdown)
- * - Minimized Floating Bar when browsing the rest of the app
- * - Playable Radio Episode Cards posted to the Home Feed
+ * - Compact playback stays inside Stories while active audio survives route changes
+ * - Recorded episode cards stay inside Stories
  */
 export function RadioApp({
   callbacks,
   showBar = true,
   barPortalTarget,
   openComposerTrigger = 0,
+  inStoriesPage = false,
+  screenKey = "",
 }: RadioAppProps) {
   const radio = useLiveRadio(callbacks);
   const [dialFilter, setDialFilter] = useState<"all" | StationVisibility>("all");
@@ -101,6 +105,54 @@ export function RadioApp({
   const [liveCaptionText, setLiveCaptionText] = useState("");
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const speechRecRef = useRef<{ stop?: () => void } | null>(null);
+  const pendingAvatarStationIdRef = useRef("");
+  const previousScreenKeyRef = useRef(screenKey);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("oldtime-radio-live-stations", {
+      detail: { stations: radio.liveStations },
+    }));
+  }, [radio.liveStations]);
+
+  useEffect(() => {
+    const joinPendingAvatarStation = () => {
+      const stationId = pendingAvatarStationIdRef.current;
+      if (!stationId) return;
+      const station = radio.liveStations.find(item => item.id === stationId);
+      if (!station) return;
+      pendingAvatarStationIdRef.current = "";
+      setComposerOpen(false);
+      setDeckMinimized(false);
+      void radio.joinStation(station);
+    };
+    joinPendingAvatarStation();
+  }, [radio.liveStations, radio.joinStation]);
+
+  useEffect(() => {
+    const onOpenStation = (event: Event) => {
+      const stationId = String((event as CustomEvent<{ stationId?: string }>).detail?.stationId || "");
+      if (!stationId) return;
+      const station = radio.liveStations.find(item => item.id === stationId);
+      if (!station) {
+        pendingAvatarStationIdRef.current = stationId;
+        void radio.refreshStations();
+        return;
+      }
+      pendingAvatarStationIdRef.current = "";
+      setComposerOpen(false);
+      setDeckMinimized(false);
+      void radio.joinStation(station);
+    };
+    window.addEventListener("oldtime-radio-open-station", onOpenStation);
+    return () => window.removeEventListener("oldtime-radio-open-station", onOpenStation);
+  }, [radio.liveStations, radio.joinStation, radio.refreshStations]);
+
+  useEffect(() => {
+    if (previousScreenKeyRef.current !== screenKey && !inStoriesPage && radio.activeStation) {
+      setDeckMinimized(true);
+    }
+    previousScreenKeyRef.current = screenKey;
+  }, [screenKey, inStoriesPage, radio.activeStation]);
 
   useEffect(() => {
     radio.setChatDrawerVisible(chatDrawerOpen && !deckMinimized && Boolean(radio.activeStation));
@@ -1510,7 +1562,7 @@ export function RadioApp({
       )}
 
       {/* Minimized Floating Live Radio Mini-Player */}
-      {radio.activeStation && deckMinimized && (
+      {radio.activeStation && deckMinimized && inStoriesPage && (
         <div className="ot-radio-mini-bar" role="region" aria-label="Minimized live radio player">
           <button
             type="button"

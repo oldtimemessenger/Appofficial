@@ -6,6 +6,8 @@ import type { RadioHostCallbacks } from "./types";
 interface RadioMountState {
   callbacks: RadioHostCallbacks | null;
   composerTrigger: number;
+  inStoriesPage: boolean;
+  screenKey: string;
 }
 
 let persistentRoot: Root | null = null;
@@ -21,6 +23,8 @@ let barBridgeEl: HTMLDivElement | null = null;
 let currentState: RadioMountState = {
   callbacks: null,
   composerTrigger: 0,
+  inStoriesPage: false,
+  screenKey: "",
 };
 const stateListeners = new Set<(next: RadioMountState) => void>();
 
@@ -105,6 +109,8 @@ function PersistentRadioController() {
       callbacks={state.callbacks}
       barPortalTarget={bridge}
       openComposerTrigger={state.composerTrigger}
+      inStoriesPage={state.inStoriesPage}
+      screenKey={state.screenKey}
     />
   );
 }
@@ -113,12 +119,18 @@ function PersistentRadioController() {
  * Keeps one persistent Live Radio React root mounted on document.body so active
  * WebSocket + WebRTC audio streams survive app.js route switches seamlessly,
  * while safely moving the React-owned Frequency Bar bridge into `#oldtime-radio-bar-mount`
- * whenever the user is on the Home Feed.
+ * whenever the user is on the Stories page.
  */
-export function syncLiveRadioMount(barContainer: HTMLElement | null, callbacks: RadioHostCallbacks) {
+export function syncLiveRadioMount(
+  barContainer: HTMLElement | null,
+  callbacks: RadioHostCallbacks,
+  screenKey?: string,
+) {
   currentState = {
     ...currentState,
     callbacks,
+    inStoriesPage: Boolean(barContainer),
+    screenKey: screenKey ?? currentState.screenKey,
   };
   ensurePersistentHost();
   attachBarBridge(barContainer);
@@ -144,6 +156,11 @@ export function unmountLiveRadio() {
   currentState = {
     callbacks: null,
     composerTrigger: 0,
+    inStoriesPage: false,
+    screenKey: "",
   };
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("oldtime-radio-live-stations", { detail: [] }));
+  }
   notifyListeners();
 }

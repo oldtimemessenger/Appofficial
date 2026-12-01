@@ -64,6 +64,8 @@ import { renderPostActionsMenu } from "./post-actions-menu.js";
 import { followingPosts, followedAuthorPosts, relationshipPosts, skipFeedFeedbackPosts } from "./feed-posts.js";
 import "./service-worker-registration.js";
 import { installVideoMediaSession } from "./media-session.js";
+import { installLiveAvatarPresence } from "./live-avatar-presence.js";
+import "./live-avatar-presence.css";
 import { mountStoryInteractions } from "./story-interactions.js";
 import { syncLiveRadioMount, openLiveRadioComposer, unmountLiveRadio } from "../src/radio/mountRadio.tsx";
 import "./story-interactions.css";
@@ -253,6 +255,10 @@ const FIND_FRIENDS_PERSON_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><c
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
+installLiveAvatarPresence({
+  root: app,
+  resolveUser: id => api.user(id),
+});
 installAvatarFallbacks(app);
 installVideoMediaSession();
 let activeSheetDrag = null;
@@ -1209,7 +1215,7 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
   const captionMarkup = caption.trim()
     ? `<span class="home-reference-caption-wrap"><span class="home-reference-caption ${captionExpanded ? "is-expanded" : "is-collapsed"}" data-caption-content>${renderMentionText(caption)}</span><button type="button" class="home-reference-caption-toggle" data-caption-toggle="${esc(postId)}" aria-expanded="${captionExpanded}"${captionExpanded ? "" : " hidden"}>${captionExpanded ? "See less" : "See more"}</button></span>`
     : "";
-  const identity = `<span class="home-reference-avatar">${avatarMarkup}</span>`;
+  const identity = `<span class="home-reference-avatar" data-live-avatar-user-id="${esc(author.cloudAccountId || authorId)}">${avatarMarkup}</span>`;
   const soundSource = audioSource(post);
   const soundOwner = soundSource ? (api.user(soundSource.author) || soundSource.authorProfile || author) : author;
   const soundOwnerAvatar = soundOwner?.avatar || soundOwner?.avatarReference || avatar;
@@ -3884,6 +3890,17 @@ function liveRadioCallbacks() {
     onToast: message => toast(message),
   };
 }
+function liveRadioScreenKey() {
+  return [
+    tab,
+    profileId || "",
+    chatId || "",
+    viewer?.id || "",
+    tab === "updates" ? `${homeView}:${homeTopic}` : "",
+    tab === "stories" ? storiesLibrarySection : "",
+    tab === "settings" ? settingsView : "",
+  ].join("|");
+}
 function renderScreen() {
   if (!activePasswordRecoveryToken) {
     const recoveryToken = new URLSearchParams(location.hash.slice(1)).get("password-reset");
@@ -3985,9 +4002,7 @@ function renderScreen() {
   });
   homePullToRefreshCleanup?.();
   homePullToRefreshCleanup = null;
-  if (viewer || tab !== "updates" || profileId) {
-    syncLiveRadioMount(null, liveRadioCallbacks());
-  }
+  syncLiveRadioMount(null, liveRadioCallbacks(), liveRadioScreenKey());
   if (viewer) return postViewer(viewer);
   const toolsContext = { shell, app, esc, toast, navigate: navigateFromDrawer,
     back: () => { if (!navigateBack()) navigateFromDrawer("settings"); } };
@@ -4120,6 +4135,7 @@ function storiesLibrary() {
      })}
     ${searchLayer}
   </section>`, "light");
+  syncLiveRadioMount(app.querySelector("#oldtime-radio-bar-mount"), liveRadioCallbacks(), liveRadioScreenKey());
 
   const openStoryPageCamera = (opts = {}) => {
     return import("./status-capture.js")
@@ -4633,9 +4649,6 @@ function updates() {
         },
       })
     : "";
-  const storyRadioMountMarkup = homeView === "nearby"
-    ? ""
-    : `<div id="oldtime-radio-bar-mount" data-managed-slot></div>`;
   const areas = nearbyAreas();
   const allAreaCount = areas.reduce((sum, area) => sum + area.count, 0);
   const cloudStatus = api.cloudFeedStatus();
@@ -4720,7 +4733,7 @@ function updates() {
       ? posts.map(post => homeTimelinePostCard(post)).join("") || cloudEmpty || homeEmpty
       : posts.map((post, index) => postCard(post, "main") + (index === 2 && posts.length >= 4 ? `<div class="ev-feed-slot" id="ev-feed-slot" data-ev-slot data-managed-slot></div>` : "")).join("") || cloudEmpty || homeEmpty;
       shell(`<section class="screen on home-screen" data-places-view="${homeView === "nearby"}" data-rectangle-feed="${rectangularHomeFeed}" data-home-reference-feed="${rectangularHomeFeed}" data-scroll-context="home:${homeView}:${homeTopic}">
-        <div class="feed" id="feed" data-scroll-preserve="home-feed">${rectangularHomeFeed ? `<div class="home-story-audio-header">${homeStoryCarouselMarkup}${storyRadioMountMarkup}</div>` : ""}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
+        <div class="feed" id="feed" data-scroll-preserve="home-feed">${rectangularHomeFeed ? `<div class="home-story-audio-header">${homeStoryCarouselMarkup}</div>` : ""}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
     ${homeView === "nearby" ? "" : `<header class="home-discovery-header">
       <div class="home-primary-row">
         ${rectangularHomeFeed ? "" : homeStoriesMarkup}
@@ -4732,10 +4745,9 @@ function updates() {
           <button class="icon home-profile-shortcut" type="button" data-tab="profile" aria-label="Your profile" title="Your profile" data-testid="button-home-profile">${ic.friends}</button>
         </span>
       </div>
-      ${rectangularHomeFeed ? "" : `<div class="home-story-audio-header">${storyRadioMountMarkup}</div>`}
     </header>`}
   </section>`);
-  syncLiveRadioMount(homeView === "nearby" ? null : app.querySelector("#oldtime-radio-bar-mount"), liveRadioCallbacks());
+  syncLiveRadioMount(null, liveRadioCallbacks(), liveRadioScreenKey());
   const feedScroller = $("#feed");
   const bindHomeStoryRail = () => {
     app.querySelectorAll("[data-home-story-group]").forEach(button => {
@@ -8420,8 +8432,9 @@ function profileMediaSource(value) {
 
 function profileNavigationAvatarMarkup(user) {
   const avatar = user?.avatar || user?.avatarReference || (user?.id ? api.user(user.id)?.avatar : "") || "";
+  const liveAvatarId = user?.cloudAccountId || user?.id || "";
   return avatar
-    ? `${ic.user}<img class="nav-profile-avatar" ${profileMediaSource(avatar)} alt="" />`
+    ? `${ic.user}<img class="nav-profile-avatar ot-live-avatar-target" data-live-avatar-user-id="${esc(liveAvatarId)}" ${profileMediaSource(avatar)} alt="" />`
     : ic.user;
 }
 

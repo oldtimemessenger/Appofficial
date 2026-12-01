@@ -1,3 +1,3 @@
-- [App cost expectations](live-media-costs.md) — 100k daily users; audio-only live targets under $40/free; no fixed audience cap or redesign when optimizing costs.
+- [App cost expectations](live-media-costs.md) — 100k daily users; budget-focused audio-only live, with live and recording content limited to Stories.
 - [Production authentication checks](production-auth-verification.md) — test logged-out startup in the production build; development sample sign-in can hide production errors.
 - [SFU provider validation](sfu-provider-validation.md) — real SFU rejects empty session creation despite broad optional-SDP documentation; prove audio flow, not just room signaling.

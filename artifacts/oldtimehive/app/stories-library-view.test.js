@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { renderStoriesLibrary } from "./stories-library-view.js";
 
@@ -16,6 +17,13 @@ test("Stories library always keeps Add to Story first and offers lookup without 
   assert.match(markup, /data-stories-search aria-label="Search friends’ active Stories"/);
   assert.match(markup, /No active Stories yet/);
   assert.doesNotMatch(markup, /<input|search friends with active Stories/i);
+});
+
+test("On Air and recorded episodes have a mount point only inside Stories", () => {
+  const storiesMarkup = renderStoriesLibrary({ groups: [], esc: escapeHtml });
+  const appSource = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(storiesMarkup, /id="oldtime-radio-bar-mount"/);
+  assert.doesNotMatch(appSource, /id="oldtime-radio-bar-mount"/);
 });
 
 test("active Story cards open a specific Story and safely render member content", () => {
