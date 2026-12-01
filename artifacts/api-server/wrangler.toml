@@ -9,6 +9,7 @@ preview_urls = false
 APPLE_APP_ID = "6787469528"
 BLUE_BADGE_PURCHASES_ENABLED = "true"
 WEB_PUSH_SUBJECT = "https://heyoldtime.com"
+WEB_PUSH_PUBLIC_KEY = "BIHTdhNPQE1vQnSu0IMxcVnNecnlAxpv-DceMO1PKnYEibg89fvv4nEUgt4pKlimbS59V9-nxdl0LNzMBU-jQFY"
 
 [ai]
 binding = "AI"
