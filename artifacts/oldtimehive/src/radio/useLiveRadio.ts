@@ -935,6 +935,15 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           return;
         }
 
+        if (event === "station:cover") {
+          const stationId = String(data.stationId || "");
+          const coverUrl = String(data.coverUrl || "");
+          if (stationId !== station.id || !coverUrl) return;
+          setActiveStation(prev => prev?.id === stationId ? { ...prev, coverUrl } : prev);
+          setLiveStations(prev => prev.map(item => item.id === stationId ? { ...item, coverUrl } : item));
+          return;
+        }
+
         if (event === "audio:level") {
           const uid = String(data.userId || "");
           const lvl = Number(data.level) || 0;
@@ -1331,6 +1340,26 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     }));
   }, []);
 
+  const updateStationCover = useCallback(async (rawCoverUrl: string) => {
+    const station = activeStationRef.current;
+    if (!station || selfRoleRef.current !== "host") return false;
+    const coverUrl = rawCoverUrl.trim().slice(0, 500);
+    if (!coverUrl) return false;
+    try {
+      await apiFetch(`/api/radio/stations/${station.id}/cover`, {
+        method: "PATCH",
+        body: JSON.stringify({ coverUrl }),
+      });
+      setActiveStation(prev => prev?.id === station.id ? { ...prev, coverUrl } : prev);
+      setLiveStations(prev => prev.map(item => item.id === station.id ? { ...item, coverUrl } : item));
+      return true;
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : "Could not update the live cover.";
+      callbacksRef.current.onToast?.(message);
+      return false;
+    }
+  }, [apiFetch]);
+
   return {
     liveStations,
     episodes,
@@ -1377,5 +1406,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     sendReaction,
     sendChatMessage,
     pinTopic,
+    updateStationCover,
   };
 }

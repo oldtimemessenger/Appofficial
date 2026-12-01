@@ -21,7 +21,6 @@ import {
   type RadioRoomNamespace,
 } from "./RadioRoomDO";
 import {
-  canViewRecording,
   radioRecordingPlayback,
   radioRecordingSocialRequest,
   type RecordingAudience,
@@ -336,24 +335,18 @@ export async function radioRequest(
        FROM stations s
        JOIN users u ON u.id = s.host_id
        LEFT JOIN account_state a ON a.user_id = s.host_id
-       WHERE s.status = 'live' OR (s.status = 'ended' AND s.recording_url IS NOT NULL)
+        WHERE s.status = 'live'
        ORDER BY CASE WHEN s.status = 'live' THEN 0 ELSE 1 END, s.started_at DESC
        LIMIT 40`,
     );
 
     const visible: typeof allStations = [];
     for (const st of allStations) {
-      if (st.status === "live") {
-        const audience = st.close_friends_only ? "close-friends" : st.visibility;
-        if (filter === "public" && audience !== "public") continue;
-        if (filter === "close-friends" && audience !== "close-friends") continue;
-        if (filter === "friends" && audience === "public") continue;
-        if (await canViewStation(env.DB, userId, st)) visible.push(st);
-      } else if (st.recording_url) {
-        if (filter === "friends" || filter === "close-friends") continue;
-        if (filter === "public" && st.recording_visibility !== "public") continue;
-        if (await canViewRecording(env.DB, userId, st)) visible.push(st);
-      }
+      const audience = st.close_friends_only ? "close-friends" : st.visibility;
+      if (filter === "public" && audience !== "public") continue;
+      if (filter === "close-friends" && audience !== "close-friends") continue;
+      if (filter === "friends" && audience === "public") continue;
+      if (await canViewStation(env.DB, userId, st)) visible.push(st);
     }
 
     const liveIds = visible.filter(s => s.status === "live").map(s => s.id);
@@ -395,8 +388,8 @@ export async function radioRequest(
       };
     };
 
-    const liveStations = visible.filter(s => s.status === "live").map(serialize);
-    const episodes = visible.filter(s => s.status === "ended" && s.recording_url).map(serialize);
+    const liveStations = visible.map(serialize);
+    const episodes: ReturnType<typeof serialize>[] = [];
     const usage = await getUserDailyAirTime(env.DB, userId);
 
     return json({ liveStations, episodes, usage });
@@ -414,10 +407,7 @@ export async function radioRequest(
     }
 
     const input = await readBody(request, 16_384) as Record<string, unknown>;
-    const title = String(input?.title || "").trim().slice(0, 80);
-    if (title.length < 2) {
-      throw new ApiError(400, "Enter a station title (at least 2 characters).");
-    }
+    const title = String(input?.title || "").trim().slice(0, 80) || "Live now";
     const visibility: "friends" | "close-friends" | "public" =
       input?.visibility === "close-friends" ? "close-friends" :
       input?.visibility === "friends" ? "friends" : "public";
@@ -430,9 +420,9 @@ export async function radioRequest(
         throw new ApiError(409, "Add people to Close Friends before going live to them.");
       }
     }
-    const recordingVisibility: RecordingAudience = input?.recordingVisibility === "public" ? "public" : "private";
+    const recordingVisibility: RecordingAudience = "private";
     const coverUrl = sanitizeCoverUrl(input?.coverUrl);
-    const recordEnabled = Boolean(input?.recordEnabled);
+    const recordEnabled = false;
     const now = Date.now();
     const id = randomUUID();
 
@@ -487,6 +477,36 @@ export async function radioRequest(
       },
       usage,
     }, 201);
+  }
+
+  // Hosts can replace the cover art while a broadcast is live.
+  const coverMatch = /^\/radio\/stations\/([a-f0-9-]{36})\/cover$/i.exec(path);
+  if (coverMatch && request.method === "PATCH") {
+    const stationId = coverMatch[1];
+    const station = await env.DB.prepare(`
+      SELECT id, host_id, status FROM stations WHERE id = ? LIMIT 1
+    `).bind(stationId).first<{ id: string; host_id: string; status: string }>();
+    if (!station || station.host_id !== userId || station.status !== "live") {
+      throw new ApiError(404, "Live broadcast not found.");
+    }
+
+    const input = await readBody(request, 2_048) as Record<string, unknown>;
+    const coverUrl = sanitizeCoverUrl(input?.coverUrl);
+    await env.DB.prepare(`
+      UPDATE stations SET cover_url = ? WHERE id = ? AND host_id = ? AND status = 'live'
+    `).bind(coverUrl, stationId, userId).run();
+
+    const roomResponse = await env.RADIO_ROOM_DO
+      .get(env.RADIO_ROOM_DO.idFromName(stationId))
+      .fetch(new Request("https://radio-room.internal/cover", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ coverUrl }),
+      }));
+    if (!roomResponse.ok) {
+      throw new ApiError(502, "The cover was saved, but live listeners could not be updated. Try again.");
+    }
+    return json({ coverUrl });
   }
 
   // 4. Issue Single-Use WebSocket Room Ticket

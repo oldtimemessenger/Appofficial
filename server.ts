@@ -433,6 +433,14 @@ async function startServer() {
             }
             return new Response(null, { status: 204 });
           }
+          if (request.method === "POST" && url.pathname === "/cover") {
+            const entry = localRadioRooms.get(stationId);
+            const input = await request.json().catch(() => ({})) as { coverUrl?: unknown };
+            if (entry && typeof input.coverUrl === "string") {
+              entry.core.broadcastStationCover(input.coverUrl.trim().slice(0, 500));
+            }
+            return new Response(null, { status: 204 });
+          }
           return new Response(JSON.stringify({ ok: true }), {
             status: 200,
             headers: { "content-type": "application/json" },

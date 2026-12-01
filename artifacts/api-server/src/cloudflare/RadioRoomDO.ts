@@ -332,6 +332,11 @@ export class RadioRoomCore {
     }
   }
 
+  broadcastStationCover(coverUrl: string) {
+    if (!this.stationId || !coverUrl) return;
+    this.broadcast("station:cover", { stationId: this.stationId, coverUrl });
+  }
+
   async attachSocket(socket: RadioSocketLike, params: {
     stationId: string;
     userId: string;
@@ -900,6 +905,14 @@ export class RadioRoomDO {
     if (request.method === "POST" && url.pathname === "/close") {
       await this.core.closeStation();
       await this.state.storage.deleteAlarm().catch(() => {});
+      return new Response(null, { status: 204 });
+    }
+
+    if (request.method === "POST" && url.pathname === "/cover") {
+      const input = await request.json().catch(() => ({})) as { coverUrl?: unknown };
+      const coverUrl = typeof input.coverUrl === "string" ? input.coverUrl.trim().slice(0, 500) : "";
+      if (!coverUrl) return json({ error: "A cover URL is required." }, 400);
+      this.core.broadcastStationCover(coverUrl);
       return new Response(null, { status: 204 });
     }
 
