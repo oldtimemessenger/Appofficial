@@ -1,16 +1,23 @@
 import { createHash,randomBytes } from "node:crypto";
 import { ApiError,blocked,json,rows,type Database } from "./runtime";
 import { mentionRecipients } from "./social";
+import { sendIncomingCallPush, type WebPushEnv } from "./web-push";
 export interface RealtimeNamespace {
   idFromName(name:string):unknown;
   get(id:unknown):{fetch(request:Request):Promise<Response>};
 }
-interface RealtimeEnv {DB:Database;REALTIME:RealtimeNamespace}
+interface RealtimeEnv extends WebPushEnv {REALTIME:RealtimeNamespace}
 interface Socket extends WebSocket {serializeAttachment(value:unknown):void;deserializeAttachment():unknown}
+interface DurableStorage {
+  getAlarm():Promise<number|null>;
+  setAlarm(scheduledTime:number|Date):Promise<void>;
+  deleteAlarm():Promise<void>;
+}
 interface ObjectState {
   acceptWebSocket(socket:Socket,tags?:string[]):void;
   getWebSockets():Socket[];
   setWebSocketAutoResponse(pair:unknown):void;
+  storage:DurableStorage;
 }
 declare const WebSocketPair:{new():{0:Socket;1:Socket}};
 declare const WebSocketRequestResponsePair:{new(request:string,response:string):unknown};
@@ -161,6 +168,24 @@ export class OldtimeRealtime {
       if(this.state.getWebSockets().filter(s=>s.readyState===1).length>=12)return json({error:"Too many open connections. Close an unused Oldtime tab."},429);
       const pair=new WebSocketPair();this.state.acceptWebSocket(pair[1]);
       pair[1].serializeAttachment({sessionHash:hash,userId});
+      try{
+        const pending=await this.env.DB.prepare(
+          "SELECT call_id,caller_id,conversation_id,payload FROM pending_call_invites WHERE recipient_id=? AND expires_at>? ORDER BY created_at LIMIT 12",
+        ).bind(userId,Date.now()).all<{call_id:string;caller_id:string;conversation_id:string;payload:string}>();
+        for(const invite of pending.results||[]){
+          try{
+            const signal:CallSignal={
+              callId:invite.call_id,type:"invite",to:userId,conversationId:invite.conversation_id,
+              payload:{...(JSON.parse(invite.payload) as Record<string,unknown>),convoId:invite.conversation_id},
+            };
+            pair[1].send(JSON.stringify({event:"call:signal",data:{
+              ...signal,from:invite.caller_id,to:userId,convoId:invite.conversation_id,
+            }}));
+          }catch{try{pair[1].close(1011,"Reconnect to receive calls.");}catch{}break;}
+        }
+      }catch{
+        // A missing optional queue must not prevent ordinary realtime connections.
+      }
       return new Response(null,{status:101,webSocket:pair[0]} as ResponseInit&{webSocket:Socket});
     }
     if(request.method==="POST"&&new URL(request.url).pathname==="/call-relay")return this.relayCall(request);
@@ -192,6 +217,28 @@ export class OldtimeRealtime {
     const senderActive=await this.env.DB.prepare("SELECT 1 FROM sessions WHERE user_id=? AND token_hash=? AND expires_at>?")
       .bind(from,body.fromSessionHash,Date.now()).first();
     if(!senderActive||!await validCallPair(this.env.DB,signal.conversationId,from,signal.to))return json({error:"Call is no longer available."},403);
+    const isNewInvite=signal.type==="invite"&&!signal.payload.retry;
+    let queued=false;
+    if(isNewInvite){
+      const now=Date.now(),expiresAt=now+45_000;
+      try{
+        await this.env.DB.prepare(
+          `INSERT INTO pending_call_invites(call_id,recipient_id,caller_id,conversation_id,payload,created_at,expires_at)
+           VALUES(?,?,?,?,?,?,?) ON CONFLICT(call_id) DO UPDATE SET
+           recipient_id=excluded.recipient_id,caller_id=excluded.caller_id,conversation_id=excluded.conversation_id,
+           payload=excluded.payload,created_at=excluded.created_at,expires_at=excluded.expires_at`,
+        ).bind(signal.callId,signal.to,from,signal.conversationId,JSON.stringify(signal.payload),now,expiresAt).run();
+        queued=true;
+      }catch{
+        // Keep foreground calls working if the optional background queue is unavailable.
+      }
+      if(queued){
+        try{
+          const nextAlarm=await this.state.storage.getAlarm();
+          if(nextAlarm===null||nextAlarm>expiresAt)await this.state.storage.setAlarm(expiresAt);
+        }catch{}
+      }
+    }
     for(const socket of this.state.getWebSockets()){
       if(socket.readyState!==1)continue;
       const attachment=socket.deserializeAttachment() as {sessionHash?:string;userId?:string}|null;
@@ -202,9 +249,14 @@ export class OldtimeRealtime {
         try{socket.send(JSON.stringify({event:"session:expired"}));socket.close(1008,"Your session expired.");}catch{}
         continue;
       }
-      try{socket.send(JSON.stringify({event:"call:signal",data:{
+       try{socket.send(JSON.stringify({event:"call:signal",data:{
         ...signal,from,to:signal.to,convoId:signal.conversationId,
-      }}));}catch{try{socket.close(1011,"Reconnect to receive updates.");}catch{}}
+       }}));}catch{try{socket.close(1011,"Reconnect to receive updates.");}catch{}}
+    }
+    if(isNewInvite&&queued){
+      await sendIncomingCallPush(this.env,signal.to,signal.callId).catch(()=>{});
+    }else if(["ringing","answer","accept","reject","end"].includes(signal.type)){
+      await this.env.DB.prepare("DELETE FROM pending_call_invites WHERE call_id=?").bind(signal.callId).run().catch(()=>{});
     }
     return new Response(null,{status:204});
   }
@@ -254,6 +306,15 @@ export class OldtimeRealtime {
   // its close handshake instead of leaving the client stuck in CLOSING.
   webSocketClose(socket:Socket,code:number,reason:string){socket.close(code===1005?1000:code,reason.slice(0,100));}
   webSocketError(socket:Socket){socket.close(1011,"Reconnect to receive updates.");}
+  async alarm(){
+    const now=Date.now();
+    await this.env.DB.prepare("DELETE FROM pending_call_invites WHERE expires_at<=?").bind(now).run();
+    const next=await this.env.DB.prepare(
+      "SELECT MIN(expires_at) AS expires_at FROM pending_call_invites WHERE expires_at>?",
+    ).bind(now).first<{expires_at:number|null}>();
+    if(next?.expires_at)await this.state.storage.setAlarm(next.expires_at);
+    else await this.state.storage.deleteAlarm();
+  }
 }
 export async function notifyRealtime(request:Request,response:Response,env:RealtimeEnv){
   const path=new URL(request.url).pathname.replace(/^\/api(?=\/|$)/,"");

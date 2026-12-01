@@ -82,6 +82,7 @@ import { shouldMeasureClientPerformance, readFeedServerTimings, reportClientPerf
 import { accountNotifications, notificationState, loadAccountNotifications, readAccountNotifications } from "./notifications-api.js";
 import { NOTIFICATION_GROUPS, filterNotificationGroup, notificationGroupCounts } from "./notification-groups.js";
 import { subscribeNotificationUpdates } from "./comms/signaling.js";
+import { bindCallPushSettings } from "./comms/call-push-settings.js";
 import { mountComms, closeVoiceNote } from "./comms/index.js";
 import { icons as ic, icon } from "./icons.js";
 import { LEGAL_DOCUMENTS, legalDocumentMarkup, legalNavigation } from "./legal-documents.js";
@@ -13905,6 +13906,9 @@ function settings() {
     content = `
       <section class="settings-group"><h2>Push and in-app</h2>
       <button type="button" class="listbtn settings-sub-toggle" id="notifs-toggle" data-testid="button-toggle-notifications" aria-pressed="${settingsDraft.notifications}"><span class="settings-entry-icon">${ic.bell}</span><span class="settings-entry-copy"><b>Notifications</b><small>${settingsDraft.notifications ? "On · Alerts enabled" : "Off · Alerts paused"}</small></span><span class="settings-switch-track ${settingsDraft.notifications ? "is-on" : ""}" aria-hidden="true"><span class="settings-switch-thumb"></span></span></button></section>
+      <section class="settings-group"><h2>Incoming calls</h2>
+      <p class="settings-sub-note">Enable alerts for calls when Oldtime is in the background. On iPhone, add Oldtime to your Home Screen and allow notifications.</p>
+      <button type="button" class="listbtn settings-entry" id="call-push-toggle"><span class="settings-entry-icon">${ic.bell}</span><span class="settings-entry-copy"><b>Background call alerts</b><small id="call-push-status" aria-live="polite">Checking this device…</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button></section>
       <section class="settings-group"><h2>Announcements and creator updates</h2>
       <button type="button" class="settings-entry" data-creator-open="announcements"><span class="settings-entry-icon">${ic.bell}</span><span class="settings-entry-copy"><b>Update preferences</b><small>Choose announcements, creator updates and offers.</small></span><span class="settings-entry-chevron" aria-hidden="true">${ic.chevronRight}</span></button></section>`;
   } else if (settingsView === "blocked") {
@@ -14339,6 +14343,13 @@ function settings() {
     );
     updateSettingsSaveState();
   });
+  if (settingsView === "notifications") {
+    bindCallPushSettings({
+      button: $("#call-push-toggle"),
+      status: $("#call-push-status"),
+      toast,
+    });
+  }
   app.querySelectorAll("[data-un]").forEach(b => b.onclick = async () => {
     if (api.authMode() === "cloud") {
       try {

@@ -1,4 +1,10 @@
 if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", event => {
+    if (event.data?.type !== "oldtime:incoming-call" &&
+        event.data?.type !== "oldtime:incoming-call-open") return;
+    try { window.focus(); } catch {}
+    window.dispatchEvent(new Event("oldtime:incoming-call-wake"));
+  });
   window.addEventListener("load", async () => {
     const scriptUrl = new URL("./service-worker.js", document.baseURI).href;
     if (import.meta.env.DEV) {

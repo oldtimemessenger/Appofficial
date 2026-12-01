@@ -46,6 +46,7 @@ import { normalizeClientPerformanceEvent } from "./performance-telemetry";
 import { isCreatorPath, creatorRequest } from "./creators";
 import { appleServerNotification, type AppleBillingConfig } from "./apple-billing";
 import { realtimeTicket,realtimeUpgrade,notifyRealtime,dispatchRealtime,type RealtimeNamespace } from "./realtime";
+import { webPushRequest, type WebPushEnv } from "./web-push";
 import { confirmEmailChange, requestEmailChange, showEmailChangeConfirmation } from "./email-verification";
 import { confirmPasswordRecovery, requestPasswordRecovery } from "./password-recovery";
 import {
@@ -112,6 +113,9 @@ interface CloudflareEnv {
   APNS_PRIVATE_KEY?: string;
   APNS_BUNDLE_ID?: string;
   FCM_SERVER_KEY?: string;
+  WEB_PUSH_PUBLIC_KEY?: string;
+  WEB_PUSH_PRIVATE_JWK?: string;
+  WEB_PUSH_SUBJECT?: string;
   RESEND_API_KEY?: string;
   OFFICIAL_ACCOUNT_CLAIM_EMAIL?: string;
   BLUE_BADGE_PURCHASES_ENABLED?: string;
@@ -816,6 +820,14 @@ async function handleRequest(
     if(!(await limitAttempts(request,env.DB,`realtime:${user.id}`,20)))return json({error:"Too many connection attempts. Try again in a minute."},429);
     return realtimeTicket(request,env,user.id);
   }
+  if (path === "/push/public-key" || path === "/push/subscription") {
+    const user = await authenticate(request, env.DB);
+    if (!user) return json({ error: "Your session has expired. Sign in again." }, 401);
+    if (!(await limitAttempts(request, env.DB, `web-push:${user.id}`, 20))) {
+      return json({ error: "Too many notification changes. Try again in a minute." }, 429);
+    }
+    return webPushRequest(request, env as CloudflareEnv & WebPushEnv, user.id, path);
+  }
   if (isRadioPath(path)) {
     if (/^\/radio\/stations\/[a-f0-9-]{36}\/ws$/i.test(path) && request.method === "GET") {
       return radioWebSocketUpgrade(request, env, path);
@@ -991,6 +1003,7 @@ export default {
       env.DB.prepare("DELETE FROM radio_room_tickets WHERE expires_at<=?").bind(now),
       env.DB.prepare("DELETE FROM pulse_ws_tickets WHERE expires_at<=?").bind(now),
       env.DB.prepare("DELETE FROM official_account_claim_requests WHERE expires_at <= ?").bind(now),
+      env.DB.prepare("DELETE FROM pending_call_invites WHERE expires_at<=?").bind(now),
     ]);
     await cleanupMedia(env.DB,env.MEDIA,controller.scheduledTime);
     for(let i=0;i<20;i++)await ensureDiscoveryIndex(env.DB);

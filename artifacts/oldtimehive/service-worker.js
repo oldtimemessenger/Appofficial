@@ -50,6 +50,61 @@ self.addEventListener("activate", event => {
   );
 });
 
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let data = {};
+    try { data = event.data?.json() || {}; } catch {}
+    if (data.type !== "oldtime-incoming-call" || typeof data.callId !== "string") return;
+
+    // The foreground page already renders the call controls. Only show a
+    // system alert when the app is actually in the background.
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const visibleClient = windows.find(client => client.visibilityState === "visible");
+    if (visibleClient) {
+      visibleClient.postMessage({ type: "oldtime:incoming-call", callId: data.callId });
+      return;
+    }
+
+    await self.registration.showNotification(
+      typeof data.title === "string" ? data.title : "Incoming Oldtime call",
+      {
+        body: typeof data.body === "string" ? data.body : "Tap to open Oldtime and answer.",
+        tag: `oldtime-call-${data.callId}`,
+        renotify: true,
+        requireInteraction: true,
+        data: { type: data.type, callId: data.callId },
+      },
+    );
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  const data = event.notification?.data || {};
+  event.notification?.close();
+  if (data.type !== "oldtime-incoming-call" || typeof data.callId !== "string") return;
+
+  event.waitUntil((async () => {
+    const appScope = new URL(self.registration.scope);
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const appClient = windows.find(client => {
+      try {
+        const url = new URL(client.url);
+        return url.origin === appScope.origin && url.pathname.startsWith(appScope.pathname);
+      } catch {
+        return false;
+      }
+    });
+    if (appClient) {
+      try {
+        await appClient.focus();
+        appClient.postMessage({ type: "oldtime:incoming-call-open", callId: data.callId });
+        return;
+      } catch {}
+    }
+    await self.clients.openWindow(appScope.href);
+  })());
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);

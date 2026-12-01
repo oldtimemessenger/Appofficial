@@ -128,6 +128,7 @@ export function maintainSignalConnection({ refresh = false } = {}) {
 if (typeof window !== "undefined") {
   window.addEventListener("oldtime-cloud-session-changed", () => maintainSignalConnection());
   window.addEventListener("online", () => maintainSignalConnection({ refresh: true }));
+  window.addEventListener("oldtime:incoming-call-wake", () => maintainSignalConnection());
 }
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {

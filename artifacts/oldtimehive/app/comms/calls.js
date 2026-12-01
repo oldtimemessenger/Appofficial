@@ -23,6 +23,8 @@ let unsub = null;
 const changeListeners = new Set();
 let history = () => {};
 let onEnded = () => {};
+let incomingAudioContext = null;
+let incomingRingTimer = null;
 
 function notifyChange() {
   for (const fn of changeListeners) {
@@ -47,6 +49,8 @@ function publish(type, callId, to, payload = {}, convoId = session?.convoId) {
 export function installSignaling() {
   if (unsub) return;
   unsub = subscribe(onSignal);
+  document.addEventListener("pointerdown", unlockIncomingRingtone, { passive: true });
+  document.addEventListener("keydown", unlockIncomingRingtone);
   window.addEventListener("online", () => {
     note("Network back");
     if (session?.pc && ["disconnected", "failed"].includes(session.pc.connectionState)) {
@@ -121,6 +125,7 @@ export async function startCall(convoId, video) {
 export function accept() {
   if (!session || session.phase !== "incoming") return;
   const active = session;
+  stopIncomingRingtone();
   clearTimeout(active.timer);
   active.phase = "connecting";
   onChange();
@@ -538,6 +543,7 @@ function incoming(row) {
   if (!me || row.to !== (api.cloudAccountId() || me.id)) return;
   if (!row.from || api.blocked(me.id, localCallUserIdFor(row.from, api.db().users))) return;
   const peerLocalId = localCallUserIdFor(row.from, api.db().users);
+  if (session?.id === row.callId && session.phase === "incoming") return;
   if (session && session.phase !== "ended") {
     publish("reject", row.callId, row.from, { reason: "busy" }, row.payload?.convoId);
     return;
@@ -554,6 +560,7 @@ function incoming(row) {
   setCallTransportActive(true);
   session.id = row.callId;
   session.remoteOffer = row.payload.offer;
+  startIncomingRingtone(session.id);
   publish("ringing", session.id, session.peer, {});
   session.timer = setTimeout(() => {
     publish("reject", session.id, session.peer, { reason: "timeout" });
@@ -879,6 +886,7 @@ function timeout() {
 
 function endLocal(reason, log) {
   if (!session) return;
+  stopIncomingRingtone();
   clearTimeout(session.timer);
   const snap = session;
   session = null;
@@ -932,6 +940,49 @@ function endLocal(reason, log) {
     );
   }
   onChange();
+}
+
+function unlockIncomingRingtone() {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  try {
+    incomingAudioContext ||= new Context();
+    if (incomingAudioContext.state === "suspended") void incomingAudioContext.resume();
+  } catch {}
+}
+
+function playIncomingRingtoneBurst(callId) {
+  const context = incomingAudioContext;
+  if (!context || context.state !== "running" || session?.id !== callId || session.phase !== "incoming") return;
+  const startAt = context.currentTime;
+  [0, 0.38].forEach(offset => {
+    const begin = startAt + offset;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.001, begin);
+    gain.gain.linearRampToValueAtTime(0.055, begin + 0.025);
+    gain.gain.setValueAtTime(0.055, begin + 0.20);
+    gain.gain.linearRampToValueAtTime(0.001, begin + 0.26);
+    gain.connect(context.destination);
+    [440, 480].forEach(frequency => {
+      const oscillator = context.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, begin);
+      oscillator.connect(gain);
+      oscillator.start(begin);
+      oscillator.stop(begin + 0.27);
+    });
+  });
+}
+
+function startIncomingRingtone(callId) {
+  stopIncomingRingtone();
+  playIncomingRingtoneBurst(callId);
+  incomingRingTimer = setInterval(() => playIncomingRingtoneBurst(callId), 2500);
+}
+
+function stopIncomingRingtone() {
+  clearInterval(incomingRingTimer);
+  incomingRingTimer = null;
 }
 
 function cleanupMedia() {

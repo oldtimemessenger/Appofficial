@@ -1,12 +1,4 @@
-import {
-  createCipheriv,
-  createECDH,
-  createHmac,
-  createPrivateKey,
-  randomBytes,
-  randomUUID,
-  sign,
-} from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { ApiError, body, json, type Database } from "./runtime";
 
 export interface WebPushEnv {
@@ -35,12 +27,61 @@ const ALLOWED_PUSH_HOSTS = new Set([
 const MAX_SUBSCRIPTIONS_PER_USER = 8;
 const MAX_CALL_PUSH_TTL_SECONDS = 45;
 
-function base64UrlEncode(value: Uint8Array | Buffer): string {
-  return Buffer.from(value).toString("base64url");
+async function isVapidConfigured(env: WebPushEnv): Promise<boolean> {
+  if (!env.WEB_PUSH_PUBLIC_KEY || !env.WEB_PUSH_PRIVATE_JWK) return false;
+  try {
+    await createVapidAuthorization("https://fcm.googleapis.com", env);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function base64UrlDecode(value: string): Buffer {
-  return Buffer.from(value, "base64url");
+function base64UrlEncode(value: Uint8Array): string {
+  let binary = "";
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlDecode(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+function concatBytes(...parts: Uint8Array[]): Uint8Array {
+  const result = new Uint8Array(parts.reduce((size, part) => size + part.byteLength, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.byteLength;
+  }
+  return result;
+}
+
+function asArrayBuffer(value: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(value.byteLength);
+  copy.set(value);
+  return copy.buffer;
+}
+
+async function hmacSha256(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey(
+    "raw", asArrayBuffer(keyBytes), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, asArrayBuffer(data)));
+}
+
+async function hkdfExpand(prk: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
+  let previous: Uint8Array = new Uint8Array(0);
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (let counter = 1; total < length; counter++) {
+    previous = await hmacSha256(prk, concatBytes(previous, info, new Uint8Array([counter])));
+    chunks.push(previous);
+    total += previous.byteLength;
+  }
+  return concatBytes(...chunks).slice(0, length);
 }
 
 function allowedEndpoint(value: unknown): value is string {
@@ -87,7 +128,7 @@ export async function webPushRequest(
   path: string,
 ): Promise<Response> {
   if (path === "/push/public-key" && request.method === "GET") {
-    const enabled = Boolean(env.WEB_PUSH_PUBLIC_KEY && env.WEB_PUSH_PRIVATE_JWK);
+    const enabled = await isVapidConfigured(env);
     return json({ enabled, publicKey: enabled ? env.WEB_PUSH_PUBLIC_KEY : null });
   }
   if (path !== "/push/subscription" || !["POST", "DELETE"].includes(request.method)) {
@@ -96,7 +137,7 @@ export async function webPushRequest(
   if (!sameOriginRequest(request)) return json({ error: "This request must come from Oldtime." }, 403);
 
   if (request.method === "POST") {
-    if (!env.WEB_PUSH_PUBLIC_KEY || !env.WEB_PUSH_PRIVATE_JWK) {
+    if (!await isVapidConfigured(env)) {
       return json({ error: "Incoming call alerts are not configured yet." }, 503);
     }
     const value = await body(request, 8192);
@@ -135,49 +176,46 @@ export async function webPushRequest(
   return json({ ok: true });
 }
 
-function hkdfExpand(prk: Buffer, info: Buffer, length: number): Buffer {
-  let previous = Buffer.alloc(0);
-  const chunks: Buffer[] = [];
-  for (let counter = 1; Buffer.concat(chunks).length < length; counter++) {
-    previous = createHmac("sha256", prk)
-      .update(previous)
-      .update(info)
-      .update(Buffer.from([counter]))
-      .digest();
-    chunks.push(previous);
-  }
-  return Buffer.concat(chunks).subarray(0, length);
-}
-
-function encryptPushPayload(subscription: PushSubscriptionInput, payload: Uint8Array): Buffer {
+export async function encryptPushPayload(
+  subscription: PushSubscriptionInput,
+  payload: Uint8Array,
+): Promise<Uint8Array> {
   const clientPublicKey = base64UrlDecode(subscription.keys.p256dh);
   const authSecret = base64UrlDecode(subscription.keys.auth);
-  const serverEcdh = createECDH("prime256v1");
-  serverEcdh.generateKeys();
-  const serverPublicKey = serverEcdh.getPublicKey();
-  const sharedSecret = serverEcdh.computeSecret(clientPublicKey);
+  const clientKey = await crypto.subtle.importKey(
+    "raw", asArrayBuffer(clientPublicKey), { name: "ECDH", namedCurve: "P-256" }, false, [],
+  );
+  const serverKeys = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"],
+  );
+  const serverPublicKey = new Uint8Array(await crypto.subtle.exportKey("raw", serverKeys.publicKey));
+  const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "ECDH", public: clientKey }, serverKeys.privateKey, 256,
+  ));
 
-  const authPrk = createHmac("sha256", authSecret).update(sharedSecret).digest();
-  const keyInfo = Buffer.concat([
-    Buffer.from("WebPush: info\0"),
+  const authPrk = await hmacSha256(authSecret, sharedSecret);
+  const keyInfo = concatBytes(
+    new TextEncoder().encode("WebPush: info\0"),
     clientPublicKey,
     serverPublicKey,
-  ]);
-  const inputKeyMaterial = hkdfExpand(authPrk, keyInfo, 32);
-  const salt = randomBytes(16);
-  const contentPrk = createHmac("sha256", salt).update(inputKeyMaterial).digest();
-  const contentKey = hkdfExpand(contentPrk, Buffer.from("Content-Encoding: aes128gcm\0"), 16);
-  const nonce = hkdfExpand(contentPrk, Buffer.from("Content-Encoding: nonce\0"), 12);
-  const plaintext = Buffer.concat([Buffer.from(payload), Buffer.from([2])]);
-  const cipher = createCipheriv("aes-128-gcm", contentKey, nonce);
-  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
+  );
+  const inputKeyMaterial = await hkdfExpand(authPrk, keyInfo, 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const contentPrk = await hmacSha256(salt, inputKeyMaterial);
+  const contentKey = await hkdfExpand(contentPrk, new TextEncoder().encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdfExpand(contentPrk, new TextEncoder().encode("Content-Encoding: nonce\0"), 12);
+  const key = await crypto.subtle.importKey("raw", asArrayBuffer(contentKey), { name: "AES-GCM" }, false, ["encrypt"]);
+  const plaintext = concatBytes(payload, new Uint8Array([2]));
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: asArrayBuffer(nonce), tagLength: 128 }, key, asArrayBuffer(plaintext),
+  ));
 
-  const recordSize = Buffer.alloc(4);
-  recordSize.writeUInt32BE(4096);
-  return Buffer.concat([salt, recordSize, Buffer.from([serverPublicKey.length]), serverPublicKey, encrypted]);
+  const recordSize = new Uint8Array(4);
+  new DataView(recordSize.buffer).setUint32(0, 4096, false);
+  return concatBytes(salt, recordSize, new Uint8Array([serverPublicKey.length]), serverPublicKey, encrypted);
 }
 
-function createVapidAuthorization(endpoint: string, env: WebPushEnv): string {
+export async function createVapidAuthorization(endpoint: string, env: WebPushEnv): Promise<string> {
   let jwk: JsonWebKey;
   try {
     jwk = JSON.parse(env.WEB_PUSH_PRIVATE_JWK || "") as JsonWebKey;
@@ -188,27 +226,29 @@ function createVapidAuthorization(endpoint: string, env: WebPushEnv): string {
       !env.WEB_PUSH_PUBLIC_KEY) {
     throw new ApiError(503, "Incoming call alerts are not configured yet.");
   }
-  const publicKeyFromJwk = base64UrlEncode(Buffer.concat([
-    Buffer.from([4]),
+  const publicKeyFromJwk = base64UrlEncode(concatBytes(
+    new Uint8Array([4]),
     base64UrlDecode(jwk.x),
     base64UrlDecode(jwk.y),
-  ]));
+  ));
   if (publicKeyFromJwk !== env.WEB_PUSH_PUBLIC_KEY) {
     throw new ApiError(503, "Incoming call alerts are not configured yet.");
   }
   const audience = new URL(endpoint).origin;
-  const header = base64UrlEncode(Buffer.from(JSON.stringify({ typ: "JWT", alg: "ES256" })));
-  const payload = base64UrlEncode(Buffer.from(JSON.stringify({
+  const encoder = new TextEncoder();
+  const header = base64UrlEncode(encoder.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const payload = base64UrlEncode(encoder.encode(JSON.stringify({
     aud: audience,
     exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
     sub: env.WEB_PUSH_SUBJECT || "https://heyoldtime.com",
   })));
   const unsigned = `${header}.${payload}`;
-  const key = createPrivateKey({ key: jwk, format: "jwk" });
-  const signature = sign("sha256", Buffer.from(unsigned), {
-    key,
-    dsaEncoding: "ieee-p1363",
-  });
+  const key = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, key, encoder.encode(unsigned),
+  ));
   return `vapid t=${unsigned}.${base64UrlEncode(signature)}, k=${env.WEB_PUSH_PUBLIC_KEY}`;
 }
 
@@ -218,10 +258,14 @@ export async function sendIncomingCallPush(
   callId: string,
 ): Promise<void> {
   if (!env.WEB_PUSH_PUBLIC_KEY || !env.WEB_PUSH_PRIVATE_JWK) return;
+  const pending = await env.DB.prepare(
+    "SELECT 1 FROM pending_call_invites WHERE call_id=? AND recipient_id=? AND expires_at>?",
+  ).bind(callId, recipientId, Date.now()).first();
+  if (!pending) return;
   const subscriptions = await env.DB.prepare(
     "SELECT id,user_id,endpoint,p256dh,auth FROM web_push_subscriptions WHERE user_id=?",
   ).bind(recipientId).all<StoredPushSubscription>();
-  const payload = Buffer.from(JSON.stringify({
+  const payload = new TextEncoder().encode(JSON.stringify({
     type: "oldtime-incoming-call",
     callId,
     title: "Incoming Oldtime call",
@@ -232,16 +276,20 @@ export async function sendIncomingCallPush(
     if (!allowedEndpoint(subscription.endpoint)) return;
     let response: Response;
     try {
+      const encryptedBody = await encryptPushPayload(subscription, payload);
+      const authorization = await createVapidAuthorization(subscription.endpoint, env);
+      const bodyBuffer = new Uint8Array(encryptedBody).buffer;
       response = await fetch(subscription.endpoint, {
         method: "POST",
+        redirect: "manual",
         headers: {
-          Authorization: createVapidAuthorization(subscription.endpoint, env),
+          Authorization: authorization,
           "Content-Encoding": "aes128gcm",
           "Content-Type": "application/octet-stream",
           "TTL": String(MAX_CALL_PUSH_TTL_SECONDS),
           "Urgency": "high",
         },
-        body: encryptPushPayload(subscription, payload),
+        body: bodyBuffer,
         signal: AbortSignal.timeout(3000),
       });
     } catch {
