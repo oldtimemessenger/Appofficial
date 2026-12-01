@@ -45,12 +45,14 @@ const ALLOWED_AUDIO_MIMES = new Set([
   "audio/aac",
 ]);
 
-const FALLBACK_SIGNING_KEY = randomBytes(32).toString("hex");
+let fallbackSigningKey: string | undefined;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function signingSecret(env: RadioWorkerEnv): string {
   const configured = (env.RADIO_UPLOAD_SIGNING_SECRET || "").trim();
-  return configured.length >= 16 ? configured : FALLBACK_SIGNING_KEY;
+  if (configured.length >= 16) return configured;
+  fallbackSigningKey ??= randomBytes(32).toString("hex");
+  return fallbackSigningKey;
 }
 
 function signUploadToken(env: RadioWorkerEnv, stationId: string, exp: number): string {

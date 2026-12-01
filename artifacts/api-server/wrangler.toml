@@ -39,12 +39,20 @@ tag = "realtime"
 new_sqlite_classes = ["OldtimeRealtime"]
 
 [[migrations]]
+tag = "club-realtime"
+new_sqlite_classes = ["ClubRealtime"]
+
+[[migrations]]
 tag = "radio-room"
 new_sqlite_classes = ["RadioRoomDO"]
 
 [[migrations]]
 tag = "pulse-presence"
 new_sqlite_classes = ["PulsePresenceDO"]
+
+[[migrations]]
+tag = "retire-club-realtime"
+deleted_classes = ["ClubRealtime"]
 
 [triggers]
 crons = ["17 3 * * *"]
