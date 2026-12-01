@@ -8,7 +8,7 @@ const esc = value => String(value ?? "").replace(/&/g, "&amp;").replace(/"/g, "&
 const art = url => `<div class="ot-art"><img src="${esc(url)}" alt="Oldtime logo" /><span class="ot-brand-name">Oldtime</span></div>`;
 
 export function loginMarkup(brandArtUrl) {
-  const showPreviewLogin = !import.meta.env?.PROD || import.meta.env?.VITE_ENABLE_PREVIEW_LOGIN === "true";
+  const showPreviewLogin = import.meta.env?.DEV === true;
   return `<div class="stage"><div class="phone"><div class="auth ot-auth ot-auth-login">
     ${art(brandArtUrl)}
     <h1>Sign in</h1>

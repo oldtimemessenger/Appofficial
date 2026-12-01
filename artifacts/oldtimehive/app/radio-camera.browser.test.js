@@ -87,7 +87,7 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
         if (body.action === "create") {
           await new Promise(resolve => setTimeout(resolve, 80));
           window.sfuReady = true;
-          return Response.json({ mode: "cloudflare-sfu", sessionId: "test-session" });
+          return Response.json({ mode: "cloudflare-sfu", sessionId: "test-session", sessionDescription: { type: "answer", sdp: "v=0" } });
         }
         if (body.action === "renegotiate") return Response.json({});
         if (!window.sfuReady) throw new Error("Published before media session was ready");
@@ -136,7 +136,7 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
       transceivers = [];
       constructor() { window.peer = this; }
       addTransceiver(track, options) {
-        const sender = { track, async replaceTrack(next) { this.track = next; } };
+        const sender = { track: typeof track === "string" ? null : track, async replaceTrack(next) { this.track = next; } };
         const item = { mid: null, sender, options };
         this.transceivers.push(item);
         return item;
@@ -167,7 +167,7 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
     message.event === "sfu:track_published" && message.data.kind === "audio"));
   assert.equal(await page.evaluate(() => typeof window.radio.toggleCamera), "undefined");
   assert.equal(await page.evaluate(() => window.mediaCalls.every(call => call.video === false)), true);
-  assert.equal(await page.evaluate(() => window.peer.transceivers[0].options.sendEncodings[0].maxBitrate), 32000);
+  assert.equal(await page.evaluate(() => window.peer.transceivers.find(item => item.sender.track?.kind === "audio").options.sendEncodings[0].maxBitrate), 24000);
   await page.evaluate(() => {
     window.audioTrack = window.peer.getSenders().find(sender => sender.track?.kind === "audio").track;
     window.radio.toggleMute();
@@ -190,7 +190,7 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
 
   await page.evaluate(() => window.socket.emit("role:changed", { role: "speaker", isMuted: false }));
   await page.waitForFunction(() => window.sent.filter(message => message.event === "sfu:track_published").length === 2);
-  assert.equal(await page.evaluate(() => window.peer.transceivers.length), 1);
+  assert.equal(await page.evaluate(() => window.peer.transceivers.length), 2);
   await page.evaluate(() => window.radio.leaveStation());
   await page.waitForFunction(() => window.radio.connectionState === "idle");
 
@@ -213,6 +213,6 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
   await page.getByRole("button", { name: "Send comment", exact: true }).click();
   await page.locator(".ot-radio-live-chat").getByText("Listening now", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.mediaCalls.length), 0);
-  assert.equal(await page.evaluate(() => window.peer.getSenders().length), 0);
+  assert.equal(await page.evaluate(() => window.peer.getSenders().filter(sender => sender.track).length), 0);
   assert.deepEqual(errors, []);
 });

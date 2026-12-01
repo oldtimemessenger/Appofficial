@@ -337,7 +337,7 @@ export function RadioApp({
   };
 
   const visibleCrowdGrid = radio.listeners.slice(0, 8);
-  const extraListenersCount = Math.max(0, radio.listeners.length - visibleCrowdGrid.length);
+  const extraListenersCount = Math.max(0, radio.listenerCount - visibleCrowdGrid.length);
 
   const stageSlots = radio.speakers.slice(0, 3);
 
@@ -669,7 +669,7 @@ export function RadioApp({
                   <span aria-hidden="true">·</span>
                   <span>{radio.activeStation.visibility === "friends" ? "Friends" : "Public"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{Math.max(1, radio.speakers.length + radio.listeners.length)} listening</span>
+                  <span>{Math.max(1, radio.speakers.length + radio.listenerCount)} listening</span>
                   {(radio.isRecording || radio.activeStation.recordEnabled) && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -929,7 +929,16 @@ export function RadioApp({
             {radio.errorMessage && (
               <p style={{ color: "#ff8585", fontSize: 12.5, textAlign: "center", margin: "4px 0" }} role="alert">
                 {radio.errorMessage}
+                <button type="button" className="ot-radio-mini-action"
+                  onClick={() => radio.activeStation && void radio.joinStation(radio.activeStation, true)}>
+                  Retry audio
+                </button>
               </p>
+            )}
+            {radio.playbackBlocked && (
+              <button type="button" className="ot-radio-mini-action" onClick={() => void radio.resumePlayback()}>
+                Tap to hear live audio
+              </button>
             )}
 
             {/* Live WebRTC Frequency Visualizer */}
@@ -1072,7 +1081,7 @@ export function RadioApp({
               <div className="ot-radio-listeners-section">
                 <div className="ot-radio-listeners-head">
                   <span className="ot-radio-listeners-heading">
-                    Listeners ({radio.listeners.length}/50)
+                    Listeners ({radio.listenerCount})
                     {radio.handRaiseQueue.length > 0 && (
                       <strong className="ot-radio-hand-pill">
                         {radio.handRaiseQueue.length} hand{radio.handRaiseQueue.length === 1 ? "" : "s"} raised
@@ -1226,7 +1235,7 @@ export function RadioApp({
                 aria-label="Open crowd and hand-raise requests"
               >
                 <Users size={18} />
-                <span>{radio.handRaiseQueue.length > 0 ? radio.handRaiseQueue.length : radio.listeners.length}</span>
+                <span>{radio.handRaiseQueue.length > 0 ? radio.handRaiseQueue.length : radio.listenerCount}</span>
               </button>
             </div>
 
@@ -1238,7 +1247,7 @@ export function RadioApp({
                   <div>
                     <h2 style={{ fontSize: 16 }}>Live Chat</h2>
                     <span className="ot-radio-drawer-sub">
-                      {Math.max(1, radio.speakers.length + radio.listeners.length)} listening · Real-time broadcast comments
+                      {Math.max(1, radio.speakers.length + radio.listenerCount)} listening · Real-time broadcast comments
                     </span>
                   </div>
                   <button
@@ -1326,7 +1335,7 @@ export function RadioApp({
                 <div className="ot-radio-composer-head" style={{ marginBottom: 10 }}>
                   <div>
                     <h2 style={{ fontSize: 16 }}>
-                      {radio.listeners.length} Listener{radio.listeners.length === 1 ? "" : "s"}
+                      {radio.listenerCount} Listener{radio.listenerCount === 1 ? "" : "s"}
                     </h2>
                     <span className="ot-radio-drawer-sub">
                       Up to 50 live listeners · {3 - radio.speakers.length} open mic slot{3 - radio.speakers.length === 1 ? "" : "s"}

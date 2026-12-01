@@ -536,6 +536,9 @@ export async function radioRequest(
     }
 
     if (action === "create") {
+      if (!sessionDescription || sessionDescription.type !== "offer") {
+        throw new ApiError(400, "An initial audio offer is required to connect live audio.");
+      }
       const result = await callCloudflareSfu(
         env,
         "/sessions/new",

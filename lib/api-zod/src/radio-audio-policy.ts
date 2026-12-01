@@ -1,5 +1,6 @@
 /** Voice-quality mono Opus. This is a bitrate target, not a billing ceiling. */
-export const RADIO_AUDIO_BITRATE_BPS = 32_000;
+export const RADIO_AUDIO_BITRATE_BPS = 24_000;
+export const RADIO_RECORDING_BITRATE_BPS = 24_000;
 
 export function hasNonAudioMedia(sdp: string): boolean {
   return sdp.split(/\r?\n/).some(line => {

@@ -5,7 +5,8 @@ export const DAILY_AIRTIME_LIMIT_SECONDS = 1080; // 18 minutes/day for unverifie
 export const HEARTBEAT_INTERVAL_MS = 30_000;     // 30-second server-authoritative tick
 export const WARNING_THRESHOLD_SECONDS = 30;     // Smooth 30-second fade-out warning
 export const MAX_SPEAKERS = 3;                   // Host + up to 2 invited guest speakers
-export const MAX_LISTENERS = 50;                 // Up to 50 listen-only crowd members
+// Bound roster payloads, not how many listeners may join.
+export const LISTENER_ROSTER_PREVIEW_SIZE = 40;
 
 export type RadioRole = "host" | "speaker" | "listener";
 
@@ -70,6 +71,8 @@ export interface RadioSocketAttachment {
   chatCount: number;
   sfuSessionId?: string;
   sfuTrackName?: string;
+  lastAudioLevelAt?: number;
+  lastAudioSpeaking?: boolean;
 }
 
 export interface RadioSocketLike {
@@ -205,6 +208,8 @@ export class RadioRoomCore {
   private hostId: string | null = null;
   private chatMessages: RadioChatMessage[] = [];
   private pinnedTopic: RadioPinnedTopic | null = null;
+  private lastStateBroadcastAt = 0;
+  private stateBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private db: Database,
@@ -292,18 +297,31 @@ export class RadioRoomCore {
     return {
       stationId: this.stationId,
       speakers,
-      listeners,
-      handRaiseQueue,
+      listeners: listeners.slice(0, LISTENER_ROSTER_PREVIEW_SIZE),
+      handRaiseQueue: handRaiseQueue.slice(0, 64),
       speakerCount: speakers.length,
       listenerCount: listeners.length,
       totalCount: all.length,
       maxSpeakers: MAX_SPEAKERS,
-      maxListeners: MAX_LISTENERS,
+      maxListeners: null,
     };
   }
 
   async broadcastState() {
     const snapshot = this.buildRoomSnapshot();
+    // Batch join/leave bursts for large audiences rather than sending the
+    // entire room another state frame for every single listener.
+    const elapsed = Date.now() - this.lastStateBroadcastAt;
+    if (snapshot.listenerCount > LISTENER_ROSTER_PREVIEW_SIZE && elapsed < 1000) {
+      if (!this.stateBroadcastTimer) {
+        this.stateBroadcastTimer = setTimeout(() => {
+          this.stateBroadcastTimer = null;
+          void this.broadcastState();
+        }, 1000 - elapsed);
+      }
+      return;
+    }
+    this.lastStateBroadcastAt = Date.now();
     this.broadcast("room:state", snapshot);
     if (this.stationId && snapshot.totalCount > 0) {
       await this.db.prepare(`
@@ -355,10 +373,18 @@ export class RadioRoomCore {
     // Disconnect any duplicate socket for the same user in this room
     const open = this.listOpenSockets();
     let existingRole: RadioRole | null = null;
+    let existingMuted: boolean | null = null;
+    const previousParticipant = await this.db.prepare(`
+      SELECT role FROM station_participants
+      WHERE station_id = ? AND user_id = ? AND last_heartbeat_at >= ?
+      LIMIT 1
+    `).bind(station.id, params.userId, now - 90_000).first<{ role: RadioRole }>();
+    if (previousParticipant) existingRole = previousParticipant.role;
     for (const sock of open) {
       const meta = this.getMeta(sock);
       if (meta?.userId === params.userId) {
         existingRole = meta.role;
+        existingMuted = meta.isMuted;
         this.sockets.delete(sock);
         try { sock.close(4001, "Connected from another tab."); } catch {}
       }
@@ -372,10 +398,6 @@ export class RadioRoomCore {
         ? "speaker"
         : "listener";
 
-    if (role === "listener" && currentSnapshot.listenerCount >= MAX_LISTENERS) {
-      return { ok: false, status: 409, error: "This frequency is full (50 listeners max)." };
-    }
-
     const profile = await loadParticipantProfile(this.db, params.userId);
     const meta: RadioSocketAttachment = {
       userId: params.userId,
@@ -387,7 +409,7 @@ export class RadioRoomCore {
       username: profile.username,
       avatar: profile.avatar,
       handRaised: false,
-      isMuted: role === "listener",
+      isMuted: role === "listener" || existingMuted === true,
       joinedAt: now,
       lastTickAt: now,
       warningSent: !usage.isVerified && (usage.remainingSeconds ?? 0) <= WARNING_THRESHOLD_SECONDS,
@@ -441,6 +463,7 @@ export class RadioRoomCore {
       });
     }
 
+    this.sendTo(socket, "room:state", this.buildRoomSnapshot());
     await this.broadcastState();
     if (this.scheduleAlarmFn) {
       await this.scheduleAlarmFn(now + HEARTBEAT_INTERVAL_MS);
@@ -652,10 +675,15 @@ export class RadioRoomCore {
     if (envelope.event === "audio:level") {
       if (meta.role === "listener") return;
       const level = Math.max(0, Math.min(1, Number(data.level) || 0));
+      const speaking = level > 0.06 && !meta.isMuted;
+      if (now - (meta.lastAudioLevelAt || 0) < 500 || meta.lastAudioSpeaking === speaking) return;
+      meta.lastAudioLevelAt = now;
+      meta.lastAudioSpeaking = speaking;
+      this.setMeta(socket, meta);
       this.broadcast("audio:level", {
         userId: meta.userId,
         level,
-        speaking: level > 0.06 && !meta.isMuted,
+        speaking,
       }, meta.userId);
       return;
     }
@@ -703,9 +731,12 @@ export class RadioRoomCore {
     if (elapsedSec > 0) {
       await incrementUserDailyAirTime(this.db, meta.userId, elapsedSec, meta.isVerified, now).catch(() => {});
     }
+    // Keep the already-authorized role briefly so a mobile network switch
+    // doesn't turn an invited guest into a listener when they reconnect.
     await this.db.prepare(`
-      DELETE FROM station_participants WHERE station_id = ? AND user_id = ?
-    `).bind(meta.stationId, meta.userId).run().catch(() => {});
+      UPDATE station_participants SET last_heartbeat_at = ?
+      WHERE station_id = ? AND user_id = ?
+    `).bind(now, meta.stationId, meta.userId).run().catch(() => {});
     await this.broadcastState();
   }
 
@@ -720,9 +751,9 @@ export class RadioRoomCore {
     const now = Date.now();
     let changed = false;
 
-    for (const sock of open) {
+    const processParticipant = async (sock: RadioSocketLike) => {
       const meta = this.getMeta(sock);
-      if (!meta) continue;
+      if (!meta) return;
       const deltaSec = Math.max(1, Math.min(60, Math.round((now - meta.lastTickAt) / 1000)));
       meta.lastTickAt = now;
 
@@ -746,7 +777,7 @@ export class RadioRoomCore {
           DELETE FROM station_participants WHERE station_id = ? AND user_id = ?
         `).bind(meta.stationId, meta.userId).run().catch(() => {});
         changed = true;
-        continue;
+        return;
       }
 
       this.sendTo(sock, "usage:tick", {
@@ -766,7 +797,14 @@ export class RadioRoomCore {
       }
 
       this.setMeta(sock, meta);
+    };
+    // Avoid thousands of sequential database round trips, while bounding
+    // concurrency so live media doesn't compete with an unbounded write burst.
+    for (let offset = 0; offset < open.length; offset += 5) {
+      await Promise.all(open.slice(offset, offset + 5).map(processParticipant));
     }
+    await this.db.prepare("DELETE FROM station_participants WHERE station_id = ? AND last_heartbeat_at < ?")
+      .bind(this.stationId, now - 90_000).run().catch(() => {});
 
     if (changed) {
       await this.broadcastState();
@@ -775,6 +813,10 @@ export class RadioRoomCore {
   }
 
   async closeStation(reason = "Broadcast ended by host.") {
+    if (this.stateBroadcastTimer) {
+      clearTimeout(this.stateBroadcastTimer);
+      this.stateBroadcastTimer = null;
+    }
     const open = this.listOpenSockets();
     for (const sock of open) {
       this.sendTo(sock, "station:ended", { stationId: this.stationId, reason });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { constrainRadioAudioSdp as mungeOpusDtx, RADIO_AUDIO_BITRATE_BPS } from "@workspace/api-zod/radio-audio-policy";
+import { constrainRadioAudioSdp as mungeOpusDtx, RADIO_AUDIO_BITRATE_BPS, RADIO_RECORDING_BITRATE_BPS } from "@workspace/api-zod/radio-audio-policy";
 import type {
   FloatingReaction,
   RadioChatMessage,
@@ -117,11 +117,13 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const [isRecording, setIsRecording] = useState(false);
   const [isUploadingRecording, setIsUploadingRecording] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [spectrumBins, setSpectrumBins] = useState<number[]>(() => new Array(36).fill(0.08));
 
   // Refs for real-time audio, SFU PeerConnection, WebSocket, and 3-track mixer
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  const mediaReconnectTimerRef = useRef<number | null>(null);
   const intentionalCloseRef = useRef(false);
   const activeStationRef = useRef<RadioStationSummary | null>(null);
   const selfRoleRef = useRef<RadioRole>("listener");
@@ -256,11 +258,25 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       analyserRef.current = analyser;
       mixDestRef.current = mixDest;
     }
-    if (audioCtxRef.current?.state === "suspended") {
-      void audioCtxRef.current.resume().catch(() => {});
+    if (audioCtxRef.current && audioCtxRef.current.state !== "running" && audioCtxRef.current.state !== "closed") {
+      void audioCtxRef.current.resume()
+        .then(() => setPlaybackBlocked(audioCtxRef.current?.state !== "running"))
+        .catch(() => setPlaybackBlocked(true));
     }
     return audioCtxRef.current;
   }, []);
+
+  const resumePlayback = useCallback(async () => {
+    const ctx = ensureAudioGraph();
+    if (!ctx) return;
+    try {
+      await ctx.resume();
+      await Promise.all([...remoteAudioElsRef.current.values()].map(element => element.play()));
+      setPlaybackBlocked(ctx.state !== "running");
+    } catch {
+      setPlaybackBlocked(true);
+    }
+  }, [ensureAudioGraph]);
 
   // Attach a remote speaker stream into playback + visualizer + host's local 3-track recorder mix
   const attachRemoteStream = useCallback((streamId: string, stream: MediaStream) => {
@@ -272,7 +288,9 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     const el = document.createElement("audio");
     el.srcObject = stream;
     el.muted = true;
+    el.hidden = true;
     el.setAttribute("playsinline", "true");
+    document.body.appendChild(el);
     void el.play().catch(() => {});
     remoteAudioElsRef.current.set(streamId, el);
 
@@ -296,7 +314,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     try {
       const recorder = new MediaRecorder(mixDestRef.current.stream, {
         mimeType,
-        audioBitsPerSecond: RADIO_AUDIO_BITRATE_BPS,
+        audioBitsPerSecond: RADIO_RECORDING_BITRATE_BPS,
       });
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
@@ -531,8 +549,11 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
             }),
           });
         }
-      } catch {
+      } catch (failure) {
         subscribedTracksRef.current.delete(key);
+        if (generation === mediaGenerationRef.current) {
+          setErrorMessage(failure instanceof Error ? failure.message : "Could not receive this speaker's audio. Rejoin the broadcast to retry.");
+        }
       } finally {
         queuedSubscriptionsRef.current.delete(key);
       }
@@ -542,41 +563,87 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
 
   // Initialize Cloudflare Realtime SFU PeerConnection
   const initSfuSession = useCallback(async (stationId: string) => {
-    const generation = mediaGenerationRef.current;
+    const generation = ++mediaGenerationRef.current;
+    pcRef.current?.close();
+    sfuSessionIdRef.current = null;
+    audioSenderRef.current = null;
+    audioTrackNameRef.current = null;
+    subscribedTracksRef.current.clear();
+    queuedSubscriptionsRef.current.clear();
+    negotiationQueueRef.current = Promise.resolve();
+    for (const node of remoteSourceNodesRef.current.values()) {
+      try { node.disconnect(); } catch {}
+    }
+    remoteSourceNodesRef.current.clear();
+    for (const el of remoteAudioElsRef.current.values()) {
+      el.pause();
+      el.srcObject = null;
+      el.remove();
+    }
+    remoteAudioElsRef.current.clear();
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: ["stun:stun.cloudflare.com:3478"] }],
+      bundlePolicy: "max-bundle",
+    });
+    pcRef.current = pc;
+    if (mediaReconnectTimerRef.current) window.clearTimeout(mediaReconnectTimerRef.current);
+    mediaReconnectTimerRef.current = null;
+    pc.onconnectionstatechange = () => {
+      if (pcRef.current !== pc || intentionalCloseRef.current) return;
+      if (pc.connectionState === "connected") {
+        if (mediaReconnectTimerRef.current) window.clearTimeout(mediaReconnectTimerRef.current);
+        mediaReconnectTimerRef.current = null;
+        setConnectionState("live");
+      } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+        setConnectionState("reconnecting");
+        if (!mediaReconnectTimerRef.current) {
+          mediaReconnectTimerRef.current = window.setTimeout(() => {
+            mediaReconnectTimerRef.current = null;
+            if (pcRef.current !== pc || intentionalCloseRef.current || pc.connectionState === "connected") return;
+            setErrorMessage("The audio connection dropped. Reconnecting…");
+            wsRef.current?.close(1011, "Reconnecting live audio");
+          }, pc.connectionState === "failed" ? 0 : 6000);
+        }
+      }
+    };
+    pc.ontrack = (ev) => {
+      if (ev.track.kind !== "audio") {
+        ev.track.stop();
+        return;
+      }
+      ev.transceiver.direction = "recvonly";
+      const stream = new MediaStream([ev.track]);
+      attachRemoteStream(ev.track.id || stream.id, stream);
+    };
     try {
+      // Even a listen-only session needs initial transport SDP. Creating an
+      // empty SFU session is rejected before any microphone can be published.
+      pc.addTransceiver("audio", { direction: "recvonly" });
+      const offer = await pc.createOffer();
+      const sdp = mungeOpusDtx(offer.sdp || "");
+      await pc.setLocalDescription({ type: "offer", sdp });
       const res = await apiFetch<{
         mode: "cloudflare-sfu" | "p2p-fallback";
         sessionId?: string;
-        iceServers?: RTCIceServer[];
+        sessionDescription?: RTCSessionDescriptionInit;
       }>(`/api/radio/stations/${stationId}/sfu-session`, {
         method: "POST",
-        body: JSON.stringify({ action: "create" }),
+        body: JSON.stringify({ action: "create", sessionDescription: { type: "offer", sdp } }),
       });
       if (generation !== mediaGenerationRef.current) return;
-      if (res.mode !== "cloudflare-sfu" || !res.sessionId) {
+      if (res.mode !== "cloudflare-sfu" || !res.sessionId || !res.sessionDescription) {
         throw new Error("Live media is unavailable. Please try joining again.");
       }
+      await pc.setRemoteDescription(res.sessionDescription);
       sfuModeRef.current = res.mode;
-      if (res.sessionId) sfuSessionIdRef.current = res.sessionId;
-
-      const pc = new RTCPeerConnection({
-        iceServers: res.iceServers || [{ urls: ["stun:stun.cloudflare.com:3478"] }],
-        bundlePolicy: "max-bundle",
-      });
-      pc.ontrack = (ev) => {
-        if (ev.track.kind !== "audio") {
-          ev.track.stop();
-          return;
-        }
-        ev.transceiver.direction = "recvonly";
-        const stream = new MediaStream([ev.track]);
-        attachRemoteStream(ev.track.id || stream.id, stream);
-      };
-      pcRef.current = pc;
+      sfuSessionIdRef.current = res.sessionId;
     } catch (failure) {
       if (generation !== mediaGenerationRef.current) return;
+      pc.close();
       sfuModeRef.current = "p2p-fallback";
+      sfuSessionIdRef.current = null;
       setErrorMessage(failure instanceof Error ? failure.message : "Could not connect live media.");
+      setConnectionState("reconnecting");
     }
   }, [apiFetch, attachRemoteStream]);
 
@@ -587,6 +654,8 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       window.clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
+    if (mediaReconnectTimerRef.current) window.clearTimeout(mediaReconnectTimerRef.current);
+    mediaReconnectTimerRef.current = null;
     if (wsRef.current) {
       try { wsRef.current.close(1000, "Left station"); } catch {}
       wsRef.current = null;
@@ -609,7 +678,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     }
     remoteSourceNodesRef.current.clear();
     for (const el of remoteAudioElsRef.current.values()) {
-      try { el.pause(); el.srcObject = null; } catch {}
+      try { el.pause(); el.srcObject = null; el.remove(); } catch {}
     }
     remoteAudioElsRef.current.clear();
     if (masterGainRef.current && audioCtxRef.current) {
@@ -665,6 +734,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
         if (event === "room:welcome" || event === "room:state" || event === "sfu:track_published" || event === "role:changed") {
           await mediaReady;
           if (wsRef.current !== ws) return;
+          if (!sfuSessionIdRef.current) return;
         }
 
         if (event === "room:welcome") {
@@ -709,8 +779,8 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           setActiveStation(prev => prev ? {
             ...prev,
             speakerCount: nextSpeakers.length,
-            listenerCount: nextListeners.length,
-            tunedInCount: nextSpeakers.length + nextListeners.length,
+            listenerCount: Number.isSafeInteger(data.listenerCount) ? Number(data.listenerCount) : nextListeners.length,
+            tunedInCount: Number.isSafeInteger(data.totalCount) ? Number(data.totalCount) : nextSpeakers.length + nextListeners.length,
           } : prev);
 
           // Subscribe to any remote speaker SFU tracks
@@ -940,6 +1010,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     if (connectionState !== "live") return;
     let raf = 0;
     let lastEmit = 0;
+    let lastSpeaking: boolean | null = null;
     let lastSample = 0;
     const freqData = new Uint8Array(64);
 
@@ -964,8 +1035,10 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           if (meId && (selfRoleRef.current === "host" || selfRoleRef.current === "speaker")) {
             const level = isMutedRef.current ? 0 : rms;
             setAudioLevels(prev => ({ ...prev, [meId]: level }));
-            if (ts - lastEmit > 1000 && wsRef.current?.readyState === WebSocket.OPEN) {
+            const speaking = level > 0.06;
+            if (speaking !== lastSpeaking && ts - lastEmit > 1000 && wsRef.current?.readyState === WebSocket.OPEN) {
               lastEmit = ts;
+              lastSpeaking = speaking;
               wsRef.current.send(JSON.stringify({ event: "audio:level", data: { level } }));
             }
           }
@@ -991,8 +1064,8 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
 
   useEffect(() => () => cleanupRoom(), [cleanupRoom]);
 
-  const joinStation = useCallback(async (station: RadioStationSummary) => {
-    if (activeStationRef.current?.id === station.id && connectionState === "live") return;
+  const joinStation = useCallback(async (station: RadioStationSummary, force = false) => {
+    if (!force && activeStationRef.current?.id === station.id && connectionState === "live") return;
     cleanupRoom();
     ensureAudioGraph();
     setActiveStation(station);
@@ -1208,6 +1281,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     handRaised,
     speakers,
     listeners,
+    listenerCount: activeStation?.listenerCount ?? listeners.length,
     handRaiseQueue,
     audioLevels,
     reactions,
@@ -1223,6 +1297,8 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     isRecording,
     isUploadingRecording,
     errorMessage,
+    playbackBlocked,
+    resumePlayback,
     setErrorMessage,
     spectrumBins,
     refreshStations,

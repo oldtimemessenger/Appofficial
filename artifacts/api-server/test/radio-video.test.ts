@@ -100,6 +100,30 @@ test("only active speakers publish microphones and demotion removes their advert
   assert.equal(promoted.sfuVideoTrackName, undefined);
 });
 
+test("an authorized speaker retains their role across a brief network disconnect", async t => {
+  const f = await fixture(t);
+  await f.send(f.host, "speaker:promote", { userId: f.speakerId });
+  f.speaker.ws.readyState = 3;
+  await f.core.handleClose(f.speaker.ws);
+  const messages: any[] = [];
+  const reconnected: RadioSocketLike = {
+    readyState: 1, send(raw) { messages.push(JSON.parse(raw)); },
+    close() { this.readyState = 3; },
+  };
+  assert.equal((await f.core.attachSocket(reconnected, { stationId: f.stationId, userId: f.speakerId, sessionHash: "test" })).ok, true);
+  assert.equal(messages.find(message => message.event === "room:welcome").data.self.role, "speaker");
+  await f.send(f.host, "speaker:demote", { userId: f.speakerId });
+  reconnected.readyState = 3;
+  await f.core.handleClose(reconnected);
+  const listenerMessages: any[] = [];
+  const listener: RadioSocketLike = {
+    readyState: 1, send(raw) { listenerMessages.push(JSON.parse(raw)); },
+    close() { this.readyState = 3; },
+  };
+  await f.core.attachSocket(listener, { stationId: f.stationId, userId: f.speakerId, sessionHash: "test" });
+  assert.equal(listenerMessages.find(message => message.event === "room:welcome").data.self.role, "listener");
+});
+
 test("SFU API rejects listener publishing and rejects video before contacting the media edge", async t => {
   const f = await fixture(t);
   const env = { DB: f.db, MEDIA: {} as any, SFU_APP_ID: "test-app", SFU_API_TOKEN: "test-token" };
@@ -148,11 +172,11 @@ test("hosts and listeners both receive each other's comments and reaction events
   }
 });
 
-test("voice policy enforces 32 kbps mono Opus and silence suppression idempotently", () => {
+test("voice policy enforces 24 kbps mono Opus and silence suppression idempotently", () => {
   const source = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1;usedtx=0;maxaveragebitrate=64000\r\n";
   const constrained = constrainRadioAudioSdp(source);
-  assert.equal(RADIO_AUDIO_BITRATE_BPS, 32000);
-  assert.match(constrained, /maxaveragebitrate=32000/);
+  assert.equal(RADIO_AUDIO_BITRATE_BPS, 24000);
+  assert.match(constrained, /maxaveragebitrate=24000/);
   assert.match(constrained, /usedtx=1/);
   assert.match(constrained, /(?: |;)stereo=0/);
   assert.equal(constrainRadioAudioSdp(constrained), constrained);
@@ -160,6 +184,32 @@ test("voice policy enforces 32 kbps mono Opus and silence suppression idempotent
   assert.equal(hasNonAudioMedia(source), false);
   assert.equal(hasNonAudioMedia(source + "m=video 9 UDP/TLS/RTP/SAVPF 96\r\n"), true);
   assert.equal(hasNonAudioMedia(source + "m=video 0 UDP/TLS/RTP/SAVPF 96\r\n"), false);
+});
+
+test("audience admission has no fixed cap and roster payloads remain bounded beyond 1,000 listeners", async t => {
+  const f = await fixture(t);
+  let newestSnapshot: any = null;
+  try {
+    for (let index = 0; index < 1001; index++) {
+      const id = randomUUID();
+      f.sqlite.prepare(`INSERT INTO users
+        (id,email,username,display_name,password_salt,password_hash,created_at) VALUES (?,?,?,?,?,?,?)`)
+        .run(id, `listener-${index}@example.test`, `listener-${index}`, "Listener", "test", "test", Date.now());
+      const socket: RadioSocketLike = {
+        readyState: 1,
+        send(raw) { const message = JSON.parse(raw); if (message.event === "room:state") newestSnapshot = message.data; },
+        close() { this.readyState = 3; },
+      };
+      const result = await f.core.attachSocket(socket, { stationId: f.stationId, userId: id, sessionHash: "test" });
+      assert.equal(result.ok, true, `Listener ${index + 1} was admitted`);
+    }
+    assert.equal(newestSnapshot.maxListeners, null);
+    assert.ok(newestSnapshot.listenerCount > 1000);
+    assert.ok(newestSnapshot.listeners.length <= 40);
+    assert.ok(JSON.stringify(newestSnapshot).length < 24_000);
+  } finally {
+    await f.core.closeStation("Verification finished");
+  }
 });
 
 test("host replay uploads use scoped direct R2 URLs and finalize only valid private audio", async t => {

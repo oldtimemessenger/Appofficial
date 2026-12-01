@@ -14486,7 +14486,7 @@ void (async () => {
   try {
     result = await completeCognitoSignIn();
     if (!result) await api.restoreCloudAccount();
-    if (!result && (!api.me() || !api.cloudAccountId())) {
+    if (import.meta.env.DEV && !result && (!api.me() || !api.cloudAccountId())) {
       let loggedOutForPreview = false;
       try { loggedOutForPreview = sessionStorage.getItem("oldtime-preview-logged-out") === "1"; } catch { /* ignore */ }
       if (!loggedOutForPreview) {

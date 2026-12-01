@@ -1220,6 +1220,9 @@ export const api = {
     cloudAccountStateOwnerToken === getCloudSession()?.accessToken && cloudAccountStateValue !== null,
   cloudAccountStateLoading: () => !!cloudAccountStateLoadPromise,
   async startPreviewSession() {
+    if (!import.meta.env?.DEV) {
+      throw new Error("Preview sign-in is available only in the development app.");
+    }
     const version = ++authOperationVersion;
     try { globalThis.sessionStorage?.removeItem("oldtime-preview-logged-out"); } catch { /* ignore */ }
     const auth = await authRequest("preview-session", {});
