@@ -1047,7 +1047,7 @@
   transition: transform 75ms linear, opacity 120ms ease;
 }
 
-/* 3-Speaker Stage (Editorial Studio Cards — NOT a Clubhouse Grid) */
+/* Four-Speaker Stage */
 .ot-radio-stage {
   flex: 1;
   display: flex;
@@ -1061,7 +1061,7 @@
 
 .ot-radio-stage-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -1084,6 +1084,91 @@
     justify-content: flex-start;
     padding: 16px 18px;
   }
+}
+
+.ot-radio-speaker-requests {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 13px;
+  padding: 12px;
+  border: 1px solid rgba(255, 145, 86, 0.25);
+  border-radius: 16px;
+  background: rgba(255, 90, 31, 0.08);
+}
+
+.ot-radio-speaker-requests-head,
+.ot-radio-speaker-request,
+.ot-radio-speaker-request-name,
+.ot-radio-speaker-request-actions {
+  display: flex;
+  align-items: center;
+}
+
+.ot-radio-speaker-requests-head,
+.ot-radio-speaker-request {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ot-radio-speaker-requests-head strong {
+  font-size: 12px;
+}
+
+.ot-radio-speaker-requests-head > span {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 10px;
+}
+
+.ot-radio-speaker-request {
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ot-radio-speaker-request-name {
+  min-width: 0;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ot-radio-speaker-request-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-radio-speaker-request-name img,
+.ot-radio-speaker-request-initial {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.ot-radio-speaker-request-name img {
+  object-fit: cover;
+}
+
+.ot-radio-speaker-request-initial {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ot-radio-speaker-request-actions {
+  flex: none;
+  gap: 6px;
+}
+
+.ot-radio-speaker-request-actions .ot-radio-mini-action {
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+.ot-radio-speaker-request-actions .ot-radio-mini-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ot-radio-speaker-card {
@@ -2669,5 +2754,472 @@
   .ot-radio-live-chat-composer button,
   .ot-radio-live-reactions button {
     transition: none;
+  }
+}
+
+/* Modern Oldtime live broadcast: stage first, open conversation, fixed controls. */
+.ot-radio-deck {
+  background: #f4eee5;
+  color: #34271f;
+  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ot-radio-deck-backdrop {
+  opacity: 0.12;
+  filter: blur(46px) saturate(1.05) brightness(1);
+}
+
+.ot-radio-deck-scrim {
+  background: rgba(244, 238, 229, 0.9);
+}
+
+.ot-radio-deck-inner {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-bottom: 0;
+}
+
+.ot-radio-deck-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-radio-deck-inner > .ot-radio-deck-header { order: 0; }
+.ot-radio-deck-inner > .ot-radio-airtime-bar { order: 1; }
+.ot-radio-deck-inner > .ot-radio-topic-card,
+.ot-radio-deck-inner > .ot-radio-topic-editor { order: 2; }
+.ot-radio-deck-inner > .ot-radio-visualizer-wrap { order: 3; }
+.ot-radio-deck-inner > .ot-radio-stage { order: 4; }
+.ot-radio-deck-inner > .ot-radio-live-chat { order: 5; }
+.ot-radio-deck-inner > .ot-radio-captions-bar,
+.ot-radio-deck-inner > .ot-radio-sticker-tray { order: 6; }
+.ot-radio-deck-inner > .ot-radio-dock { order: 7; }
+
+.ot-radio-deck-header {
+  flex: 0 0 auto;
+  border-bottom: 1px solid #e6d9ca;
+}
+
+.ot-radio-icon-btn {
+  color: #66594e;
+  background: rgba(255, 255, 255, 0.62);
+  border-color: #e5d8ca;
+}
+
+.ot-radio-deck-station-title {
+  color: #30251e;
+}
+
+.ot-radio-deck-subline {
+  color: #77695d;
+}
+
+.ot-radio-live-dot {
+  background: #dd5425;
+}
+
+.ot-radio-header-leave {
+  color: #8c5141;
+  background: rgba(255, 248, 241, 0.72);
+  border-color: #e5c9bb;
+}
+
+.ot-radio-airtime-bar {
+  flex: 0 0 auto;
+  color: #796c5f;
+  background: #efe5d9;
+  border-color: #e6d9ca;
+}
+
+.ot-radio-airtime-cta {
+  color: #773d28;
+  background: #f8f1e8;
+}
+
+.ot-radio-topic-card {
+  flex: 0 0 auto;
+  background: #fff8f0;
+  border-color: #ead9c9;
+}
+
+.ot-radio-topic-label,
+.ot-radio-topic-text {
+  color: #5d493a;
+}
+
+.ot-radio-visualizer-wrap {
+  flex: 0 0 auto;
+  height: 38px;
+  margin: 0;
+}
+
+.ot-radio-vis-bar {
+  background: linear-gradient(180deg, #e8a167 0%, #dd5425 100%);
+}
+
+.ot-radio-stage {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  overflow: visible;
+  gap: 11px;
+  padding: 4px 0 12px;
+}
+
+.ot-radio-stage-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #a35b3c;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ot-radio-stage-heading span:last-child {
+  color: #8b7969;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ot-radio-stage-grid {
+  gap: 8px;
+}
+
+.ot-radio-speaker-card {
+  color: #493b30;
+  background: #fff9f2;
+  border-color: #e7d9cb;
+  box-shadow: 0 4px 16px rgba(78, 47, 28, 0.045);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.ot-radio-speaker-card.is-speaking {
+  border-color: rgba(221, 84, 37, 0.56);
+  box-shadow: 0 0 0 1px rgba(221, 84, 37, 0.12), 0 8px 20px rgba(112, 61, 38, 0.08);
+}
+
+.ot-radio-speaker-card.is-empty {
+  color: #a78368;
+  background: rgba(255, 248, 240, 0.48);
+  border-color: #d3bdab;
+}
+
+.ot-radio-speaker-avatar-ring {
+  background: #eadfd3;
+}
+
+.ot-radio-speaker-avatar-ring img,
+.ot-radio-avatar-fallback {
+  background: #eadfd3;
+  color: #503a2d;
+}
+
+.ot-radio-speaker-name {
+  color: #493b30;
+}
+
+.ot-radio-speaker-role {
+  color: #8d7d6f;
+}
+
+.ot-radio-speaker-requests {
+  margin: 0;
+  padding: 12px;
+  background: #f8eadd;
+  border-color: #ebd0bc;
+}
+
+.ot-radio-speaker-requests-head strong,
+.ot-radio-speaker-request-name {
+  color: #47372c;
+}
+
+.ot-radio-speaker-requests-head > span {
+  color: #8f6c56;
+}
+
+.ot-radio-speaker-request {
+  border-top-color: rgba(160, 111, 79, 0.16);
+}
+
+.ot-radio-speaker-request-initial {
+  color: #563827;
+  background: #e9c29d;
+}
+
+.ot-radio-speaker-request-actions .ot-radio-mini-action {
+  color: #715744;
+  background: rgba(255, 250, 244, 0.82);
+  border-color: #e1cbbb;
+}
+
+.ot-radio-speaker-request-actions .ot-radio-mini-action.is-accent {
+  color: #fff8ef;
+  background: #dd5425;
+  border-color: #dd5425;
+}
+
+.ot-radio-listeners-section {
+  padding: 12px;
+  background: #fbf5ee;
+  border-color: #eadfd2;
+}
+
+.ot-radio-listeners-heading {
+  color: #544234;
+}
+
+.ot-radio-hand-pill {
+  color: #b75a32;
+}
+
+.ot-radio-listeners-all-btn {
+  color: #ad5632;
+}
+
+.ot-radio-listener-name {
+  color: #503f32;
+}
+
+.ot-radio-listener-sub {
+  color: #8d7d6f;
+}
+
+.ot-radio-listener-tile:hover {
+  background: #f1e6d9;
+}
+
+.ot-radio-live-chat {
+  flex: 0 0 auto;
+  margin: 0 0 12px;
+  background: #fff9f2;
+  border-color: #e7d9cb;
+  box-shadow: 0 4px 16px rgba(78, 47, 28, 0.04);
+}
+
+.ot-radio-live-chat-heading {
+  color: #a35b3c;
+}
+
+.ot-radio-live-chat-count {
+  color: #8f7d6d;
+}
+
+.ot-radio-live-comment {
+  color: #6c5e52;
+}
+
+.ot-radio-live-comment strong {
+  color: #49382c;
+}
+
+.ot-radio-live-chat-empty {
+  color: #8f7d6d;
+}
+
+.ot-radio-live-chat-composer {
+  background: #fffdf9;
+  border-color: #e4d5c5;
+}
+
+.ot-radio-live-chat-composer input {
+  color: #34271f;
+}
+
+.ot-radio-live-chat-composer input::placeholder {
+  color: #ad9b8a;
+}
+
+.ot-radio-live-reactions button {
+  color: #765b48;
+  background: #fffaf4;
+  border-color: #e9dbcc;
+}
+
+.ot-radio-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  margin: 8px -18px 0;
+  padding: 11px 18px max(12px, env(safe-area-inset-bottom, 12px));
+  border-top: 1px solid #e6d9ca;
+  background: rgba(244, 238, 229, 0.97);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.ot-radio-dock-primary {
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 13px;
+  background: #dd5425;
+  font-size: 12px;
+}
+
+.ot-radio-dock-primary.is-muted {
+  color: #604d3e;
+  background: #e9dfd3;
+}
+
+.ot-radio-dock-btn {
+  min-width: 42px;
+  min-height: 42px;
+  padding-inline: 9px;
+  color: #604d3e;
+  background: #fffaf4;
+  border-color: #e5d8ca;
+  border-radius: 12px;
+}
+
+.ot-radio-dock-btn.is-active {
+  color: #a94725;
+  background: #f3d6c5;
+  border-color: #e9c2ab;
+}
+
+.ot-radio-dock-end {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 11px;
+  flex: 0 0 auto;
+  border: 1px solid #e5c9bb;
+  border-radius: 12px;
+  color: #a24932;
+  background: rgba(255, 248, 241, 0.8);
+  font: 700 11px/1 "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.ot-radio-dock-end:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ot-radio-dock-end:focus-visible {
+  outline: 2px solid #b85a35;
+  outline-offset: 2px;
+}
+
+.ot-radio-deck button:focus-visible,
+.ot-radio-deck input:focus-visible {
+  outline-color: #b85a35;
+}
+
+@media (max-width: 520px) {
+  .ot-radio-deck-inner {
+    overflow-y: auto;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-bottom: 0;
+  }
+
+  .ot-radio-deck-header {
+    flex-wrap: nowrap;
+    gap: 7px;
+    padding-bottom: 8px;
+  }
+
+  .ot-radio-deck-header > .ot-radio-icon-btn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .ot-radio-deck-meta-center {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .ot-radio-deck-station-title {
+    font-size: 16px;
+  }
+
+  .ot-radio-deck-subline {
+    justify-content: flex-start;
+    gap: 5px;
+    font-size: 10px;
+  }
+
+  .ot-radio-header-actions {
+    order: 0;
+    width: auto;
+    flex: 0 0 auto;
+    padding: 0;
+  }
+
+  .ot-radio-header-actions .ot-radio-icon-btn.is-compact {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .ot-radio-airtime-bar {
+    margin: 8px 0 6px;
+    font-size: 11px;
+  }
+
+  .ot-radio-visualizer-wrap {
+    height: 30px;
+  }
+
+  .ot-radio-stage {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .ot-radio-stage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ot-radio-speaker-card {
+    padding: 11px 8px;
+  }
+
+  .ot-radio-speaker-card.is-host {
+    grid-column: span 2;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .ot-radio-live-chat {
+    padding: 10px;
+  }
+
+  .ot-radio-live-comments {
+    max-height: 110px;
+  }
+
+  .ot-radio-dock {
+    gap: 6px;
+    margin-inline: -12px;
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom, 12px));
+  }
+
+  .ot-radio-dock-primary {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+
+  .ot-radio-dock-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding-inline: 8px;
+  }
+
+  .ot-radio-dock-end {
+    min-height: 40px;
+    padding-inline: 8px;
+    font-size: 10px;
   }
 }

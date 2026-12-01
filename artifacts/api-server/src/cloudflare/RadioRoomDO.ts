@@ -4,7 +4,7 @@ import { json, object, publicDetails, rows, uuid, type Database } from "./runtim
 export const DAILY_AIRTIME_LIMIT_SECONDS = 1080; // 18 minutes/day for unverified users
 export const HEARTBEAT_INTERVAL_MS = 30_000;     // 30-second server-authoritative tick
 export const WARNING_THRESHOLD_SECONDS = 30;     // Smooth 30-second fade-out warning
-export const MAX_SPEAKERS = 3;                   // Host + up to 2 invited guest speakers
+export const MAX_SPEAKERS = 4;                   // Host + up to 3 invited guest speakers
 // Bound roster payloads, not how many listeners may join.
 export const LISTENER_ROSTER_PREVIEW_SIZE = 40;
 
@@ -533,12 +533,16 @@ export class RadioRoomCore {
         return m && (m.role === "host" || m.role === "speaker");
       }).length;
       if (speakerCount >= MAX_SPEAKERS) {
-        this.sendTo(socket, "room:error", { error: "Stage is full (3 speakers max)." });
+        this.sendTo(socket, "room:error", { error: `Stage is full (${MAX_SPEAKERS} speakers max).` });
         return;
       }
       const targetSock = open.find(s => this.getMeta(s)?.userId === targetId);
       if (!targetSock) return;
       const targetMeta = this.getMeta(targetSock)!;
+      if (targetMeta.role !== "listener") {
+        this.sendTo(socket, "room:error", { error: "Only listeners can be invited to the stage." });
+        return;
+      }
       targetMeta.role = "speaker";
       targetMeta.handRaised = false;
       targetMeta.isMuted = false;
@@ -550,6 +554,27 @@ export class RadioRoomCore {
         WHERE station_id = ? AND user_id = ?
       `).bind(meta.stationId, targetId).run();
       this.sendTo(targetSock, "role:changed", { role: "speaker", isMuted: false });
+      await this.broadcastState();
+      return;
+    }
+
+    if (envelope.event === "speaker:decline_request") {
+      if (meta.role !== "host") {
+        this.sendTo(socket, "room:error", { error: "Only the host can respond to speaker requests." });
+        return;
+      }
+      const targetId = String(data.userId || "");
+      if (!uuid.test(targetId) || targetId === meta.userId) return;
+      const targetSock = this.listOpenSockets().find(s => this.getMeta(s)?.userId === targetId);
+      if (!targetSock) return;
+      const targetMeta = this.getMeta(targetSock)!;
+      if (targetMeta.role !== "listener" || !targetMeta.handRaised) return;
+      targetMeta.handRaised = false;
+      this.setMeta(targetSock, targetMeta);
+      await this.db.prepare(`
+        UPDATE station_participants SET hand_raised = 0 WHERE station_id = ? AND user_id = ?
+      `).bind(meta.stationId, targetId).run();
+      this.sendTo(targetSock, "speaker:request_declined", {});
       await this.broadcastState();
       return;
     }

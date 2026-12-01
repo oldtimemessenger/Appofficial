@@ -59,7 +59,7 @@ async function fixture(t: TestContext) {
   const send = (participant: ReturnType<typeof socket>, event: string, data: object) =>
     core.handleMessage(participant.ws, JSON.stringify({ event, data }));
   const snapshot = () => listener.messages.filter(message => message.event === "room:state").at(-1)!.data;
-  return { sqlite, db, core, host, speaker, listener, hostId, speakerId, listenerId, stationId, send, snapshot };
+  return { sqlite, db, core, host, speaker, listener, hostId, speakerId, listenerId, stationId, send, snapshot, makeSocket: socket };
 }
 
 test("live broadcasts advertise only audio, including to late joiners", async t => {
@@ -98,6 +98,66 @@ test("only active speakers publish microphones and demotion removes their advert
   const promoted = f.snapshot().speakers.find((speaker: any) => speaker.userId === f.speakerId);
   assert.equal(promoted.sfuTrackName, null);
   assert.equal(promoted.sfuVideoTrackName, undefined);
+});
+
+test("speaker requests can be withdrawn, declined by the host, and accepted", async t => {
+  const f = await fixture(t);
+  await f.send(f.listener, "hand:raise", {});
+  assert.equal(f.snapshot().handRaiseQueue.some((person: any) => person.userId === f.listenerId), true);
+
+  await f.send(f.listener, "hand:lower", {});
+  assert.equal(f.snapshot().handRaiseQueue.some((person: any) => person.userId === f.listenerId), false);
+
+  await f.send(f.listener, "hand:raise", {});
+  await f.send(f.speaker, "speaker:decline_request", { userId: f.listenerId });
+  assert.ok(f.speaker.messages.some(message =>
+    message.event === "room:error" && /Only the host/.test(message.data.error)
+  ));
+  assert.equal(f.snapshot().handRaiseQueue.some((person: any) => person.userId === f.listenerId), true);
+
+  await f.send(f.host, "speaker:decline_request", { userId: f.listenerId });
+  assert.ok(f.listener.messages.some(message => message.event === "speaker:request_declined"));
+  assert.equal(f.snapshot().handRaiseQueue.some((person: any) => person.userId === f.listenerId), false);
+  assert.equal(f.sqlite.prepare("SELECT hand_raised FROM station_participants WHERE station_id=? AND user_id=?")
+    .get(f.stationId, f.listenerId)?.hand_raised, 0);
+
+  await f.send(f.listener, "hand:raise", {});
+  await f.send(f.host, "speaker:promote", { userId: f.listenerId });
+  assert.ok(f.listener.messages.some(message =>
+    message.event === "role:changed" && message.data.role === "speaker"
+  ));
+  assert.equal(f.snapshot().handRaiseQueue.some((person: any) => person.userId === f.listenerId), false);
+});
+
+test("the host and three guests can speak; a fifth speaker is rejected", async t => {
+  const f = await fixture(t);
+  const addListener = async (username: string) => {
+    const userId = randomUUID();
+    f.sqlite.prepare(`INSERT INTO users
+      (id,email,username,display_name,password_salt,password_hash,created_at) VALUES (?,?,?,?,?,?,?)`)
+      .run(userId, `${username}@example.test`, username, username, "test", "test", Date.now());
+    const participant = f.makeSocket();
+    assert.deepEqual(
+      await f.core.attachSocket(participant.ws, { stationId: f.stationId, userId, sessionHash: "test" }),
+      { ok: true },
+    );
+    return { userId, participant };
+  };
+
+  const guestA = await addListener("guest-a");
+  const guestB = await addListener("guest-b");
+  await f.send(f.host, "speaker:promote", { userId: f.listenerId });
+  await f.send(f.host, "speaker:promote", { userId: guestA.userId });
+  await f.send(f.host, "speaker:promote", { userId: guestB.userId });
+  assert.equal(f.snapshot().speakers.length, 4);
+
+  const guestC = await addListener("guest-c");
+  await f.send(f.host, "speaker:promote", { userId: guestC.userId });
+  assert.ok(f.host.messages.some(message =>
+    message.event === "room:error" && /4 speakers max/.test(message.data.error)
+  ));
+  assert.equal(f.snapshot().speakers.length, 4);
+  assert.equal(f.snapshot().listenerCount, 2);
 });
 
 test("an authorized speaker retains their role across a brief network disconnect", async t => {

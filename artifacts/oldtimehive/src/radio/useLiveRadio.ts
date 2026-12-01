@@ -541,43 +541,63 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       }
       subscribedTracksRef.current.add(key);
       try {
-        const res = await apiFetch<{
-          requiresImmediateRenegotiation?: boolean;
-          sessionDescription?: RTCSessionDescriptionInit;
-          tracks?: Array<{ mid?: string; trackName?: string; errorCode?: string; errorDescription?: string }>;
-        }>(`/api/radio/stations/${stationId}/sfu-session`, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "tracks",
-            sessionId: localSessionId,
-            tracks: [{
-              location: "remote",
-              sessionId: remoteSessionId,
-              trackName,
-              kind: "audio",
-            }],
-          }),
-        });
-        const received = res.tracks?.find(track => track.trackName === trackName) || res.tracks?.[0];
-        if (received?.errorCode) throw new Error(received.errorDescription || received.errorCode);
-        if (res.sessionDescription) {
-          await pc.setRemoteDescription(res.sessionDescription);
-          const answer = await pc.createAnswer();
-          const munged = mungeOpusDtx(answer.sdp || "");
-          await pc.setLocalDescription({ type: "answer", sdp: munged });
-          await apiFetch(`/api/radio/stations/${stationId}/sfu-session`, {
+        let finalFailure: unknown = null;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          try {
+          const res = await apiFetch<{
+            requiresImmediateRenegotiation?: boolean;
+            sessionDescription?: RTCSessionDescriptionInit;
+            tracks?: Array<{ mid?: string; trackName?: string; errorCode?: string; errorDescription?: string }>;
+          }>(`/api/radio/stations/${stationId}/sfu-session`, {
             method: "POST",
             body: JSON.stringify({
-              action: "renegotiate",
+              action: "tracks",
               sessionId: localSessionId,
-              sessionDescription: { type: "answer", sdp: munged },
+              tracks: [{
+                location: "remote",
+                sessionId: remoteSessionId,
+                trackName,
+                kind: "audio",
+              }],
             }),
           });
+          const received = res.tracks?.find(track => track.trackName === trackName) || res.tracks?.[0];
+          if (received?.errorCode) throw new Error(received.errorDescription || received.errorCode);
+          if (res.sessionDescription) {
+            await pc.setRemoteDescription(res.sessionDescription);
+            const answer = await pc.createAnswer();
+            const munged = mungeOpusDtx(answer.sdp || "");
+            await pc.setLocalDescription({ type: "answer", sdp: munged });
+            await apiFetch(`/api/radio/stations/${stationId}/sfu-session`, {
+              method: "POST",
+              body: JSON.stringify({
+                action: "renegotiate",
+                sessionId: localSessionId,
+                sessionDescription: { type: "answer", sdp: munged },
+              }),
+            });
+          }
+          finalFailure = null;
+          break;
+          } catch (failure) {
+            finalFailure = failure;
+            const message = failure instanceof Error ? failure.message : String(failure);
+            const trackNotReady = /(?:not[_\s-]?found.*track|track.*not[_\s-]?found|session.*disconnected)/i.test(message);
+            if (!trackNotReady || attempt === 3 || generation !== mediaGenerationRef.current) break;
+            // Cloudflare can announce a published track just before its first
+            // packets are available. Retry that short race instead of leaving
+            // listeners permanently silent after a one-time not-found response.
+            await new Promise(resolve => window.setTimeout(resolve, 500 * (2 ** attempt)));
+            if (generation !== mediaGenerationRef.current || pcRef.current !== pc) break;
+          }
         }
-      } catch (failure) {
-        subscribedTracksRef.current.delete(key);
-        if (generation === mediaGenerationRef.current) {
-          setErrorMessage(failure instanceof Error ? failure.message : "Could not receive this speaker's audio. Rejoin the broadcast to retry.");
+        if (finalFailure) {
+          subscribedTracksRef.current.delete(key);
+          if (generation === mediaGenerationRef.current) {
+            setErrorMessage(finalFailure instanceof Error
+              ? finalFailure.message
+              : "Could not receive this speaker's audio. Rejoin the broadcast to retry.");
+          }
         }
       } finally {
         queuedSubscriptionsRef.current.delete(key);
@@ -859,6 +879,12 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
             }
           }
           if (nextMuted) callbacksRef.current.onToast?.("Host muted your microphone.");
+          return;
+        }
+
+        if (event === "speaker:request_declined") {
+          setHandRaised(false);
+          callbacksRef.current.onToast?.("The host declined your request to speak.");
           return;
         }
 
@@ -1235,10 +1261,15 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     const next = !handRaised;
     setHandRaised(next);
     wsRef.current?.send(JSON.stringify({ event: next ? "hand:raise" : "hand:lower" }));
+    callbacksRef.current.onToast?.(next ? "Speaker request sent to the host." : "Speaker request canceled.");
   }, [handRaised]);
 
   const promoteSpeaker = useCallback((userId: string) => {
     wsRef.current?.send(JSON.stringify({ event: "speaker:promote", data: { userId } }));
+  }, []);
+
+  const declineSpeakerRequest = useCallback((userId: string) => {
+    wsRef.current?.send(JSON.stringify({ event: "speaker:decline_request", data: { userId } }));
   }, []);
 
   const demoteSpeaker = useCallback((userId: string) => {
@@ -1340,6 +1371,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     toggleMute,
     toggleHandRaise,
     promoteSpeaker,
+    declineSpeakerRequest,
     demoteSpeaker,
     muteSpeaker,
     sendReaction,

@@ -74,7 +74,7 @@ interface RadioAppProps {
  * Full Live Radio & Audio Story Experience:
  * - Top Story-Style ON AIR Frequency Bar (with Friends/Public dial)
  * - Go On Air Modal (Privacy toggle, Cover art, Record Broadcast toggle)
- * - Full-Screen Dark-Mode Live Radio Deck (3-speaker stage, 50-listener crowd,
+ * - Full-Screen Dark-Mode Live Radio Deck (4-speaker stage, uncapped crowd,
  *   live frequency visualizer, floating sticker reactions, 18-min countdown)
  * - Minimized Floating Bar when browsing the rest of the app
  * - Playable Radio Episode Cards posted to the Home Feed
@@ -339,7 +339,7 @@ export function RadioApp({
   const visibleCrowdGrid = radio.listeners.slice(0, 8);
   const extraListenersCount = Math.max(0, radio.listenerCount - visibleCrowdGrid.length);
 
-  const stageSlots = radio.speakers.slice(0, 3);
+  const stageSlots = radio.speakers.slice(0, 4);
 
   const frequencyBarNode = (
     <section className="ot-radio-section" aria-label="Audio stories and live radio">
@@ -815,16 +815,7 @@ export function RadioApp({
                   )}
                 </div>
 
-                {isHost ? (
-                  <button
-                    type="button"
-                    className="ot-radio-header-leave is-danger"
-                    onClick={() => void radio.endBroadcast()}
-                    disabled={radio.isUploadingRecording}
-                  >
-                    {radio.isUploadingRecording ? "Saving..." : "End"}
-                  </button>
-                ) : (
+                {!isHost && (
                   <button
                     type="button"
                     className="ot-radio-header-leave"
@@ -1005,6 +996,10 @@ export function RadioApp({
 
             {/* Stage + Crowd Grid */}
             <div className="ot-radio-stage">
+              <div className="ot-radio-stage-heading">
+                <span>On the mic</span>
+                <span>{radio.speakers.length}/4 stage spots</span>
+              </div>
               <div className="ot-radio-stage-grid">
                 {stageSlots.map(spk => {
                   const level = radio.audioLevels[spk.userId] || 0;
@@ -1077,6 +1072,44 @@ export function RadioApp({
                 })}
               </div>
 
+              {isHost && radio.handRaiseQueue.length > 0 && (
+                <section className="ot-radio-speaker-requests" aria-label="Requests to speak">
+                  <div className="ot-radio-speaker-requests-head">
+                    <strong>Speaker requests</strong>
+                    <span>{radio.handRaiseQueue.length} waiting · Your call</span>
+                  </div>
+                  {radio.handRaiseQueue.map(request => (
+                    <div className="ot-radio-speaker-request" key={request.userId}>
+                      <span className="ot-radio-speaker-request-name">
+                        {request.avatar ? (
+                          <img src={request.avatar} alt="" referrerPolicy="no-referrer" />
+                        ) : (
+                          <span className="ot-radio-speaker-request-initial">{initialsOf(request.displayName)}</span>
+                        )}
+                        <span>{request.displayName}</span>
+                      </span>
+                      <span className="ot-radio-speaker-request-actions">
+                        <button
+                          type="button"
+                          className="ot-radio-mini-action is-accent"
+                          disabled={radio.speakers.length >= 4}
+                          onClick={() => radio.promoteSpeaker(request.userId)}
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          className="ot-radio-mini-action"
+                          onClick={() => radio.declineSpeakerRequest(request.userId)}
+                        >
+                          Decline
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </section>
+              )}
+
               {/* Unified Live Listeners Section (4-column avatar grid + overflow sheet) */}
               <div className="ot-radio-listeners-section">
                 <div className="ot-radio-listeners-head">
@@ -1114,14 +1147,18 @@ export function RadioApp({
                         type="button"
                         className={`ot-radio-listener-tile${person.handRaised ? " is-raised" : ""}`}
                         onClick={() => {
-                          if (isHost && radio.speakers.length < 3) {
+                          if (isHost && radio.speakers.length < 4 && !person.handRaised) {
                             radio.promoteSpeaker(person.userId);
                             callbacks.onToast?.(`Invited ${person.displayName} to stage`);
                           } else {
                             setCrowdDrawerOpen(true);
                           }
                         }}
-                        title={isHost ? `Tap to bring ${person.displayName} to stage` : person.displayName}
+                        title={isHost
+                          ? person.handRaised
+                            ? "Respond to this request in the speaker queue"
+                            : `Tap to invite ${person.displayName} to the stage`
+                          : person.displayName}
                       >
                         <span className="ot-radio-listener-avatar">
                           {person.avatar ? (
@@ -1178,7 +1215,7 @@ export function RadioApp({
                   onClick={radio.toggleMute}
                 >
                   {radio.isMuted ? <MicOff size={18} /> : <Mic size={18} />}
-                  {radio.isMuted ? "Unmute" : "Mic Live"}
+                  {radio.isMuted ? "Unmute mic" : "Mute mic"}
                 </button>
               ) : (
                 <button
@@ -1187,7 +1224,7 @@ export function RadioApp({
                   onClick={radio.toggleHandRaise}
                 >
                   <Hand size={18} />
-                  {radio.handRaised ? "Hand Raised" : "Raise Hand"}
+                  {radio.handRaised ? "Request sent · Cancel" : "Request to speak"}
                 </button>
               )}
 
@@ -1237,6 +1274,18 @@ export function RadioApp({
                 <Users size={18} />
                 <span>{radio.handRaiseQueue.length > 0 ? radio.handRaiseQueue.length : radio.listenerCount}</span>
               </button>
+
+              {isHost && (
+                <button
+                  type="button"
+                  className="ot-radio-dock-end"
+                  onClick={() => void radio.endBroadcast()}
+                  disabled={radio.isUploadingRecording}
+                >
+                  <X size={16} />
+                  {radio.isUploadingRecording ? "Saving…" : "End"}
+                </button>
+              )}
             </div>
 
             {/* Real-Time Live Chat Slide-Up Sheet */}
@@ -1338,7 +1387,7 @@ export function RadioApp({
                       {radio.listenerCount} Listener{radio.listenerCount === 1 ? "" : "s"}
                     </h2>
                     <span className="ot-radio-drawer-sub">
-                      Up to 50 live listeners · {3 - radio.speakers.length} open mic slot{3 - radio.speakers.length === 1 ? "" : "s"}
+                      Open audience · {Math.max(0, 4 - radio.speakers.length)} open mic spot{Math.max(0, 4 - radio.speakers.length) === 1 ? "" : "s"}
                     </span>
                   </div>
                   <button
@@ -1376,10 +1425,10 @@ export function RadioApp({
                           <button
                             type="button"
                             className="ot-radio-mini-action"
-                            disabled={radio.speakers.length >= 3}
+                            disabled={radio.speakers.length >= 4}
                             onClick={() => radio.promoteSpeaker(person.userId)}
                           >
-                            {radio.speakers.length >= 3 ? "Stage full" : "Bring to Stage"}
+                            {radio.speakers.length >= 4 ? "Stage full" : person.handRaised ? "Accept request" : "Bring to Stage"}
                           </button>
                         )}
                       </div>
