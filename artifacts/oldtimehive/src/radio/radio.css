@@ -1108,10 +1108,36 @@
   min-height: 152px;
 }
 
-.ot-radio-speaker-avatar-ring {
+.ot-radio-speaker-media {
   position: relative;
   width: 72px;
   height: 72px;
+  flex-shrink: 0;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.ot-radio-speaker-media.has-video {
+  width: min(100%, 160px);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #11131b;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.ot-radio-speaker-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #11131b;
+}
+
+.ot-radio-speaker-avatar-ring {
+  position: relative;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   padding: 3px;
   background: rgba(255, 255, 255, 0.12);
@@ -1381,6 +1407,33 @@
   border-color: rgba(255, 77, 77, 0.45);
   background: rgba(255, 77, 77, 0.16);
   color: #ff8080;
+}
+
+.ot-radio-dock-camera-label {
+  white-space: nowrap;
+}
+
+.ot-radio-camera-loading {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: ot-radio-camera-spin 700ms linear infinite;
+}
+
+@keyframes ot-radio-camera-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 520px) {
+  .ot-radio-speaker-card.is-host .ot-radio-speaker-media.has-video {
+    width: min(28vw, 120px);
+  }
+
+  .ot-radio-dock-camera-label {
+    display: none;
+  }
 }
 
 /* Crowd Sheet Drawer inside Deck */

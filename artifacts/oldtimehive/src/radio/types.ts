@@ -39,6 +39,8 @@ export interface RadioSpeaker {
   isVerified: boolean;
   sfuSessionId?: string | null;
   sfuTrackName?: string | null;
+  sfuVideoTrackName?: string | null;
+  cameraOn?: boolean;
 }
 
 export interface RadioListener {

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import {
   Captions,
+  Camera,
+  CameraOff,
   ChevronDown,
   Crown,
   Disc,
@@ -56,6 +58,22 @@ function formatClock(totalSeconds: number | null): string {
 function initialsOf(name: string): string {
   const parts = String(name || "?").trim().split(/\s+/);
   return (parts[0]?.[0] || "?").toUpperCase();
+}
+
+function StageCamera({ stream, muted }: { stream: MediaStream; muted: boolean }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = stream;
+    void video.play().catch(() => {});
+    return () => {
+      if (video.srcObject === stream) video.srcObject = null;
+    };
+  }, [stream]);
+
+  return <video ref={videoRef} className="ot-radio-speaker-video" autoPlay playsInline muted={muted} />;
 }
 
 function resolveRadioCoverSrc(url?: string | null): string {
@@ -977,19 +995,32 @@ export function RadioApp({
                   }
                   const level = radio.audioLevels[spk.userId] || 0;
                   const speaking = !spk.isMuted && level > 0.07;
+                  const isLocalSpeaker = spk.userId === currentUser?.id;
+                  const cameraStream = isLocalSpeaker
+                    ? radio.localCameraStream
+                    : radio.remoteVideoStreams[spk.userId];
+                  const cameraOn = isLocalSpeaker ? radio.isCameraOn : Boolean(spk.cameraOn);
                   return (
                     <div
                       key={spk.userId}
                       className={`ot-radio-speaker-card${spk.role === "host" ? " is-host" : ""}${speaking ? " is-speaking" : ""}`}
                     >
                       <div
-                        className="ot-radio-speaker-avatar-ring"
-                        style={{ transform: speaking ? `scale(${1 + Math.min(0.08, level * 0.14)})` : "scale(1)" }}
+                        className={`ot-radio-speaker-media${cameraOn && cameraStream ? " has-video" : ""}`}
+                        style={cameraOn && cameraStream
+                          ? undefined
+                          : { transform: speaking ? `scale(${1 + Math.min(0.08, level * 0.14)})` : "scale(1)" }}
                       >
-                        {spk.avatar ? (
-                          <img src={spk.avatar} alt={spk.displayName} referrerPolicy="no-referrer" />
+                        {cameraOn && cameraStream ? (
+                          <StageCamera stream={cameraStream} muted />
                         ) : (
-                          <span className="ot-radio-avatar-fallback">{initialsOf(spk.displayName)}</span>
+                          <div className="ot-radio-speaker-avatar-ring">
+                            {spk.avatar ? (
+                              <img src={spk.avatar} alt={spk.displayName} referrerPolicy="no-referrer" />
+                            ) : (
+                              <span className="ot-radio-avatar-fallback">{initialsOf(spk.displayName)}</span>
+                            )}
+                          </div>
                         )}
                         <span className={`ot-radio-mic-badge${spk.isMuted ? " is-muted" : " is-live"}`}>
                           {spk.isMuted ? <MicOff size={12} /> : <Mic size={12} />}
@@ -1174,6 +1205,25 @@ export function RadioApp({
                 >
                   <Hand size={18} />
                   {radio.handRaised ? "Hand Raised" : "Raise Hand"}
+                </button>
+              )}
+
+              {isSpeaker && (
+                <button
+                  type="button"
+                  className={`ot-radio-dock-btn${radio.isCameraOn ? " is-active" : ""}`}
+                  onClick={radio.toggleCamera}
+                  disabled={radio.isCameraLoading}
+                  aria-label={radio.isCameraOn ? "Turn camera off" : "Turn camera on"}
+                  aria-pressed={radio.isCameraOn}
+                  title={radio.isCameraOn ? "Turn camera off" : "Turn camera on"}
+                >
+                  {radio.isCameraLoading
+                    ? <span className="ot-radio-camera-loading" aria-hidden="true" />
+                    : radio.isCameraOn ? <CameraOff size={18} /> : <Camera size={18} />}
+                  <span className="ot-radio-dock-camera-label">
+                    {radio.isCameraLoading ? "Starting" : radio.isCameraOn ? "Camera on" : "Camera"}
+                  </span>
                 </button>
               )}
 

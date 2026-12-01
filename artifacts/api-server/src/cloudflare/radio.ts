@@ -535,7 +535,7 @@ export async function radioRequest(
       const tracks = Array.isArray(payload?.tracks) ? payload.tracks : [];
       const wantsLocalPublish = tracks.some(t => isRecord(t) && t.location === "local");
       if (wantsLocalPublish && role === "listener") {
-        throw new ApiError(403, "Only active stage speakers can publish audio tracks.");
+        throw new ApiError(403, "Only active stage speakers can publish audio and video tracks.");
       }
       const result = await callCloudflareSfu(
         env,
