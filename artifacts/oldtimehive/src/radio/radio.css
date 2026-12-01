@@ -1065,6 +1065,14 @@
   gap: 12px;
 }
 
+.ot-radio-stage-grid:has(> .ot-radio-speaker-card:only-child) {
+  grid-template-columns: 1fr;
+}
+
+.ot-radio-stage-grid > .ot-radio-speaker-card:only-child {
+  grid-column: 1;
+}
+
 @media (max-width: 520px) {
   .ot-radio-stage-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1114,24 +1122,6 @@
   height: 72px;
   flex-shrink: 0;
   transition: transform 120ms ease, box-shadow 120ms ease;
-}
-
-.ot-radio-speaker-media.has-video {
-  width: min(100%, 160px);
-  height: auto;
-  aspect-ratio: 4 / 3;
-  border-radius: 16px;
-  overflow: hidden;
-  background: #11131b;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.ot-radio-speaker-video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: #11131b;
 }
 
 .ot-radio-speaker-avatar-ring {
@@ -1410,32 +1400,7 @@
   color: #ff8080;
 }
 
-.ot-radio-dock-camera-label {
-  white-space: nowrap;
-}
-
-.ot-radio-camera-loading {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.32);
-  border-top-color: #ffffff;
-  border-radius: 50%;
-  animation: ot-radio-camera-spin 700ms linear infinite;
-}
-
-@keyframes ot-radio-camera-spin {
-  to { transform: rotate(360deg); }
-}
-
 @media (max-width: 520px) {
-  .ot-radio-speaker-card.is-host .ot-radio-speaker-media.has-video {
-    width: min(28vw, 120px);
-  }
-
-  .ot-radio-dock-camera-label {
-    display: none;
-  }
-
   .ot-radio-dock {
     gap: 6px;
   }
@@ -2358,5 +2323,351 @@
   .ot-radio-speaking-eq span,
   .ot-radio-floating-reaction {
     animation: none;
+  }
+}
+
+/* Broadcast-first listening surface: live conversation and reactions sit in the main view. */
+.ot-radio-deck {
+  background: #17110f;
+  color: #fff7f1;
+  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ot-radio-deck-scrim {
+  background: linear-gradient(180deg, rgba(29, 17, 13, .64), rgba(20, 14, 13, .88) 54%, rgba(17, 13, 12, .98));
+}
+
+.ot-radio-live-chat {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  margin: 0 0 8px;
+  border-radius: 17px;
+  background: linear-gradient(115deg, rgba(109, 54, 33, .38), rgba(255, 255, 255, .055));
+  border: 1px solid rgba(255, 171, 120, .21);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .05);
+}
+
+.ot-radio-live-chat-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffc19d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.ot-radio-live-chat-heading > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ot-radio-live-chat-count {
+  color: rgba(255, 239, 229, .62);
+  font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ot-radio-live-comments {
+  display: grid;
+  gap: 5px;
+  max-height: 88px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.ot-radio-live-comment {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(255, 247, 241, .89);
+  overflow-wrap: anywhere;
+}
+
+.ot-radio-live-comment strong {
+  flex: 0 0 auto;
+  max-width: 34%;
+  overflow: hidden;
+  color: #ffd0b4;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-radio-live-comment span {
+  min-width: 0;
+}
+
+.ot-radio-live-chat-empty {
+  margin: 0;
+  color: rgba(255, 247, 241, .63);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.ot-radio-live-chat-composer {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 3px 3px 11px;
+  border-radius: 13px;
+  background: rgba(16, 12, 11, .58);
+  border: 1px solid rgba(255, 255, 255, .12);
+}
+
+.ot-radio-live-chat-composer:focus-within {
+  border-color: rgba(255, 139, 84, .75);
+  box-shadow: 0 0 0 2px rgba(255, 90, 31, .12);
+}
+
+.ot-radio-live-chat-composer input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff7f1;
+  font: inherit;
+  font-size: 12px;
+}
+
+.ot-radio-live-chat-composer input::placeholder {
+  color: rgba(255, 247, 241, .5);
+}
+
+.ot-radio-live-chat-composer button {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: #f46b35;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 150ms ease, background-color 150ms ease, opacity 150ms ease;
+}
+
+.ot-radio-live-chat-composer button:hover:not(:disabled) {
+  background: #ff8150;
+  transform: translateY(-1px);
+}
+
+.ot-radio-live-chat-composer button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.ot-radio-live-reactions {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ot-radio-live-reactions::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-radio-live-reactions button {
+  min-height: 31px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 196, 163, .2);
+  background: rgba(255, 255, 255, .055);
+  color: #ffddc8;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.ot-radio-live-reactions button:hover {
+  background: rgba(255, 108, 54, .2);
+  border-color: rgba(255, 171, 120, .55);
+  transform: translateY(-1px);
+}
+
+.ot-radio-live-reactions button:active {
+  transform: scale(.96);
+}
+
+.ot-radio-deck button:focus-visible,
+.ot-radio-deck input:focus-visible {
+  outline: 2px solid #ffb17d;
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .ot-radio-deck-inner {
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: max(10px, env(safe-area-inset-top, 10px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+  }
+
+  .ot-radio-deck-header {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding-bottom: 5px;
+  }
+
+  .ot-radio-deck-header > .ot-radio-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .ot-radio-deck-meta-center {
+    flex: 1;
+    text-align: left;
+  }
+
+  .ot-radio-deck-subline {
+    justify-content: flex-start;
+    gap: 5px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  .ot-radio-header-actions {
+    order: 3;
+    width: 100%;
+    justify-content: flex-end;
+    padding-bottom: 2px;
+  }
+
+  .ot-radio-header-actions .ot-radio-icon-btn.is-compact {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .ot-radio-airtime-bar {
+    margin: 5px 0 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .ot-radio-visualizer-wrap {
+    height: 46px;
+    margin: 0 0 5px;
+    padding: 7px 8px;
+  }
+
+  .ot-radio-stage {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .ot-radio-stage-grid {
+    gap: 7px;
+  }
+
+  .ot-radio-speaker-card {
+    gap: 7px;
+    padding: 12px 8px;
+    border-radius: 17px;
+  }
+
+  .ot-radio-speaker-card.is-empty {
+    min-height: 112px;
+  }
+
+  .ot-radio-speaker-media {
+    width: 58px;
+    height: 58px;
+  }
+
+  .ot-radio-live-chat {
+    padding: 8px 10px;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+
+  .ot-radio-live-comments {
+    max-height: 62px;
+  }
+
+  .ot-radio-live-chat-composer input {
+    height: 34px;
+  }
+
+  .ot-radio-live-chat-composer button {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .ot-radio-live-reactions button {
+    min-height: 29px;
+    padding-inline: 8px;
+    font-size: 10.5px;
+  }
+
+  .ot-radio-dock {
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .ot-radio-dock-primary {
+    min-height: 46px;
+  }
+
+  .ot-radio-dock-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 9px;
+    border-radius: 13px;
+  }
+}
+
+@media (max-width: 360px) {
+  .ot-radio-deck-station-title {
+    font-size: 14px;
+  }
+
+  .ot-radio-header-leave {
+    padding-inline: 10px;
+    font-size: 11px;
+  }
+
+  .ot-radio-deck-subline .ot-radio-rec-pill,
+  .ot-radio-deck-subline > span:nth-of-type(2) {
+    display: none;
+  }
+
+  .ot-radio-stage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ot-radio-speaker-card.is-host {
+    grid-column: span 2;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-radio-live-chat-composer button,
+  .ot-radio-live-reactions button {
+    transition: none;
   }
 }

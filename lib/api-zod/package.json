@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./account-policy": "./src/account-policy.ts",
+    "./radio-audio-policy": "./src/radio-audio-policy.ts",
     "./signup-age": "./src/signup-age.ts"
   },
   "dependencies": {

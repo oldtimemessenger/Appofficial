@@ -9,6 +9,8 @@ preview_urls = false
 APPLE_APP_ID = "6787469528"
 BLUE_BADGE_PURCHASES_ENABLED = "true"
 WEB_PUSH_SUBJECT = "https://heyoldtime.com"
+R2_ACCOUNT_ID = "a996a99de07190e688aa6c935e5918b6"
+R2_BUCKET_NAME = "oldtime-media"
 WEB_PUSH_PUBLIC_KEY = "BIHTdhNPQE1vQnSu0IMxcVnNecnlAxpv-DceMO1PKnYEibg89fvv4nEUgt4pKlimbS59V9-nxdl0LNzMBU-jQFY"
 
 [ai]

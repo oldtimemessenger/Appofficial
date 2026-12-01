@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { constrainRadioAudioSdp as mungeOpusDtx, RADIO_AUDIO_BITRATE_BPS } from "@workspace/api-zod/radio-audio-policy";
 import type {
   FloatingReaction,
   RadioChatMessage,
@@ -20,33 +21,6 @@ const DEFAULT_USAGE: RadioUsage = {
   remainingSeconds: 1080,
   isVerified: false,
 };
-
-/**
- * Enable Opus Discontinuous Transmission (DTX) & 64kbps mono voice bitrate in SDP
- * so silent speakers transmit minimal comfort-noise packets on Cloudflare Realtime SFU.
- */
-function mungeOpusDtx(sdp: string): string {
-  const lines = sdp.split("\r\n");
-  const opusPayloads = new Set<string>();
-  for (const line of lines) {
-    const match = /^a=rtpmap:(\d+)\s+opus\/48000/i.exec(line);
-    if (match) opusPayloads.add(match[1]);
-  }
-  if (!opusPayloads.size) return sdp;
-
-  return lines
-    .map(line => {
-      const fmtp = /^a=fmtp:(\d+)\s+(.+)$/i.exec(line);
-      if (!fmtp || !opusPayloads.has(fmtp[1])) return line;
-      let params = fmtp[2];
-      if (!/usedtx=/i.test(params)) params += ";usedtx=1";
-      if (!/maxaveragebitrate=/i.test(params)) params += ";maxaveragebitrate=64000";
-      if (!/stereo=/i.test(params)) params += ";stereo=0";
-      if (!/useinbandfec=/i.test(params)) params += ";useinbandfec=1";
-      return `a=fmtp:${fmtp[1]} ${params}`;
-    })
-    .join("\r\n");
-}
 
 function chooseRecorderMime(): string {
   if (typeof MediaRecorder === "undefined") return "audio/webm";
@@ -128,10 +102,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const [connectionState, setConnectionState] = useState<"idle" | "connecting" | "live" | "reconnecting" | "ended">("idle");
   const [selfRole, setSelfRole] = useState<RadioRole>("listener");
   const [isMuted, setIsMuted] = useState(true);
-  const [isCameraOn, setIsCameraOn] = useState(false);
-  const [isCameraLoading, setIsCameraLoading] = useState(false);
-  const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
-  const [remoteVideoStreams, setRemoteVideoStreams] = useState<Record<string, MediaStream>>({});
   const [handRaised, setHandRaised] = useState(false);
   const [speakers, setSpeakers] = useState<RadioSpeaker[]>([]);
   const [listeners, setListeners] = useState<RadioListener[]>([]);
@@ -165,7 +135,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const subscribedTracksRef = useRef<Set<string>>(new Set());
   const queuedSubscriptionsRef = useRef<Set<string>>(new Set());
   const negotiationQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const remoteVideoOwnersRef = useRef(new Map<string, string>());
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
@@ -175,13 +144,8 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const localSourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const remoteSourceNodesRef = useRef<Map<string, MediaStreamAudioSourceNode>>(new Map());
   const remoteAudioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
-  const cameraStreamRef = useRef<MediaStream | null>(null);
-  const videoSenderRef = useRef<RTCRtpSender | null>(null);
-  const videoTrackNameRef = useRef<string | null>(null);
   const audioSenderRef = useRef<RTCRtpSender | null>(null);
   const audioTrackNameRef = useRef<string | null>(null);
-  const cameraGenerationRef = useRef(0);
-  const cameraStartingRef = useRef(false);
   const mediaGenerationRef = useRef(0);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -318,7 +282,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     remoteSourceNodesRef.current.set(streamId, src);
   }, [ensureAudioGraph]);
 
-  // Start local 64kbps Opus/M4A 3-track recording on host's device ($0 server cost)
+  // Mix and record compressed audio on the host's device, never on a recording server.
   const startLocalRecording = useCallback(() => {
     const ctx = ensureAudioGraph();
     if (!ctx || !mixDestRef.current || typeof MediaRecorder === "undefined") return;
@@ -332,7 +296,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     try {
       const recorder = new MediaRecorder(mixDestRef.current.stream, {
         mimeType,
-        audioBitsPerSecond: 64_000,
+        audioBitsPerSecond: RADIO_AUDIO_BITRATE_BPS,
       });
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
@@ -448,7 +412,10 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
               }));
             }
           } else {
-            const transceiver = pc.addTransceiver(audioTrack, { direction: "sendonly" });
+            const transceiver = pc.addTransceiver(audioTrack, {
+              direction: "sendonly",
+              sendEncodings: [{ maxBitrate: RADIO_AUDIO_BITRATE_BPS }],
+            });
             audioSenderRef.current = transceiver.sender;
             const offer = await pc.createOffer();
             const mungedSdp = mungeOpusDtx(offer.sdp || "");
@@ -511,141 +478,11 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     }
   }, []);
 
-  const disableCamera = useCallback((notifyRoom = true) => {
-    cameraGenerationRef.current += 1;
-    const stream = cameraStreamRef.current;
-    cameraStreamRef.current = null;
-    setLocalCameraStream(null);
-    setIsCameraOn(false);
-    if (stream) {
-      for (const track of stream.getVideoTracks()) {
-        track.onended = null;
-        try { track.stop(); } catch {}
-      }
-    }
-    const sender = videoSenderRef.current;
-    if (sender?.track?.kind === "video") {
-      void sender.replaceTrack(null).catch(() => {});
-    }
-    if (notifyRoom && videoTrackNameRef.current && wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ event: "camera:state", data: { enabled: false } }));
-    }
-  }, []);
-
-  const enableCameraAndPublish = useCallback(async () => {
-    if (selfRoleRef.current !== "host" && selfRoleRef.current !== "speaker") return;
-    if (cameraStreamRef.current || cameraStartingRef.current) return;
-    cameraStartingRef.current = true;
-    const generation = cameraGenerationRef.current;
-    setIsCameraLoading(true);
-    let stream: MediaStream | null = null;
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error("This browser does not support camera sharing.");
-      }
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: "user",
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          frameRate: { ideal: 24, max: 30 },
-        },
-      });
-      const acquiredStream = stream;
-      await runSfuNegotiation(async () => {
-        if (generation !== cameraGenerationRef.current || selfRoleRef.current === "listener") {
-          throw new Error("Camera sharing was cancelled.");
-        }
-        const track = acquiredStream.getVideoTracks()[0];
-        const pc = pcRef.current;
-        const sessionId = sfuSessionIdRef.current;
-        const stationId = activeStationRef.current?.id;
-        if (!track || !pc || sfuModeRef.current !== "cloudflare-sfu" || !sessionId || !stationId) {
-          throw new Error("Camera sharing is not available until the live connection is ready.");
-        }
-
-        let sender = videoSenderRef.current;
-        let transceiver = sender
-          ? pc.getTransceivers().find(item => item.sender === sender) || null
-          : null;
-        if (!sender) {
-          transceiver = pc.addTransceiver(track, { direction: "sendonly" });
-          sender = transceiver.sender;
-          videoSenderRef.current = sender;
-        } else {
-          await sender.replaceTrack(track);
-        }
-
-        if (!videoTrackNameRef.current) {
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-          const mid = transceiver?.mid;
-          if (mid == null) throw new Error("The camera track could not be added to the live connection.");
-          const trackName = `camera-${callbacksRef.current.getCurrentUser()?.id || "spk"}-${Date.now()}`;
-          const result = await apiFetch<{
-            sessionDescription?: RTCSessionDescriptionInit;
-          }>(`/api/radio/stations/${stationId}/sfu-session`, {
-            method: "POST",
-            body: JSON.stringify({
-              action: "tracks",
-              sessionId,
-              sessionDescription: { type: "offer", sdp: offer.sdp || "" },
-              tracks: [{ location: "local", mid, trackName }],
-            }),
-          });
-          if (result.sessionDescription) await pc.setRemoteDescription(result.sessionDescription);
-          videoTrackNameRef.current = trackName;
-        }
-
-        if (generation !== cameraGenerationRef.current) {
-          throw new Error("Camera sharing was cancelled.");
-        }
-        wsRef.current?.send(JSON.stringify({
-          event: "sfu:track_published",
-          data: { sessionId, trackName: videoTrackNameRef.current, kind: "video" },
-        }));
-        cameraStreamRef.current = acquiredStream;
-        setLocalCameraStream(acquiredStream);
-        setIsCameraOn(true);
-        track.onended = () => disableCamera();
-        setErrorMessage(null);
-      });
-    } catch (failure) {
-      stream?.getTracks().forEach(track => {
-        track.onended = null;
-        try { track.stop(); } catch {}
-      });
-      if (generation === cameraGenerationRef.current) {
-        if (!videoTrackNameRef.current) {
-          await videoSenderRef.current?.replaceTrack(null).catch(() => {});
-          videoSenderRef.current = null;
-        }
-      }
-      if (generation === cameraGenerationRef.current) {
-        const message = failure instanceof Error ? failure.message : "Could not start your camera.";
-        setErrorMessage(message);
-        callbacksRef.current.onToast?.(message);
-      }
-    } finally {
-      cameraStartingRef.current = false;
-      setIsCameraLoading(false);
-    }
-  }, [apiFetch, disableCamera, runSfuNegotiation]);
-
-  const toggleCamera = useCallback(() => {
-    if (selfRoleRef.current !== "host" && selfRoleRef.current !== "speaker") return;
-    if (cameraStreamRef.current) disableCamera();
-    else void enableCameraAndPublish();
-  }, [disableCamera, enableCameraAndPublish]);
-
   // Subscribe to a remote speaker's Cloudflare Realtime SFU track
   const subscribeToSfuTrack = useCallback((
     stationId: string,
     remoteSessionId: string,
     trackName: string,
-    kind: "audio" | "video" = "audio",
-    userId = "",
   ) => {
     const key = `${remoteSessionId}:${trackName}`;
     if (subscribedTracksRef.current.has(key) || queuedSubscriptionsRef.current.has(key)) return Promise.resolve();
@@ -674,16 +511,12 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
               location: "remote",
               sessionId: remoteSessionId,
               trackName,
-              kind,
+              kind: "audio",
             }],
           }),
         });
         const received = res.tracks?.find(track => track.trackName === trackName) || res.tracks?.[0];
         if (received?.errorCode) throw new Error(received.errorDescription || received.errorCode);
-        if (kind === "video" && userId) {
-          if (received?.mid == null) throw new Error("The video subscription did not return its media ID.");
-          remoteVideoOwnersRef.current.set(received.mid, userId);
-        }
         if (res.sessionDescription) {
           await pc.setRemoteDescription(res.sessionDescription);
           const answer = await pc.createAnswer();
@@ -731,14 +564,12 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
         bundlePolicy: "max-bundle",
       });
       pc.ontrack = (ev) => {
-        const stream = ev.streams[0] || new MediaStream([ev.track]);
-        if (ev.track.kind === "video") {
-          const owner = remoteVideoOwnersRef.current.get(ev.transceiver.mid || "");
-          if (owner) {
-            setRemoteVideoStreams(previous => ({ ...previous, [owner]: new MediaStream([ev.track]) }));
-          }
+        if (ev.track.kind !== "audio") {
+          ev.track.stop();
           return;
         }
+        ev.transceiver.direction = "recvonly";
+        const stream = new MediaStream([ev.track]);
         attachRemoteStream(ev.track.id || stream.id, stream);
       };
       pcRef.current = pc;
@@ -761,7 +592,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       wsRef.current = null;
     }
     disableMicrophone();
-    disableCamera(false);
     if (pcRef.current) {
       try { pcRef.current.close(); } catch {}
       pcRef.current = null;
@@ -770,10 +600,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     sfuModeRef.current = "p2p-fallback";
     subscribedTracksRef.current.clear();
     queuedSubscriptionsRef.current.clear();
-    remoteVideoOwnersRef.current.clear();
     negotiationQueueRef.current = Promise.resolve();
-    videoSenderRef.current = null;
-    videoTrackNameRef.current = null;
     audioSenderRef.current = null;
     audioTrackNameRef.current = null;
 
@@ -792,7 +619,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
 
     setFadeWarningSeconds(null);
     setAudioLevels({});
-    setRemoteVideoStreams({});
     setHandRaised(false);
     setSpeakers([]);
     setListeners([]);
@@ -800,7 +626,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     setChatMessages([]);
     setUnreadChatCount(0);
     setPinnedTopic(null);
-  }, [disableCamera, disableMicrophone]);
+  }, [disableMicrophone]);
 
   // Connect WebSocket to Durable Object RadioRoomDO
   const connectRoomSocket = useCallback(async (station: RadioStationSummary) => {
@@ -880,10 +706,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           setSpeakers(nextSpeakers);
           setListeners(nextListeners);
           setHandRaiseQueue(nextQueue);
-          const activeSpeakerIds = new Set(nextSpeakers.map(speaker => speaker.userId));
-          setRemoteVideoStreams(previous => Object.fromEntries(
-            Object.entries(previous).filter(([userId]) => activeSpeakerIds.has(userId)),
-          ));
           setActiveStation(prev => prev ? {
             ...prev,
             speakerCount: nextSpeakers.length,
@@ -896,10 +718,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           for (const spk of nextSpeakers) {
             if (spk.userId === meId || !spk.sfuSessionId) continue;
             if (spk.sfuTrackName) {
-              void subscribeToSfuTrack(station.id, spk.sfuSessionId, spk.sfuTrackName, "audio", spk.userId);
-            }
-            if (spk.sfuVideoTrackName) {
-              void subscribeToSfuTrack(station.id, spk.sfuSessionId, spk.sfuVideoTrackName, "video", spk.userId);
+              void subscribeToSfuTrack(station.id, spk.sfuSessionId, spk.sfuTrackName);
             }
           }
           return;
@@ -909,19 +728,10 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           const sid = String(data.sessionId || "");
           const tn = String(data.trackName || "");
           const userId = String(data.userId || "");
-          const kind = data.kind === "video" ? "video" : "audio";
+          if (data.kind && data.kind !== "audio") return;
           if (sid && tn && userId !== callbacksRef.current.getCurrentUser()?.id) {
-            void subscribeToSfuTrack(station.id, sid, tn, kind, userId);
+            void subscribeToSfuTrack(station.id, sid, tn);
           }
-          return;
-        }
-
-        if (event === "camera:state") {
-          const userId = String(data.userId || "");
-          const enabled = Boolean(data.enabled);
-          setSpeakers(previous => previous.map(speaker =>
-            speaker.userId === userId ? { ...speaker, cameraOn: enabled } : speaker,
-          ));
           return;
         }
 
@@ -939,7 +749,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           } else {
             callbacksRef.current.onToast?.("Moved back to the crowd.");
             disableMicrophone();
-            disableCamera(false);
           }
           return;
         }
@@ -1098,7 +907,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   }, [
     apiFetch,
     cleanupRoom,
-    disableCamera,
     disableMicrophone,
     enableMicrophoneAndPublish,
     initSfuSession,
@@ -1156,7 +964,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           if (meId && (selfRoleRef.current === "host" || selfRoleRef.current === "speaker")) {
             const level = isMutedRef.current ? 0 : rms;
             setAudioLevels(prev => ({ ...prev, [meId]: level }));
-            if (ts - lastEmit > 160 && wsRef.current?.readyState === WebSocket.OPEN) {
+            if (ts - lastEmit > 1000 && wsRef.current?.readyState === WebSocket.OPEN) {
               lastEmit = ts;
               wsRef.current.send(JSON.stringify({ event: "audio:level", data: { level } }));
             }
@@ -1176,8 +984,8 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   useEffect(() => {
     void refreshStations();
     const id = window.setInterval(() => {
-      void refreshStations();
-    }, 25_000);
+      if (document.visibilityState === "visible") void refreshStations();
+    }, 60_000);
     return () => window.clearInterval(id);
   }, [refreshStations]);
 
@@ -1265,17 +1073,16 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
             contentType: string;
           }>(`/api/radio/stations/${station.id}/recording-url`, {
             method: "POST",
-            body: JSON.stringify({ contentType }),
+            body: JSON.stringify({ contentType, size: rec.blob.size }),
           });
           const putRes = await fetch(presign.uploadUrl, {
             method: "PUT",
             headers: { "content-type": presign.contentType || contentType },
             body: rec.blob,
           });
-          if (putRes.ok) {
-            uploadedRecordingUrl = presign.recordingUrl;
-            callbacksRef.current.onToast?.("Radio episode saved & posted to your feed!");
-          }
+          if (!putRes.ok) throw new Error("Recording upload failed.");
+          uploadedRecordingUrl = presign.recordingUrl;
+          callbacksRef.current.onToast?.("Your replay was uploaded. Its sharing setting has not changed.");
         }
       } catch {
         callbacksRef.current.onToast?.("Broadcast ended. Recording could not be uploaded.");
@@ -1293,7 +1100,12 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           ...(uploadedRecordingUrl ? { recordingUrl: uploadedRecordingUrl } : {}),
         }),
       });
-    } catch {}
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : "Could not end this broadcast. Please try again.";
+      setErrorMessage(message);
+      callbacksRef.current.onToast?.(message);
+      return;
+    }
 
     cleanupRoom();
     setActiveStation(null);
@@ -1346,6 +1158,10 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const sendChatMessage = useCallback((rawText: string) => {
     const text = rawText.replace(/\s+/g, " ").trim().slice(0, 280);
     if (!text) return false;
+    if (wsRef.current?.readyState !== WebSocket.OPEN) {
+      callbacksRef.current.onToast?.("Live comments are reconnecting. Please try again.");
+      return false;
+    }
     const clientId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const me = callbacksRef.current.getCurrentUser();
     if (me) {
@@ -1389,10 +1205,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     connectionState,
     selfRole,
     isMuted,
-    isCameraOn,
-    isCameraLoading,
-    localCameraStream,
-    remoteVideoStreams,
     handRaised,
     speakers,
     listeners,
@@ -1419,7 +1231,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     leaveStation,
     endBroadcast,
     toggleMute,
-    toggleCamera,
     toggleHandRaise,
     promoteSpeaker,
     demoteSpeaker,

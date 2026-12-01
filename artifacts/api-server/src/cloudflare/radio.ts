@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { constrainRadioAudioSdp, hasNonAudioMedia, RADIO_AUDIO_BITRATE_BPS } from "@workspace/api-zod/radio-audio-policy";
 import {
   ApiError,
   blocked,
@@ -509,26 +510,38 @@ export async function radioRequest(
     const role = station.host_id === userId ? "host" : (participant?.role || "listener");
     const payload = await readBody(request, 64_000) as Record<string, unknown>;
     const action = String(payload?.action || "create");
+    const rawDescription = payload?.sessionDescription;
+    let sessionDescription: { type: string; sdp: string } | undefined;
+    if (rawDescription != null) {
+      if (!isRecord(rawDescription) || !["offer", "answer"].includes(String(rawDescription.type)) ||
+          typeof rawDescription.sdp !== "string" || !rawDescription.sdp.trim()) {
+        throw new ApiError(400, "Invalid live audio session description.");
+      }
+      if (hasNonAudioMedia(rawDescription.sdp)) {
+        throw new ApiError(400, "Live rooms are audio-only. Video tracks are not supported.");
+      }
+      sessionDescription = {
+        type: String(rawDescription.type),
+        sdp: constrainRadioAudioSdp(rawDescription.sdp),
+      };
+    }
+    const tracks = Array.isArray(payload?.tracks) ? payload.tracks : [];
+    if (tracks.some(track => !isRecord(track) || (track.kind != null && track.kind !== "audio"))) {
+      throw new ApiError(400, "Live rooms are audio-only. Video tracks are not supported.");
+    }
 
     const sfuConfigured = Boolean((env.SFU_APP_ID || "").trim() && (env.SFU_API_TOKEN || "").trim());
     if (!sfuConfigured) {
-      return json({
-        mode: "p2p-fallback",
-        role,
-        opusDtx: true,
-        bitrateBps: 64_000,
-        iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }],
-      });
+      throw new ApiError(503, "Live audio is not configured. Please try again later.");
     }
 
     if (action === "create") {
-      const sdp = payload?.sessionDescription;
       const result = await callCloudflareSfu(
         env,
         "/sessions/new",
-        sdp ? { sessionDescription: sdp } : {},
+        sessionDescription ? { sessionDescription } : {},
       );
-      return json({ mode: "cloudflare-sfu", role, opusDtx: true, ...result });
+      return json({ mode: "cloudflare-sfu", role, opusDtx: true, bitrateBps: RADIO_AUDIO_BITRATE_BPS, ...result });
     }
 
     if (action === "tracks") {
@@ -536,17 +549,19 @@ export async function radioRequest(
       if (!/^[a-zA-Z0-9_-]{8,160}$/.test(sessionId)) {
         throw new ApiError(400, "Invalid SFU session ID.");
       }
-      const tracks = Array.isArray(payload?.tracks) ? payload.tracks : [];
       const wantsLocalPublish = tracks.some(t => isRecord(t) && t.location === "local");
       if (wantsLocalPublish && role === "listener") {
-        throw new ApiError(403, "Only active stage speakers can publish audio and video tracks.");
+        throw new ApiError(403, "Only active stage speakers can publish audio tracks.");
+      }
+      if (wantsLocalPublish && !sessionDescription) {
+        throw new ApiError(400, "An audio-only session description is required to publish.");
       }
       const result = await callCloudflareSfu(
         env,
         `/sessions/${encodeURIComponent(sessionId)}/tracks/new`,
         {
-          ...(payload?.sessionDescription ? { sessionDescription: payload.sessionDescription } : {}),
-          tracks,
+          ...(sessionDescription ? { sessionDescription } : {}),
+          tracks: tracks.map(track => ({ ...(track as Record<string, unknown>), kind: "audio" })),
         },
       );
       return json({ mode: "cloudflare-sfu", role, ...result });
@@ -560,7 +575,7 @@ export async function radioRequest(
       const result = await callCloudflareSfu(
         env,
         `/sessions/${encodeURIComponent(sessionId)}/renegotiate`,
-        { sessionDescription: payload?.sessionDescription },
+        { sessionDescription },
         "PUT",
       );
       return json({ mode: "cloudflare-sfu", role, ...result });
@@ -574,14 +589,21 @@ export async function radioRequest(
   if (recUrlMatch && request.method === "POST") {
     const stationId = recUrlMatch[1];
     const station = await env.DB.prepare(`
-      SELECT id, host_id, record_enabled FROM stations WHERE id = ? LIMIT 1
-    `).bind(stationId).first<{ id: string; host_id: string; record_enabled: number }>();
+      SELECT id, host_id, record_enabled, status FROM stations WHERE id = ? LIMIT 1
+    `).bind(stationId).first<{ id: string; host_id: string; record_enabled: number; status: string }>();
     if (!station) throw new ApiError(404, "Station not found.");
     if (station.host_id !== userId) throw new ApiError(403, "Only the station host can upload the broadcast recording.");
+    if (!station.record_enabled || station.status !== "live") {
+      throw new ApiError(400, "Recording uploads are available only for live broadcasts with recording enabled.");
+    }
 
     const payload = await readBody(request, 4096).catch(() => ({})) as Record<string, unknown>;
     const rawMime = String(payload?.contentType || "audio/webm").split(";")[0].trim().toLowerCase();
     const contentType = ALLOWED_AUDIO_MIMES.has(rawMime) ? rawMime : "audio/webm";
+    const size = Number(payload?.size);
+    if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_RECORDING_BYTES) {
+      throw new ApiError(400, "The recording must be between 1 byte and 30 MB.");
+    }
     const objectKey = `radio-recordings/${stationId}.audio`;
 
     // Use native R2 S3 Presigned PUT URL when R2 S3 credentials are configured;
@@ -589,6 +611,7 @@ export async function radioRequest(
     if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET_NAME) {
       const s3 = new S3Client({
         region: "auto",
+        requestChecksumCalculation: "WHEN_REQUIRED",
         endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
         credentials: {
           accessKeyId: env.R2_ACCESS_KEY_ID,
@@ -601,6 +624,7 @@ export async function radioRequest(
           Bucket: env.R2_BUCKET_NAME,
           Key: objectKey,
           ContentType: contentType,
+          ContentLength: size,
         }),
         { expiresIn: 600 },
       );
@@ -649,21 +673,36 @@ export async function radioRequest(
       Math.min(14_400, Math.round(Number(payload?.durationSec) || (now - station.started_at) / 1000)),
     );
     const waveform = sanitizeWaveform(payload?.waveform);
-    const recordingUrl = typeof payload?.recordingUrl === "string" && payload.recordingUrl.startsWith("/api/radio/recordings/")
-      ? payload.recordingUrl
-      : station.recording_url;
+    const expectedRecordingUrl = `/api/radio/recordings/${stationId}/audio`;
+    if (payload?.recordingUrl && payload.recordingUrl !== expectedRecordingUrl) {
+      throw new ApiError(400, "A replay must belong to this broadcast.");
+    }
+    const recordingUrl = payload.recordingUrl === expectedRecordingUrl ? expectedRecordingUrl : station.recording_url;
+    let recordingMime: string | null = null;
+    if (recordingUrl) {
+      const uploaded = await r2Bucket(env).head(`radio-recordings/${stationId}.audio`);
+      if (!uploaded || uploaded.size <= 0 || uploaded.size > MAX_RECORDING_BYTES) {
+        throw new ApiError(400, "The replay upload is missing, empty, or exceeds 30 MB.");
+      }
+      recordingMime = uploaded.httpMetadata?.contentType?.split(";")[0] || "audio/webm";
+      if (!ALLOWED_AUDIO_MIMES.has(recordingMime)) {
+        throw new ApiError(400, "Only audio replay uploads are supported.");
+      }
+    }
 
     await env.DB.prepare(`
       UPDATE stations
       SET status = 'ended',
           ended_at = ?,
           recording_url = COALESCE(?, recording_url),
+          recording_mime = COALESCE(?, recording_mime),
           recording_duration_sec = ?,
           waveform_json = ?
       WHERE id = ?
     `).bind(
       now,
       recordingUrl,
+      recordingMime,
       durationSec,
       waveform.length ? JSON.stringify(waveform) : null,
       stationId,

@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import {
   Captions,
-  Camera,
-  CameraOff,
   ChevronDown,
   Crown,
   Disc,
@@ -58,22 +56,6 @@ function formatClock(totalSeconds: number | null): string {
 function initialsOf(name: string): string {
   const parts = String(name || "?").trim().split(/\s+/);
   return (parts[0]?.[0] || "?").toUpperCase();
-}
-
-function StageCamera({ stream, muted }: { stream: MediaStream; muted: boolean }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.srcObject = stream;
-    void video.play().catch(() => {});
-    return () => {
-      if (video.srcObject === stream) video.srcObject = null;
-    };
-  }, [stream]);
-
-  return <video ref={videoRef} className="ot-radio-speaker-video" autoPlay playsInline muted={muted} />;
 }
 
 function resolveRadioCoverSrc(url?: string | null): string {
@@ -354,17 +336,10 @@ export function RadioApp({
     callbacks.onToast?.(topicDraft.trim() ? "Live topic pinned" : "Pinned topic cleared");
   };
 
-  const latestChatMessage = radio.chatMessages.length
-    ? radio.chatMessages[radio.chatMessages.length - 1]
-    : null;
   const visibleCrowdGrid = radio.listeners.slice(0, 8);
   const extraListenersCount = Math.max(0, radio.listeners.length - visibleCrowdGrid.length);
 
-  const stageSlots = useMemo(() => {
-    const list: Array<typeof radio.speakers[number] | null> = [...radio.speakers.slice(0, 3)];
-    while (list.length < 3) list.push(null);
-    return list;
-  }, [radio.speakers]);
+  const stageSlots = radio.speakers.slice(0, 3);
 
   const frequencyBarNode = (
     <section className="ot-radio-section" aria-label="Audio stories and live radio">
@@ -399,15 +374,15 @@ export function RadioApp({
               type="button"
               className="ot-radio-bubble"
               onClick={() => setComposerOpen(true)}
-              aria-label="Go On Air with a new Live Radio station"
+                aria-label="Go live with an audio broadcast"
             >
               <span className="ot-radio-ring-wrap">
                 <span className="ot-radio-go-live-circle">
                   <Radio size={24} strokeWidth={2.1} />
                 </span>
               </span>
-              <span className="ot-radio-bubble-title">Go On Air</span>
-              <span className="ot-radio-bubble-sub">Start radio</span>
+              <span className="ot-radio-bubble-title">Go live</span>
+              <span className="ot-radio-bubble-sub">Audio broadcast</span>
             </button>
 
             {filteredLive.map(station => (
@@ -442,7 +417,7 @@ export function RadioApp({
                 <span className="ot-radio-bubble-title" title={station.title}>{station.host.displayName}</span>
                 <span className="ot-radio-bubble-sub">
                   <span className="ot-radio-live-dot" aria-hidden="true" />
-                  {station.tunedInCount} tuned in
+                  {station.tunedInCount} listening
                 </span>
               </button>
             ))}
@@ -495,7 +470,7 @@ export function RadioApp({
         >
           <form className="ot-radio-composer" onSubmit={handleStartBroadcast}>
             <div className="ot-radio-composer-head">
-              <h2>Go On Air</h2>
+              <h2>Start an audio live</h2>
               <button
                 type="button"
                 className="ot-radio-icon-btn"
@@ -507,7 +482,7 @@ export function RadioApp({
             </div>
 
             <div className="ot-radio-field">
-              <label htmlFor="ot-radio-title">Station title</label>
+              <label htmlFor="ot-radio-title">Broadcast title</label>
               <input
                 id="ot-radio-title"
                 className="ot-radio-input"
@@ -690,11 +665,11 @@ export function RadioApp({
                 <h1 className="ot-radio-deck-station-title">{radio.activeStation.title}</h1>
                 <div className="ot-radio-deck-subline">
                   <span className="ot-radio-live-dot" aria-hidden="true" />
-                  <span>{radio.connectionState === "reconnecting" ? "Reconnecting..." : "On Air"}</span>
+                  <span>{radio.connectionState === "reconnecting" ? "Reconnecting…" : "Audio live"}</span>
                   <span aria-hidden="true">·</span>
                   <span>{radio.activeStation.visibility === "friends" ? "Friends" : "Public"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{Math.max(1, radio.speakers.length + radio.listeners.length)} tuned in</span>
+                  <span>{Math.max(1, radio.speakers.length + radio.listeners.length)} listening</span>
                   {(radio.isRecording || radio.activeStation.recordEnabled) && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -717,8 +692,8 @@ export function RadioApp({
                   type="button"
                   className="ot-radio-icon-btn is-compact"
                   onClick={() => void handleShareStation()}
-                  aria-label="Share frequency"
-                  title="Share frequency"
+                  aria-label="Share broadcast"
+                  title="Share broadcast"
                 >
                   <Share2 size={17} />
                 </button>
@@ -729,7 +704,7 @@ export function RadioApp({
                     className="ot-radio-icon-btn is-compact"
                     onClick={() => setMoreMenuOpen(v => !v)}
                     aria-expanded={moreMenuOpen}
-                    aria-label="More room options"
+                  aria-label="More broadcast options"
                     title="More options"
                   >
                     <MoreHorizontal size={18} />
@@ -742,7 +717,7 @@ export function RadioApp({
                         onClick={() => setMoreMenuOpen(false)}
                         aria-hidden="true"
                       />
-                      <div className="ot-radio-more-menu" role="menu" aria-label="Room options">
+                      <div className="ot-radio-more-menu" role="menu" aria-label="Broadcast options">
                         {isHost && (
                           <button
                             type="button"
@@ -819,7 +794,7 @@ export function RadioApp({
                           onClick={() => void handleShareStation()}
                         >
                           <Share2 size={16} />
-                          <span>Share station</span>
+                          <span>Share broadcast</span>
                         </button>
                         {!isHost && (
                           <button
@@ -832,7 +807,7 @@ export function RadioApp({
                             }}
                           >
                             <Flag size={16} />
-                            <span>Report station</span>
+                            <span>Report broadcast</span>
                           </button>
                         )}
                       </div>
@@ -893,7 +868,7 @@ export function RadioApp({
                   type="text"
                   className="ot-radio-topic-input"
                   maxLength={180}
-                  placeholder="Pin a live topic or question for the room..."
+                  placeholder="Pin a live topic or question for listeners..."
                   value={topicDraft}
                   onChange={(e) => setTopicDraft(e.target.value)}
                   autoFocus
@@ -972,48 +947,68 @@ export function RadioApp({
               ))}
             </div>
 
+            {/* Comments remain visible while everyone listens; use the same live send behavior as the chat sheet. */}
+            <section className="ot-radio-live-chat" aria-label="Live broadcast comments">
+              <div className="ot-radio-live-chat-heading">
+                <span><MessageCircle size={14} /> Live comments</span>
+                <span className="ot-radio-live-chat-count">{radio.chatMessages.length}</span>
+              </div>
+              <div className="ot-radio-live-comments" aria-live="polite" aria-relevant="additions text">
+                {radio.chatMessages.length ? (
+                  radio.chatMessages.slice(-3).map(msg => (
+                    <div className="ot-radio-live-comment" key={msg.id}>
+                      <strong>{msg.displayName}</strong>
+                      <span>{msg.text}</span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="ot-radio-live-chat-empty">Say hello — comments appear here for everyone listening.</p>
+                )}
+              </div>
+              <form className="ot-radio-live-chat-composer" onSubmit={handleSendChat}>
+                <input
+                  type="text"
+                  maxLength={280}
+                  placeholder="Add a comment…"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  aria-label="Write a live broadcast comment"
+                />
+                <button type="submit" disabled={!chatInput.trim()} aria-label="Send comment">
+                  <SendHorizontal size={17} />
+                </button>
+              </form>
+              <div className="ot-radio-live-reactions" role="group" aria-label="Send a live reaction">
+                {RADIO_STICKERS.filter(st => ["fire", "clap", "100", "mic-drop"].includes(st.id)).map(st => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => radio.sendReaction(st.id, st.sound)}
+                    aria-label={`Send ${st.label} reaction`}
+                    title={st.label}
+                  >
+                    <span aria-hidden="true">{st.glyph}</span>
+                    <span>{st.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
             {/* Stage + Crowd Grid */}
             <div className="ot-radio-stage">
               <div className="ot-radio-stage-grid">
-                {stageSlots.map((spk, idx) => {
-                  if (!spk) {
-                    return (
-                      <div key={`empty-${idx}`} className="ot-radio-speaker-card is-empty">
-                        <Mic size={20} strokeWidth={1.6} />
-                        <span style={{ fontSize: 12, fontWeight: 600 }}>Open mic slot</span>
-                        {isHost && radio.handRaiseQueue.length > 0 && (
-                          <button
-                            type="button"
-                            className="ot-radio-mini-action"
-                            onClick={() => setCrowdDrawerOpen(true)}
-                          >
-                            Invite ({radio.handRaiseQueue.length})
-                          </button>
-                        )}
-                      </div>
-                    );
-                  }
+                {stageSlots.map(spk => {
                   const level = radio.audioLevels[spk.userId] || 0;
                   const speaking = !spk.isMuted && level > 0.07;
-                  const isLocalSpeaker = spk.userId === currentUser?.id;
-                  const cameraStream = isLocalSpeaker
-                    ? radio.localCameraStream
-                    : radio.remoteVideoStreams[spk.userId];
-                  const cameraOn = isLocalSpeaker ? radio.isCameraOn : Boolean(spk.cameraOn);
                   return (
                     <div
                       key={spk.userId}
                       className={`ot-radio-speaker-card${spk.role === "host" ? " is-host" : ""}${speaking ? " is-speaking" : ""}`}
                     >
                       <div
-                        className={`ot-radio-speaker-media${cameraOn && cameraStream ? " has-video" : ""}`}
-                        style={cameraOn && cameraStream
-                          ? undefined
-                          : { transform: speaking ? `scale(${1 + Math.min(0.08, level * 0.14)})` : "scale(1)" }}
+                        className="ot-radio-speaker-media"
+                        style={{ transform: speaking ? `scale(${1 + Math.min(0.08, level * 0.14)})` : "scale(1)" }}
                       >
-                        {cameraOn && cameraStream ? (
-                          <StageCamera stream={cameraStream} muted />
-                        ) : (
                           <div className="ot-radio-speaker-avatar-ring">
                             {spk.avatar ? (
                               <img src={spk.avatar} alt={spk.displayName} referrerPolicy="no-referrer" />
@@ -1021,7 +1016,6 @@ export function RadioApp({
                               <span className="ot-radio-avatar-fallback">{initialsOf(spk.displayName)}</span>
                             )}
                           </div>
-                        )}
                         <span className={`ot-radio-mic-badge${spk.isMuted ? " is-muted" : " is-live"}`}>
                           {spk.isMuted ? <MicOff size={12} /> : <Mic size={12} />}
                         </span>
@@ -1149,26 +1143,6 @@ export function RadioApp({
               </div>
             )}
 
-            {/* Live Chat Teaser Pill (when chat drawer is closed and there are messages) */}
-            {!chatDrawerOpen && latestChatMessage && (
-              <button
-                type="button"
-                className="ot-radio-chat-preview"
-                onClick={() => {
-                  setStickerTrayOpen(false);
-                  setCrowdDrawerOpen(false);
-                  setChatDrawerOpen(true);
-                }}
-              >
-                <MessageCircle size={14} className="ot-radio-chat-preview-icon" />
-                <span className="ot-radio-chat-preview-author">{latestChatMessage.displayName}:</span>
-                <span className="ot-radio-chat-preview-text">{latestChatMessage.text}</span>
-                {radio.unreadChatCount > 0 && (
-                  <span className="ot-radio-chat-preview-new">{radio.unreadChatCount} new</span>
-                )}
-              </button>
-            )}
-
             {/* Sticker Reaction Launcher */}
             {stickerTrayOpen && (
               <div className="ot-radio-sticker-tray" role="group" aria-label="Send sticker reaction">
@@ -1205,25 +1179,6 @@ export function RadioApp({
                 >
                   <Hand size={18} />
                   {radio.handRaised ? "Hand Raised" : "Raise Hand"}
-                </button>
-              )}
-
-              {isSpeaker && (
-                <button
-                  type="button"
-                  className={`ot-radio-dock-btn${radio.isCameraOn ? " is-active" : ""}`}
-                  onClick={radio.toggleCamera}
-                  disabled={radio.isCameraLoading}
-                  aria-label={radio.isCameraOn ? "Turn camera off" : "Turn camera on"}
-                  aria-pressed={radio.isCameraOn}
-                  title={radio.isCameraOn ? "Turn camera off" : "Turn camera on"}
-                >
-                  {radio.isCameraLoading
-                    ? <span className="ot-radio-camera-loading" aria-hidden="true" />
-                    : radio.isCameraOn ? <CameraOff size={18} /> : <Camera size={18} />}
-                  <span className="ot-radio-dock-camera-label">
-                    {radio.isCameraLoading ? "Starting" : radio.isCameraOn ? "Camera on" : "Camera"}
-                  </span>
                 </button>
               )}
 
@@ -1283,7 +1238,7 @@ export function RadioApp({
                   <div>
                     <h2 style={{ fontSize: 16 }}>Live Chat</h2>
                     <span className="ot-radio-drawer-sub">
-                      {Math.max(1, radio.speakers.length + radio.listeners.length)} tuned in · Real-time room messages
+                      {Math.max(1, radio.speakers.length + radio.listeners.length)} listening · Real-time broadcast comments
                     </span>
                   </div>
                   <button
@@ -1300,7 +1255,7 @@ export function RadioApp({
                   {radio.chatMessages.length === 0 ? (
                     <div className="ot-radio-chat-empty">
                       <MessageCircle size={24} strokeWidth={1.6} />
-                      <p>Start the room conversation — messages appear live for everyone tuned in.</p>
+                      <p>Start the broadcast conversation — messages appear live for everyone listening.</p>
                     </div>
                   ) : (
                     radio.chatMessages.map(msg => {
@@ -1389,7 +1344,7 @@ export function RadioApp({
 
                 {radio.listeners.length === 0 ? (
                   <p style={{ fontSize: 13, color: "rgba(246,247,251,0.68)", margin: "8px 0 16px" }}>
-                    No listeners in the crowd yet. Share your frequency to invite friends into the room.
+                    No listeners in the crowd yet. Share your broadcast to invite friends to listen.
                   </p>
                 ) : (
                   <div className="ot-radio-crowd-scroll">
@@ -1453,7 +1408,7 @@ export function RadioApp({
                   <h3>
                     {infoSheet === "recording"
                       ? radio.activeStation.recordEnabled
-                        ? "This On Air session is being recorded"
+                        ? "This live broadcast is being recorded"
                         : "Recording is off for this session"
                       : "About Oldtime On Air"}
                   </h3>
@@ -1461,8 +1416,8 @@ export function RadioApp({
                     {infoSheet === "recording"
                       ? radio.activeStation.recordEnabled
                         ? "Only hosts and invited stage speakers are captured in the audio mix. Once the host ends the show, an interactive Episode Card is posted to their feed for replay."
-                        : "This room is live-only and will not be saved as an Episode Card after the broadcast ends."
-                      : "Live audio studio rooms for up to 3 stage speakers and 50 crowd listeners with real-time live chat, soundboard reactions, and optional feed replay."}
+                        : "This broadcast is live-only and will not be saved as an Episode Card after it ends."
+                      : "Live audio broadcasts with invited speakers, listeners, real-time comments, reactions, and optional feed replay."}
                   </p>
                   <button
                     type="button"

@@ -70,8 +70,6 @@ export interface RadioSocketAttachment {
   chatCount: number;
   sfuSessionId?: string;
   sfuTrackName?: string;
-  sfuVideoTrackName?: string;
-  cameraOn?: boolean;
 }
 
 export interface RadioSocketLike {
@@ -277,8 +275,6 @@ export class RadioRoomCore {
         isVerified: p.isVerified,
         sfuSessionId: p.sfuSessionId || null,
         sfuTrackName: p.sfuTrackName || null,
-        sfuVideoTrackName: p.sfuVideoTrackName || null,
-        cameraOn: Boolean(p.cameraOn && p.sfuVideoTrackName),
       }));
     const listeners = all
       .filter(p => p.role === "listener")
@@ -525,8 +521,6 @@ export class RadioRoomCore {
       targetMeta.isMuted = false;
       targetMeta.sfuSessionId = undefined;
       targetMeta.sfuTrackName = undefined;
-      targetMeta.sfuVideoTrackName = undefined;
-      targetMeta.cameraOn = false;
       this.setMeta(targetSock, targetMeta);
       await this.db.prepare(`
         UPDATE station_participants SET role = 'speaker', hand_raised = 0, is_muted = 0
@@ -550,8 +544,6 @@ export class RadioRoomCore {
       targetMeta.handRaised = false;
       targetMeta.isMuted = true;
       targetMeta.sfuTrackName = undefined;
-      targetMeta.sfuVideoTrackName = undefined;
-      targetMeta.cameraOn = false;
       this.setMeta(targetSock, targetMeta);
       await this.db.prepare(`
         UPDATE station_participants SET role = 'listener', hand_raised = 0, is_muted = 1
@@ -670,35 +662,21 @@ export class RadioRoomCore {
 
     if (envelope.event === "sfu:track_published") {
       if (meta.role === "listener") return;
+      if (data.kind && data.kind !== "audio") {
+        this.sendTo(socket, "room:error", { error: "Live rooms are audio-only." });
+        return;
+      }
       const sessionId = typeof data.sessionId === "string" ? data.sessionId.slice(0, 160) : "";
       const trackName = typeof data.trackName === "string" ? data.trackName.slice(0, 160) : "";
-      const kind = data.kind === "video" ? "video" : "audio";
       if (!sessionId || !trackName) return;
       meta.sfuSessionId = sessionId;
-      if (kind === "video") {
-        meta.sfuVideoTrackName = trackName;
-        meta.cameraOn = true;
-      } else {
-        meta.sfuTrackName = trackName;
-      }
+      meta.sfuTrackName = trackName;
       this.setMeta(socket, meta);
       this.broadcast("sfu:track_published", {
         userId: meta.userId,
         sessionId,
         trackName,
-        kind,
-      }, meta.userId);
-      await this.broadcastState();
-      return;
-    }
-
-    if (envelope.event === "camera:state") {
-      if (meta.role === "listener" || !meta.sfuVideoTrackName) return;
-      meta.cameraOn = Boolean(data.enabled);
-      this.setMeta(socket, meta);
-      this.broadcast("camera:state", {
-        userId: meta.userId,
-        enabled: Boolean(meta.cameraOn),
+        kind: "audio",
       }, meta.userId);
       await this.broadcastState();
       return;

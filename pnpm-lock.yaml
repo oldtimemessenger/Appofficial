@@ -569,6 +569,9 @@ importers:
       '@tensorflow/tfjs-core':
         specifier: 4.22.0
         version: 4.22.0
+      '@workspace/api-zod':
+        specifier: workspace:*
+        version: link:../../lib/api-zod
       gifuct-js:
         specifier: ^2.1.2
         version: 2.1.2

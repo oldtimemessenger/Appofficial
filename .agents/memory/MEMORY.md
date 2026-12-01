@@ -1,1 +1,1 @@
-- [App cost expectations](live-media-costs.md) — user wants the cheapest architecture for 100k daily active users under $100; do not promise unlimited free live media.
+- [App cost expectations](live-media-costs.md) — 100k daily users; audio-only live targets under $40/free using Workers + SFU and client-recorded R2 replays.

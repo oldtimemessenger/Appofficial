@@ -5,22 +5,26 @@ import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 
 // Isolated test-only page: never part of the application build or its auth routes.
-const harness = `<!doctype html><div id="root"></div><script type="module">
+const harness = `<!doctype html><style>*{box-sizing:border-box}body{margin:0}</style><div id="root"></div><script type="module">
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {useLiveRadio} from "/src/radio/useLiveRadio.ts";
+import {RadioApp} from "/src/radio/RadioApp.tsx";
+const callbacks = {
+  getAuthToken: () => "test",
+  getCurrentUser: () => ({id:"host",username:"host",displayName:"Host",avatar:""}),
+  onToast: () => {},
+};
 function Harness() {
-  window.radio = useLiveRadio({
-    getAuthToken: () => "test",
-    getCurrentUser: () => ({id:"host",username:"host",displayName:"Host",avatar:""}),
-    onToast: () => {},
-  });
+  window.radio = useLiveRadio(callbacks);
   return React.createElement("div", null, window.radio.connectionState);
 }
-createRoot(document.getElementById("root")).render(React.createElement(Harness));
+createRoot(document.getElementById("root")).render(React.createElement(
+  location.search.includes("ui") ? RadioApp : Harness, {callbacks}
+));
 </script>`;
 
-test("speaker camera keeps audio alive, maps remote video, and stops on demotion or leave", { timeout: 60_000 }, async t => {
+test("audio broadcasts never request cameras, keep listeners receive-only, and share comments and reactions", { timeout: 90_000 }, async t => {
   const server = await createServer({
     configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)),
     server: { port: 0, strictPort: false, host: "127.0.0.1" },
@@ -28,7 +32,7 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
       name: "isolated-radio-camera-test",
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
-          if (req.url !== "/__radio_camera_test") return next();
+          if (!req.url.startsWith("/__radio_camera_test")) return next();
           res.setHeader("Content-Type", "text/html");
           res.end(await server.transformIndexHtml("/__radio_camera_test", harness));
         });
@@ -43,7 +47,7 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
     args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
   });
   t.after(() => browser.close());
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 320, height: 740 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => {
@@ -77,6 +81,7 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
       const path = String(url);
       const body = options.body ? JSON.parse(options.body) : {};
       window.requests.push({ path, body });
+      if (path === "/api/radio/stations" && options.method === "POST") return Response.json({ station: window.station, usage });
       if (path.endsWith("/ticket")) return Response.json({ wsPath: "/__test_ws", usage });
       if (path.endsWith("/sfu-session")) {
         if (body.action === "create") {
@@ -89,13 +94,13 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
         if (body.tracks[0].location === "remote") {
           return Response.json({
             tracks: [{ ...body.tracks[0], mid: "remote-video-mid" }],
-            sessionDescription: { type: "offer", sdp: "v=0", testVideo: true },
+            sessionDescription: { type: "offer", sdp: "v=0" },
           });
         }
         await new Promise(resolve => setTimeout(resolve, 15));
         return Response.json({ tracks: body.tracks, sessionDescription: { type: "answer", sdp: "v=0" } });
       }
-      return Response.json({ liveStations: [], episodes: [], usage });
+      return Response.json({ liveStations: location.search.includes("listener") ? [window.station] : [], episodes: [], usage });
     };
     class Socket {
       static OPEN = 1;
@@ -104,12 +109,25 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
         window.socket = this;
         setTimeout(() => {
           this.onopen?.();
-          this.emit("room:welcome", { self: { role: "host", isMuted: false }, usage });
-          this.emit("room:state", { speakers: [], listeners: [], handRaiseQueue: [] });
+          this.emit("room:welcome", { self: { role: location.search.includes("listener") ? "listener" : "host", isMuted: false }, usage });
+          this.emit("room:state", {
+            speakers: [{userId:"host",username:"host",displayName:"Host",role:"host",isMuted:false,avatar:"",isVerified:true}],
+            listeners: [], handRaiseQueue: [],
+          });
         }, 0);
       }
       emit(event, data) { this.onmessage?.({ data: JSON.stringify({ event, data }) }); }
-      send(raw) { window.sent.push(JSON.parse(raw)); }
+      send(raw) {
+        const message = JSON.parse(raw);
+        window.sent.push(message);
+        if (message.event === "chat:send") this.emit("chat:message", {
+          id: message.data.clientId, userId:"host", displayName:"Host", username:"host", role:"host",
+          text:message.data.text, sentAt:Date.now(), avatar:"", isVerified:false,
+        });
+        if (message.event === "reaction:send") this.emit("reaction:burst", {
+          ...message.data, id:crypto.randomUUID(), userId:"host", displayName:"Host", sentAt:Date.now(),
+        });
+      }
       close() { this.readyState = 3; }
     }
     window.WebSocket = Socket;
@@ -117,9 +135,9 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
       signalingState = "stable";
       transceivers = [];
       constructor() { window.peer = this; }
-      addTransceiver(track) {
+      addTransceiver(track, options) {
         const sender = { track, async replaceTrack(next) { this.track = next; } };
-        const item = { mid: null, sender };
+        const item = { mid: null, sender, options };
         this.transceivers.push(item);
         return item;
       }
@@ -135,10 +153,6 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
       }
       async setRemoteDescription(description) {
         this.signalingState = description.type === "offer" ? "have-remote-offer" : "stable";
-        if (description.testVideo) {
-          const track = window.lastCaptured?.getVideoTracks()[0];
-          if (track) this.ontrack?.({ track, streams: [], transceiver: { mid: "remote-video-mid" } });
-        }
       }
       async createAnswer() { return { type: "answer", sdp: "v=0" }; }
       close() { this.signalingState = "closed"; }
@@ -151,53 +165,54 @@ test("speaker camera keeps audio alive, maps remote video, and stops on demotion
   await page.evaluate(() => window.radio.joinStation(window.station));
   await page.waitForFunction(() => window.sent.some(message =>
     message.event === "sfu:track_published" && message.data.kind === "audio"));
-  assert.equal(await page.evaluate(() => window.radio.isCameraOn), false);
-  await page.evaluate(() => window.radio.toggleCamera());
-  await page.waitForFunction(() => window.radio.isCameraOn);
-  assert.equal(await page.evaluate(() => window.sent.filter(message =>
-    message.event === "sfu:track_published" && message.data.kind === "video").length), 1);
+  assert.equal(await page.evaluate(() => typeof window.radio.toggleCamera), "undefined");
+  assert.equal(await page.evaluate(() => window.mediaCalls.every(call => call.video === false)), true);
+  assert.equal(await page.evaluate(() => window.peer.transceivers[0].options.sendEncodings[0].maxBitrate), 32000);
   await page.evaluate(() => {
-    window.cameraTrack = window.radio.localCameraStream.getVideoTracks()[0];
     window.audioTrack = window.peer.getSenders().find(sender => sender.track?.kind === "audio").track;
-    window.radio.toggleCamera();
+    window.radio.toggleMute();
   });
-  await page.waitForFunction(() => !window.radio.isCameraOn);
-  assert.deepEqual(await page.evaluate(() => ({
-    camera: window.cameraTrack.readyState,
-    microphone: window.audioTrack.readyState,
-  })), { camera: "ended", microphone: "live" });
-  await page.evaluate(() => window.radio.toggleCamera());
-  await page.waitForFunction(() => window.radio.isCameraOn);
-  assert.equal(await page.evaluate(() => window.requests.filter(request =>
-    request.body.tracks?.[0]?.trackName?.startsWith("camera-") &&
-    request.body.tracks[0].location === "local").length), 1);
+  await page.waitForFunction(() => window.audioTrack.enabled === false);
+  await page.evaluate(() => window.radio.toggleMute());
+  await page.waitForFunction(() => window.audioTrack.enabled === true);
 
+  const subscriptions = await page.evaluate(() => window.requests.filter(request => request.body.tracks?.[0]?.location === "remote").length);
   await page.evaluate(() => window.socket.emit("sfu:track_published", {
     userId: "guest", sessionId: "guest-session", trackName: "guest-camera", kind: "video",
   }));
-  await page.waitForFunction(() => window.radio.remoteVideoStreams.guest?.getVideoTracks().length === 1);
-  await page.evaluate(() => {
-    window.cameraTrack = window.radio.localCameraStream.getVideoTracks()[0];
-    window.socket.emit("role:changed", { role: "listener", isMuted: true });
-  });
-  await page.waitForFunction(() => !window.radio.isCameraOn && window.radio.selfRole === "listener");
-  assert.equal(await page.evaluate(() => window.cameraTrack.readyState), "ended");
+  assert.equal(await page.evaluate(() => window.requests.filter(request => request.body.tracks?.[0]?.location === "remote").length), subscriptions);
+  await page.evaluate(() => window.socket.emit("role:changed", { role: "listener", isMuted: true }));
+  await page.waitForFunction(() => window.radio.selfRole === "listener");
+  assert.equal(await page.evaluate(() => window.audioTrack.readyState), "ended");
   const captures = await page.evaluate(() => window.mediaCalls.length);
-  await page.evaluate(() => window.radio.toggleCamera());
+  await page.evaluate(() => window.radio.toggleMute());
   assert.equal(await page.evaluate(() => window.mediaCalls.length), captures);
 
   await page.evaluate(() => window.socket.emit("role:changed", { role: "speaker", isMuted: false }));
-  await page.waitForFunction(() => window.radio.selfRole === "speaker");
-  await page.evaluate(() => {
-    window.captureDelay = 150;
-    window.radio.toggleCamera();
-    window.socket.emit("role:changed", { role: "listener", isMuted: true });
-  });
-  await page.waitForFunction(() => !window.radio.isCameraLoading);
-  assert.equal(await page.evaluate(() => window.lastCaptured.getVideoTracks()[0].readyState), "ended");
-  assert.equal(await page.evaluate(() => window.radio.localCameraStream), null);
+  await page.waitForFunction(() => window.sent.filter(message => message.event === "sfu:track_published").length === 2);
+  assert.equal(await page.evaluate(() => window.peer.transceivers.length), 1);
   await page.evaluate(() => window.radio.leaveStation());
   await page.waitForFunction(() => window.radio.connectionState === "idle");
-  assert.equal(await page.evaluate(() => Object.keys(window.radio.remoteVideoStreams).length), 0);
+
+  await page.goto(`http://127.0.0.1:${port}/__radio_camera_test?ui`);
+  await page.getByRole("button", { name: "Go live with an audio broadcast" }).click();
+  await page.getByLabel("Broadcast title").fill("Audio test");
+  await page.getByRole("button", { name: "Start Live Broadcast" }).click();
+  await page.getByLabel("Write a live broadcast comment").fill("Welcome everyone");
+  await page.getByRole("button", { name: "Send comment", exact: true }).click();
+  await page.locator(".ot-radio-live-chat").getByText("Welcome everyone", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Send Heat reaction", exact: true }).click();
+  assert.ok(await page.evaluate(() => window.sent.some(message => message.event === "reaction:send")));
+  assert.equal(await page.locator("video").count(), 0);
+  await page.screenshot({ path: "../../generated-artifacts/audio-live-mobile.png", fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  await page.goto(`http://127.0.0.1:${port}/__radio_camera_test?ui&listener`);
+  await page.getByRole("button", { name: /Tune in to Camera test/ }).click();
+  await page.getByLabel("Write a live broadcast comment").fill("Listening now");
+  await page.getByRole("button", { name: "Send comment", exact: true }).click();
+  await page.locator(".ot-radio-live-chat").getByText("Listening now", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.mediaCalls.length), 0);
+  assert.equal(await page.evaluate(() => window.peer.getSenders().length), 0);
   assert.deepEqual(errors, []);
 });
