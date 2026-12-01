@@ -3,7 +3,7 @@ name: App cost expectations
 description: The user's app budget and live-media cost expectations.
 ---
 
-The user wants the app built around "the cheapest option with 100k users under $100."
+The user wants the app built around "the cheapest option with 100k users under $100." They clarified that this means 100,000 daily active users.
 
 **Why:** The user asked to build around this budget. It supersedes treating the earlier approval of live-media overages as an open-ended spending allowance.
 
