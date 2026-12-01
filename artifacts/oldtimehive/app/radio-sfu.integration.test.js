@@ -38,7 +38,9 @@ getAuthToken:()=>"integration-test",getCurrentUser:()=>({id:new URLSearchParams(
 });return null;}
 document.body.appendChild(document.createElement("div")).id="root";
 createRoot(document.getElementById("root")).render(React.createElement(Harness));
-document.getElementById("join").onclick=()=>window.radio.joinStation(window.station);
+document.getElementById("join").onclick=()=>window.testUser==="host"
+  ? window.startPromise=window.radio.startStation({title:window.station.title,visibility:"public",recordingVisibility:"private",coverUrl:"",recordEnabled:false})
+  : window.radio.joinStation(window.station);
 </script>`;
   const server = await createServer({
     configFile: "vite.config.ts", server: { host: "127.0.0.1", port: 0, strictPort: false },
@@ -57,6 +59,9 @@ document.getElementById("join").onclick=()=>window.radio.joinStation(window.stat
         if (request.url === "/__signal") {
           published.set(data.userId, data);
           response.end("{}"); return;
+        }
+        if (request.url === "/api/radio/stations" && request.method === "POST") {
+          response.end(JSON.stringify({ station, usage })); return;
         }
         if (request.url.endsWith("/ticket")) {
           response.end(JSON.stringify({ ticket: "test", wsPath: "/mock-room", usage })); return;
@@ -99,6 +104,15 @@ document.getElementById("join").onclick=()=>window.radio.joinStation(window.stat
     pages.push(page);
     await page.addInitScript(({ user, usage }) => {
       window.captures = 0;
+      window.testUser = user;
+      window.testOrder = [];
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        if (String(input).includes("/api/radio/stations") && init?.method === "POST") {
+          window.testOrder.push("station-create");
+        }
+        return nativeFetch(input, init);
+      };
       const NativeAudioContext = window.AudioContext;
       window.audioContexts = [];
       window.AudioContext = class extends NativeAudioContext {
@@ -108,6 +122,7 @@ document.getElementById("join").onclick=()=>window.radio.joinStation(window.stat
       window.RTCPeerConnection = class extends Peer { constructor(...args) { super(...args); window.peer = this; } };
       navigator.mediaDevices.getUserMedia = async () => {
         window.captures++;
+        window.testOrder.push("microphone-capture");
         const ctx = new AudioContext();
         const tone = ctx.createOscillator();
         tone.frequency.value = user === "host" ? 440 : 660;
@@ -146,6 +161,8 @@ document.getElementById("join").onclick=()=>window.radio.joinStation(window.stat
   const started = Date.now();
   while (published.size < 2 && Date.now() - started < 20_000) await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(published.size, 2, `Host/guest publication failed: ${JSON.stringify(edgeErrors)} ${JSON.stringify(await Promise.all(pages.map(page => page.evaluate(() => window.radio.errorMessage))))}`);
+  assert.deepEqual(await pages[0].evaluate(() => window.testOrder.slice(0, 2)),
+    ["microphone-capture", "station-create"], "Host microphone capture begins directly from the Go On Air action, before network setup");
   for (const page of pages) {
     for (const track of published.values()) {
       await page.evaluate(track => window.socket.emit("sfu:track_published", track), track);

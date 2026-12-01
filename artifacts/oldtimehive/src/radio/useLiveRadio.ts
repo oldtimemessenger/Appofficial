@@ -280,6 +280,40 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     setPlaybackBlocked([...remoteAudioElsRef.current.values()].some(element => element.paused || element.muted || Boolean(element.error)));
   }, [ensureAudioGraph]);
 
+  // Capture the host microphone directly from the Go On Air tap. Waiting for
+  // the room socket and SFU negotiation can lose mobile Safari's activation
+  // window and leave a room live with no usable host track.
+  const acquireLocalMicrophone = useCallback(async (generation: number, beforeRoomJoin = false) => {
+    if (!localStreamRef.current) {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+        video: false,
+      });
+      if (generation !== mediaGenerationRef.current || (!beforeRoomJoin && selfRoleRef.current === "listener")) {
+        stream.getTracks().forEach(track => track.stop());
+        throw new Error("Microphone setup was interrupted. Please try again.");
+      }
+      localStreamRef.current = stream;
+      const ctx = ensureAudioGraph();
+      if (ctx && analyserRef.current && mixDestRef.current) {
+        const micNode = ctx.createMediaStreamSource(stream);
+        micNode.connect(analyserRef.current);
+        micNode.connect(mixDestRef.current);
+        localSourceNodeRef.current = micNode;
+      }
+    }
+    const track = localStreamRef.current.getAudioTracks()[0];
+    if (!track || track.readyState !== "live") {
+      throw new Error("No active microphone audio track was found. Check microphone permission and try again.");
+    }
+    return track;
+  }, [ensureAudioGraph]);
+
   // Attach a remote speaker stream into playback + visualizer + host's local 3-track recorder mix
   const attachRemoteStream = useCallback((streamId: string, stream: MediaStream) => {
     if (remoteAudioElsRef.current.has(streamId)) return;
@@ -398,37 +432,9 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
 
   // Acquire mic stream, wire into Analyser + 3-track mixer, and publish to Cloudflare Realtime SFU
   const enableMicrophoneAndPublish = useCallback(async (stationId: string) => {
-    const ctx = ensureAudioGraph();
     const generation = mediaGenerationRef.current;
     try {
-      if (!localStreamRef.current) {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-            channelCount: 1,
-          },
-          video: false,
-        });
-        if (generation !== mediaGenerationRef.current || selfRoleRef.current === "listener") {
-          stream.getTracks().forEach(track => track.stop());
-          return;
-        }
-        localStreamRef.current = stream;
-
-        if (ctx && analyserRef.current && mixDestRef.current) {
-          const micNode = ctx.createMediaStreamSource(stream);
-          // Connect local mic to analyser (for live visualizer) & local 3-track mixDest (for recording),
-          // NOT to ctx.destination (prevents self-echo!)
-          micNode.connect(analyserRef.current);
-          micNode.connect(mixDestRef.current);
-          localSourceNodeRef.current = micNode;
-        }
-      }
-
-      const audioTrack = localStreamRef.current.getAudioTracks()[0];
-      if (!audioTrack) return;
+      const audioTrack = await acquireLocalMicrophone(generation);
       audioTrack.enabled = !isMutedRef.current;
 
       // Publish via Cloudflare Realtime SFU if active, without tearing down room socket
@@ -473,9 +479,10 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
                 }],
               }),
             });
-            if (res.sessionDescription) {
-              await pc.setRemoteDescription(res.sessionDescription);
+            if (!res.sessionDescription || res.sessionDescription.type !== "answer") {
+              throw new Error("The live audio service did not confirm your microphone. Please retry.");
             }
+            await pc.setRemoteDescription(res.sessionDescription);
             audioTrackNameRef.current = trackName;
             wsRef.current?.send(JSON.stringify({
               event: "sfu:track_published",
@@ -489,7 +496,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       if (!audioTrackNameRef.current) audioSenderRef.current = null;
       setErrorMessage(failure instanceof Error ? failure.message : "Could not start your microphone.");
     }
-  }, [apiFetch, ensureAudioGraph, runSfuNegotiation]);
+  }, [acquireLocalMicrophone, apiFetch, runSfuNegotiation]);
 
   // Release mic when demoted back to listener (seamless role switch, zero reconnect!)
   const disableMicrophone = useCallback(() => {
@@ -983,6 +990,8 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       };
     } catch (err) {
       const e = err as Error & { code?: string; usage?: RadioUsage };
+      cleanupRoom();
+      setActiveStation(null);
       if (e.usage) setUsage(e.usage);
       if (e.code === "DAILY_AIRTIME_LIMIT") {
         setLimitReachedOpen(true);
@@ -1093,8 +1102,12 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
 
   const startStation = useCallback(async (input: CreateStationInput) => {
     setErrorMessage(null);
+    cleanupRoom();
+    setActiveStation(null);
     ensureAudioGraph();
     try {
+      const captureGeneration = mediaGenerationRef.current;
+      await acquireLocalMicrophone(captureGeneration, true);
       const me = callbacksRef.current.getCurrentUser();
       const res = await apiFetch<{
         station: Omit<RadioStationSummary, "host" | "recordingUrl" | "recordingDurationSec" | "waveform" | "speakerCount" | "listenerCount" | "endedAt">;
@@ -1120,7 +1133,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
         listenerCount: 0,
         endedAt: null,
       };
-      cleanupRoom();
       setActiveStation(fullStation);
       await connectRoomSocket(fullStation);
       void refreshStations();
@@ -1203,7 +1215,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     setActiveStation(null);
     setConnectionState("idle");
     void refreshStations();
-  }, [apiFetch, cleanupRoom, refreshStations, stopLocalRecording]);
+  }, [acquireLocalMicrophone, apiFetch, cleanupRoom, ensureAudioGraph, refreshStations, stopLocalRecording]);
 
   const toggleMute = useCallback(() => {
     if (selfRoleRef.current === "listener") return;
