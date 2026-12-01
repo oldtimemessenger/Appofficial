@@ -109,10 +109,22 @@ export function isRadioPath(path: string): boolean {
 export async function canViewStation(
   db: Database,
   viewerId: string,
-  station: { host_id: string; visibility: "friends" | "public" },
+  station: {
+    host_id: string;
+    visibility: "friends" | "public";
+    close_friends_only?: number;
+  },
 ): Promise<boolean> {
   if (station.host_id === viewerId) return true;
   if (await blocked(db, viewerId, station.host_id)) return false;
+
+  if (Number(station.close_friends_only) === 1) {
+    return Boolean(await db.prepare(`
+      SELECT 1 FROM close_friend_members
+      WHERE owner_id = ? AND member_id = ?
+      LIMIT 1
+    `).bind(station.host_id, viewerId).first());
+  }
   if (station.visibility === "public") return true;
 
   // Friends-only: mutual follow, friendship row, or close friend membership
@@ -293,7 +305,7 @@ export async function radioRequest(
   // 2. List Active Live Stations + Recorded Episodes
   if (path === "/radio/stations" && request.method === "GET") {
     const url = new URL(request.url);
-    const filter = url.searchParams.get("visibility") || "all"; // all | friends | public
+    const filter = url.searchParams.get("visibility") || "all"; // all | friends | close-friends | public
 
     const allStations = await rows<{
       id: string;
@@ -301,6 +313,7 @@ export async function radioRequest(
       title: string;
       cover_url: string;
       visibility: "friends" | "public";
+      close_friends_only: number;
       status: "live" | "ended";
       recording_visibility: RecordingAudience;
       record_enabled: number;
@@ -316,7 +329,7 @@ export async function radioRequest(
     }>(
       env.DB,
       `SELECT
-        s.id, s.host_id, s.title, s.cover_url, s.visibility, s.status, s.recording_visibility,
+        s.id, s.host_id, s.title, s.cover_url, s.visibility, s.close_friends_only, s.status, s.recording_visibility,
         s.record_enabled, s.recording_url, s.recording_duration_sec, s.waveform_json,
         s.peak_listeners, s.started_at, s.ended_at,
         u.username AS host_username, u.display_name AS host_display_name, a.data AS host_state
@@ -331,10 +344,13 @@ export async function radioRequest(
     const visible: typeof allStations = [];
     for (const st of allStations) {
       if (st.status === "live") {
-        if (filter !== "all" && st.visibility !== filter) continue;
+        const audience = st.close_friends_only ? "close-friends" : st.visibility;
+        if (filter === "public" && audience !== "public") continue;
+        if (filter === "close-friends" && audience !== "close-friends") continue;
+        if (filter === "friends" && audience === "public") continue;
         if (await canViewStation(env.DB, userId, st)) visible.push(st);
       } else if (st.recording_url) {
-        if (filter === "friends") continue;
+        if (filter === "friends" || filter === "close-friends") continue;
         if (filter === "public" && st.recording_visibility !== "public") continue;
         if (await canViewRecording(env.DB, userId, st)) visible.push(st);
       }
@@ -364,7 +380,7 @@ export async function radioRequest(
         },
         title: st.title,
         coverUrl: st.cover_url || "/radio-covers/midnight-fm.jpg",
-        visibility: st.visibility,
+        visibility: st.close_friends_only ? "close-friends" : st.visibility,
         recordingVisibility: st.recording_visibility || "private",
         status: st.status,
         recordEnabled: Boolean(st.record_enabled),
@@ -402,7 +418,18 @@ export async function radioRequest(
     if (title.length < 2) {
       throw new ApiError(400, "Enter a station title (at least 2 characters).");
     }
-    const visibility: "friends" | "public" = input?.visibility === "friends" ? "friends" : "public";
+    const visibility: "friends" | "close-friends" | "public" =
+      input?.visibility === "close-friends" ? "close-friends" :
+      input?.visibility === "friends" ? "friends" : "public";
+    const closeFriendsOnly = visibility === "close-friends";
+    if (closeFriendsOnly) {
+      const hasCloseFriends = await env.DB.prepare(`
+        SELECT 1 FROM close_friend_members WHERE owner_id = ? LIMIT 1
+      `).bind(userId).first();
+      if (!hasCloseFriends) {
+        throw new ApiError(409, "Add people to Close Friends before going live to them.");
+      }
+    }
     const recordingVisibility: RecordingAudience = input?.recordingVisibility === "public" ? "public" : "private";
     const coverUrl = sanitizeCoverUrl(input?.coverUrl);
     const recordEnabled = Boolean(input?.recordEnabled);
@@ -426,9 +453,19 @@ export async function radioRequest(
     }
 
     await env.DB.prepare(`
-      INSERT INTO stations (id, host_id, title, cover_url, visibility, recording_visibility, status, record_enabled, peak_listeners, started_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'live', ?, 1, ?)
-    `).bind(id, userId, title, coverUrl, visibility, recordingVisibility, recordEnabled ? 1 : 0, now).run();
+      INSERT INTO stations (id, host_id, title, cover_url, visibility, close_friends_only, recording_visibility, status, record_enabled, peak_listeners, started_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'live', ?, 1, ?)
+    `).bind(
+      id,
+      userId,
+      title,
+      coverUrl,
+      closeFriendsOnly ? "friends" : visibility,
+      closeFriendsOnly ? 1 : 0,
+      recordingVisibility,
+      recordEnabled ? 1 : 0,
+      now,
+    ).run();
 
     await env.DB.prepare(`
       INSERT INTO station_participants (station_id, user_id, role, hand_raised, is_muted, joined_at, last_heartbeat_at)
@@ -457,13 +494,19 @@ export async function radioRequest(
   if (ticketMatch && request.method === "POST") {
     const stationId = ticketMatch[1];
     const station = await env.DB.prepare(`
-      SELECT id, host_id, visibility, status FROM stations WHERE id = ? LIMIT 1
-    `).bind(stationId).first<{ id: string; host_id: string; visibility: "friends" | "public"; status: string }>();
+      SELECT id, host_id, visibility, close_friends_only, status FROM stations WHERE id = ? LIMIT 1
+    `).bind(stationId).first<{
+      id: string;
+      host_id: string;
+      visibility: "friends" | "public";
+      close_friends_only: number;
+      status: string;
+    }>();
     if (!station || station.status !== "live") {
       throw new ApiError(404, "This live station is no longer on air.");
     }
     if (!(await canViewStation(env.DB, userId, station))) {
-      throw new ApiError(403, "This frequency is for Friends Only.");
+      throw new ApiError(403, "You do not have access to this live broadcast.");
     }
     const usage = await getUserDailyAirTime(env.DB, userId);
     if (!usage.isVerified && (usage.remainingSeconds ?? 0) <= 0) {
@@ -495,8 +538,14 @@ export async function radioRequest(
   if (sfuMatch && request.method === "POST") {
     const stationId = sfuMatch[1];
     const station = await env.DB.prepare(`
-      SELECT id, host_id, visibility, status FROM stations WHERE id = ? LIMIT 1
-    `).bind(stationId).first<{ id: string; host_id: string; visibility: "friends" | "public"; status: string }>();
+      SELECT id, host_id, visibility, close_friends_only, status FROM stations WHERE id = ? LIMIT 1
+    `).bind(stationId).first<{
+      id: string;
+      host_id: string;
+      visibility: "friends" | "public";
+      close_friends_only: number;
+      status: string;
+    }>();
     if (!station || station.status !== "live") {
       throw new ApiError(404, "This station is no longer live.");
     }

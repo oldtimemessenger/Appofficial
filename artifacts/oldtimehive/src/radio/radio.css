@@ -747,6 +747,10 @@
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 
+.ot-radio-privacy-opt:last-child {
+  grid-column: 1 / -1;
+}
+
 .ot-radio-privacy-opt.is-selected {
   border-color: #ff5a1f;
   background: rgba(255, 90, 31, 0.14);

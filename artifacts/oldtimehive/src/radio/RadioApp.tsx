@@ -262,6 +262,9 @@ export function RadioApp({
 
   const filteredLive = useMemo(() => {
     if (dialFilter === "all") return radio.liveStations;
+    if (dialFilter === "friends") {
+      return radio.liveStations.filter(s => s.visibility === "friends" || s.visibility === "close-friends");
+    }
     return radio.liveStations.filter(s => s.visibility === dialFilter);
   }, [dialFilter, radio.liveStations]);
 
@@ -503,14 +506,25 @@ export function RadioApp({
                   type="button"
                   className={`ot-radio-privacy-opt${visibility === "friends" ? " is-selected" : ""}`}
                   onClick={() => setVisibility("friends")}
+                  aria-pressed={visibility === "friends"}
                 >
-                  <strong><Lock size={14} /> Friends Only</strong>
-                  <span>Close Friends & mutuals</span>
+                  <strong><Lock size={14} /> Friends & mutuals</strong>
+                  <span>Includes your Close Friends</span>
+                </button>
+                <button
+                  type="button"
+                  className={`ot-radio-privacy-opt${visibility === "close-friends" ? " is-selected" : ""}`}
+                  onClick={() => setVisibility("close-friends")}
+                  aria-pressed={visibility === "close-friends"}
+                >
+                  <strong><Lock size={14} /> Close Friends Only</strong>
+                  <span>Only people on your Close Friends list</span>
                 </button>
                 <button
                   type="button"
                   className={`ot-radio-privacy-opt${visibility === "public" ? " is-selected" : ""}`}
                   onClick={() => setVisibility("public")}
+                  aria-pressed={visibility === "public"}
                 >
                   <strong><Globe size={14} /> Public Frequency</strong>
                   <span>Open on the discovery dial</span>
@@ -667,7 +681,11 @@ export function RadioApp({
                   <span className="ot-radio-live-dot" aria-hidden="true" />
                   <span>{radio.connectionState === "reconnecting" ? "Reconnecting…" : "Audio live"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{radio.activeStation.visibility === "friends" ? "Friends" : "Public"}</span>
+                  <span>
+                    {radio.activeStation.visibility === "close-friends"
+                      ? "Close Friends"
+                      : radio.activeStation.visibility === "friends" ? "Friends" : "Public"}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span>{Math.max(1, radio.speakers.length + radio.listenerCount)} listening</span>
                   {(radio.isRecording || radio.activeStation.recordEnabled) && (

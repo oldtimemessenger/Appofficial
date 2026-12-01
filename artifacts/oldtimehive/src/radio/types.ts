@@ -1,4 +1,4 @@
-export type StationVisibility = "friends" | "public";
+export type StationVisibility = "friends" | "close-friends" | "public";
 export type RecordingVisibility = "private" | "public";
 export type RadioRole = "host" | "speaker" | "listener";
 

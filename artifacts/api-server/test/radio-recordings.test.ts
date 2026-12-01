@@ -121,7 +121,7 @@ function fixture(t: TestContext) {
       path,
     );
 
-  return { sqlite, db, env, files, ownerId, viewerId, stationId, social };
+  return { sqlite, db, env, files, ownerId, viewerId, stationId, social, addUser };
 }
 
 test("recordings stay owner-only until explicitly shared and audio requires authorized access", async t => {
@@ -192,6 +192,93 @@ test("new broadcasts default to private recordings even when the live room is pu
     f.sqlite.prepare("SELECT recording_visibility FROM stations WHERE id=?").get(payload.station.id)!.recording_visibility,
     "private",
   );
+});
+
+test("close-friends broadcasts require membership and stay hidden from ordinary friends", async t => {
+  const f = fixture(t);
+  const ordinaryFriendId = f.addUser("radio_ordinary_friend");
+  const create = (userId: string) => radioRequest(
+    new Request("https://heyoldtime.com/api/radio/stations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Close Friends live",
+        visibility: "close-friends",
+        recordEnabled: false,
+      }),
+    }),
+    f.env,
+    userId,
+    "/radio/stations",
+  );
+
+  await assert.rejects(
+    () => create(f.ownerId),
+    error => error?.status === 409,
+    "hosts must add at least one Close Friend before choosing this audience",
+  );
+
+  f.sqlite.prepare(`
+    INSERT INTO close_friend_members (owner_id, member_id) VALUES (?, ?)
+  `).run(f.ownerId, f.viewerId);
+  f.sqlite.prepare(`
+    INSERT INTO friendships (member_low_id, member_high_id) VALUES (?, ?)
+  `).run(f.ownerId, ordinaryFriendId);
+
+  const created = await create(f.ownerId);
+  assert.equal(created.status, 201);
+  const payload = await created.json() as {
+    station: { id: string; visibility: string };
+  };
+  assert.equal(payload.station.visibility, "close-friends");
+  const storedStation = f.sqlite.prepare(
+    "SELECT visibility, close_friends_only FROM stations WHERE id=?",
+  ).get(payload.station.id) as { visibility: string; close_friends_only: number };
+  assert.equal(storedStation.visibility, "friends");
+  assert.equal(storedStation.close_friends_only, 1);
+
+  const listFor = (userId: string, filter: string) => radioRequest(
+    new Request(`https://heyoldtime.com/api/radio/stations?visibility=${filter}`),
+    f.env,
+    userId,
+    "/radio/stations",
+  );
+  const closeFriendList = await listFor(f.viewerId, "close-friends");
+  const closeFriendData = await closeFriendList.json() as {
+    liveStations: Array<{ id: string; visibility: string }>;
+  };
+  assert.deepEqual(closeFriendData.liveStations.map(station => station.id), [payload.station.id]);
+  assert.equal(closeFriendData.liveStations[0].visibility, "close-friends");
+
+  const friendsList = await listFor(f.viewerId, "friends");
+  const friendsData = await friendsList.json() as {
+    liveStations: Array<{ id: string }>;
+  };
+  assert.deepEqual(friendsData.liveStations.map(station => station.id), [payload.station.id]);
+
+  const ordinaryFriendList = await listFor(ordinaryFriendId, "all");
+  const ordinaryFriendData = await ordinaryFriendList.json() as {
+    liveStations: Array<{ id: string }>;
+  };
+  assert.equal(ordinaryFriendData.liveStations.some(station => station.id === payload.station.id), false);
+
+  await assert.rejects(
+    () => radioRequest(
+      new Request(`https://heyoldtime.com/api/radio/stations/${payload.station.id}/ticket`, { method: "POST" }),
+      f.env,
+      ordinaryFriendId,
+      `/radio/stations/${payload.station.id}/ticket`,
+    ),
+    error => error?.status === 403,
+    "ordinary friendships do not grant access to a Close Friends broadcast",
+  );
+  const ticket = await radioRequest(
+    new Request(`https://heyoldtime.com/api/radio/stations/${payload.station.id}/ticket`, { method: "POST" }),
+    f.env,
+    f.viewerId,
+    `/radio/stations/${payload.station.id}/ticket`,
+  );
+  assert.equal(ticket.status, 200);
 });
 
 test("recording comments, reactions and Facepops persist and are removed with the recording", async t => {
