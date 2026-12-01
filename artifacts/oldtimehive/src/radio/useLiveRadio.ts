@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { constrainRadioAudioSdp as mungeOpusDtx, RADIO_AUDIO_BITRATE_BPS, RADIO_RECORDING_BITRATE_BPS } from "@workspace/api-zod/radio-audio-policy";
+import { constrainRadioAudioSdp as mungeOpusDtx, RADIO_AUDIO_BITRATE_BPS } from "@workspace/api-zod/radio-audio-policy";
 import type {
   FloatingReaction,
   RadioChatMessage,
@@ -9,7 +9,6 @@ import type {
   RadioRole,
   RadioSpeaker,
   RadioStationSummary,
-  RecordingVisibility,
   RadioUsage,
   StationVisibility,
 } from "./types";
@@ -21,23 +20,6 @@ const DEFAULT_USAGE: RadioUsage = {
   remainingSeconds: 1080,
   isVerified: false,
 };
-
-function chooseRecorderMime(): string {
-  if (typeof MediaRecorder === "undefined") return "audio/webm";
-  const candidates = [
-    "audio/webm;codecs=opus",
-    "audio/ogg;codecs=opus",
-    "audio/mp4;codecs=mp4a.40.2",
-    "audio/mp4",
-    "audio/webm",
-  ];
-  for (const mime of candidates) {
-    try {
-      if (MediaRecorder.isTypeSupported(mime)) return mime;
-    } catch {}
-  }
-  return "audio/webm";
-}
 
 function playSoundboardEffect(ctx: AudioContext | null, kind?: string) {
   if (!ctx || !kind || kind === "pop") return;
@@ -86,14 +68,11 @@ function playSoundboardEffect(ctx: AudioContext | null, kind?: string) {
 export interface CreateStationInput {
   title: string;
   visibility: StationVisibility;
-  recordingVisibility: RecordingVisibility;
   coverUrl: string;
-  recordEnabled: boolean;
 }
 
 export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const [liveStations, setLiveStations] = useState<RadioStationSummary[]>([]);
-  const [episodes, setEpisodes] = useState<RadioStationSummary[]>([]);
   const [usage, setUsage] = useState<RadioUsage>(DEFAULT_USAGE);
   const [loadingFeed, setLoadingFeed] = useState(false);
 
@@ -114,13 +93,11 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const [soundEffectsMuted, setSoundEffectsMuted] = useState(false);
   const [fadeWarningSeconds, setFadeWarningSeconds] = useState<number | null>(null);
   const [limitReachedOpen, setLimitReachedOpen] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [isUploadingRecording, setIsUploadingRecording] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [spectrumBins, setSpectrumBins] = useState<number[]>(() => new Array(36).fill(0.08));
 
-  // Refs for real-time audio, SFU PeerConnection, WebSocket, and 3-track mixer
+  // Refs for real-time audio, SFU PeerConnection, and WebSocket
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const mediaReconnectTimerRef = useRef<number | null>(null);
@@ -141,7 +118,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const localSourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const remoteSourceNodesRef = useRef<Map<string, MediaStreamAudioSourceNode>>(new Map());
@@ -150,10 +126,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const audioTrackNameRef = useRef<string | null>(null);
   const mediaGenerationRef = useRef(0);
 
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
-  const recordedWaveformRef = useRef<number[]>([]);
-  const recordingStartMsRef = useRef<number>(0);
 
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
@@ -224,11 +196,9 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     try {
       const data = await apiFetch<{
         liveStations: RadioStationSummary[];
-        episodes: RadioStationSummary[];
         usage: RadioUsage;
       }>(`/api/radio/stations?visibility=${encodeURIComponent(visibility)}`);
       setLiveStations(data.liveStations || []);
-      setEpisodes(data.episodes || []);
       if (data.usage) setUsage(data.usage);
     } catch {
       // Quietly preserve previous list on transient fetch errors
@@ -237,7 +207,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     }
   }, [apiFetch]);
 
-  // Ensure Web Audio Graph (Master Gain for 30s fade-out + Analyser + 3-Track Mixer)
+  // Ensure the lightweight Web Audio analyser used for speaker activity and visuals.
   const ensureAudioGraph = useCallback(() => {
     if (!audioCtxRef.current && typeof window !== "undefined") {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -248,19 +218,15 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 128;
       analyser.smoothingTimeConstant = 0.78;
-      const mixDest = ctx.createMediaStreamDestination();
-
       masterGain.connect(analyser);
-      masterGain.connect(mixDest);
 
       audioCtxRef.current = ctx;
       masterGainRef.current = masterGain;
       analyserRef.current = analyser;
-      mixDestRef.current = mixDest;
     }
     if (audioCtxRef.current && audioCtxRef.current.state !== "running" && audioCtxRef.current.state !== "closed") {
       // Playback uses native media elements independently of this optional
-      // visualization/recording graph, which iOS can suspend in the background.
+      // visualization graph, which iOS can suspend in the background.
       void audioCtxRef.current.resume().catch(() => {});
     }
     return audioCtxRef.current;
@@ -300,10 +266,9 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       }
       localStreamRef.current = stream;
       const ctx = ensureAudioGraph();
-      if (ctx && analyserRef.current && mixDestRef.current) {
+      if (ctx && analyserRef.current) {
         const micNode = ctx.createMediaStreamSource(stream);
         micNode.connect(analyserRef.current);
-        micNode.connect(mixDestRef.current);
         localSourceNodeRef.current = micNode;
       }
     }
@@ -314,7 +279,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     return track;
   }, [ensureAudioGraph]);
 
-  // Attach a remote speaker stream into playback + visualizer + host's local 3-track recorder mix
+  // Attach a remote speaker stream to native playback and the local visualizer.
   const attachRemoteStream = useCallback((streamId: string, stream: MediaStream) => {
     if (remoteAudioElsRef.current.has(streamId)) return;
 
@@ -337,10 +302,10 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     el.onerror = updatePlaybackState;
     void el.play().then(updatePlaybackState, updatePlaybackState);
 
-    // Keep remote audio in the host recording and visualizer, but do not also
-    // send it through ctx.destination: that would play each speaker twice.
+    // Feed remote audio into the local analyser only; native audio elements
+    // remain the single playback path so speakers are not heard twice.
     const ctx = ensureAudioGraph();
-    if (ctx && masterGainRef.current && analyserRef.current && mixDestRef.current) {
+    if (ctx && masterGainRef.current && analyserRef.current) {
       const src = ctx.createMediaStreamSource(stream);
       src.connect(masterGainRef.current);
       remoteSourceNodesRef.current.set(streamId, src);
@@ -351,84 +316,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     const volume = fadeWarningSeconds === null ? 1 : Math.max(0.05, Math.min(1, fadeWarningSeconds / 30));
     for (const element of remoteAudioElsRef.current.values()) element.volume = volume;
   }, [fadeWarningSeconds]);
-
-  // Mix and record compressed audio on the host's device, never on a recording server.
-  const startLocalRecording = useCallback(() => {
-    const ctx = ensureAudioGraph();
-    if (!ctx || !mixDestRef.current || typeof MediaRecorder === "undefined") return;
-    if (recorderRef.current && recorderRef.current.state !== "inactive") return;
-
-    const mimeType = chooseRecorderMime();
-    recordedChunksRef.current = [];
-    recordedWaveformRef.current = [];
-    recordingStartMsRef.current = Date.now();
-
-    try {
-      const recorder = new MediaRecorder(mixDestRef.current.stream, {
-        mimeType,
-        audioBitsPerSecond: RADIO_RECORDING_BITRATE_BPS,
-      });
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) {
-          recordedChunksRef.current.push(ev.data);
-        }
-      };
-      recorder.start(1000);
-      recorderRef.current = recorder;
-      setIsRecording(true);
-    } catch {
-      setIsRecording(false);
-    }
-  }, [ensureAudioGraph]);
-
-  // Stop local recorder and return compressed Blob + normalized 48-bar waveform peaks
-  const stopLocalRecording = useCallback(async (): Promise<{
-    blob: Blob | null;
-    durationSec: number;
-    waveform: number[];
-  }> => {
-    const recorder = recorderRef.current;
-    recorderRef.current = null;
-    setIsRecording(false);
-    const durationSec = Math.max(1, Math.round((Date.now() - recordingStartMsRef.current) / 1000));
-
-    if (!recorder || recorder.state === "inactive") {
-      return { blob: null, durationSec, waveform: [] };
-    }
-
-    await new Promise<void>((resolve) => {
-      const done = () => resolve();
-      recorder.addEventListener("stop", done, { once: true });
-      try { recorder.stop(); } catch { resolve(); }
-    });
-
-    const chunks = recordedChunksRef.current;
-    recordedChunksRef.current = [];
-    if (!chunks.length) return { blob: null, durationSec, waveform: [] };
-
-    const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-    // Downsample captured peaks to 48 crisp waveform bars
-    const raw = recordedWaveformRef.current;
-    const bars = 48;
-    const waveform: number[] = [];
-    if (raw.length >= bars) {
-      const step = raw.length / bars;
-      for (let i = 0; i < bars; i++) {
-        const idx = Math.min(raw.length - 1, Math.floor(i * step));
-        waveform.push(Math.max(0.12, Math.min(1, Number(raw[idx].toFixed(2)))));
-      }
-    } else if (raw.length > 0) {
-      for (let i = 0; i < bars; i++) {
-        const val = raw[i % raw.length];
-        waveform.push(Math.max(0.12, Math.min(1, Number(val.toFixed(2)))));
-      }
-    } else {
-      for (let i = 0; i < bars; i++) {
-        waveform.push(Number((0.2 + 0.55 * Math.abs(Math.sin(i * 0.42))).toFixed(2)));
-      }
-    }
-    return { blob, durationSec, waveform };
-  }, []);
 
   // Acquire mic stream, wire into Analyser + 3-track mixer, and publish to Cloudflare Realtime SFU
   const enableMicrophoneAndPublish = useCallback(async (stationId: string) => {
@@ -809,9 +696,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           if (role === "host" || role === "speaker") {
             void enableMicrophoneAndPublish(station.id);
           }
-          if (role === "host" && station.recordEnabled) {
-            startLocalRecording();
-          }
           return;
         }
 
@@ -1044,7 +928,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     enableMicrophoneAndPublish,
     initSfuSession,
     refreshStations,
-    startLocalRecording,
     subscribeToSfuTrack,
   ]);
 
@@ -1068,7 +951,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     return () => window.clearInterval(id);
   }, [connectionState, usage.isVerified]);
 
-  // 60fps Audio Analyser loop -> drives live spectrum visualizer + speaker RMS glow + recording waveform peaks
+  // Audio analyser drives the live cover visualizer and speaker activity.
   useEffect(() => {
     if (connectionState !== "live") return;
     let raf = 0;
@@ -1104,9 +987,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
               lastSpeaking = speaking;
               wsRef.current.send(JSON.stringify({ event: "audio:level", data: { level } }));
             }
-          }
-          if (recorderRef.current?.state === "recording") {
-            recordedWaveformRef.current.push(Math.max(0.08, rms));
           }
         }
       }
@@ -1145,7 +1025,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       await acquireLocalMicrophone(captureGeneration, true);
       const me = callbacksRef.current.getCurrentUser();
       const res = await apiFetch<{
-        station: Omit<RadioStationSummary, "host" | "recordingUrl" | "recordingDurationSec" | "waveform" | "speakerCount" | "listenerCount" | "endedAt">;
+        station: Omit<RadioStationSummary, "host" | "speakerCount" | "listenerCount" | "endedAt">;
         usage: RadioUsage;
       }>("/api/radio/stations", {
         method: "POST",
@@ -1161,9 +1041,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
           displayName: me?.displayName || "Host",
           avatar: me?.avatar || "",
         },
-        recordingUrl: null,
-        recordingDurationSec: 0,
-        waveform: [],
         speakerCount: 1,
         listenerCount: 0,
         endedAt: null,
@@ -1194,50 +1071,11 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
   const endBroadcast = useCallback(async () => {
     const station = activeStationRef.current;
     if (!station) return;
-    let uploadedRecordingUrl: string | null = null;
-    let durationSec = Math.max(1, Math.round((Date.now() - station.startedAt) / 1000));
-    let waveform: number[] = [];
-
-    if (station.recordEnabled && recorderRef.current) {
-      setIsUploadingRecording(true);
-      try {
-        const rec = await stopLocalRecording();
-        durationSec = rec.durationSec;
-        waveform = rec.waveform;
-        if (rec.blob && rec.blob.size > 0) {
-          const contentType = rec.blob.type.split(";")[0] || "audio/webm";
-          const presign = await apiFetch<{
-            uploadUrl: string;
-            recordingUrl: string;
-            contentType: string;
-          }>(`/api/radio/stations/${station.id}/recording-url`, {
-            method: "POST",
-            body: JSON.stringify({ contentType, size: rec.blob.size }),
-          });
-          const putRes = await fetch(presign.uploadUrl, {
-            method: "PUT",
-            headers: { "content-type": presign.contentType || contentType },
-            body: rec.blob,
-          });
-          if (!putRes.ok) throw new Error("Recording upload failed.");
-          uploadedRecordingUrl = presign.recordingUrl;
-          callbacksRef.current.onToast?.("Your replay was uploaded. Its sharing setting has not changed.");
-        }
-      } catch {
-        callbacksRef.current.onToast?.("Broadcast ended. Recording could not be uploaded.");
-      } finally {
-        setIsUploadingRecording(false);
-      }
-    }
 
     try {
       await apiFetch(`/api/radio/stations/${station.id}/end`, {
         method: "POST",
-        body: JSON.stringify({
-          durationSec,
-          waveform,
-          ...(uploadedRecordingUrl ? { recordingUrl: uploadedRecordingUrl } : {}),
-        }),
+        body: JSON.stringify({ durationSec: Math.max(1, Math.round((Date.now() - station.startedAt) / 1000)) }),
       });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : "Could not end this broadcast. Please try again.";
@@ -1250,7 +1088,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     setActiveStation(null);
     setConnectionState("idle");
     void refreshStations();
-  }, [acquireLocalMicrophone, apiFetch, cleanupRoom, ensureAudioGraph, refreshStations, stopLocalRecording]);
+  }, [apiFetch, cleanupRoom, refreshStations]);
 
   const toggleMute = useCallback(() => {
     if (selfRoleRef.current === "listener") return;
@@ -1362,7 +1200,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
 
   return {
     liveStations,
-    episodes,
     usage,
     loadingFeed,
     activeStation,
@@ -1385,8 +1222,6 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     fadeWarningSeconds,
     limitReachedOpen,
     setLimitReachedOpen,
-    isRecording,
-    isUploadingRecording,
     errorMessage,
     playbackBlocked,
     resumePlayback,

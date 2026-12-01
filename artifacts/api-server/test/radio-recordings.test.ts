@@ -4,10 +4,6 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import type { Database, MediaBucket, Statement } from "../src/cloudflare/runtime";
-import {
-  radioRecordingPlayback,
-  radioRecordingSocialRequest,
-} from "../src/cloudflare/radio-recordings";
 import { radioRequest } from "../src/cloudflare/radio";
 
 function fixture(t: TestContext) {
@@ -109,63 +105,48 @@ function fixture(t: TestContext) {
     contentType: "audio/webm",
   });
 
-  const social = (userId: string, path: string, method = "GET", payload?: unknown) =>
-    radioRecordingSocialRequest(
-      new Request(`https://heyoldtime.com/api${path}`, {
-        method,
-        headers: payload === undefined ? undefined : { "content-type": "application/json" },
-        body: payload === undefined ? undefined : JSON.stringify(payload),
-      }),
-      env,
-      userId,
-      path,
-    );
-
-  return { sqlite, db, env, files, ownerId, viewerId, stationId, social, addUser };
+  return { sqlite, db, env, files, ownerId, viewerId, stationId, addUser };
 }
 
-test("recordings stay owner-only until explicitly shared and audio requires authorized access", async t => {
+test("recordings, replay interactions, and uploads are disabled", async t => {
   const f = fixture(t);
-  const path = `/radio/stations/${f.stationId}/interactions`;
-  await assert.rejects(() => f.social(f.viewerId, path), error => error?.status === 404);
-  await assert.rejects(
-    () => radioRecordingPlayback(
-      new Request(`https://heyoldtime.com/api/radio/recordings/${f.stationId}/audio`),
+  const endpoints = [
+    { path: `/radio/recordings/${f.stationId}/audio`, method: "GET" },
+    { path: `/radio/recordings/${f.stationId}/upload`, method: "PUT" },
+    { path: `/radio/stations/${f.stationId}/recording-url`, method: "POST" },
+    { path: `/radio/stations/${f.stationId}/recording`, method: "DELETE" },
+    { path: `/radio/stations/${f.stationId}/recording-visibility`, method: "PUT" },
+    { path: `/radio/stations/${f.stationId}/comments`, method: "POST" },
+    { path: `/radio/stations/${f.stationId}/reactions`, method: "PUT" },
+    { path: `/radio/stations/${f.stationId}/interactions`, method: "GET" },
+    { path: `/radio/stations/${f.stationId}/facepops`, method: "POST" },
+  ];
+  for (const endpoint of endpoints) {
+    const response = await radioRequest(
+      new Request(`https://heyoldtime.com/api${endpoint.path}`, { method: endpoint.method }),
       f.env,
-      `/radio/recordings/${f.stationId}/audio`,
       f.viewerId,
-    ),
-    error => error?.status === 404,
-  );
-
-  const ownerView = await f.social(f.ownerId, path);
-  assert.equal(ownerView?.status, 200);
-  const shared = await f.social(
-    f.ownerId,
-    `/radio/stations/${f.stationId}/recording-visibility`,
-    "PUT",
-    { visibility: "public" },
-  );
-  assert.equal(shared?.status, 200);
-  assert.equal((await f.social(f.viewerId, path))?.status, 200);
-
-  const playback = await radioRecordingPlayback(
-    new Request(`https://heyoldtime.com/api/radio/recordings/${f.stationId}/audio`, {
-      headers: { range: "bytes=1-2" },
-    }),
-    f.env,
-    `/radio/recordings/${f.stationId}/audio`,
-    f.viewerId,
-  );
-  assert.equal(playback.status, 206);
-  assert.equal(playback.headers.get("cache-control"), "private, no-store");
-  assert.equal(playback.headers.get("content-range"), "bytes 1-2/4");
-
-  await f.social(f.ownerId, `/radio/stations/${f.stationId}/recording-visibility`, "PUT", { visibility: "private" });
-  await assert.rejects(() => f.social(f.viewerId, path), error => error?.status === 404);
+      endpoint.path,
+    );
+    assert.equal(response.status, 410, `${endpoint.method} ${endpoint.path} should be retired`);
+  }
 });
 
-test("new broadcasts default to private recordings even when the live room is public", async t => {
+test("ended recordings no longer appear in the Stories live list", async t => {
+  const f = fixture(t);
+  const response = await radioRequest(
+    new Request("https://heyoldtime.com/api/radio/stations?visibility=all"),
+    f.env,
+    f.viewerId,
+    "/radio/stations",
+  );
+  assert.equal(response.status, 200);
+  const payload = await response.json() as { liveStations: unknown[]; episodes?: unknown[] };
+  assert.deepEqual(payload.liveStations, []);
+  assert.equal(payload.episodes, undefined);
+});
+
+test("new broadcasts need no title and never enable recording", async t => {
   const f = fixture(t);
   const env = {
     ...f.env,
@@ -178,19 +159,75 @@ test("new broadcasts default to private recordings even when the live room is pu
     new Request("https://heyoldtime.com/api/radio/stations", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: "Public live room", visibility: "public", recordEnabled: true }),
+      body: JSON.stringify({ visibility: "public", recordEnabled: true }),
     }),
     env,
     f.ownerId,
     "/radio/stations",
   );
   assert.equal(response.status, 201);
-  const payload = await response.json() as { station: { id: string; visibility: string; recordingVisibility: string } };
+  const payload = await response.json() as {
+    station: { id: string; title: string; visibility: string };
+  };
+  assert.equal(payload.station.title, "Live now");
   assert.equal(payload.station.visibility, "public");
-  assert.equal(payload.station.recordingVisibility, "private");
+  const savedStation = f.sqlite.prepare(
+    "SELECT recording_visibility,record_enabled FROM stations WHERE id=?",
+  ).get(payload.station.id) as { recording_visibility: string; record_enabled: number };
+  assert.equal(savedStation.recording_visibility, "private");
+  assert.equal(savedStation.record_enabled, 0);
+});
+
+test("only a live host can change cover art while connected listeners are notified", async t => {
+  const f = fixture(t);
+  f.sqlite.prepare("UPDATE stations SET status='live' WHERE id=?").run(f.stationId);
+  let notifiedPath = "";
+  let notifiedCover = "";
+  const env = {
+    ...f.env,
+    RADIO_ROOM_DO: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: async (request: Request) => {
+          notifiedPath = new URL(request.url).pathname;
+          const body = await request.json() as { coverUrl?: string };
+          notifiedCover = body.coverUrl || "";
+          return new Response(null, { status: 204 });
+        },
+      }),
+    },
+  } as Parameters<typeof radioRequest>[1];
+  const coverUrl = "/radio-covers/vinyl-session.jpg";
+  const response = await radioRequest(
+    new Request(`https://heyoldtime.com/api/radio/stations/${f.stationId}/cover`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ coverUrl }),
+    }),
+    env,
+    f.ownerId,
+    `/radio/stations/${f.stationId}/cover`,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(notifiedPath, "/cover");
+  assert.equal(notifiedCover, coverUrl);
   assert.equal(
-    f.sqlite.prepare("SELECT recording_visibility FROM stations WHERE id=?").get(payload.station.id)!.recording_visibility,
-    "private",
+    f.sqlite.prepare("SELECT cover_url FROM stations WHERE id=?").get(f.stationId)!.cover_url,
+    coverUrl,
+  );
+
+  await assert.rejects(
+    () => radioRequest(
+      new Request(`https://heyoldtime.com/api/radio/stations/${f.stationId}/cover`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ coverUrl: "/radio-covers/rooftop-wave.jpg" }),
+      }),
+      env,
+      f.viewerId,
+      `/radio/stations/${f.stationId}/cover`,
+    ),
+    error => error?.status === 404,
   );
 });
 
@@ -279,49 +316,4 @@ test("close-friends broadcasts require membership and stay hidden from ordinary 
     `/radio/stations/${payload.station.id}/ticket`,
   );
   assert.equal(ticket.status, 200);
-});
-
-test("recording comments, reactions and Facepops persist and are removed with the recording", async t => {
-  const f = fixture(t);
-  await f.social(f.ownerId, `/radio/stations/${f.stationId}/recording-visibility`, "PUT", { visibility: "public" });
-
-  const commentResponse = await f.social(
-    f.viewerId,
-    `/radio/stations/${f.stationId}/comments`,
-    "POST",
-    { body: "This was a great session." },
-  );
-  assert.equal(commentResponse?.status, 201);
-  const comment = await commentResponse!.json() as { id: string; body: string };
-  assert.equal(comment.body, "This was a great session.");
-
-  await f.social(f.viewerId, `/radio/stations/${f.stationId}/reactions`, "PUT", { reaction: "fire" });
-  const reactionResult = await f.social(f.viewerId, `/radio/stations/${f.stationId}/interactions`);
-  const reactionData = await reactionResult!.json() as { reactions: Array<{ reaction: string; count: number; mine: boolean }> };
-  assert.deepEqual(reactionData.reactions, [{ reaction: "fire", count: 1, mine: true }]);
-
-  const image = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64")}`;
-  const facepopResponse = await f.social(f.viewerId, `/radio/stations/${f.stationId}/facepops`, "POST", {
-    emoji: "😂",
-    photoDataUrl: image,
-  });
-  assert.equal(facepopResponse?.status, 201);
-  const facepop = await facepopResponse!.json() as { id: string; imageUrl: string };
-  const facepopImage = await f.social(f.viewerId, `/radio/stations/${f.stationId}/facepops/${facepop.id}/image`);
-  assert.equal(facepopImage?.status, 200);
-  assert.equal(facepopImage?.headers.get("content-type"), "image/jpeg");
-  assert.equal(facepopImage?.headers.get("cache-control"), "private, no-store");
-
-  await assert.rejects(
-    () => f.social(f.ownerId, `/radio/stations/${f.stationId}/comments/${comment.id}`, "DELETE"),
-    error => error?.status === 404,
-    "users can only delete their own comments",
-  );
-  await f.social(f.ownerId, `/radio/stations/${f.stationId}/recording`, "DELETE");
-  assert.equal(f.files.has(`radio-recordings/${f.stationId}.audio`), false);
-  assert.equal(f.files.has(`radio-facepops/${facepop.id}.img`), false);
-  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM radio_recording_comments WHERE station_id=?").get(f.stationId)!.n, 0);
-  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM radio_recording_reactions WHERE station_id=?").get(f.stationId)!.n, 0);
-  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM radio_recording_facepops WHERE station_id=?").get(f.stationId)!.n, 0);
-  assert.equal(f.sqlite.prepare("SELECT recording_url FROM stations WHERE id=?").get(f.stationId)!.recording_url, null);
 });

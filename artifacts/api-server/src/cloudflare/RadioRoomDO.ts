@@ -344,7 +344,7 @@ export class RadioRoomCore {
   }): Promise<{ ok: true } | { ok: false; status: number; code?: string; error: string }> {
     const now = Date.now();
     const station = await this.db.prepare(`
-      SELECT id, host_id, title, cover_url, visibility, status, record_enabled, started_at
+      SELECT id, host_id, title, cover_url, visibility, status, started_at
       FROM stations
       WHERE id = ? AND status = 'live'
       LIMIT 1
@@ -355,7 +355,6 @@ export class RadioRoomCore {
       cover_url: string;
       visibility: "friends" | "public";
       status: string;
-      record_enabled: number;
       started_at: number;
     }>();
     if (!station) {
@@ -445,7 +444,6 @@ export class RadioRoomCore {
         title: station.title,
         coverUrl: station.cover_url,
         visibility: station.visibility,
-        recordEnabled: Boolean(station.record_enabled),
         startedAt: station.started_at,
       },
       self: {

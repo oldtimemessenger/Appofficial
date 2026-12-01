@@ -91,6 +91,10 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
       const body = options.body ? JSON.parse(options.body) : {};
       window.requests.push({ path, body });
       if (path === "/api/radio/stations" && options.method === "POST") return Response.json({ station: window.station, usage });
+      if (path.endsWith("/cover") && options.method === "PATCH") {
+        window.station.coverUrl = body.coverUrl;
+        return Response.json({ coverUrl: body.coverUrl });
+      }
       if (path.endsWith("/ticket")) return Response.json({ wsPath: "/__test_ws", usage });
       if (path.endsWith("/sfu-session")) {
         if (body.action === "create") {
@@ -205,14 +209,27 @@ test("audio broadcasts never request cameras, keep listeners receive-only, and s
 
   await page.goto(`http://127.0.0.1:${port}/__radio_camera_test?ui`);
   await page.getByRole("button", { name: "Go live with an audio broadcast" }).click();
-  await page.getByLabel("Broadcast title").fill("Audio test");
-  await page.getByRole("button", { name: "Start Live Broadcast" }).click();
+  assert.equal(await page.getByLabel("Broadcast title").count(), 0);
+  assert.equal(await page.getByText("Record Broadcast").count(), 0);
+  await page.getByRole("button", { name: "Friends", exact: true }).click();
+  await page.getByRole("button", { name: "Go Live", exact: true }).click();
+  await page.locator(".ot-radio-cover-hero").waitFor();
+  const createRequest = await page.evaluate(() => window.requests.find(request =>
+    request.path === "/api/radio/stations" && request.body.visibility === "friends"));
+  assert.ok(createRequest);
+  assert.equal(createRequest.body.recordEnabled, undefined);
+  assert.equal(await page.locator(".ot-radio-episodes-strip").count(), 0);
+  await page.getByRole("button", { name: "Change live cover" }).click();
+  await page.getByRole("button", { name: "Use Vinyl Session cover" }).click();
+  await page.waitForFunction(() => document.querySelector(".ot-radio-cover-hero-image")?.getAttribute("src") === "/radio-covers/vinyl-session.jpg");
+  assert.ok(await page.evaluate(() => window.requests.some(request => request.path.endsWith("/cover") && request.body.coverUrl === "/radio-covers/vinyl-session.jpg")));
   await page.getByLabel("Write a live broadcast comment").fill("Welcome everyone");
   await page.getByRole("button", { name: "Send comment", exact: true }).click();
   await page.locator(".ot-radio-live-chat").getByText("Welcome everyone", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Send Heat reaction", exact: true }).click();
   assert.ok(await page.evaluate(() => window.sent.some(message => message.event === "reaction:send")));
   assert.equal(await page.locator("video").count(), 0);
+  await page.locator(".ot-radio-deck-inner").evaluate(element => { element.scrollTop = 0; });
   await page.screenshot({ path: "../../generated-artifacts/audio-live-mobile.png", fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 

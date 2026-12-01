@@ -1,5 +1,4 @@
 export type StationVisibility = "friends" | "close-friends" | "public";
-export type RecordingVisibility = "private" | "public";
 export type RadioRole = "host" | "speaker" | "listener";
 
 export interface RadioHostSummary {
@@ -16,12 +15,7 @@ export interface RadioStationSummary {
   title: string;
   coverUrl: string;
   visibility: StationVisibility;
-  recordingVisibility: RecordingVisibility;
   status: "live" | "ended";
-  recordEnabled: boolean;
-  recordingUrl: string | null;
-  recordingDurationSec: number;
-  waveform: number[];
   speakerCount: number;
   listenerCount: number;
   tunedInCount: number;

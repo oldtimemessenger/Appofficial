@@ -4,7 +4,6 @@ import {
   Captions,
   ChevronDown,
   Crown,
-  Disc,
   Flag,
   Globe,
   Hand,
@@ -29,12 +28,10 @@ import {
   RADIO_CHAT_QUICK_CHIPS,
   RADIO_COVER_PRESETS,
   RADIO_STICKERS,
-  type RecordingVisibility,
   type RadioHostCallbacks,
   type RadioStationSummary,
   type StationVisibility,
 } from "./types";
-import { RadioEpisodeCard } from "./RadioEpisodeCard";
 import { useLiveRadio } from "./useLiveRadio";
 import "./radio.css";
 
@@ -75,11 +72,10 @@ interface RadioAppProps {
 /**
  * Full Live Radio & Audio Story Experience:
  * - Stories-only ON AIR Frequency Bar (with Friends/Public dial)
- * - Go On Air Modal (Privacy toggle, Cover art, Record Broadcast toggle)
+ * - Go Live setup (audience and cover art)
  * - Full-Screen Dark-Mode Live Radio Deck (4-speaker stage, uncapped crowd,
  *   live frequency visualizer, floating sticker reactions, 18-min countdown)
  * - Compact playback stays inside Stories while active audio survives route changes
- * - Recorded episode cards stay inside Stories
  */
 export function RadioApp({
   callbacks,
@@ -96,9 +92,10 @@ export function RadioApp({
   const [stickerTrayOpen, setStickerTrayOpen] = useState(false);
   const [crowdDrawerOpen, setCrowdDrawerOpen] = useState(false);
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const [infoSheet, setInfoSheet] = useState<null | "recording" | "about">(null);
+  const [infoSheet, setInfoSheet] = useState<null | "about">(null);
   const [topicEditorOpen, setTopicEditorOpen] = useState(false);
   const [topicDraft, setTopicDraft] = useState("");
   const [captionsEnabled, setCaptionsEnabled] = useState(false);
@@ -169,6 +166,7 @@ export function RadioApp({
       setChatDrawerOpen(false);
       setCrowdDrawerOpen(false);
       setStickerTrayOpen(false);
+      setCoverPickerOpen(false);
       setMoreMenuOpen(false);
       setInfoSheet(null);
       setTopicEditorOpen(false);
@@ -252,15 +250,12 @@ export function RadioApp({
     }
   }, [openComposerTrigger]);
 
-  // Go On Air composer fields
-  const [title, setTitle] = useState("");
+  // Go Live setup fields
   const [visibility, setVisibility] = useState<StationVisibility>("public");
-  const [recordingVisibility, setRecordingVisibility] = useState<RecordingVisibility>("private");
   const [coverUrl, setCoverUrl] = useState<string>(RADIO_COVER_PRESETS[0].url);
   const [customCoverUrl, setCustomCoverUrl] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
-  const [recordEnabled, setRecordEnabled] = useState(true);
   const [starting, setStarting] = useState(false);
 
   const handlePickCustomCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -299,8 +294,14 @@ export function RadioApp({
       if (!res.ok || !data.coverUrl) {
         throw new Error(data.error || "Could not upload custom cover.");
       }
+      if (radio.activeStation && radio.selfRole === "host") {
+        const updated = await radio.updateStationCover(data.coverUrl);
+        if (!updated) throw new Error("Could not update the live cover.");
+        setCoverPickerOpen(false);
+      } else {
+        setCoverUrl(data.coverUrl);
+      }
       setCustomCoverUrl(data.coverUrl);
-      setCoverUrl(data.coverUrl);
     } catch (err) {
       callbacks.onToast?.(err instanceof Error ? err.message : "Could not upload cover art.");
     } finally {
@@ -320,32 +321,19 @@ export function RadioApp({
     return radio.liveStations.filter(s => s.visibility === dialFilter);
   }, [dialFilter, radio.liveStations]);
 
-  const filteredEpisodes = useMemo(() => {
-    const list = dialFilter === "all"
-      ? radio.episodes
-      : dialFilter === "public"
-        ? radio.episodes.filter(e => e.recordingVisibility === "public")
-        : [];
-    return list.slice(0, 3);
-  }, [dialFilter, radio.episodes]);
-
   const handleStartBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || starting) return;
+    if (starting) return;
     setStarting(true);
     const created = await radio.startStation({
-      title: title.trim(),
+      title: "Live now",
       visibility,
-      recordingVisibility,
       coverUrl,
-      recordEnabled,
     });
     setStarting(false);
     if (created) {
       setComposerOpen(false);
       setDeckMinimized(false);
-      setTitle("");
-      setRecordingVisibility("private");
     }
   };
 
@@ -478,24 +466,6 @@ export function RadioApp({
             ))}
           </div>
 
-      {filteredEpisodes.length > 0 && (
-        <div className="ot-radio-episodes-strip" aria-label="Recorded episodes">
-          <div className="ot-radio-episodes-head">
-            <strong>Recorded episodes</strong>
-            <span>Swipe to listen</span>
-          </div>
-          <div className="ot-radio-episodes-track" role="list" aria-label="Swipe through recorded episodes">
-            {filteredEpisodes.map(ep => (
-              <RadioEpisodeCard
-                key={ep.id}
-                episode={ep}
-                callbacks={callbacks}
-                onChanged={() => { void radio.refreshStations(); }}
-              />
-            ))}
-          </div>
-        </div>
-      )}
     </section>
   );
 
@@ -511,21 +481,28 @@ export function RadioApp({
   return (
     <>
       {renderedBar}
+      <input
+        ref={coverInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="ot-radio-cover-file-input"
+        onChange={handlePickCustomCover}
+      />
 
-      {/* Go On Air Studio Composer Modal */}
+      {/* Go Live setup */}
       {composerOpen && (
         <div
           className="ot-radio-overlay is-sheet"
           role="dialog"
           aria-modal="true"
-          aria-label="Start Live Radio broadcast"
+          aria-label="Go live"
           onClick={(e) => {
             if (e.target === e.currentTarget) setComposerOpen(false);
           }}
         >
           <form className="ot-radio-composer" onSubmit={handleStartBroadcast}>
             <div className="ot-radio-composer-head">
-              <h2>Start an audio live</h2>
+              <h2>Go live</h2>
               <button
                 type="button"
                 className="ot-radio-icon-btn"
@@ -537,22 +514,7 @@ export function RadioApp({
             </div>
 
             <div className="ot-radio-field">
-              <label htmlFor="ot-radio-title">Broadcast title</label>
-              <input
-                id="ot-radio-title"
-                className="ot-radio-input"
-                type="text"
-                maxLength={80}
-                placeholder="Late night hot takes, vinyl spin, check-in..."
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-                autoFocus
-              />
-            </div>
-
-            <div className="ot-radio-field">
-              <label>Frequency privacy</label>
+              <label>Who can join?</label>
               <div className="ot-radio-privacy-grid">
                 <button
                   type="button"
@@ -560,8 +522,7 @@ export function RadioApp({
                   onClick={() => setVisibility("friends")}
                   aria-pressed={visibility === "friends"}
                 >
-                  <strong><Lock size={14} /> Friends & mutuals</strong>
-                  <span>Includes your Close Friends</span>
+                  <strong><Lock size={14} /> Friends</strong>
                 </button>
                 <button
                   type="button"
@@ -569,8 +530,7 @@ export function RadioApp({
                   onClick={() => setVisibility("close-friends")}
                   aria-pressed={visibility === "close-friends"}
                 >
-                  <strong><Lock size={14} /> Close Friends Only</strong>
-                  <span>Only people on your Close Friends list</span>
+                  <strong><Lock size={14} /> Close Friends</strong>
                 </button>
                 <button
                   type="button"
@@ -578,21 +538,13 @@ export function RadioApp({
                   onClick={() => setVisibility("public")}
                   aria-pressed={visibility === "public"}
                 >
-                  <strong><Globe size={14} /> Public Frequency</strong>
-                  <span>Open on the discovery dial</span>
+                  <strong><Globe size={14} /> Public</strong>
                 </button>
               </div>
             </div>
 
             <div className="ot-radio-field">
-              <label>Deck cover art</label>
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                style={{ display: "none" }}
-                onChange={handlePickCustomCover}
-              />
+              <label>Live cover</label>
               <div className="ot-radio-cover-grid">
                 {RADIO_COVER_PRESETS.map(preset => (
                   <button
@@ -627,47 +579,6 @@ export function RadioApp({
               </div>
             </div>
 
-            <div className="ot-radio-toggle-row">
-              <div>
-                <strong>Record Broadcast</strong>
-                <span>Mix all 3 speaker mics locally and post an Episode Card to your feed.</span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={recordEnabled}
-                className={`ot-radio-switch${recordEnabled ? " is-on" : ""}`}
-                onClick={() => setRecordEnabled(v => !v)}
-                aria-label="Toggle Record Broadcast"
-              />
-            </div>
-
-            {recordEnabled && (
-              <div className="ot-radio-field">
-                <label>Recording audience</label>
-                <div className="ot-radio-privacy-grid">
-                  <button
-                    type="button"
-                    className={`ot-radio-privacy-opt${recordingVisibility === "private" ? " is-selected" : ""}`}
-                    onClick={() => setRecordingVisibility("private")}
-                    aria-pressed={recordingVisibility === "private"}
-                  >
-                    <strong><Lock size={14} /> Only you</strong>
-                    <span>Private unless you choose to share</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`ot-radio-privacy-opt${recordingVisibility === "public" ? " is-selected" : ""}`}
-                    onClick={() => setRecordingVisibility("public")}
-                    aria-pressed={recordingVisibility === "public"}
-                  >
-                    <strong><Globe size={14} /> Public episode</strong>
-                    <span>Anyone on Oldtime can listen and respond</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
             {radio.errorMessage && (
               <p style={{ color: "#ff8080", fontSize: 12.5, margin: "0 0 12px" }} role="alert">
                 {radio.errorMessage}
@@ -677,10 +588,10 @@ export function RadioApp({
             <button
               type="submit"
               className="ot-radio-primary-btn"
-              disabled={starting || title.trim().length < 2}
+              disabled={starting}
             >
               <Radio size={18} />
-              {starting ? "Tuning frequency..." : "Start Live Broadcast"}
+              {starting ? "Going live…" : "Go Live"}
             </button>
           </form>
         </div>
@@ -740,20 +651,6 @@ export function RadioApp({
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{Math.max(1, radio.speakers.length + radio.listenerCount)} listening</span>
-                  {(radio.isRecording || radio.activeStation.recordEnabled) && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <button
-                        type="button"
-                        className="ot-radio-rec-pill"
-                        onClick={() => setInfoSheet("recording")}
-                        aria-label="Recording information"
-                      >
-                        <Disc size={11} />
-                        REC
-                      </button>
-                    </>
-                  )}
                 </div>
               </div>
 
@@ -839,18 +736,6 @@ export function RadioApp({
                           className="ot-radio-more-item"
                           onClick={() => {
                             setMoreMenuOpen(false);
-                            setInfoSheet("recording");
-                          }}
-                        >
-                          <Disc size={16} />
-                          <span>Recording &amp; replay</span>
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="ot-radio-more-item"
-                          onClick={() => {
-                            setMoreMenuOpen(false);
                             setInfoSheet("about");
                           }}
                         >
@@ -921,6 +806,87 @@ export function RadioApp({
                 </button>
               )}
             </div>
+
+            <section className="ot-radio-cover-hero" aria-label="Live broadcast cover">
+              <img
+                className="ot-radio-cover-hero-image"
+                src={resolveRadioCoverSrc(radio.activeStation.coverUrl)}
+                alt=""
+                referrerPolicy="no-referrer"
+                aria-hidden="true"
+              />
+              <div className="ot-radio-cover-hero-shade" aria-hidden="true" />
+              <div className="ot-radio-cover-hero-top">
+                <span className="ot-radio-live-pill"><span /> LIVE AUDIO</span>
+                {isHost && (
+                  <div className="ot-radio-cover-picker-wrap">
+                    <button
+                      type="button"
+                      className="ot-radio-cover-change"
+                      onClick={() => setCoverPickerOpen(value => !value)}
+                      aria-expanded={coverPickerOpen}
+                      aria-label="Change live cover"
+                    >
+                      <ImagePlus size={15} />
+                      {uploadingCover ? "Uploading…" : "Change cover"}
+                    </button>
+                    {coverPickerOpen && (
+                      <div className="ot-radio-cover-picker" role="group" aria-label="Choose live cover">
+                        {RADIO_COVER_PRESETS.map(preset => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            className={radio.activeStation?.coverUrl === preset.url ? "is-selected" : ""}
+                            onClick={() => {
+                              void radio.updateStationCover(preset.url).then(updated => {
+                                if (updated) setCoverPickerOpen(false);
+                              });
+                            }}
+                            aria-label={`Use ${preset.label} cover`}
+                            aria-pressed={radio.activeStation?.coverUrl === preset.url}
+                          >
+                            <img src={resolveRadioCoverSrc(preset.url)} alt="" referrerPolicy="no-referrer" />
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="ot-radio-cover-upload"
+                          onClick={() => coverInputRef.current?.click()}
+                          disabled={uploadingCover}
+                        >
+                          <ImagePlus size={15} />
+                          {uploadingCover ? "Uploading…" : "Upload"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="ot-radio-cover-hero-bottom">
+                <div className="ot-radio-cover-host">
+                  {radio.activeStation.host.avatar ? (
+                    <img src={radio.activeStation.host.avatar} alt="" referrerPolicy="no-referrer" />
+                  ) : (
+                    <span>{initialsOf(radio.activeStation.host.displayName)}</span>
+                  )}
+                </div>
+                <div className="ot-radio-cover-host-copy">
+                  <span>ON AIR WITH</span>
+                  <strong>{radio.activeStation.host.displayName}</strong>
+                </div>
+                <div className="ot-radio-cover-wave" aria-hidden="true">
+                  {radio.spectrumBins.slice(0, 36).map((amp, index) => (
+                    <i
+                      key={index}
+                      style={{
+                        transform: `scaleY(${Math.max(0.12, Math.min(1, amp))})`,
+                        opacity: 0.35 + amp * 0.65,
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
 
             {/* Pinned Topic / Discussion Prompt Strip */}
             {topicEditorOpen && isHost ? (
@@ -1001,21 +967,6 @@ export function RadioApp({
                 Tap to hear live audio
               </button>
             )}
-
-            {/* Live WebRTC Frequency Visualizer */}
-            <div className="ot-radio-visualizer-wrap" aria-hidden="true">
-              {radio.spectrumBins.map((amp, i) => (
-                <span
-                  key={i}
-                  className="ot-radio-vis-bar"
-                  style={{
-                    height: "100%",
-                    transform: `scaleY(${Math.max(0.1, Math.min(1, amp))})`,
-                    opacity: 0.35 + amp * 0.65,
-                  }}
-                />
-              ))}
-            </div>
 
             {/* Comments remain visible while everyone listens; use the same live send behavior as the chat sheet. */}
             <section className="ot-radio-live-chat" aria-label="Live broadcast comments">
@@ -1350,10 +1301,9 @@ export function RadioApp({
                   type="button"
                   className="ot-radio-dock-end"
                   onClick={() => void radio.endBroadcast()}
-                  disabled={radio.isUploadingRecording}
                 >
                   <X size={16} />
-                  {radio.isUploadingRecording ? "Saving…" : "End"}
+                  End
                 </button>
               )}
             </div>
@@ -1517,13 +1467,13 @@ export function RadioApp({
               </div>
             )}
 
-            {/* Recording & Replay Notice / About On Air Sheet */}
+            {/* About On Air */}
             {infoSheet && (
               <div
                 className="ot-radio-subsheet-backdrop"
                 role="dialog"
                 aria-modal="true"
-                aria-label={infoSheet === "recording" ? "Recording information" : "About On Air"}
+                aria-label="About On Air"
                 onClick={(e) => {
                   if (e.target === e.currentTarget) setInfoSheet(null);
                 }}
@@ -1531,22 +1481,10 @@ export function RadioApp({
                 <div className="ot-radio-subsheet">
                   <div className="ot-radio-drawer-handle" aria-hidden="true" />
                   <div className="ot-radio-subsheet-icon">
-                    {infoSheet === "recording" ? <Disc size={24} /> : <Radio size={24} />}
+                    <Radio size={24} />
                   </div>
-                  <h3>
-                    {infoSheet === "recording"
-                      ? radio.activeStation.recordEnabled
-                        ? "This live broadcast is being recorded"
-                        : "Recording is off for this session"
-                      : "About Oldtime On Air"}
-                  </h3>
-                  <p>
-                    {infoSheet === "recording"
-                      ? radio.activeStation.recordEnabled
-                        ? "Only hosts and invited stage speakers are captured in the audio mix. Once the host ends the show, an interactive Episode Card is posted to their feed for replay."
-                        : "This broadcast is live-only and will not be saved as an Episode Card after it ends."
-                      : "Live audio broadcasts with invited speakers, listeners, real-time comments, reactions, and optional feed replay."}
-                  </p>
+                  <h3>About Oldtime On Air</h3>
+                  <p>Live broadcasts with invited speakers, listeners, comments, and reactions. Broadcasts are not recorded.</p>
                   <button
                     type="button"
                     className="ot-radio-primary-btn"

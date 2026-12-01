@@ -63,7 +63,6 @@ import {
   isRadioPath,
   radioCoverPlayback,
   radioRequest,
-  radioSignedRecordingUpload,
   radioWebSocketUpgrade,
 } from "./radio";
 import {
@@ -101,11 +100,6 @@ interface CloudflareEnv {
   AI?: WorkersAiBinding;
   SFU_APP_ID?: string;
   SFU_API_TOKEN?: string;
-  RADIO_UPLOAD_SIGNING_SECRET?: string;
-  R2_ACCOUNT_ID?: string;
-  R2_ACCESS_KEY_ID?: string;
-  R2_SECRET_ACCESS_KEY?: string;
-  R2_BUCKET_NAME?: string;
   R2_PUBLIC_BASE_URL?: string;
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
@@ -828,11 +822,17 @@ async function handleRequest(
     return webPushRequest(request, env as CloudflareEnv & WebPushEnv, user.id, path);
   }
   if (isRadioPath(path)) {
+    const recordingRoute =
+      /^\/radio\/recordings\//i.test(path) ||
+      /^\/radio\/stations\/[a-f0-9-]{36}\/(?:recording-url|recording(?:-visibility)?|comments(?:\/.*)?|reactions|interactions|facepops(?:\/.*)?)$/i.test(path);
+    if (recordingRoute) {
+      return new Response(JSON.stringify({ error: "Live recordings are no longer supported." }), {
+        status: 410,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
     if (/^\/radio\/stations\/[a-f0-9-]{36}\/ws$/i.test(path) && request.method === "GET") {
       return radioWebSocketUpgrade(request, env, path);
-    }
-    if (/^\/radio\/recordings\/[a-f0-9-]{36}\/upload$/i.test(path) && request.method === "PUT") {
-      return radioSignedRecordingUpload(request, env, path);
     }
     if (/^\/radio\/covers\/[a-f0-9-]{36}\/image$/i.test(path) && ["GET", "HEAD"].includes(request.method)) {
       return withPublicEdgeCache(request, context, { ttlSeconds: 86400, immutable: true }, () => radioCoverPlayback(request, env, path));

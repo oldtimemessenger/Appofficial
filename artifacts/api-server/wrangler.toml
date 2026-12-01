@@ -9,8 +9,6 @@ preview_urls = false
 APPLE_APP_ID = "6787469528"
 BLUE_BADGE_PURCHASES_ENABLED = "true"
 WEB_PUSH_SUBJECT = "https://heyoldtime.com"
-R2_ACCOUNT_ID = "a996a99de07190e688aa6c935e5918b6"
-R2_BUCKET_NAME = "oldtime-media"
 WEB_PUSH_PUBLIC_KEY = "BIHTdhNPQE1vQnSu0IMxcVnNecnlAxpv-DceMO1PKnYEibg89fvv4nEUgt4pKlimbS59V9-nxdl0LNzMBU-jQFY"
 
 [ai]
@@ -71,17 +69,9 @@ migrations_dir = "migrations"
 binding = "MEDIA"
 bucket_name = "oldtime-media"
 
-# Optional alias if deploying standalone Live Radio recordings bucket:
-# [[r2_buckets]]
-# binding = "R2_BUCKET"
-# bucket_name = "oldtime-media"
-#
 # Required Worker Secrets (set via `wrangler secret put`):
 #   SFU_APP_ID      - Cloudflare Calls / Realtime SFU Application ID
 #   SFU_API_TOKEN   - Cloudflare Calls / Realtime SFU API Bearer Token
-#   RADIO_UPLOAD_SIGNING_SECRET - 32+ byte HMAC key for signed recording upload URLs
-# Optional R2 S3 Presigned URL Secrets (if uploading directly to R2 S3 endpoint):
-#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME
 # Optional Native Push Notification Secrets (for WidgetKit / PushKit / FCM wake):
 #   APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY, APNS_BUNDLE_ID, FCM_SERVER_KEY
 # Optional Web Push (background browser call alerts):

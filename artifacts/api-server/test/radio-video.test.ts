@@ -272,42 +272,37 @@ test("audience admission has no fixed cap and roster payloads remain bounded bey
   }
 });
 
-test("host replay uploads use scoped direct R2 URLs and finalize only valid private audio", async t => {
+test("recording uploads are disabled and ending live audio never saves a replay", async t => {
   const f = await fixture(t);
   f.sqlite.prepare("UPDATE stations SET record_enabled = 1 WHERE id = ?").run(f.stationId);
-  let audio: { size: number; httpMetadata: { contentType: string } } | null = null;
   const env = {
-    DB: f.db, MEDIA: { async head() { return audio; } } as any,
+    DB: f.db, MEDIA: { async head() { return null; } } as any,
     RADIO_ROOM_DO: {
       idFromName: (id: string) => id,
       get: () => ({ async fetch() { return Response.json({ ok: true }); } }),
     },
-    R2_ACCOUNT_ID: "test-account", R2_BUCKET_NAME: "test-audio",
-    R2_ACCESS_KEY_ID: "test-access", R2_SECRET_ACCESS_KEY: "test-secret",
   };
   const uploadPath = `/radio/stations/${f.stationId}/recording-url`;
-  const request = (path: string, body: object) => new Request("https://example.test/api" + path, {
-    method: "POST", body: JSON.stringify(body),
+  const request = (path: string, method: string, body?: object) => new Request("https://example.test/api" + path, {
+    method,
+    ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
-  await assert.rejects(() => radioRequest(request(uploadPath, { contentType: "audio/webm", size: 1000 }), env, f.listenerId, uploadPath), /Only the station host/);
-  await assert.rejects(() => radioRequest(request(uploadPath, { contentType: "audio/webm", size: 40_000_000 }), env, f.hostId, uploadPath), /30 MB/);
-  const ticket = await radioRequest(request(uploadPath, { contentType: "audio/webm", size: 1000 }), env, f.hostId, uploadPath);
-  const result = await ticket.json() as Record<string, any>;
-  assert.equal(result.strategy, "r2-s3-presigned");
-  const signed = new URL(result.uploadUrl);
-  assert.ok(signed.hostname.endsWith(".r2.cloudflarestorage.com"));
-  assert.ok(signed.searchParams.get("X-Amz-SignedHeaders")?.includes("content-length"));
-  assert.equal(signed.searchParams.has("x-amz-checksum-crc32"), false);
-  assert.equal(result.expiresInSeconds, 600);
-  assert.equal(result.recordingUrl, `/api/radio/recordings/${f.stationId}/audio`);
+  const disabled = await radioRequest(request(uploadPath, "POST", { contentType: "audio/webm", size: 1000 }), env, f.hostId, uploadPath);
+  assert.equal(disabled.status, 410);
+  const playbackPath = `/radio/recordings/${f.stationId}/audio`;
+  const playback = await radioRequest(request(playbackPath, "GET"), env, f.listenerId, playbackPath);
+  assert.equal(playback.status, 410);
+
   const endPath = `/radio/stations/${f.stationId}/end`;
-  await assert.rejects(() => radioRequest(request(endPath, { recordingUrl: result.recordingUrl }), env, f.hostId, endPath), /missing/);
-  audio = { size: 1000, httpMetadata: { contentType: "audio/webm" } };
-  const ended = await radioRequest(request(endPath, { recordingUrl: result.recordingUrl, durationSec: 10 }), env, f.hostId, endPath);
+  const ended = await radioRequest(request(endPath, "POST", { durationSec: 10 }), env, f.hostId, endPath);
   assert.equal(ended.status, 200);
-  const saved = f.sqlite.prepare("SELECT status,recording_visibility,recording_mime FROM stations WHERE id = ?").get(f.stationId);
+  const saved = f.sqlite.prepare(
+    "SELECT status,recording_url,recording_mime,recording_duration_sec,waveform_json,record_enabled FROM stations WHERE id = ?",
+  ).get(f.stationId);
   assert.equal(saved?.status, "ended");
-  assert.equal(saved?.recording_visibility, "private");
-  assert.equal(saved?.recording_mime, "audio/webm");
-  await assert.rejects(() => radioRequest(request(uploadPath, { contentType: "audio/webm", size: 1000 }), env, f.hostId, uploadPath), /only for live broadcasts/);
+  assert.equal(saved?.recording_url, null);
+  assert.equal(saved?.recording_mime, null);
+  assert.equal(saved?.recording_duration_sec, 0);
+  assert.equal(saved?.waveform_json, null);
+  assert.equal(saved?.record_enabled, 0);
 });

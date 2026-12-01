@@ -1,12 +1,9 @@
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { constrainRadioAudioSdp, hasNonAudioMedia, RADIO_AUDIO_BITRATE_BPS } from "@workspace/api-zod/radio-audio-policy";
 import {
   ApiError,
   blocked,
   body as readBody,
-  bytes as readBytes,
   json,
   publicDetails,
   rows,
@@ -20,11 +17,6 @@ import {
   listActiveStationCounts,
   type RadioRoomNamespace,
 } from "./RadioRoomDO";
-import {
-  radioRecordingPlayback,
-  radioRecordingSocialRequest,
-  type RecordingAudience,
-} from "./radio-recordings";
 
 export interface RadioWorkerEnv {
   DB: Database;
@@ -33,46 +25,9 @@ export interface RadioWorkerEnv {
   RADIO_ROOM_DO: RadioRoomNamespace;
   SFU_APP_ID?: string;
   SFU_API_TOKEN?: string;
-  RADIO_UPLOAD_SIGNING_SECRET?: string;
-  R2_ACCOUNT_ID?: string;
-  R2_ACCESS_KEY_ID?: string;
-  R2_SECRET_ACCESS_KEY?: string;
-  R2_BUCKET_NAME?: string;
 }
 
-const MAX_RECORDING_BYTES = 30 * 1024 * 1024; // 30 MB (~64kbps for ~60 min)
-const ALLOWED_AUDIO_MIMES = new Set([
-  "audio/webm",
-  "audio/ogg",
-  "audio/mp4",
-  "audio/m4a",
-  "audio/x-m4a",
-  "audio/mpeg",
-  "audio/aac",
-]);
-
-let fallbackSigningKey: string | undefined;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-
-function signingSecret(env: RadioWorkerEnv): string {
-  const configured = (env.RADIO_UPLOAD_SIGNING_SECRET || "").trim();
-  if (configured.length >= 16) return configured;
-  fallbackSigningKey ??= randomBytes(32).toString("hex");
-  return fallbackSigningKey;
-}
-
-function signUploadToken(env: RadioWorkerEnv, stationId: string, exp: number): string {
-  return createHmac("sha256", signingSecret(env))
-    .update(`radio-upload:${stationId}:${exp}`)
-    .digest("base64url");
-}
-
-function verifyUploadToken(env: RadioWorkerEnv, stationId: string, exp: number, sig: string): boolean {
-  if (!Number.isFinite(exp) || exp < Date.now() || !sig) return false;
-  const expected = Buffer.from(signUploadToken(env, stationId, exp));
-  const actual = Buffer.from(sig);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
 
 function r2Bucket(env: RadioWorkerEnv): MediaBucket {
   return env.R2_BUCKET ?? env.MEDIA;
@@ -91,14 +46,6 @@ function sanitizeCoverUrl(raw: unknown): string {
     return value.slice(0, 500);
   }
   return "/radio-covers/midnight-fm.jpg";
-}
-
-function sanitizeWaveform(raw: unknown): number[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .slice(0, 96)
-    .map(n => Math.max(0.05, Math.min(1, Number(n) || 0.1)))
-    .map(n => Math.round(n * 100) / 100);
 }
 
 export function isRadioPath(path: string): boolean {
@@ -148,7 +95,6 @@ export async function canViewStation(
   return Boolean(relation);
 }
 
-export { canViewRecording };
 
 export async function radioWebSocketUpgrade(request: Request, env: RadioWorkerEnv, path: string): Promise<Response> {
   const match = /^\/radio\/stations\/([a-f0-9-]{36})\/ws$/i.exec(path);
@@ -186,35 +132,6 @@ export async function radioWebSocketUpgrade(request: Request, env: RadioWorkerEn
   return env.RADIO_ROOM_DO
     .get(env.RADIO_ROOM_DO.idFromName(row.station_id))
     .fetch(new Request("https://radio-room.internal/connect", { headers }));
-}
-
-export async function radioSignedRecordingUpload(request: Request, env: RadioWorkerEnv, path: string): Promise<Response> {
-  const match = /^\/radio\/recordings\/([a-f0-9-]{36})\/upload$/i.exec(path);
-  if (!match || request.method !== "PUT") throw new ApiError(404, "Upload endpoint not found.");
-  const stationId = match[1];
-  const url = new URL(request.url);
-  const exp = Number(url.searchParams.get("exp") || 0);
-  const sig = url.searchParams.get("sig") || "";
-  if (!verifyUploadToken(env, stationId, exp, sig)) {
-    throw new ApiError(403, "Recording upload link has expired or is invalid.");
-  }
-
-  const rawType = (request.headers.get("content-type") || "audio/webm").split(";")[0].trim().toLowerCase();
-  const contentType = ALLOWED_AUDIO_MIMES.has(rawType) ? rawType : "audio/webm";
-  const payload = await readBytes(request, MAX_RECORDING_BYTES);
-  if (!payload.byteLength) throw new ApiError(400, "Recording file is empty.");
-
-  const objectKey = `radio-recordings/${stationId}.audio`;
-  await r2Bucket(env).put(objectKey, payload, {
-    httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
-  });
-
-  const recordingUrl = `/api/radio/recordings/${stationId}/audio`;
-  await env.DB.prepare(`
-    UPDATE stations SET recording_url = ?, recording_mime = ? WHERE id = ?
-  `).bind(recordingUrl, contentType, stationId).run();
-
-  return json({ ok: true, recordingUrl, size: payload.byteLength, contentType });
 }
 
 export async function radioCoverPlayback(request: Request, env: RadioWorkerEnv, path: string): Promise<Response> {
@@ -270,12 +187,12 @@ export async function radioRequest(
   userId: string,
   path: string,
 ): Promise<Response> {
-  const recordingMatch = /^\/radio\/recordings\/[a-f0-9-]{36}\/audio$/i.test(path);
-  if (recordingMatch && ["GET", "HEAD"].includes(request.method)) {
-    return radioRecordingPlayback(request, env, path, userId);
+  const disabledRecordingRoute =
+    /^\/radio\/recordings\//i.test(path) ||
+    /^\/radio\/stations\/[a-f0-9-]{36}\/(?:recording-url|recording(?:-visibility)?|comments(?:\/.*)?|reactions|interactions|facepops(?:\/.*)?)$/i.test(path);
+  if (disabledRecordingRoute) {
+    return json({ error: "Live recordings are no longer supported." }, 410);
   }
-  const recordingResponse = await radioRecordingSocialRequest(request, env, userId, path);
-  if (recordingResponse) return recordingResponse;
 
   // 1. Daily Air-Time Usage
   if (path === "/radio/usage" && request.method === "GET") {
@@ -301,7 +218,7 @@ export async function radioRequest(
     return json({ coverUrl: `/api/radio/covers/${coverId}/image` }, 201);
   }
 
-  // 2. List Active Live Stations + Recorded Episodes
+  // 2. List currently live stations.
   if (path === "/radio/stations" && request.method === "GET") {
     const url = new URL(request.url);
     const filter = url.searchParams.get("visibility") || "all"; // all | friends | close-friends | public
@@ -314,11 +231,6 @@ export async function radioRequest(
       visibility: "friends" | "public";
       close_friends_only: number;
       status: "live" | "ended";
-      recording_visibility: RecordingAudience;
-      record_enabled: number;
-      recording_url: string | null;
-      recording_duration_sec: number;
-      waveform_json: string | null;
       peak_listeners: number;
       started_at: number;
       ended_at: number | null;
@@ -328,8 +240,7 @@ export async function radioRequest(
     }>(
       env.DB,
       `SELECT
-        s.id, s.host_id, s.title, s.cover_url, s.visibility, s.close_friends_only, s.status, s.recording_visibility,
-        s.record_enabled, s.recording_url, s.recording_duration_sec, s.waveform_json,
+        s.id, s.host_id, s.title, s.cover_url, s.visibility, s.close_friends_only, s.status,
         s.peak_listeners, s.started_at, s.ended_at,
         u.username AS host_username, u.display_name AS host_display_name, a.data AS host_state
        FROM stations s
@@ -355,13 +266,6 @@ export async function radioRequest(
     const serialize = (st: (typeof allStations)[number]) => {
       const details = publicDetails(st.host_state);
       const count = counts.get(st.id) ?? { speakers: 1, listeners: 0, total: 1 };
-      let waveform: number[] = [];
-      if (st.waveform_json) {
-        try {
-          const parsed = JSON.parse(st.waveform_json);
-          if (Array.isArray(parsed)) waveform = parsed;
-        } catch {}
-      }
       return {
         id: st.id,
         hostId: st.host_id,
@@ -374,12 +278,7 @@ export async function radioRequest(
         title: st.title,
         coverUrl: st.cover_url || "/radio-covers/midnight-fm.jpg",
         visibility: st.close_friends_only ? "close-friends" : st.visibility,
-        recordingVisibility: st.recording_visibility || "private",
         status: st.status,
-        recordEnabled: Boolean(st.record_enabled),
-        recordingUrl: st.recording_url,
-        recordingDurationSec: Number(st.recording_duration_sec || 0),
-        waveform,
         speakerCount: st.status === "live" ? Math.max(1, count.speakers) : 0,
         listenerCount: st.status === "live" ? count.listeners : 0,
         tunedInCount: st.status === "live" ? Math.max(1, count.total) : Number(st.peak_listeners || 1),
@@ -389,10 +288,9 @@ export async function radioRequest(
     };
 
     const liveStations = visible.map(serialize);
-    const episodes: ReturnType<typeof serialize>[] = [];
     const usage = await getUserDailyAirTime(env.DB, userId);
 
-    return json({ liveStations, episodes, usage });
+    return json({ liveStations, usage });
   }
 
   // 3. Create Station & Go On Air
@@ -420,9 +318,7 @@ export async function radioRequest(
         throw new ApiError(409, "Add people to Close Friends before going live to them.");
       }
     }
-    const recordingVisibility: RecordingAudience = "private";
     const coverUrl = sanitizeCoverUrl(input?.coverUrl);
-    const recordEnabled = false;
     const now = Date.now();
     const id = randomUUID();
 
@@ -452,8 +348,8 @@ export async function radioRequest(
       coverUrl,
       closeFriendsOnly ? "friends" : visibility,
       closeFriendsOnly ? 1 : 0,
-      recordingVisibility,
-      recordEnabled ? 1 : 0,
+      "private",
+      0,
       now,
     ).run();
 
@@ -469,9 +365,7 @@ export async function radioRequest(
         title,
         coverUrl,
         visibility,
-        recordingVisibility,
         status: "live",
-        recordEnabled,
         startedAt: now,
         tunedInCount: 1,
       },
@@ -656,129 +550,32 @@ export async function radioRequest(
     throw new ApiError(400, "Unsupported SFU action.");
   }
 
-  // 6. Generate Presigned R2 Recording Upload URL ($0 server transcoding)
-  const recUrlMatch = /^\/radio\/stations\/([a-f0-9-]{36})\/recording-url$/i.exec(path);
-  if (recUrlMatch && request.method === "POST") {
-    const stationId = recUrlMatch[1];
-    const station = await env.DB.prepare(`
-      SELECT id, host_id, record_enabled, status FROM stations WHERE id = ? LIMIT 1
-    `).bind(stationId).first<{ id: string; host_id: string; record_enabled: number; status: string }>();
-    if (!station) throw new ApiError(404, "Station not found.");
-    if (station.host_id !== userId) throw new ApiError(403, "Only the station host can upload the broadcast recording.");
-    if (!station.record_enabled || station.status !== "live") {
-      throw new ApiError(400, "Recording uploads are available only for live broadcasts with recording enabled.");
-    }
-
-    const payload = await readBody(request, 4096).catch(() => ({})) as Record<string, unknown>;
-    const rawMime = String(payload?.contentType || "audio/webm").split(";")[0].trim().toLowerCase();
-    const contentType = ALLOWED_AUDIO_MIMES.has(rawMime) ? rawMime : "audio/webm";
-    const size = Number(payload?.size);
-    if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_RECORDING_BYTES) {
-      throw new ApiError(400, "The recording must be between 1 byte and 30 MB.");
-    }
-    const objectKey = `radio-recordings/${stationId}.audio`;
-
-    // Use native R2 S3 Presigned PUT URL when R2 S3 credentials are configured;
-    // otherwise issue a short-lived HMAC-signed Worker R2 PUT URL.
-    if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET_NAME) {
-      const s3 = new S3Client({
-        region: "auto",
-        requestChecksumCalculation: "WHEN_REQUIRED",
-        endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-        credentials: {
-          accessKeyId: env.R2_ACCESS_KEY_ID,
-          secretAccessKey: env.R2_SECRET_ACCESS_KEY,
-        },
-      });
-      const presignedUrl = await getSignedUrl(
-        s3,
-        new PutObjectCommand({
-          Bucket: env.R2_BUCKET_NAME,
-          Key: objectKey,
-          ContentType: contentType,
-          ContentLength: size,
-        }),
-        { expiresIn: 600 },
-      );
-      return json({
-        strategy: "r2-s3-presigned",
-        uploadUrl: presignedUrl,
-        recordingUrl: `/api/radio/recordings/${stationId}/audio`,
-        contentType,
-        expiresInSeconds: 600,
-      });
-    }
-
-    const exp = Date.now() + 10 * 60 * 1000;
-    const sig = signUploadToken(env, stationId, exp);
-    return json({
-      strategy: "worker-r2-signed",
-      uploadUrl: `/api/radio/recordings/${stationId}/upload?exp=${exp}&sig=${encodeURIComponent(sig)}`,
-      recordingUrl: `/api/radio/recordings/${stationId}/audio`,
-      contentType,
-      expiresInSeconds: 600,
-    });
-  }
-
-  // 7. End Station & Finalize Episode Card
+  // 6. End a live station (broadcast audio is never saved).
   const endMatch = /^\/radio\/stations\/([a-f0-9-]{36})\/end$/i.exec(path);
   if (endMatch && request.method === "POST") {
     const stationId = endMatch[1];
     const station = await env.DB.prepare(`
-      SELECT id, host_id, title, cover_url, visibility, recording_url, started_at FROM stations WHERE id = ? LIMIT 1
+      SELECT id, host_id, started_at FROM stations WHERE id = ? LIMIT 1
     `).bind(stationId).first<{
       id: string;
       host_id: string;
-      title: string;
-      cover_url: string;
-      visibility: "friends" | "public";
-      recording_url: string | null;
       started_at: number;
     }>();
     if (!station) throw new ApiError(404, "Station not found.");
     if (station.host_id !== userId) throw new ApiError(403, "Only the host can end this broadcast.");
 
-    const payload = await readBody(request, 16_384).catch(() => ({})) as Record<string, unknown>;
     const now = Date.now();
-    const durationSec = Math.max(
-      1,
-      Math.min(14_400, Math.round(Number(payload?.durationSec) || (now - station.started_at) / 1000)),
-    );
-    const waveform = sanitizeWaveform(payload?.waveform);
-    const expectedRecordingUrl = `/api/radio/recordings/${stationId}/audio`;
-    if (payload?.recordingUrl && payload.recordingUrl !== expectedRecordingUrl) {
-      throw new ApiError(400, "A replay must belong to this broadcast.");
-    }
-    const recordingUrl = payload.recordingUrl === expectedRecordingUrl ? expectedRecordingUrl : station.recording_url;
-    let recordingMime: string | null = null;
-    if (recordingUrl) {
-      const uploaded = await r2Bucket(env).head(`radio-recordings/${stationId}.audio`);
-      if (!uploaded || uploaded.size <= 0 || uploaded.size > MAX_RECORDING_BYTES) {
-        throw new ApiError(400, "The replay upload is missing, empty, or exceeds 30 MB.");
-      }
-      recordingMime = uploaded.httpMetadata?.contentType?.split(";")[0] || "audio/webm";
-      if (!ALLOWED_AUDIO_MIMES.has(recordingMime)) {
-        throw new ApiError(400, "Only audio replay uploads are supported.");
-      }
-    }
-
     await env.DB.prepare(`
       UPDATE stations
       SET status = 'ended',
           ended_at = ?,
-          recording_url = COALESCE(?, recording_url),
-          recording_mime = COALESCE(?, recording_mime),
-          recording_duration_sec = ?,
-          waveform_json = ?
+          record_enabled = 0,
+          recording_url = NULL,
+          recording_mime = NULL,
+          recording_duration_sec = 0,
+          waveform_json = NULL
       WHERE id = ?
-    `).bind(
-      now,
-      recordingUrl,
-      recordingMime,
-      durationSec,
-      waveform.length ? JSON.stringify(waveform) : null,
-      stationId,
-    ).run();
+    `).bind(now, stationId).run();
 
     await env.DB.prepare(`DELETE FROM station_participants WHERE station_id = ?`).bind(stationId).run();
     await env.RADIO_ROOM_DO
@@ -790,9 +587,6 @@ export async function radioRequest(
       ok: true,
       stationId,
       status: "ended",
-      recordingUrl,
-      recordingDurationSec: durationSec,
-      waveform,
     });
   }
 
