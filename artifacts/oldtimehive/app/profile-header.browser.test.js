@@ -12,6 +12,7 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const shotDir = resolve(tmpdir(), "oldtime-profile-header");
 const chromiumPath = [process.env.CHROMIUM_PATH, "/repl/tools/bin/chromium", "/usr/bin/chromium"].filter(Boolean).find(existsSync);
 const profileHeaderCss = readFileSync(new URL("./profile-header-refinement.css", import.meta.url), "utf8");
+const profileEditorialCss = readFileSync(new URL("./profile-editorial-redesign.css", import.meta.url), "utf8");
 const profileHeaderViewports = [
   { width: 320, height: 844 }, { width: 390, height: 844 }, { width: 512, height: 439 },
   { width: 768, height: 844 }, { width: 1280, height: 844 },
@@ -26,6 +27,13 @@ const selectedProfileViewports = requestedProfileWidth == null
 test("profile refinement leaves built-in avatar artwork visible", () => {
   assert.doesNotMatch(profileHeaderCss, /img\[src\*="\/brand\/avatars\/"\][^{]*\{[^}]*visibility\s*:\s*hidden/i);
   assert.doesNotMatch(profileHeaderCss, /linearGradient[^}]*visibility\s*:\s*hidden/i);
+});
+
+test("editorial profile counts use a visible skeleton instead of ellipsis while loading", () => {
+  assert.match(profileEditorialCss, /\.ot-ep-stats[^{}]*\.profile-count-card\.is-count-loading[^{}]*\.profile-count-text b/);
+  assert.match(profileEditorialCss, /width:\s*24px\s*!important/);
+  assert.match(profileEditorialCss, /font-size:\s*0\s*!important/);
+  assert.match(profileEditorialCss, /background:\s*rgba\(255,\s*255,\s*255,\s*0\.38\)\s*!important/);
 });
 
 const person = (id, extra = {}) => ({

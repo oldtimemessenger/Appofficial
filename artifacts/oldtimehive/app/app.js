@@ -8609,12 +8609,18 @@ function profile(id) {
     Number.isSafeInteger(u.stats?.[key]) && u.stats[key] >= 0
   ) && (Number.isSafeInteger(u.profilePostCount) && u.profilePostCount >= 0 ||
     Number.isSafeInteger(u.stats?.postCount) && u.stats.postCount >= 0);
-  const profileStatsMissing = api.authMode() === "cloud" && !profileStatsComplete && !u.statsError;
+  const hasCloudSession = Boolean(api.cloudAccountId());
+  const profileStatsAuthMissing = u.statsErrorCode === "auth-required";
+  const profileStatsMissing = api.authMode() === "cloud" && !profileStatsComplete &&
+    (!u.statsError || profileStatsAuthMissing && hasCloudSession);
+  const profileStatsUnavailable = api.authMode() === "cloud" && !profileStatsComplete &&
+    Boolean(u.statsError) && !(profileStatsAuthMissing && hasCloudSession);
+  const profileStatsLoading = api.authMode() === "cloud" && !profileStatsComplete && !profileStatsUnavailable;
   if (api.authMode() === "cloud" && u.username && !u.statsLoading &&
       (profileStatsMissing || Date.now() - (u.statsFetchedAt || 0) >= 15_000)) {
     const owner = api.cloudAccountId();
     void api.refreshCloudProfileStats(u.id, u.username).then(stats => {
-      if (stats && owner === api.cloudAccountId() && profileId === u.id) render();
+      if (owner === api.cloudAccountId() && profileId === u.id) render();
     }).catch(error => {
       if (owner === api.cloudAccountId() && profileId === u.id) { toast(error.message); render(); }
     });
@@ -8756,8 +8762,6 @@ function profile(id) {
        : profileMode === "saved" ? "Posts you save stay private and appear here."
          : profileMode === "videos" ? mine ? "Share your first video moment." : "No videos to show yet."
            : mine ? "Share your first moment on Oldtime." : "No posts to show yet.";
-   const profileStatsLoading = api.authMode() === "cloud" && !profileStatsComplete && !u.statsError;
-   const profileStatsUnavailable = api.authMode() === "cloud" && !profileStatsComplete && Boolean(u.statsError);
    const profileCountCard = (kind, label, count) => {
      const listHidden = !mine && !canSeeProfileList(kind, { visibility: listVisibilityOf(u) });
      const stateClass = profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : "";
@@ -8783,6 +8787,8 @@ function profile(id) {
    const engagementCount = profileEngagementTotal == null ? loadingCount : fmt(profileEngagementTotal);
    const profileEngagementMarkup = `<div class="profile-count-card profile-likes-count${profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : ""}" data-testid="profile-like-count" aria-label="${profileStatsLoading ? "Loading Likes and Saves count" : profileStatsUnavailable ? "Likes and Saves count unavailable" : `${engagementCount} Likes and Saves`}"><span class="profile-count-text"><b>${engagementCount}</b><small>Likes &amp; Saves</small></span></div>`;
    const profileStatsMarkup = followingCountMarkup + followerCountMarkup + profileEngagementMarkup;
+    const profileStatsRetryMarkup = profileStatsUnavailable && hasCloudSession
+      ? `<button type="button" class="ot-ep-stats-retry" id="profile-stats-retry">Refresh totals</button>` : "";
    const requested = api.db().requests.some(r => r.from === me.id && r.to === u.id);
    const activeProfileStories = api.stories().filter(story =>
      story.author === u.id && isStoryActive(story) && api.canSeeStory(story)
@@ -8890,6 +8896,7 @@ function profile(id) {
           </div>
 
           <div class="profile-stats ot-ep-stats" aria-live="polite">${profileStatsMarkup}</div>
+          ${profileStatsRetryMarkup}
 
           ${mine
             ? `<div class="ot-ep-quick-cards has-avatar-card">
@@ -9352,6 +9359,13 @@ function profile(id) {
     const load = api.refreshCloudProfileStats(u.id, u.username, { force: true });
     render();
     try { await load; } catch { /* Preserve confirmed content and show the retry state. */ }
+    if (api.cloudAccountId() === owner && profileId === u.id) render();
+  });
+  $("#profile-stats-retry")?.addEventListener("click", async () => {
+    const owner = api.cloudAccountId();
+    const load = api.refreshCloudProfileStats(u.id, u.username, { force: true });
+    render();
+    try { await load; } catch { /* Keep the unavailable state and allow another retry. */ }
     if (api.cloudAccountId() === owner && profileId === u.id) render();
   });
   $("#profile-reposts-retry")?.addEventListener("click", async () => {

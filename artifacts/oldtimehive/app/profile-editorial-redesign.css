@@ -519,11 +519,48 @@
   line-height: 1.1 !important;
 }
 
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card.is-count-loading .profile-count-text b {
+  display: block !important;
+  width: 24px !important;
+  height: 12px !important;
+  padding: 0 !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.38) !important;
+  animation: ot-ep-count-pulse 1.2s ease-in-out infinite alternate;
+}
+
 #app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card small {
   color: rgba(255, 255, 255, 0.72) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   line-height: 1.1 !important;
+}
+
+@keyframes ot-ep-count-pulse {
+  to { opacity: 0.48; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card.is-count-loading .profile-count-text b {
+    animation: none;
+  }
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats-retry {
+  align-self: flex-start;
+  margin: -8px 0 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.84);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 /* Own Profile Frosted Quick-Action Row (History & Settings) */
