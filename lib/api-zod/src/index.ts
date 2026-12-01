@@ -4,3 +4,4 @@ export type {
   SocialPost,
   CreatorProgramConfig,
 } from "../../api-client-react/src/generated/api.schemas";
+export * from './generated/types';

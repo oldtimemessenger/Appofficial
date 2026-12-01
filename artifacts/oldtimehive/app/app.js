@@ -12531,9 +12531,10 @@ function discoveryReasonLabel(person) {
 function trendingTopicMarkup(topic, index) {
   const momentum = topic.direction === "new" ? "New" : topic.direction === "rising"
     ? `+${topic.changePercent}%` : topic.direction === "cooling" ? "Cooling" : "Active";
+  const summary = String(topic.summary || "").trim();
   return `<button class="discovery-trend-row" type="button" data-trending-topic="${esc(topic.topic)}">
     <span class="discovery-trend-rank">${index + 1}</span>
-    <span class="discovery-trend-copy"><b>#${esc(topic.topic)}</b><small>${discoveryCompactNumber(topic.postCount)} posts · ${discoveryCompactNumber(topic.creatorCount)} creators</small></span>
+    <span class="discovery-trend-copy"><b>#${esc(topic.topic)}</b><small>${discoveryCompactNumber(topic.postCount)} posts · ${discoveryCompactNumber(topic.creatorCount)} creators</small>${summary ? `<small class="discovery-trend-summary">${esc(summary)}</small>` : ""}</span>
     <span class="discovery-trend-momentum ${esc(topic.direction)}">${esc(momentum)}</span><span class="discovery-trend-chevron" aria-hidden="true">›</span>
   </button>`;
 }

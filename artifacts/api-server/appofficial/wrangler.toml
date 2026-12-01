@@ -1,0 +1,12 @@
+name = "appofficial"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[triggers]
+crons = ["0 */3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "oldtime-app"
+database_id = "38401455-1735-42e1-b704-550308d381db"

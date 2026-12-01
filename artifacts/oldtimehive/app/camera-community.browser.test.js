@@ -744,6 +744,7 @@ test(process.env.OLDTIME_PROFILE_PAGINATION_ONLY === "1"
         const topics = process.env.OLDTIME_SEARCH_EXPLORE_EMPTY === "1" ? [] : [{
           topic: "long-topic-name-used-to-check-that-explore-text-wraps-on-compact-screens",
           postCount: 42, creatorCount: 9, changePercent: 25, direction: "rising",
+          summary: "Public discussion covers local teams, recent results, and upcoming events.",
         }];
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ topics }) });
       }

@@ -151,4 +151,9 @@ test("Following never admits an unfollowed author through a followed account's r
   assert.deepEqual((await response.json() as any).posts.map((p:any)=>p.id),[own.id]);
   const trends=await f.request(v,"/discovery/trending");
   assert(trends.topics.some((t:any)=>t.topic==="#nba"&&t.creatorCount===2));
+  f.sqlite.prepare("UPDATE discovery_topics SET summary=?,summary_updated_at=? WHERE id='nba'")
+    .run("Public discussion about NBA centers on the latest game.",Date.now());
+  const summarized=await f.request(v,"/discovery/trending");
+  assert.equal(summarized.topics.find((t:any)=>t.topic==="#nba")?.summary,
+    "Public discussion about NBA centers on the latest game.");
 });

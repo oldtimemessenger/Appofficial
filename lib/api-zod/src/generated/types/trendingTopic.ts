@@ -22,4 +22,9 @@ export interface TrendingTopic {
   /** @minimum 0 */
   changePercent: number;
   direction: TrendingTopicDirection;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  summary: string;
 }

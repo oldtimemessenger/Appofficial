@@ -6429,6 +6429,8 @@ export const listTrendingTopicsResponseTopicsItemEngagementCountMin = 0;
 
 export const listTrendingTopicsResponseTopicsItemChangePercentMin = 0;
 
+export const listTrendingTopicsResponseTopicsItemSummaryMax = 300;
+
 export const listTrendingTopicsResponseGeneratedAtMin = 0;
 
 
@@ -6440,7 +6442,8 @@ export const ListTrendingTopicsResponse = zod.object({
   "creatorCount": zod.int().min(listTrendingTopicsResponseTopicsItemCreatorCountMin),
   "engagementCount": zod.int().min(listTrendingTopicsResponseTopicsItemEngagementCountMin),
   "changePercent": zod.number().min(listTrendingTopicsResponseTopicsItemChangePercentMin),
-  "direction": zod.enum(['new', 'rising', 'steady', 'cooling'])
+  "direction": zod.enum(['new', 'rising', 'steady', 'cooling']),
+  "summary": zod.string().min(1).max(listTrendingTopicsResponseTopicsItemSummaryMax)
 })),
   "window": zod.enum(['24h']),
   "generatedAt": zod.int().min(listTrendingTopicsResponseGeneratedAtMin)

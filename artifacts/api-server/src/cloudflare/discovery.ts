@@ -29,11 +29,22 @@ async function trending(request:Request,db:Database,userId:string){
     const t=snapshots.find(s=>s.id===option.id);
     if(!t||t.recent_creators<2||t.recent_posts<2)return [];
     const count=t.recent_posts,previous=t.previous_posts,change=previous?Math.max(0,Math.round((count-previous)/previous*100)):0;
-    return [{topic:`#${TOPICS.some(s=>s.id===t.id)?t.id:t.label}`,postCount:count,creatorCount:t.recent_creators,
+    return [{topicId:t.id,topic:`#${TOPICS.some(s=>s.id===t.id)?t.id:t.label}`,postCount:count,creatorCount:t.recent_creators,
       engagementCount:t.recent_engagement,changePercent:change,
       direction:previous===0?"new":count>previous*1.2?"rising":count<previous*.8?"cooling":"steady"}];
   }).slice(0,20);
-  return json(ListTrendingTopicsResponse.parse({topics:ranked,window:"24h",generatedAt:now}));
+  const summaries=ranked.length?await rows<{id:string;summary:string;summary_updated_at:number}>(db,
+    "SELECT id,summary,summary_updated_at FROM discovery_topics WHERE id IN(SELECT value FROM json_each(?))",
+    JSON.stringify(ranked.map(topic=>topic.topicId))):[];
+  const summaryById=new Map(summaries.map(row=>[row.id,row]));
+  const topics=ranked.map(({topicId,...topic})=>{
+    const cached=summaryById.get(topicId);
+    const summary=cached?.summary&&cached.summary_updated_at>=now-4*60*60*1000
+      ?cached.summary
+      :`${topic.postCount} public posts from ${topic.creatorCount} creators in the last 24 hours.`;
+    return {...topic,summary};
+  });
+  return json(ListTrendingTopicsResponse.parse({topics,window:"24h",generatedAt:now}));
 }
 async function people(request:Request,db:Database,userId:string){
   const params=ListSuggestedPeopleQueryParams.safeParse(Object.fromEntries(new URL(request.url).searchParams));
