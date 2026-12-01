@@ -149,7 +149,6 @@ function ensureCurrentAuthOperation(version, auth) {
 function clearCloudContent() {
   cloudExplorePosts = { token: null, posts: new Map() };
   cloudProfilePostLists.clear();
-  cloudProfileStatsRequests.clear();
   cloudArchivedPostsState = { ownerToken: null, posts: [], loaded: false, loading: false, error: "", hasMore: false, nextOffset: 0 };
   for (const url of cloudStoryMedia.values()) if (url.startsWith("blob:")) URL.revokeObjectURL(url);
   cloudStoryMedia = new Map();
@@ -1587,6 +1586,12 @@ export const api = {
       closeFriends: Array.isArray(local.closeFriends) ? local.closeFriends : cloud.closeFriends,
     };
   },
+  isCloudProfileStatsRequestActive(id) {
+    const user = this.user(id);
+    const cloudId = user?.cloudAccountId || id;
+    const pending = cloudProfileStatsRequests.get(cloudId);
+    return Boolean(pending && pending.accessToken === getCloudSession()?.accessToken);
+  },
   async refreshCloudProfileStats(id, username, { force = false } = {}) {
     const session = getCloudSession(), user = api.user(id);
     if (!user || !username) return null;
@@ -1673,6 +1678,7 @@ export const api = {
           statsErrorCode: "",
         },
           listVisibility && typeof listVisibility === "object" ? { profileListVisibility: { followers: listVisibility.followers === true, following: listVisibility.following !== false } } : {});
+        cloudProfiles.set(cloudId, cached);
         return cached.stats;
       } catch (error) {
         ensureCurrentCloudSession(session);

@@ -106,6 +106,7 @@ test("concurrent profile renders share one totals request and both settle", asyn
   const id = api.me().id;
   const first = api.refreshCloudProfileStats(id, accounts.first.username);
   await started.promise;
+  assert.equal(api.isCloudProfileStatsRequestActive(id), true);
   const second = api.refreshCloudProfileStats(id, accounts.first.username);
   assert.equal(calls, 1, "overlapping renders must use the same request");
   responseGate.resolve(response({
@@ -115,6 +116,7 @@ test("concurrent profile renders share one totals request and both settle", asyn
   const [firstStats, secondStats] = await Promise.all([first, second]);
   assert.deepEqual(firstStats, secondStats);
   assert.equal(secondStats.followerCount, 103);
+  assert.equal(api.isCloudProfileStatsRequestActive(id), false);
 });
 
 test("profile totals stop showing loading when the cloud session is unavailable", async t => {
