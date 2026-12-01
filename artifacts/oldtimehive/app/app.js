@@ -13202,20 +13202,27 @@ function search() {
 
 function notes() {
   const me = api.me();
-  const reqs = api.db().requests.filter(r => r.to === me.id);
-  const friendReqs = (Array.isArray(api.db().friendRequests) ? api.db().friendRequests : [])
-    .filter(r => r.to === me.id && api.user(r.from));
-  if (api.authMode() !== "cloud") mutate(db => db.notes.forEach(n => { if (n.user === me.id) n.read = true; }));
+  const db = api.db() || {};
+  const requests = Array.isArray(db.requests) ? db.requests : [];
+  const friendRequests = Array.isArray(db.friendRequests) ? db.friendRequests : [];
+  const reqs = requests.filter(r => r?.to === me.id);
+  const friendReqs = friendRequests.filter(r => r?.to === me.id && api.user(r.from));
+  if (api.authMode() !== "cloud") mutate(db => {
+    if (Array.isArray(db.notes)) db.notes.forEach(n => { if (n?.user === me.id) n.read = true; });
+  });
   const status = notificationState();
   if (status.loaded && !status.loading && !status.error) {
     void readAccountNotifications().then(changed => { if (changed && tab === "notes") render(); })
       .catch(() => toast("Notification read status could not be saved. Try again."));
   }
-  const ownerNotes = accountNotifications().filter(note => note.user === me.id);
+  const allNotes = accountNotifications();
+  const ownerNotes = (Array.isArray(allNotes) ? allNotes : [])
+    .filter(note => note && typeof note === "object" && note.user === me.id);
   const pendingRequests = reqs.length + friendReqs.length;
   const activeFilter = notificationFilter || "all";
-  const meFollowingSet = new Set(me.following || []);
-  const mePendingSet = new Set(api.db().requests.filter(r => r.from === me.id).map(r => r.to));
+  const following = Array.isArray(me.following) ? me.following : [];
+  const meFollowingSet = new Set(following);
+  const mePendingSet = new Set(requests.filter(r => r?.from === me.id).map(r => r.to));
 
   const filterMatches = note => {
     if (activeFilter === "all" || activeFilter === "everything") return Boolean(notificationGroup(note));
@@ -13223,7 +13230,7 @@ function notes() {
       return ["mention", "post-mention", "post-tag", "comment-mention", "story-mention", "chat-mention"].includes(note?.kind);
     }
     if (activeFilter === "requests") return false;
-    return filterNotificationGroup([note], activeFilter, me.following || []).length > 0;
+    return filterNotificationGroup([note], activeFilter, following).length > 0;
   };
 
   const filteredNotes = ownerNotes
@@ -13235,7 +13242,7 @@ function notes() {
   const filteredFriendRequests = showRequestsInFeed ? friendReqs : [];
 
   const suggestedActors = (activeFilter === "all" || activeFilter === "followers")
-    ? (api.db().users || [])
+    ? (Array.isArray(db.users) ? db.users : [])
       .filter(u => u && u.id !== me.id && !meFollowingSet.has(u.id) && !api.blocked(me.id, u.id) && !ownerNotes.some(n => n.actor === u.id && ["follow", "new-follower"].includes(n.kind)))
       .slice(0, 3)
     : [];
@@ -13286,6 +13293,7 @@ function notes() {
     const repostsCount = Number(targetPost?.repostCount ?? targetPost?.remixCount ?? targetPost?.reposts?.length ?? 0);
 
     if (isCollab) {
+      const noteId = String(n.id || "");
       return `<div class="act-row notification-row notification-collaboration-row ${n.read ? "" : "is-unread"}">
         <button type="button" class="act-row-avatar-btn" data-act-profile="${esc(n.actor || "")}" aria-label="View @${esc(handle)}'s profile">${renderActivityAvatar(actor, n.kind)}</button>
         <div class="act-row-main">
@@ -13294,8 +13302,8 @@ function notes() {
             <span class="act-row-sub">${esc(n.body || "Invited you to collaborate")}</span>
           </button>
           <div class="act-row-inline-actions">
-            <button type="button" class="act-pill-btn is-primary" data-collab-invite="${esc(n.id.replace(/^collab:/, ""))}" data-collab-decision="accept">Accept</button>
-            <button type="button" class="act-pill-btn is-muted" data-collab-invite="${esc(n.id.replace(/^collab:/, ""))}" data-collab-decision="decline">Decline</button>
+             <button type="button" class="act-pill-btn is-primary" data-collab-invite="${esc(noteId.replace(/^collab:/, ""))}" data-collab-decision="accept">Accept</button>
+             <button type="button" class="act-pill-btn is-muted" data-collab-invite="${esc(noteId.replace(/^collab:/, ""))}" data-collab-decision="decline">Decline</button>
           </div>
         </div>
       </div>`;
@@ -13487,7 +13495,8 @@ function notes() {
     }
   });
    app.querySelectorAll("[data-note]").forEach(b => b.onclick = async () => {
-     const n = accountNotifications().find(x => x.id === b.dataset.note);
+     const currentNotes = accountNotifications();
+     const n = (Array.isArray(currentNotes) ? currentNotes : []).find(x => x?.id === b.dataset.note);
     if (!n) return;
      if (n.kind === "chat-mention" && n.conversationId && n.messageId) {
        notificationsReturnStack.push(captureNavigationState());

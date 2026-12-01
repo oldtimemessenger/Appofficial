@@ -11,6 +11,7 @@ import {
   setCallTransportActive, waitForCallSignaling,
 } from "./signaling.js";
 import { selectedIceTransport } from "./transport.js";
+import { showIncomingCallNotification } from "./call-notifications.js";
 
 const RING_MS = 45000;
 const ICE_RESTART_GRACE_MS = 2500;
@@ -558,11 +559,23 @@ function incoming(row) {
     publish("reject", session.id, session.peer, { reason: "timeout" });
     endLocal("missed", false);
   }, RING_MS);
-  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    const who = api.user(row.from)?.name || "Someone";
-    new Notification("Oldtime", { body: who + " is calling" });
-  }
+  const activeCallId = session.id;
+  // Render the answer controls before attempting the optional OS notification.
+  // Some mobile browsers expose Notification but throw when its constructor is
+  // used from a page that is not installed as an app.
   onChange();
+  if (document.hidden) {
+    const who = api.user(row.from)?.name || "Someone";
+    showIncomingCallNotification({
+      name: who,
+      onOpen: () => {
+        try { window.focus(); } catch {}
+        if (session?.id !== activeCallId) return;
+        session.minimized = false;
+        onChange();
+      },
+    });
+  }
 }
 
 function blank(convoId, peer, video, phase) {
