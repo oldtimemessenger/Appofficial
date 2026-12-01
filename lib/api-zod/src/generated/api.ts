@@ -2963,8 +2963,12 @@ export const ExchangeCognitoSessionResponse = zod.object({
 })
 
 
+export const getSignupInterestPolicyResponseMinimumInterestsMin = 0;
+
+
+
 export const GetSignupInterestPolicyResponse = zod.object({
-  "minimumInterests": zod.int(),
+  "minimumInterests": zod.int().min(getSignupInterestPolicyResponseMinimumInterestsMin),
   "maximumInterests": zod.int(),
   "optionalOfficialFollow": zod.boolean(),
   "interestIds": zod.array(zod.string())
@@ -2994,7 +2998,7 @@ export const registerAccountBodyInterestsItemMax = 40;
 
 
 export const registerAccountBodyInterestsItemRegExp = new RegExp('^[^\\u0000-\\u001F\\u007F<>]+$');
-export const registerAccountBodyInterestsMin = 3;
+export const registerAccountBodyInterestsMin = 0;
 export const registerAccountBodyInterestsMax = 24;
 
 export const registerAccountBodyFollowOldtimeDefault = false;
@@ -3005,7 +3009,7 @@ export const RegisterAccountBody = zod.object({
   "displayName": zod.string().min(1).max(registerAccountBodyDisplayNameMax),
   "password": zod.string().min(registerAccountBodyPasswordMin).max(registerAccountBodyPasswordMax),
   "birthday": zod.string().max(registerAccountBodyBirthdayMax).regex(registerAccountBodyBirthdayRegExp),
-  "interests": zod.array(zod.string().min(1).max(registerAccountBodyInterestsItemMax).regex(registerAccountBodyInterestsItemRegExp).describe('A known interest id or a custom plain-text interest.')).min(registerAccountBodyInterestsMin).max(registerAccountBodyInterestsMax),
+  "interests": zod.array(zod.string().min(1).max(registerAccountBodyInterestsItemMax).regex(registerAccountBodyInterestsItemRegExp).describe('A known interest id or a custom plain-text interest.')).min(registerAccountBodyInterestsMin).max(registerAccountBodyInterestsMax).optional(),
   "followOldtime": zod.boolean().default(registerAccountBodyFollowOldtimeDefault).describe('Explicit opt-in from the visible optional signup checkbox.')
 })
 

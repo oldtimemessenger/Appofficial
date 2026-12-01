@@ -8,6 +8,9 @@ let configPromise;
 export function getCognitoConfiguration() {
   if (!configPromise) configPromise = fetch(cloudApiUrl("/api/auth/cognito/config"), { cache: "no-store" })
     .then(async response => {
+      // Secure-provider sign-in is optional. Older Worker versions may not
+      // expose this config route yet; keep password sign-in usable in that case.
+      if (response.status === 404) return { enabled: false };
       let config;
       try { config = await response.json(); }
       catch { throw new Error("Secure sign-in is unavailable. You can use your existing login."); }

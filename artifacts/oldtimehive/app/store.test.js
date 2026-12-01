@@ -295,10 +295,12 @@ test("new accounts use the API and do not save plaintext passwords locally", asy
   };
   const password = "longer-test-password";
   let importRequests = 0;
+  let signupPolicyRequests = 0;
   const publicationKeys = [];
   globalThis.fetch = async (url, options) => {
     if (url === "/api/auth/signup-policy") {
-      return {ok:true,json:async()=>({minimumInterests:3,maximumInterests:24,optionalOfficialFollow:true,interestIds:["fitness","music","art"]})};
+      signupPolicyRequests++;
+      return {ok:false,status:404,json:async()=>({error:"Not found"})};
     }
     if (String(url).startsWith("data:image/")) {
       return { ok: true, blob: async () => new Blob([Uint8Array.of(1, 2, 3)], { type: "image/jpeg" }) };
@@ -312,7 +314,7 @@ test("new accounts use the API and do not save plaintext passwords locally", asy
       assert.equal(registration.password, password);
        assert.equal(registration.displayName, account.displayName);
        assert.equal(registration.birthday, "2000-01-01");
-      assert.deepEqual(registration.interests,["fitness","music","art"]);
+       assert.deepEqual(registration.interests,[]);
       assert.equal(registration.followOldtime,false);
       return {
         ok: true,
@@ -389,7 +391,7 @@ test("new accounts use the API and do not save plaintext passwords locally", asy
     name: account.displayName,
     birthday: "2000-01-01",
     password,
-    interests:["fitness","music","art"],
+    interests:[],
     followOldtime:false,
   }), "cloud");
   assert.equal(api.me().cloudAccountId, account.id);
@@ -462,6 +464,7 @@ test("new accounts use the API and do not save plaintext passwords locally", asy
   assert.equal(migration.confirmed, 4);
   assert.equal(migration.unsupported, 0);
   assert.equal(importRequests, 1);
+  assert.equal(signupPolicyRequests, 0, "registration must not depend on an optional interest-policy endpoint");
   assert.deepEqual(api.db().posts, []);
   assert.deepEqual(
     JSON.parse(localStorage.getItem("oldtime-v1")).posts.map(post => post.id).sort(),
@@ -540,6 +543,13 @@ test("failed API sign-in never accepts a cached local password or creates an acc
       assert.equal(api.me(), null);
       assert.equal(api.cloudAccountId(), null);
     }
+    globalThis.fetch = async url => {
+      assert.equal(url, "/api/auth/login");
+      return { ok: false, status: 404, json: async () => ({ error: "Not found" }) };
+    };
+    await assert.rejects(api.login("local_only_auth_check", "cached-test-password"),
+      /sign-in is temporarily unavailable/i);
+    assert.equal(api.me(), null);
     globalThis.fetch = async () => { throw new TypeError("Network unavailable"); };
     await assert.rejects(api.login("local_only_auth_check", "cached-test-password"));
     assert.equal(api.me(), null);

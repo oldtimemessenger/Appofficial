@@ -107,25 +107,25 @@ export function signupMarkup(brandArtUrl, interests = []) {
       </section>
       <section class="signup-step signup-interests-step" data-signup-step="3" hidden>
         <fieldset class="signup-interests" aria-describedby="su-interest-count">
-          <legend class="ot-label">Interests <small>Pick at least 3. You can change your interests later.</small></legend>
+          <legend class="ot-label">Interests <small>Optional. Pick any to personalize your feed, or skip and add them later.</small></legend>
           ${renderInterestDropdown(interests, {
             attribute: "data-signup-interest",
             optionClass: "signup-interest",
             pickerClass: "signup-interest-grid",
             testIdPrefix: "button-signup-interest-",
             max: 10,
-            min: 3,
+            min: 0,
             showHero: false,
             showFooter: false,
             variantClass: "signup-interest-dropdown",
           })}
-          <p class="signup-interest-count" id="su-interest-count" data-testid="text-signup-interest-count" aria-live="polite">0 of 3 minimum selected</p>
+          <p class="signup-interest-count" id="su-interest-count" data-testid="text-signup-interest-count" aria-live="polite">Optional</p>
         </fieldset>
         <label class="signup-follow-oldtime" for="su-follow-oldtime">
           <input id="su-follow-oldtime" type="checkbox" data-testid="checkbox-follow-oldtime" />
           <span><b>Follow @oldtime for app updates</b><small>Optional. You can turn this off now or unfollow anytime.</small></span>
         </label>
-        <button class="btn primary signup-next" type="button">Next</button>
+        <button class="btn primary signup-next" type="button">Skip for now</button>
       </section>
       <section class="signup-step" data-signup-step="4" hidden>
         <label class="ot-label" for="su-pass">Password <small>Use at least 8 characters.</small>

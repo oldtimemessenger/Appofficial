@@ -7,6 +7,7 @@
  */
 
 export type GetSignupInterestPolicy200 = {
+  /** @minimum 0 */
   minimumInterests: number;
   maximumInterests: number;
   optionalOfficialFollow: boolean;

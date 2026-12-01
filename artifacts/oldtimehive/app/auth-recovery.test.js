@@ -36,3 +36,9 @@ test("password recovery has request and reset forms with accessible feedback", (
   assert.match(storeSource, /authRequest\("password\/recovery\/request"/);
   assert.match(storeSource, /authRequest\("password\/recovery\/confirm"/);
 });
+
+test("the sign-in page does not surface a missing optional secure-login route", () => {
+  const cognitoSource = readFileSync(new URL("./cognito-auth.js", import.meta.url), "utf8");
+  assert.match(cognitoSource, /response\.status === 404\) return \{ enabled: false \}/);
+  assert.match(storeSource, /response\.status === 404 && endpoint === "login"/);
+});

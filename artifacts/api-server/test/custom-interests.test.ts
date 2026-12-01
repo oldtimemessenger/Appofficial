@@ -17,11 +17,24 @@ test("signup accepts preset and custom interests without new storage", () => {
   }).success, true);
 });
 
+test("signup can omit interests and creates an empty private preference", () => {
+  const parsed = signupPreferences({});
+  assert.deepEqual(parsed, { interests: [], followOldtime: false });
+  assert.deepEqual(initialSignupState("1990-01-01", parsed.interests), {
+    profile: { birthday: "1990-01-01" },
+    interestPreferences: { enabled: true, selected: [] },
+  });
+  assert.equal(RegisterAccountBody.safeParse({
+    email: "no_interests@example.test", username: "no_interests", displayName: "No Interests",
+    password: "test-only-fixture-password", birthday: "1990-01-01",
+  }).success, true);
+});
+
 test("signup trims custom words and counts distinct interests ignoring case", () => {
   assert.deepEqual(signupPreferences({ interests: ["  Bird   watching ", "music", "Ceramics"] }).interests,
     ["Bird watching", "music", "Ceramics"]);
   assert.throws(() => signupPreferences({ interests: ["music", "Music", "MUSIC"] }));
-  assert.throws(() => signupPreferences({ interests: ["music", "food"] }));
+  assert.deepEqual(signupPreferences({ interests: ["music", "food"] }).interests, ["music", "food"]);
 });
 
 test("markup, controls, empty and oversized custom interests are rejected", () => {

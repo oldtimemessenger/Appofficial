@@ -2581,13 +2581,13 @@ export interface RegisterInput {
      */
   birthday: string;
   /**
-     * @minItems 3
+     * @minItems 0
      * @maxItems 24
      * @items.minLength 1
      * @items.maxLength 40
      * @items.pattern ^[^\u0000-\u001F\u007F<>]+$
      */
-  interests: string[];
+  interests?: string[];
   /** Explicit opt-in from the visible optional signup checkbox. */
   followOldtime?: boolean;
 }
@@ -4237,6 +4237,7 @@ export type UploadSportsCard201 = {
 };
 
 export type GetSignupInterestPolicy200 = {
+  /** @minimum 0 */
   minimumInterests: number;
   maximumInterests: number;
   optionalOfficialFollow: boolean;

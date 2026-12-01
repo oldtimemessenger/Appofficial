@@ -182,12 +182,14 @@ test("private-account and block rules still apply to public following lists",asy
 test("real Worker signup succeeds without a mail provider or verified email; new routes are reachable",async t=>{
   const f=fixture(t);
   const req=new Request("https://oldtime.test/api/auth/register",{method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.5"},
-    body:JSON.stringify({email:"new_signup@example.test",username:"new_signup",displayName:"New member",password:"ValidTestPassword-123!",birthday:"1990-01-01",interests:["music","art","Bird watching"],followOldtime:false})});
+    body:JSON.stringify({email:"new_signup@example.test",username:"new_signup",displayName:"New member",password:"ValidTestPassword-123!",birthday:"1990-01-01",followOldtime:false})});
   const env={DB:f.db} as any;
   const response=await worker.fetch(req,env);
   assert.equal(response.status,201);
   const registered=await response.json();
   assert.equal(registered.account.emailVerified,false);
+  const savedState=f.sqlite.prepare("SELECT data FROM account_state WHERE user_id=?").get(registered.account.id);
+  assert.deepEqual(JSON.parse(savedState.data).interestPreferences.selected,[]);
   const headers={authorization:`Bearer ${registered.accessToken}`};
   const status=await worker.fetch(new Request("https://oldtime.test/api/account/email-verification/status",{headers}),env);
   assert.equal(status.status,200); assert.equal((await status.json()).verified,false);

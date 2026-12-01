@@ -1,6 +1,6 @@
 import { normalizeInterestWord } from "./interest-entry.js";
 // Keep known topic ids stable; custom interests are safe, bounded plain text.
-export const SIGNUP_INTERESTS_MIN = 3;
+export const SIGNUP_INTERESTS_MIN = 0;
 export const SIGNUP_INTERESTS_MAX = 10;
 
 export function normalizeSignupInterests(selected, allowed) {
@@ -14,10 +14,10 @@ export function normalizeSignupInterests(selected, allowed) {
 
 export function signupInterestsError(selected, allowed) {
   const count = normalizeSignupInterests(selected, allowed).length;
-  if (count < SIGNUP_INTERESTS_MIN) return `Choose at least ${SIGNUP_INTERESTS_MIN} interests (${count} selected).`;
+  if (count > SIGNUP_INTERESTS_MAX) return `Choose no more than ${SIGNUP_INTERESTS_MAX} interests.`;
   return "";
 }
 
 export function signupInterestsCountLabel(count) {
-  return count >= SIGNUP_INTERESTS_MIN ? `${count} selected` : `${count} of ${SIGNUP_INTERESTS_MIN} minimum selected`;
+  return count > 0 ? `${count} selected` : "Optional";
 }

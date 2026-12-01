@@ -519,7 +519,7 @@ test(process.env.OLDTIME_PROFILE_PAGINATION_ONLY === "1"
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
-            minimumInterests: 3,
+            minimumInterests: 0,
             maximumInterests: 24,
             optionalOfficialFollow: true,
             interestIds: ["fitness", "running", "basketball", "yoga", "college", "nursing", "cybersecurity",
@@ -6548,17 +6548,11 @@ test(process.env.OLDTIME_PROFILE_PAGINATION_ONLY === "1"
     await signupPage.locator("#su-birthday").fill("2000-01-01");
     await signupPage.locator("#signup-form .signup-step:not([hidden]) .signup-next").click();
     await signupPage.locator(".signup-interests-step:not([hidden])").waitFor({ state: "visible" });
+    assert.match(await signupPage.locator(".signup-interests-step legend").innerText(), /Optional/i);
+    assert.equal((await signupPage.locator("#su-interest-count").innerText()).trim(), "Optional");
+    assert.equal((await signupPage.locator(".signup-step:not([hidden]) .signup-next").innerText()).trim(), "Skip for now");
     assert.match(await signupPage.locator(".signup-follow-oldtime").innerText(), /Optional/,
       "the @oldtime follow is clearly optional");
-    await signupPage.locator(".signup-interest-dropdown > summary").click();
-    const signupInterestChoices = signupPage.locator("[data-signup-interest]");
-    const selectedSignupInterests = await signupInterestChoices.evaluateAll(buttons =>
-      buttons.slice(0, 3).map(button => button.dataset.signupInterest)
-    );
-    for (let index = 0; index < selectedSignupInterests.length; index++) {
-      await signupInterestChoices.nth(index).click();
-    }
-    assert.equal((await signupPage.locator("#su-interest-count").innerText()).trim(), "3 selected");
     await signupPage.locator(".signup-step:not([hidden]) .signup-next").click();
     await signupPage.locator("#su-pass").waitFor({ state: "visible" });
     await signupPage.locator("#su-pass").fill("ValidPass123!");
@@ -6571,7 +6565,7 @@ test(process.env.OLDTIME_PROFILE_PAGINATION_ONLY === "1"
     assert.equal(submittedSignup?.username, "oldtime",
       "the browser should let the verified official claim reach the Cloudflare API");
     assert.equal(submittedSignup?.birthday, "2000-01-01");
-    assert.deepEqual(submittedSignup?.interests, selectedSignupInterests);
+    assert.deepEqual(submittedSignup?.interests, []);
     assert.equal(submittedSignup?.followOldtime, false);
     assert.equal(await signupPage.locator("#go").isDisabled(), true);
     assert.equal(await signupPage.locator("#go").textContent(), "Email sent");

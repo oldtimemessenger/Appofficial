@@ -281,7 +281,7 @@ async function register(request: Request, env: CloudflareEnv): Promise<Response>
   const body = await readJson(request);
   const parsed = body.ok ? RegisterAccountBody.safeParse(body.value) : null;
   if (!parsed?.success) {
-    return json({ error: "Check your details and choose at least 3 interests. Refresh Oldtime if the interest picker is missing." }, 400);
+    return json({ error: "Check your signup details and try again." }, 400);
   }
 
   const email = parsed.data.email.trim().toLowerCase();
@@ -737,7 +737,7 @@ async function handleRequest(
   if (path === "/auth/cognito/config" && request.method === "GET") return json({ enabled: false });
   if (path === "/auth/signup-policy" && request.method === "GET") {
     return withPublicEdgeCache(request, context, { ttlSeconds: 300, staleWhileRevalidateSeconds: 600 }, async () => json({
-      minimumInterests:3,maximumInterests:24,optionalOfficialFollow:true,interestIds:SIGNUP_INTEREST_IDS,
+      minimumInterests:0,maximumInterests:24,optionalOfficialFollow:true,interestIds:SIGNUP_INTEREST_IDS,
     }));
   }
   if (path === "/auth/register" && request.method === "POST") return register(request, env);

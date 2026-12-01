@@ -325,7 +325,10 @@ async function authRequest(endpoint, body, accessToken = null) {
   let result = {};
   try { result = await response.json(); } catch { /* handled by the status below */ }
   if (!response.ok) {
-    const error = new Error(result.error || "Secure sign-in failed. Try again.");
+    const message = response.status === 404 && endpoint === "login"
+      ? "Sign-in is temporarily unavailable. Refresh Oldtime and try again."
+      : result.error || "Secure sign-in failed. Try again.";
+    const error = new Error(message);
     error.status = response.status;
     throw error;
   }
@@ -4175,20 +4178,8 @@ export const api = {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a real email");
     if (!form.password || form.password.length < 8) throw new Error("Password needs at least 8 characters");
     const interests = [...new Set(Array.isArray(form.interests) ? form.interests.filter(value => typeof value === "string") : [])];
-    if (interests.length < 3 || interests.length > 24) throw new Error("Choose at least 3 different interests.");
+    if (interests.length > 24) throw new Error("Choose no more than 24 interests.");
     const version = ++authOperationVersion;
-    let policy;
-    try {
-      const response = await fetch(cloudApiUrl("/api/auth/signup-policy"), { signal: AbortSignal.timeout(12000) });
-      if (!response.ok) throw new Error("The signup server update is pending. Please try again after the release.");
-      policy = await response.json();
-    } catch (error) {
-      throw new Error(error.message || "Signup could not reach the server. Try again.");
-    }
-    if (version !== authOperationVersion) throw new Error("This signup was interrupted. Try again.");
-    if (policy.minimumInterests !== 3 || !Array.isArray(policy.interestIds) || interests.some(id => !policy.interestIds.includes(id))) {
-      throw new Error("Refresh Oldtime to load the current interest choices.");
-    }
     const auth = await authRequest("register", {
       email,
       username,

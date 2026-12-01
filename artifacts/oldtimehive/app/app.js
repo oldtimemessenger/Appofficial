@@ -118,7 +118,7 @@ import {
   passwordRecoveryResetMarkup,
   signupMarkup,
 } from "./auth-design.js";
-import { SIGNUP_INTERESTS_MIN, SIGNUP_INTERESTS_MAX, normalizeSignupInterests, signupInterestsError, signupInterestsCountLabel } from "./signup-interests.js";
+import { SIGNUP_INTERESTS_MAX, normalizeSignupInterests, signupInterestsError, signupInterestsCountLabel } from "./signup-interests.js";
 import { signupAgeError } from "./signup-age.js";
 import { completeCognitoSignIn, mountCognitoAction, beginCognitoSignIn, logoutAccount } from "./cognito-auth.js";
 import "./brand-selection.css";
@@ -4412,14 +4412,16 @@ function signup() {
   const interestCount = $("#su-interest-count");
   const paintInterests = () => {
     interestCount.textContent = signupInterestsCountLabel(signupInterests.size);
-    interestCount.classList.toggle("is-ready", signupInterests.size >= SIGNUP_INTERESTS_MIN);
+    interestCount.classList.toggle("is-ready", signupInterests.size > 0);
+    const next = document.querySelector(".signup-interests-step .signup-next");
+    if (next) next.textContent = signupInterests.size ? "Continue" : "Skip for now";
   };
   bindInterestPicker({
     root: $(".signup-interest-dropdown"),
     selected: signupInterests,
     catalog: PROFILE_INTERESTS,
     max: SIGNUP_INTERESTS_MAX,
-    min: SIGNUP_INTERESTS_MIN,
+    min: 0,
     attribute: "data-signup-interest",
     optionClass: "signup-interest",
     onChange: () => {
@@ -4437,7 +4439,7 @@ function signup() {
     "Enter the name you use in real life.",
     "Choose an email and a username for your account.",
     "Oldtime is for people 16 and older. Your birthday stays private.",
-    "Choose at least 3 interests to shape what you see first.",
+    "Interests are optional. Choose any now, or skip and add them later.",
     "Use at least 8 characters.",
   ];
   let currentStep = 0;

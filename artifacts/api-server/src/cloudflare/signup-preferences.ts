@@ -32,13 +32,14 @@ export const SIGNUP_INTEREST_IDS = [
 const preferences=z.object({
   interests:z.array(z.string().transform(value=>value.normalize("NFKC").trim().replace(/\s+/g," "))
     .pipe(z.string().min(1).max(40).refine(value=>!/[\u0000-\u001f\u007f<>]/u.test(value))))
-    .min(3).max(24).refine(values=>new Set(values.map(value=>value.toLowerCase())).size>=3),
+    .max(24).refine(values=>new Set(values.map(value=>value.toLowerCase())).size===values.length)
+    .optional().default([]),
   // A default-selected UI checkbox must still send an explicit affirmative.
   followOldtime:z.boolean().optional().default(false),
 });
 export function signupPreferences(input:unknown){
   const result=preferences.safeParse(input);
-  if(!result.success)throw new ApiError(400,"Choose at least 3 different interests to create your account.");
+  if(!result.success)throw new ApiError(400,"Check your signup details and try again.");
   const interests=[...new Map(result.data.interests.map(value=>[value.toLowerCase(),value])).values()];
   return {...result.data,interests};
 }
