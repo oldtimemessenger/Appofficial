@@ -106,6 +106,7 @@ test("profile header owner and visitor layouts at phone, tablet, and desktop wid
         const visitor = initial.users.find(person => person.id === "visitor-target");
         visitor.stats = { followerCount: 0 };
         visitor.statsFetchedAt = Date.now();
+        visitor.statsLoading = true; // A stale local flag must not block the authoritative refresh.
         if (!localStorage.getItem("oldtime-v1")) localStorage.setItem("oldtime-v1", JSON.stringify(initial));
         sessionStorage.clear();
         sessionStorage.setItem("oldtime-cloud-session-v1", JSON.stringify({ account: { id: initial.session }, accessToken: "a".repeat(43), expiresAt: Date.now() + 600_000 }));
@@ -130,6 +131,7 @@ test("profile header owner and visitor layouts at phone, tablet, and desktop wid
           const posts = await page.locator("[data-testid='profile-post-count']").innerText().catch(() => "");
           throw new Error(`${label} profile stats did not load as expected; stats=${JSON.stringify(stats)} postCount=${JSON.stringify(posts)}; ${error.message}`);
         }
+        if (process.env.OLDTIME_PROFILE_HEADER_COUNTS_ONLY === "1") continue;
         await page.waitForTimeout(1200); // let entrance motion and stats refresh settle
         const m = await page.evaluate(() => {
           const r = s => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };

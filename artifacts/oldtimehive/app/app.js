@@ -8616,7 +8616,7 @@ function profile(id) {
   const profileStatsUnavailable = api.authMode() === "cloud" && !profileStatsComplete &&
     Boolean(u.statsError) && !(profileStatsAuthMissing && hasCloudSession);
   const profileStatsLoading = api.authMode() === "cloud" && !profileStatsComplete && !profileStatsUnavailable;
-  if (api.authMode() === "cloud" && u.username && !u.statsLoading &&
+  if (api.authMode() === "cloud" && u.username &&
       (profileStatsMissing || Date.now() - (u.statsFetchedAt || 0) >= 15_000)) {
     const owner = api.cloudAccountId();
     void api.refreshCloudProfileStats(u.id, u.username).then(stats => {
