@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 // Real SFU transport test. The temporary provider app is deleted afterward;
 // its credential never enters the browser, source tree, or test output.
 test("real SFU delivers host and guest audio to receive-only listeners", {
-  skip: !process.env.CLOUDFLARE_API_TOKEN, timeout: 120_000,
+  skip: !process.env.CLOUDFLARE_API_TOKEN, timeout: 180_000,
 }, async t => {
   const account = "a996a99de07190e688aa6c935e5918b6";
   const appsUrl = `https://api.cloudflare.com/client/v4/accounts/${account}/calls/apps`;
@@ -90,7 +90,7 @@ document.getElementById("join").onclick=()=>window.radio.joinStation(window.stat
   const port = server.httpServer.address().port;
   const browser = await chromium.launch({
     executablePath: "/repl/tools/bin/chromium",
-    args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"],
+    args: ["--no-sandbox"],
   });
   t.after(() => browser.close());
   const pages = [];
@@ -99,6 +99,11 @@ document.getElementById("join").onclick=()=>window.radio.joinStation(window.stat
     pages.push(page);
     await page.addInitScript(({ user, usage }) => {
       window.captures = 0;
+      const NativeAudioContext = window.AudioContext;
+      window.audioContexts = [];
+      window.AudioContext = class extends NativeAudioContext {
+        constructor(...args) { super(...args); window.audioContexts.push(this); }
+      };
       const Peer = window.RTCPeerConnection;
       window.RTCPeerConnection = class extends Peer { constructor(...args) { super(...args); window.peer = this; } };
       navigator.mediaDevices.getUserMedia = async () => {
@@ -154,9 +159,49 @@ document.getElementById("join").onclick=()=>window.radio.joinStation(window.stat
       console.log("SFU diagnostic", JSON.stringify({ edgeErrors, peer: await page.evaluate(() => ({ connection: window.peer.connectionState, ice: window.peer.iceConnectionState, signaling: window.peer.signalingState, error: window.radio.errorMessage })) }));
       throw error;
     });
+    await page.waitForFunction(() => [...document.querySelectorAll("audio")]
+      .some(element => element.srcObject && !element.muted && !element.paused && element.readyState >= 2));
   }
   assert.equal(await pages[2].evaluate(() => window.captures), 0);
   assert.equal(await pages[2].evaluate(() => window.peer.getSenders().filter(sender => sender.track).length), 0);
+  // A suspended Web Audio graph must not silence native listener playback.
+  await pages[2].evaluate(async () => {
+    window.blockLivePlayback = true;
+    const originalPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() {
+      if (window.blockLivePlayback && this.srcObject) {
+        this.autoplay = false;
+        this.pause();
+        return Promise.reject(new DOMException("User activation required", "NotAllowedError"));
+      }
+      return originalPlay.call(this);
+    };
+    window.radio.leaveStation();
+  });
+  await pages[2].click("#join");
+  await pages[2].waitForFunction(() => window.peer.connectionState === "connected");
+  for (const track of published.values()) {
+    await pages[2].evaluate(track => window.socket.emit("sfu:track_published", track), track);
+  }
+  await pages[2].waitForFunction(() => window.radio.playbackBlocked);
+  await pages[2].evaluate(() => {
+    const retry = document.createElement("button");
+    retry.id = "resume-playback";
+    retry.textContent = "Enable live audio";
+    retry.onclick = () => {
+      window.blockLivePlayback = false;
+      void window.radio.resumePlayback();
+    };
+    document.body.appendChild(retry);
+  });
+  await pages[2].click("#resume-playback");
+  await pages[2].waitForFunction(() => !window.radio.playbackBlocked &&
+    [...document.querySelectorAll("audio")].some(element => element.srcObject && !element.muted && !element.paused && element.readyState >= 2));
+  await pages[2].evaluate(async () => {
+    await Promise.all(window.audioContexts.map(context => context.suspend()));
+  });
+  assert.equal(await pages[2].evaluate(() => [...document.querySelectorAll("audio")]
+    .filter(element => element.srcObject).every(element => !element.muted && !element.paused)), true);
   const previousHost = published.get("host");
   const previousMids = await Promise.all(pages.slice(1).map(page => page.evaluate(() =>
     window.peer.getTransceivers().map(transceiver => transceiver.mid))));

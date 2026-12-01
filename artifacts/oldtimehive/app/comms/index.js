@@ -11,6 +11,7 @@ import {
 import { BasicCallImageAdjustmentEngine, IMAGE_ADJUSTMENT_CONTROLS } from "../basic-image-adjustments.js";
 import { openVoiceNote, closeVoiceNote, voiceBody, bindVoice } from "./voice-notes.js";
 import { maintainSignalConnection } from "./signaling.js";
+import { bindCallVideoPlayback } from "./call-video-playback.js";
 
 const CALL_EXTRA_SVGS = {
   screenShare: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M12 13V8.5"/><path d="m9.5 11 2.5-2.5 2.5 2.5"/></svg>`,
@@ -526,8 +527,14 @@ function attachStreams(root, call) {
   const remoteAudio = root.querySelector("#ot-remote-audio");
   const enableAudio = root.querySelector("#ot-audio-enable");
   const local = root.querySelector("#ot-local");
-  if (remote && remote.srcObject !== call.remoteStream) remote.srcObject = call.remoteStream;
-  if (remote) remote.muted = true;
+  bindCallVideoPlayback(remote, call.remoteStream, (hasVideo, hasTrack) => {
+    // A live track must stay visible while its first frame loads; hiding it
+    // until videoWidth changes can itself prevent autoplay on mobile Safari.
+    remote.hidden = !hasTrack;
+    const avatar = root.querySelector(".ot-call-avatar");
+    if (avatar) avatar.hidden = hasVideo;
+    root.querySelector(".ot-call-active")?.classList.toggle("has-remote-video", hasVideo);
+  });
   if (remoteAudio && remoteAudio.srcObject !== call.remoteStream) remoteAudio.srcObject = call.remoteStream;
   if (remoteAudio && call.phase !== "incoming" && call.remoteStream?.getAudioTracks().length) {
     remoteAudio.play().then(() => {
@@ -543,20 +550,11 @@ function attachStreams(root, call) {
     (call.screenSharing && call.screenStream) ||
     (call.processedStream && call.processedStream.getVideoTracks().some(t => t.readyState === "live") ? call.processedStream : null) ||
     call.localStream;
-  if (local && activeLocalPreview && local.srcObject !== activeLocalPreview) {
-    local.srcObject = activeLocalPreview;
-  }
+  bindCallVideoPlayback(local, activeLocalPreview);
   if (local) {
     // Only CSS-mirror raw front camera; processed canvas already handles mirror cleanly
     const shouldMirror = !call.screenSharing && !call.processedStream && call.facing !== "environment";
     local.classList.toggle("is-mirrored", shouldMirror);
-  }
-  if (remote) {
-    const hasVideo = call.remoteStream?.getVideoTracks().some(track => track.readyState === "live");
-    remote.hidden = !hasVideo;
-    const avatar = root.querySelector(".ot-call-avatar");
-    if (avatar) avatar.hidden = !!hasVideo;
-    root.querySelector(".ot-call-active")?.classList.toggle("has-remote-video", !!hasVideo);
   }
   if (local) {
     const hasLiveLocal = activeLocalPreview?.getVideoTracks().some(track => track.readyState === "live");

@@ -251,7 +251,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       const mixDest = ctx.createMediaStreamDestination();
 
       masterGain.connect(analyser);
-      masterGain.connect(ctx.destination);
+      masterGain.connect(mixDest);
 
       audioCtxRef.current = ctx;
       masterGainRef.current = masterGain;
@@ -259,46 +259,64 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
       mixDestRef.current = mixDest;
     }
     if (audioCtxRef.current && audioCtxRef.current.state !== "running" && audioCtxRef.current.state !== "closed") {
-      void audioCtxRef.current.resume()
-        .then(() => setPlaybackBlocked(audioCtxRef.current?.state !== "running"))
-        .catch(() => setPlaybackBlocked(true));
+      // Playback uses native media elements independently of this optional
+      // visualization/recording graph, which iOS can suspend in the background.
+      void audioCtxRef.current.resume().catch(() => {});
     }
     return audioCtxRef.current;
   }, []);
 
   const resumePlayback = useCallback(async () => {
+    // Start every play() within the tap handler, before awaiting anything:
+    // waiting for AudioContext.resume() can lose Safari's user activation.
+    const elements = [...remoteAudioElsRef.current.values()];
+    const playing = elements.map(element => {
+      element.muted = false;
+      return element.play();
+    });
     const ctx = ensureAudioGraph();
-    if (!ctx) return;
-    try {
-      await ctx.resume();
-      await Promise.all([...remoteAudioElsRef.current.values()].map(element => element.play()));
-      setPlaybackBlocked(ctx.state !== "running");
-    } catch {
-      setPlaybackBlocked(true);
-    }
+    if (ctx) void ctx.resume().catch(() => {});
+    await Promise.allSettled(playing);
+    setPlaybackBlocked([...remoteAudioElsRef.current.values()].some(element => element.paused || element.muted || Boolean(element.error)));
   }, [ensureAudioGraph]);
 
   // Attach a remote speaker stream into playback + visualizer + host's local 3-track recorder mix
   const attachRemoteStream = useCallback((streamId: string, stream: MediaStream) => {
-    const ctx = ensureAudioGraph();
-    if (!ctx || !masterGainRef.current || !mixDestRef.current) return;
-    if (remoteSourceNodesRef.current.has(streamId)) return;
+    if (remoteAudioElsRef.current.has(streamId)) return;
 
-    // Hidden muted audio element helps Chrome/Safari activate WebRTC remote MediaStream audio
+    // Native audible WebRTC playback works independently of a suspended Web
+    // Audio context. Never mute the only native playback path on mobile Safari.
     const el = document.createElement("audio");
     el.srcObject = stream;
-    el.muted = true;
+    el.muted = false;
+    el.autoplay = true;
     el.hidden = true;
     el.setAttribute("playsinline", "true");
     document.body.appendChild(el);
-    void el.play().catch(() => {});
     remoteAudioElsRef.current.set(streamId, el);
+    const updatePlaybackState = () => {
+      if (remoteAudioElsRef.current.get(streamId) !== el) return;
+      setPlaybackBlocked([...remoteAudioElsRef.current.values()].some(element => element.paused || element.muted || Boolean(element.error)));
+    };
+    el.onplaying = updatePlaybackState;
+    el.onpause = updatePlaybackState;
+    el.onerror = updatePlaybackState;
+    void el.play().then(updatePlaybackState, updatePlaybackState);
 
-    const src = ctx.createMediaStreamSource(stream);
-    src.connect(masterGainRef.current);
-    src.connect(mixDestRef.current);
-    remoteSourceNodesRef.current.set(streamId, src);
+    // Keep remote audio in the host recording and visualizer, but do not also
+    // send it through ctx.destination: that would play each speaker twice.
+    const ctx = ensureAudioGraph();
+    if (ctx && masterGainRef.current && analyserRef.current && mixDestRef.current) {
+      const src = ctx.createMediaStreamSource(stream);
+      src.connect(masterGainRef.current);
+      remoteSourceNodesRef.current.set(streamId, src);
+    }
   }, [ensureAudioGraph]);
+
+  useEffect(() => {
+    const volume = fadeWarningSeconds === null ? 1 : Math.max(0.05, Math.min(1, fadeWarningSeconds / 30));
+    for (const element of remoteAudioElsRef.current.values()) element.volume = volume;
+  }, [fadeWarningSeconds]);
 
   // Mix and record compressed audio on the host's device, never on a recording server.
   const startLocalRecording = useCallback(() => {
@@ -687,6 +705,7 @@ export function useLiveRadio(callbacks: RadioHostCallbacks) {
     }
 
     setFadeWarningSeconds(null);
+    setPlaybackBlocked(false);
     setAudioLevels({});
     setHandRaised(false);
     setSpeakers([]);
