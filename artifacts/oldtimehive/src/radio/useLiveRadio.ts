@@ -8,6 +8,7 @@ import type {
   RadioRole,
   RadioSpeaker,
   RadioStationSummary,
+  RecordingVisibility,
   RadioUsage,
   StationVisibility,
 } from "./types";
@@ -111,6 +112,7 @@ function playSoundboardEffect(ctx: AudioContext | null, kind?: string) {
 export interface CreateStationInput {
   title: string;
   visibility: StationVisibility;
+  recordingVisibility: RecordingVisibility;
   coverUrl: string;
   recordEnabled: boolean;
 }

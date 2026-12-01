@@ -233,6 +233,7 @@ export function openFacepopCapture({
   esc = fallbackEsc,
   openEmojiPicker,
   toast = () => {},
+  saveRemotely = null,
   onSaved = () => {},
 } = {}) {
   document.querySelector(".facepop-overlay")?.remove();
@@ -440,23 +441,37 @@ export function openFacepopCapture({
     if (!cameraAvailable) void startCamera();
   };
 
-  overlay.querySelector("[data-fp-post]").onclick = () => {
-    if (!capturedDataUrl) return;
-    const saved = savePostFacepop(postId, {
+  const postButton = overlay.querySelector("[data-fp-post]");
+  let saving = false;
+  postButton.onclick = async () => {
+    if (!capturedDataUrl || saving) return;
+    saving = true;
+    postButton.disabled = true;
+    postButton.textContent = "Posting…";
+    const entry = {
       authorId: author.id || "",
       username: author.username || "member",
       displayName: author.name || author.username || "Member",
       emoji: selectedEmoji,
       photoUrl: capturedDataUrl,
       createdAt: Date.now(),
-    });
-    if (!saved) {
-      toast("Couldn’t save your Facepop.");
-      return;
+    };
+    try {
+      const saved = typeof saveRemotely === "function"
+        ? await saveRemotely(entry)
+        : savePostFacepop(postId, entry);
+      if (saved === false || (typeof saveRemotely !== "function" && !saved)) {
+        throw new Error("Couldn’t save your Facepop.");
+      }
+      toast("Facepop added!");
+      close();
+      onSaved(saved && typeof saved === "object" ? saved : entry);
+    } catch (error) {
+      postButton.disabled = false;
+      postButton.textContent = "Post Facepop";
+      saving = false;
+      toast(error?.message || "Couldn’t save your Facepop.");
     }
-    toast("Facepop added!");
-    close();
-    onSaved(saved);
   };
 
   void startCamera();

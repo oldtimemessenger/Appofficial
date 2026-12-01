@@ -173,8 +173,10 @@ export function renderHomeStoryCarousel(groups, {
     const newest = group.items[0];
     const count = group.items.length;
     const isCf = Boolean(group.isCloseFriends);
+    let activeNow = false;
+    try { activeNow = typeof isOnline === "function" && isOnline(group) === true; } catch {}
     const displayName = String(group.person?.name || group.name || group.person?.username || "Member").trim().split(/\s+/)[0] || "Member";
-    const ariaLabel = `${group.name}, ${count} ${count === 1 ? "story" : "stories"}. Open story`;
+    const ariaLabel = `${group.name}${activeNow ? ", active now" : ""}, ${count} ${count === 1 ? "story" : "stories"}. Open story`;
     return `<div class="home-story-carousel-item" role="listitem">
       <div class="home-story-carousel-avatar-wrap">
         <button type="button" class="home-story-carousel-trigger has-ring${isCf ? " is-close-friends" : ""}${group.freshCount ? " is-fresh" : ""}${count > 1 ? " is-stacked" : ""}" data-home-story-carousel-open="${esc(group.authorId)}" data-home-story-item="${esc(newest?.id || "")}" aria-label="${esc(ariaLabel)}">
@@ -182,6 +184,7 @@ export function renderHomeStoryCarousel(groups, {
             <span class="home-story-carousel-photo">${avatarMarkup(group.person)}</span>
           </span>
         </button>
+        ${activeNow ? `<span class="home-story-carousel-status" aria-hidden="true" title="Active now"></span>` : ""}
       </div>
       <span class="home-story-carousel-name">${esc(displayName)}</span>
     </div>`;

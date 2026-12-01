@@ -21,6 +21,13 @@ test("deletion removes only the owner, revokes sessions and durably queues media
     const required = columns.filter(c => c.name in media || c.notnull && c.dflt_value === null);
     sql.prepare(`INSERT INTO user_media_assets(${required.map(c=>c.name).join(",")}) VALUES(${required.map(()=>"?").join(",")})`).run(...required.map(c=>media[c.name] ?? "fixture") as any[]);
     sql.prepare("INSERT INTO media_references(user_id,target_type,target_id,media_id) VALUES(?,?,?,?)").run("other","post","reference","media");
+    sql.prepare(`INSERT INTO stations
+      (id,host_id,title,visibility,status,recording_visibility,recording_url,started_at,ended_at)
+      VALUES(?,?,?,?,?,?,?,?,?)`)
+      .run("owner-radio","owner","Episode","public","ended","private","/api/radio/recordings/owner-radio/audio",Date.now()-10000,Date.now());
+    sql.prepare(`INSERT INTO radio_recording_facepops
+      (id,station_id,user_id,emoji,object_key,created_at) VALUES(?,?,?,?,?,?)`)
+      .run("other-facepop","owner-radio","other","😂","radio-facepops/other-facepop.img",Date.now());
     function prepare(query:string):Statement {
       let values:unknown[]=[];
       return {bind(...input){values=input;return this;},
@@ -37,9 +44,11 @@ test("deletion removes only the owner, revokes sessions and durably queues media
     assert.equal(sql.prepare("SELECT count(*) AS n FROM sessions WHERE user_id='owner'").get()?.n,0);
     assert.equal(sql.prepare("SELECT count(*) AS n FROM users WHERE id='other'").get()?.n,1);
     assert.equal(sql.prepare("SELECT count(*) AS n FROM r2_deletion_queue WHERE object_key='owner/photo.jpg'").get()?.n,1);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM r2_deletion_queue WHERE object_key='radio-recordings/owner-radio.audio'").get()?.n,1);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM r2_deletion_queue WHERE object_key='radio-facepops/other-facepop.img'").get()?.n,1);
     assert.equal(sql.prepare("SELECT count(*) AS n FROM user_media_assets WHERE user_id='owner'").get()?.n,0);
     await deleteOwnAccount(db,"owner");
-    assert.equal(sql.prepare("SELECT count(*) AS n FROM r2_deletion_queue").get()?.n,1);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM r2_deletion_queue").get()?.n,3);
   } finally { sql.close(); }
 });
 

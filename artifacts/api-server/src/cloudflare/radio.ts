@@ -19,6 +19,12 @@ import {
   listActiveStationCounts,
   type RadioRoomNamespace,
 } from "./RadioRoomDO";
+import {
+  canViewRecording,
+  radioRecordingPlayback,
+  radioRecordingSocialRequest,
+  type RecordingAudience,
+} from "./radio-recordings";
 
 export interface RadioWorkerEnv {
   DB: Database;
@@ -130,6 +136,8 @@ export async function canViewStation(
   return Boolean(relation);
 }
 
+export { canViewRecording };
+
 export async function radioWebSocketUpgrade(request: Request, env: RadioWorkerEnv, path: string): Promise<Response> {
   const match = /^\/radio\/stations\/([a-f0-9-]{36})\/ws$/i.exec(path);
   if (!match) throw new ApiError(404, "Station not found.");
@@ -197,69 +205,6 @@ export async function radioSignedRecordingUpload(request: Request, env: RadioWor
   return json({ ok: true, recordingUrl, size: payload.byteLength, contentType });
 }
 
-export async function radioRecordingPlayback(request: Request, env: RadioWorkerEnv, path: string): Promise<Response> {
-  const match = /^\/radio\/recordings\/([a-f0-9-]{36})\/audio$/i.exec(path);
-  if (!match || !["GET", "HEAD"].includes(request.method)) throw new ApiError(404, "Recording not found.");
-  const stationId = match[1];
-  const station = await env.DB.prepare(`
-    SELECT id, host_id, visibility, recording_mime FROM stations WHERE id = ? LIMIT 1
-  `).bind(stationId).first<{ id: string; host_id: string; visibility: "friends" | "public"; recording_mime?: string }>();
-  if (!station) throw new ApiError(404, "Recording not found.");
-
-  const objectKey = `radio-recordings/${stationId}.audio`;
-  const head = await r2Bucket(env).head(objectKey);
-  if (!head) throw new ApiError(404, "Audio file not found.");
-
-  const contentType = head.httpMetadata?.contentType || station.recording_mime || "audio/webm";
-  const rangeHeader = request.headers.get("range");
-  if (request.method === "HEAD") {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        "content-type": contentType,
-        "content-length": String(head.size),
-        "accept-ranges": "bytes",
-        "cache-control": "private, max-age=3600",
-      },
-    });
-  }
-
-  if (rangeHeader) {
-    const m = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-    if (m) {
-      const start = m[1] ? Number(m[1]) : 0;
-      const end = m[2] ? Math.min(head.size - 1, Number(m[2])) : head.size - 1;
-      if (start >= 0 && start <= end && end < head.size) {
-        const length = end - start + 1;
-        const partial = await r2Bucket(env).get(objectKey, { range: { offset: start, length } });
-        if (!partial) throw new ApiError(404, "Audio file not found.");
-        return new Response(partial.body, {
-          status: 206,
-          headers: {
-            "content-type": contentType,
-            "content-length": String(length),
-            "content-range": `bytes ${start}-${end}/${head.size}`,
-            "accept-ranges": "bytes",
-            "cache-control": "private, max-age=3600",
-          },
-        });
-      }
-    }
-  }
-
-  const obj = await r2Bucket(env).get(objectKey);
-  if (!obj) throw new ApiError(404, "Audio file not found.");
-  return new Response(obj.body, {
-    status: 200,
-    headers: {
-      "content-type": contentType,
-      "content-length": String(obj.size),
-      "accept-ranges": "bytes",
-      "cache-control": "private, max-age=3600",
-    },
-  });
-}
-
 export async function radioCoverPlayback(request: Request, env: RadioWorkerEnv, path: string): Promise<Response> {
   const match = /^\/radio\/covers\/([a-f0-9-]{36})\/image$/i.exec(path);
   if (!match || !["GET", "HEAD"].includes(request.method)) throw new ApiError(404, "Cover not found.");
@@ -309,6 +254,13 @@ export async function radioRequest(
   userId: string,
   path: string,
 ): Promise<Response> {
+  const recordingMatch = /^\/radio\/recordings\/[a-f0-9-]{36}\/audio$/i.test(path);
+  if (recordingMatch && ["GET", "HEAD"].includes(request.method)) {
+    return radioRecordingPlayback(request, env, path, userId);
+  }
+  const recordingResponse = await radioRecordingSocialRequest(request, env, userId, path);
+  if (recordingResponse) return recordingResponse;
+
   // 1. Daily Air-Time Usage
   if (path === "/radio/usage" && request.method === "GET") {
     const usage = await getUserDailyAirTime(env.DB, userId);
@@ -345,6 +297,7 @@ export async function radioRequest(
       cover_url: string;
       visibility: "friends" | "public";
       status: "live" | "ended";
+      recording_visibility: RecordingAudience;
       record_enabled: number;
       recording_url: string | null;
       recording_duration_sec: number;
@@ -358,7 +311,7 @@ export async function radioRequest(
     }>(
       env.DB,
       `SELECT
-        s.id, s.host_id, s.title, s.cover_url, s.visibility, s.status,
+        s.id, s.host_id, s.title, s.cover_url, s.visibility, s.status, s.recording_visibility,
         s.record_enabled, s.recording_url, s.recording_duration_sec, s.waveform_json,
         s.peak_listeners, s.started_at, s.ended_at,
         u.username AS host_username, u.display_name AS host_display_name, a.data AS host_state
@@ -372,10 +325,13 @@ export async function radioRequest(
 
     const visible: typeof allStations = [];
     for (const st of allStations) {
-      if (filter === "friends" && st.visibility !== "friends") continue;
-      if (filter === "public" && st.visibility !== "public") continue;
-      if (await canViewStation(env.DB, userId, st)) {
-        visible.push(st);
+      if (st.status === "live") {
+        if (filter !== "all" && st.visibility !== filter) continue;
+        if (await canViewStation(env.DB, userId, st)) visible.push(st);
+      } else if (st.recording_url) {
+        if (filter === "friends") continue;
+        if (filter === "public" && st.recording_visibility !== "public") continue;
+        if (await canViewRecording(env.DB, userId, st)) visible.push(st);
       }
     }
 
@@ -404,6 +360,7 @@ export async function radioRequest(
         title: st.title,
         coverUrl: st.cover_url || "/radio-covers/midnight-fm.jpg",
         visibility: st.visibility,
+        recordingVisibility: st.recording_visibility || "private",
         status: st.status,
         recordEnabled: Boolean(st.record_enabled),
         recordingUrl: st.recording_url,
@@ -441,6 +398,7 @@ export async function radioRequest(
       throw new ApiError(400, "Enter a station title (at least 2 characters).");
     }
     const visibility: "friends" | "public" = input?.visibility === "friends" ? "friends" : "public";
+    const recordingVisibility: RecordingAudience = input?.recordingVisibility === "public" ? "public" : "private";
     const coverUrl = sanitizeCoverUrl(input?.coverUrl);
     const recordEnabled = Boolean(input?.recordEnabled);
     const now = Date.now();
@@ -463,9 +421,9 @@ export async function radioRequest(
     }
 
     await env.DB.prepare(`
-      INSERT INTO stations (id, host_id, title, cover_url, visibility, status, record_enabled, peak_listeners, started_at)
-      VALUES (?, ?, ?, ?, ?, 'live', ?, 1, ?)
-    `).bind(id, userId, title, coverUrl, visibility, recordEnabled ? 1 : 0, now).run();
+      INSERT INTO stations (id, host_id, title, cover_url, visibility, recording_visibility, status, record_enabled, peak_listeners, started_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'live', ?, 1, ?)
+    `).bind(id, userId, title, coverUrl, visibility, recordingVisibility, recordEnabled ? 1 : 0, now).run();
 
     await env.DB.prepare(`
       INSERT INTO station_participants (station_id, user_id, role, hand_raised, is_muted, joined_at, last_heartbeat_at)
@@ -479,6 +437,7 @@ export async function radioRequest(
         title,
         coverUrl,
         visibility,
+        recordingVisibility,
         status: "live",
         recordEnabled,
         startedAt: now,

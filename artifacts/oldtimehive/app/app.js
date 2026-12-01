@@ -3861,6 +3861,23 @@ function liveRadioCallbacks() {
         avatar: me.avatar || "",
       };
     },
+    openFacepop: ({ stationId, save, onSaved }) => {
+      const me = api.me() || {};
+      const authorId = me.cloudAccountId || me.id || "";
+      openFacepopCapture({
+        postId: `radio-${stationId}`,
+        author: {
+          id: authorId,
+          username: me.username || "member",
+          name: me.name || me.username || "Member",
+        },
+        esc,
+        openEmojiPicker,
+        toast,
+        saveRemotely: entry => save({ emoji: entry.emoji, photoDataUrl: entry.photoUrl }),
+        onSaved,
+      });
+    },
     onOpenVerification: () => {
       void navigateFromDrawer("blue-badge");
     },
@@ -4616,6 +4633,9 @@ function updates() {
         },
       })
     : "";
+  const storyRadioMountMarkup = homeView === "nearby"
+    ? ""
+    : `<div id="oldtime-radio-bar-mount" data-managed-slot></div>`;
   const areas = nearbyAreas();
   const allAreaCount = areas.reduce((sum, area) => sum + area.count, 0);
   const cloudStatus = api.cloudFeedStatus();
@@ -4700,7 +4720,7 @@ function updates() {
       ? posts.map(post => homeTimelinePostCard(post)).join("") || cloudEmpty || homeEmpty
       : posts.map((post, index) => postCard(post, "main") + (index === 2 && posts.length >= 4 ? `<div class="ev-feed-slot" id="ev-feed-slot" data-ev-slot data-managed-slot></div>` : "")).join("") || cloudEmpty || homeEmpty;
       shell(`<section class="screen on home-screen" data-places-view="${homeView === "nearby"}" data-rectangle-feed="${rectangularHomeFeed}" data-home-reference-feed="${rectangularHomeFeed}" data-scroll-context="home:${homeView}:${homeTopic}">
-        <div class="feed" id="feed" data-scroll-preserve="home-feed">${homeView === "nearby" ? "" : `<div id="oldtime-radio-bar-mount" data-managed-slot></div>`}${homeStoryCarouselMarkup}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
+        <div class="feed" id="feed" data-scroll-preserve="home-feed">${rectangularHomeFeed ? `<div class="home-story-audio-header">${homeStoryCarouselMarkup}${storyRadioMountMarkup}</div>` : ""}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
     ${homeView === "nearby" ? "" : `<header class="home-discovery-header">
       <div class="home-primary-row">
         ${rectangularHomeFeed ? "" : homeStoriesMarkup}
@@ -4712,6 +4732,7 @@ function updates() {
           <button class="icon home-profile-shortcut" type="button" data-tab="profile" aria-label="Your profile" title="Your profile" data-testid="button-home-profile">${ic.friends}</button>
         </span>
       </div>
+      ${rectangularHomeFeed ? "" : `<div class="home-story-audio-header">${storyRadioMountMarkup}</div>`}
     </header>`}
   </section>`);
   syncLiveRadioMount(homeView === "nearby" ? null : app.querySelector("#oldtime-radio-bar-mount"), liveRadioCallbacks());

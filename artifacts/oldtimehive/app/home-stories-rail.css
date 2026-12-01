@@ -157,6 +157,19 @@
   margin-bottom: 0;
 }
 
+#app .home-screen .home-story-audio-header {
+  width: 100%;
+  min-width: 0;
+  background: #fff;
+  border-bottom: 1px solid rgba(17, 19, 24, 0.08);
+  overflow: hidden;
+}
+
+#app .home-screen .home-story-audio-header > #oldtime-radio-bar-mount {
+  width: 100%;
+  min-width: 0;
+}
+
 #app .home-screen .home-story-carousel-track {
   display: flex;
   align-items: flex-start;

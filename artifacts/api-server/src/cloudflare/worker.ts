@@ -62,7 +62,6 @@ import type { PulsePresenceNamespace } from "./PulsePresenceDO";
 import {
   isRadioPath,
   radioCoverPlayback,
-  radioRecordingPlayback,
   radioRequest,
   radioSignedRecordingUpload,
   radioWebSocketUpgrade,
@@ -834,9 +833,6 @@ async function handleRequest(
     }
     if (/^\/radio\/recordings\/[a-f0-9-]{36}\/upload$/i.test(path) && request.method === "PUT") {
       return radioSignedRecordingUpload(request, env, path);
-    }
-    if (/^\/radio\/recordings\/[a-f0-9-]{36}\/audio$/i.test(path) && ["GET", "HEAD"].includes(request.method)) {
-      return radioRecordingPlayback(request, env, path);
     }
     if (/^\/radio\/covers\/[a-f0-9-]{36}\/image$/i.test(path) && ["GET", "HEAD"].includes(request.method)) {
       return withPublicEdgeCache(request, context, { ttlSeconds: 86400, immutable: true }, () => radioCoverPlayback(request, env, path));

@@ -1,4 +1,5 @@
 export type StationVisibility = "friends" | "public";
+export type RecordingVisibility = "private" | "public";
 export type RadioRole = "host" | "speaker" | "listener";
 
 export interface RadioHostSummary {
@@ -15,6 +16,7 @@ export interface RadioStationSummary {
   title: string;
   coverUrl: string;
   visibility: StationVisibility;
+  recordingVisibility: RecordingVisibility;
   status: "live" | "ended";
   recordEnabled: boolean;
   recordingUrl: string | null;
@@ -121,4 +123,9 @@ export interface RadioHostCallbacks {
   getCurrentUser: () => { id: string; username: string; displayName: string; avatar: string } | null;
   onOpenVerification?: () => void;
   onToast?: (message: string) => void;
+  openFacepop?: (options: {
+    stationId: string;
+    save: (entry: { emoji: string; photoDataUrl: string }) => Promise<void>;
+    onSaved: () => void;
+  }) => void;
 }

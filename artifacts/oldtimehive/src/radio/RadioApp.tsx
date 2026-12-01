@@ -15,9 +15,7 @@ import {
   Mic,
   MicOff,
   MoreHorizontal,
-  Pause,
   Pin,
-  Play,
   Radio,
   SendHorizontal,
   Share2,
@@ -31,10 +29,12 @@ import {
   RADIO_CHAT_QUICK_CHIPS,
   RADIO_COVER_PRESETS,
   RADIO_STICKERS,
+  type RecordingVisibility,
   type RadioHostCallbacks,
   type RadioStationSummary,
   type StationVisibility,
 } from "./types";
+import { RadioEpisodeCard } from "./RadioEpisodeCard";
 import { useLiveRadio } from "./useLiveRadio";
 import "./radio.css";
 
@@ -61,128 +61,6 @@ function initialsOf(name: string): string {
 function resolveRadioCoverSrc(url?: string | null): string {
   const raw = url || RADIO_COVER_PRESETS[0].url;
   return raw === "/radio-covers/midnight-fm.jpg" ? "/radio-covers/midnight-fm.jpg?v=2" : raw;
-}
-
-/**
- * Playable Radio Episode Card rendered inside the Home Feed with an interactive
- * 48-bar waveform scrub bar streaming directly from Cloudflare R2.
- */
-export function RadioEpisodeCard({ episode }: { episode: RadioStationSummary }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(episode.recordingDurationSec || 1);
-
-  const bars = useMemo(() => {
-    if (episode.waveform && episode.waveform.length >= 16) return episode.waveform.slice(0, 48);
-    return Array.from({ length: 48 }, (_, i) =>
-      Number((0.22 + 0.68 * Math.abs(Math.sin(i * 0.48 + 0.8))).toFixed(2)),
-    );
-  }, [episode.waveform]);
-
-  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-
-  useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    const onTime = () => setCurrentTime(el.currentTime || 0);
-    const onMeta = () => {
-      if (Number.isFinite(el.duration) && el.duration > 0) setDuration(el.duration);
-    };
-    const onEnded = () => {
-      setPlaying(false);
-      setCurrentTime(0);
-    };
-    el.addEventListener("timeupdate", onTime);
-    el.addEventListener("loadedmetadata", onMeta);
-    el.addEventListener("ended", onEnded);
-    return () => {
-      el.removeEventListener("timeupdate", onTime);
-      el.removeEventListener("loadedmetadata", onMeta);
-      el.removeEventListener("ended", onEnded);
-    };
-  }, []);
-
-  const togglePlay = () => {
-    const el = audioRef.current;
-    if (!el || !episode.recordingUrl) return;
-    if (playing) {
-      el.pause();
-      setPlaying(false);
-    } else {
-      void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-    }
-  };
-
-  const seekAtClientX = (clientX: number, rect: DOMRect) => {
-    const el = audioRef.current;
-    if (!el || !duration) return;
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    el.currentTime = ratio * duration;
-    setCurrentTime(ratio * duration);
-  };
-
-  return (
-    <article className="ot-radio-episode-card" aria-label={`Recorded radio episode ${episode.title}`}>
-      <audio ref={audioRef} src={episode.recordingUrl || undefined} preload="metadata" />
-      <div className="ot-radio-episode-top">
-        <img
-          src={resolveRadioCoverSrc(episode.coverUrl)}
-          alt={episode.title}
-          referrerPolicy="no-referrer"
-          className="ot-radio-episode-cover"
-        />
-        <div className="ot-radio-episode-info">
-          <h3 className="ot-radio-episode-title">{episode.title}</h3>
-          <div className="ot-radio-episode-meta">
-            <span>{episode.host.displayName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{episode.visibility === "friends" ? "Friends Only" : "Public Episode"}</span>
-            <span aria-hidden="true">·</span>
-            <span>{episode.tunedInCount} tuned in</span>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="ot-radio-play-btn"
-          onClick={togglePlay}
-          aria-label={playing ? "Pause radio episode" : "Play radio episode"}
-        >
-          {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" style={{ marginLeft: 2 }} />}
-        </button>
-      </div>
-
-      <div className="ot-radio-scrub-wrap">
-        <div
-          className="ot-radio-waveform-scrub"
-          role="slider"
-          aria-label="Scrub episode audio"
-          aria-valuemin={0}
-          aria-valuemax={Math.round(duration)}
-          aria-valuenow={Math.round(currentTime)}
-          tabIndex={0}
-          onClick={(e) => seekAtClientX(e.clientX, e.currentTarget.getBoundingClientRect())}
-          onPointerMove={(e) => {
-            if (e.buttons === 1) seekAtClientX(e.clientX, e.currentTarget.getBoundingClientRect());
-          }}
-        >
-          {bars.map((amp, idx) => {
-            const barRatio = (idx + 0.5) / bars.length;
-            return (
-              <span
-                key={idx}
-                className={`ot-radio-wave-bar${barRatio <= progress ? " is-played" : ""}`}
-                style={{ height: `${Math.max(18, Math.round(amp * 100))}%` }}
-              />
-            );
-          })}
-        </div>
-        <span className="ot-radio-time-readout">
-          {formatClock(currentTime)} / {formatClock(duration)}
-        </span>
-      </div>
-    </article>
-  );
 }
 
 interface RadioAppProps {
@@ -325,6 +203,7 @@ export function RadioApp({
   // Go On Air composer fields
   const [title, setTitle] = useState("");
   const [visibility, setVisibility] = useState<StationVisibility>("public");
+  const [recordingVisibility, setRecordingVisibility] = useState<RecordingVisibility>("private");
   const [coverUrl, setCoverUrl] = useState<string>(RADIO_COVER_PRESETS[0].url);
   const [customCoverUrl, setCustomCoverUrl] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -389,7 +268,9 @@ export function RadioApp({
   const filteredEpisodes = useMemo(() => {
     const list = dialFilter === "all"
       ? radio.episodes
-      : radio.episodes.filter(e => e.visibility === dialFilter);
+      : dialFilter === "public"
+        ? radio.episodes.filter(e => e.recordingVisibility === "public")
+        : [];
     return list.slice(0, 3);
   }, [dialFilter, radio.episodes]);
 
@@ -400,6 +281,7 @@ export function RadioApp({
     const created = await radio.startStation({
       title: title.trim(),
       visibility,
+      recordingVisibility,
       coverUrl,
       recordEnabled,
     });
@@ -408,6 +290,7 @@ export function RadioApp({
       setComposerOpen(false);
       setDeckMinimized(false);
       setTitle("");
+      setRecordingVisibility("private");
     }
   };
 
@@ -466,7 +349,7 @@ export function RadioApp({
   }, [radio.speakers]);
 
   const frequencyBarNode = (
-    <section className="ot-radio-section" aria-label="Live Radio On Air">
+    <section className="ot-radio-section" aria-label="Audio stories and live radio">
       <div className="ot-radio-bar-head">
             <div className="ot-radio-bar-title-group">
               <span className="ot-radio-bar-title">On Air</span>
@@ -538,7 +421,7 @@ export function RadioApp({
                     ON AIR
                   </span>
                 </span>
-                <span className="ot-radio-bubble-title">{station.title}</span>
+                <span className="ot-radio-bubble-title" title={station.title}>{station.host.displayName}</span>
                 <span className="ot-radio-bubble-sub">
                   <span className="ot-radio-live-dot" aria-hidden="true" />
                   {station.tunedInCount} tuned in
@@ -548,10 +431,21 @@ export function RadioApp({
           </div>
 
       {filteredEpisodes.length > 0 && (
-        <div className="ot-radio-episodes-strip">
-          {filteredEpisodes.map(ep => (
-            <RadioEpisodeCard key={ep.id} episode={ep} />
-          ))}
+        <div className="ot-radio-episodes-strip" aria-label="Recorded episodes">
+          <div className="ot-radio-episodes-head">
+            <strong>Recorded episodes</strong>
+            <span>Swipe to listen</span>
+          </div>
+          <div className="ot-radio-episodes-track" role="list" aria-label="Swipe through recorded episodes">
+            {filteredEpisodes.map(ep => (
+              <RadioEpisodeCard
+                key={ep.id}
+                episode={ep}
+                callbacks={callbacks}
+                onChanged={() => { void radio.refreshStations(); }}
+              />
+            ))}
+          </div>
         </div>
       )}
     </section>
@@ -688,6 +582,32 @@ export function RadioApp({
                 aria-label="Toggle Record Broadcast"
               />
             </div>
+
+            {recordEnabled && (
+              <div className="ot-radio-field">
+                <label>Recording audience</label>
+                <div className="ot-radio-privacy-grid">
+                  <button
+                    type="button"
+                    className={`ot-radio-privacy-opt${recordingVisibility === "private" ? " is-selected" : ""}`}
+                    onClick={() => setRecordingVisibility("private")}
+                    aria-pressed={recordingVisibility === "private"}
+                  >
+                    <strong><Lock size={14} /> Only you</strong>
+                    <span>Private unless you choose to share</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ot-radio-privacy-opt${recordingVisibility === "public" ? " is-selected" : ""}`}
+                    onClick={() => setRecordingVisibility("public")}
+                    aria-pressed={recordingVisibility === "public"}
+                  >
+                    <strong><Globe size={14} /> Public episode</strong>
+                    <span>Anyone on Oldtime can listen and respond</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {radio.errorMessage && (
               <p style={{ color: "#ff8080", fontSize: 12.5, margin: "0 0 12px" }} role="alert">

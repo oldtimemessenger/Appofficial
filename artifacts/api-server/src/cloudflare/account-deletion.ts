@@ -8,6 +8,14 @@ export async function deleteOwnAccount(db: Database, userId: string): Promise<vo
     db.prepare(`INSERT INTO r2_deletion_queue (object_key,queued_at,size_bytes)
       SELECT object_key,?,size FROM user_media_assets WHERE user_id=?
       ON CONFLICT(object_key) DO NOTHING`).bind(Date.now(), userId),
+    db.prepare(`INSERT INTO r2_deletion_queue (object_key,queued_at,size_bytes)
+      SELECT 'radio-recordings/' || id || '.audio',?,0
+      FROM stations WHERE host_id=?
+      ON CONFLICT(object_key) DO NOTHING`).bind(Date.now(), userId),
+    db.prepare(`INSERT INTO r2_deletion_queue (object_key,queued_at,size_bytes)
+      SELECT object_key,?,0 FROM radio_recording_facepops
+      WHERE user_id=? OR station_id IN (SELECT id FROM stations WHERE host_id=?)
+      ON CONFLICT(object_key) DO NOTHING`).bind(Date.now(), userId, userId),
     db.prepare(`DELETE FROM media_references WHERE media_id IN
       (SELECT id FROM user_media_assets WHERE user_id=?)`).bind(userId),
     db.prepare("DELETE FROM users WHERE id=?").bind(userId),
