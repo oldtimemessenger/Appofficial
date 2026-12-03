@@ -1,166 +1,158 @@
 import React, { useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { RadioApp } from "./RadioApp";
-import type { RadioHostCallbacks } from "./types";
+import { AnimatePresence } from "framer-motion";
+import { liveEngine } from "./liveClient";
+import { LiveBar } from "./LiveBar";
+import { LiveStudioComposer } from "./LiveStudioComposer";
+import { LiveRoomView } from "./LiveRoomView";
+import type { LiveRadioCallbacks, LiveRoomState, LiveStation, LiveUsage } from "./types";
+import "./live-studio.css";
 
-interface RadioMountState {
-  callbacks: RadioHostCallbacks | null;
-  composerTrigger: number;
-  inStoriesPage: boolean;
-  screenKey: string;
+export type { LiveRadioCallbacks } from "./types";
+
+let barRoot: Root | null = null;
+let barHostEl: HTMLElement | null = null;
+let overlayRoot: Root | null = null;
+let overlayHostEl: HTMLElement | null = null;
+let composerOpenFlag = false;
+let avatarEventBound = false;
+
+const composerListeners = new Set<() => void>();
+
+function setComposerOpen(next: boolean) {
+  composerOpenFlag = next;
+  composerListeners.forEach((fn) => {
+    try { fn(); } catch {}
+  });
 }
 
-let persistentRoot: Root | null = null;
-let persistentHostEl: HTMLDivElement | null = null;
-/**
- * Dedicated DOM container whose children ONLY React ever mutates.
- * Moving this container into `#oldtime-radio-bar-mount` or detaching it
- * prevents `keyed-ui.js` DOM reconciliation from ever removing React's
- * portal children and throwing `NotFoundError: removeChild`.
- */
-let barBridgeEl: HTMLDivElement | null = null;
-
-let currentState: RadioMountState = {
-  callbacks: null,
-  composerTrigger: 0,
-  inStoriesPage: false,
-  screenKey: "",
-};
-const stateListeners = new Set<(next: RadioMountState) => void>();
-
-function notifyListeners() {
-  const snapshot = { ...currentState };
-  for (const fn of stateListeners) {
-    fn(snapshot);
-  }
+function useLiveRoomState(): LiveRoomState {
+  const [state, setState] = useState<LiveRoomState>(() => liveEngine.getState());
+  useEffect(() => liveEngine.subscribe(() => setState(liveEngine.getState())), []);
+  return state;
 }
 
-function ensureBarBridge(): HTMLDivElement | null {
-  if (typeof document === "undefined") return null;
-  if (!barBridgeEl) {
-    barBridgeEl = document.createElement("div");
-    barBridgeEl.className = "ot-radio-bar-bridge";
-  }
-  return barBridgeEl;
+function useLiveStations(): { stations: LiveStation[]; loading: boolean; usage: LiveUsage | null } {
+  const [snap, setSnap] = useState(() => liveEngine.getStations());
+  useEffect(() => liveEngine.subscribeStations(() => setSnap(liveEngine.getStations())), []);
+  return snap;
 }
 
-function attachBarBridge(barContainer: HTMLElement | null) {
-  const bridge = ensureBarBridge();
-  if (!bridge) return;
-  if (barContainer && barContainer.isConnected) {
-    if (bridge.parentElement !== barContainer) {
-      barContainer.replaceChildren(bridge);
-    }
-  } else if (bridge.parentElement) {
-    bridge.remove();
-  }
-}
-
-class RadioErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch(error: unknown) {
-    console.error("[LiveRadio] UI boundary caught error:", error);
-  }
-  render() {
-    if (this.state.hasError) return null;
-    return this.props.children;
-  }
-}
-
-function ensurePersistentHost() {
-  if (persistentHostEl || typeof document === "undefined") return;
-  ensureBarBridge();
-  persistentHostEl = document.createElement("div");
-  persistentHostEl.id = "oldtime-radio-persistent-host";
-  document.body.appendChild(persistentHostEl);
-  persistentRoot = createRoot(persistentHostEl);
-  persistentRoot.render(
-    <RadioErrorBoundary>
-      <PersistentRadioController />
-    </RadioErrorBoundary>,
-  );
-}
-
-function PersistentRadioController() {
-  const [state, setState] = useState<RadioMountState>(currentState);
-  const bridge = ensureBarBridge();
-
+function useComposerOpen(): boolean {
+  const [open, setOpen] = useState(composerOpenFlag);
   useEffect(() => {
-    const listener = (next: RadioMountState) => setState(next);
-    stateListeners.add(listener);
+    const sync = () => setOpen(composerOpenFlag);
+    composerListeners.add(sync);
     return () => {
-      stateListeners.delete(listener);
+      composerListeners.delete(sync);
     };
   }, []);
+  return open;
+}
 
-  if (!state.callbacks) return null;
+const LiveBarBridge: React.FC = () => {
+  const { stations } = useLiveStations();
+  const roomState = useLiveRoomState();
 
   return (
-    <RadioApp
-      callbacks={state.callbacks}
-      barPortalTarget={bridge}
-      openComposerTrigger={state.composerTrigger}
-      inStoriesPage={state.inStoriesPage}
-      screenKey={state.screenKey}
+    <LiveBar
+      stations={stations}
+      activeStationId={roomState.station?.id || null}
+      onJoinStation={(station) => {
+        void liveEngine.joinStation(station);
+      }}
+      onOpenComposer={() => setComposerOpen(true)}
     />
   );
-}
+};
 
-/**
- * Keeps one persistent Live Radio React root mounted on document.body so active
- * WebSocket + WebRTC audio streams survive app.js route switches seamlessly,
- * while safely moving the React-owned Frequency Bar bridge into `#oldtime-radio-bar-mount`
- * whenever the user is on the Stories page.
- */
-export function syncLiveRadioMount(
-  barContainer: HTMLElement | null,
-  callbacks: RadioHostCallbacks,
-  screenKey?: string,
-) {
-  currentState = {
-    ...currentState,
-    callbacks,
-    inStoriesPage: Boolean(barContainer),
-    screenKey: screenKey ?? currentState.screenKey,
-  };
-  ensurePersistentHost();
-  attachBarBridge(barContainer);
-  notifyListeners();
-}
+const LiveOverlayPortal: React.FC = () => {
+  const roomState = useLiveRoomState();
+  const { usage } = useLiveStations();
+  const composerOpen = useComposerOpen();
+  const callbacks = liveEngine.getCallbacks();
+  const currentUser = callbacks.getCurrentUser?.() || null;
 
-/**
- * Opens the "Go On Air" Live Radio broadcast composer (or restores an active
- * broadcast deck) from anywhere in the app (e.g. the Stories page header).
- */
-export function openLiveRadioComposer(callbacks: RadioHostCallbacks) {
-  currentState = {
-    ...currentState,
-    callbacks,
-    composerTrigger: currentState.composerTrigger + 1,
-  };
-  ensurePersistentHost();
-  notifyListeners();
-}
+  return (
+    <>
+      <LiveStudioComposer
+        open={composerOpen}
+        usage={roomState.usage ?? usage}
+        onClose={() => setComposerOpen(false)}
+        onStarted={() => setComposerOpen(false)}
+        onOpenVerification={callbacks.onOpenVerification}
+      />
+      <AnimatePresence>
+        {roomState.connectionState !== "idle" && roomState.station && (
+          <LiveRoomView
+            key={roomState.station.id}
+            state={roomState}
+            currentUser={currentUser}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
+};
 
-export function unmountLiveRadio() {
-  attachBarBridge(null);
-  currentState = {
-    callbacks: null,
-    composerTrigger: 0,
-    inStoriesPage: false,
-    screenKey: "",
-  };
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("oldtime-radio-live-stations", { detail: [] }));
+function ensureOverlayMounted() {
+  if (typeof document === "undefined") return;
+  if (!overlayHostEl || !overlayHostEl.isConnected) {
+    overlayHostEl = document.getElementById("oldtime-live-studio-portal");
+    if (!overlayHostEl) {
+      overlayHostEl = document.createElement("div");
+      overlayHostEl.id = "oldtime-live-studio-portal";
+      document.body.appendChild(overlayHostEl);
+    }
+    overlayRoot = createRoot(overlayHostEl);
+    overlayRoot.render(<LiveOverlayPortal />);
   }
-  notifyListeners();
+  if (!avatarEventBound && typeof window !== "undefined") {
+    avatarEventBound = true;
+    window.addEventListener("oldtime-radio-open-station", (event: Event) => {
+      const detail = (event as CustomEvent<{ stationId?: string }>).detail;
+      if (detail?.stationId) {
+        void liveEngine.joinStation(detail.stationId);
+      }
+    });
+  }
+}
+
+export function syncLiveRadioMount(
+  container: HTMLElement | null,
+  callbacks?: LiveRadioCallbacks,
+  _screenKey?: string,
+): void {
+  liveEngine.setCallbacks(callbacks);
+  ensureOverlayMounted();
+  liveEngine.startStationPolling();
+
+  if (barHostEl && barHostEl !== container) {
+    try { barRoot?.unmount(); } catch {}
+    barRoot = null;
+    barHostEl = null;
+  }
+
+  if (container && container !== barHostEl) {
+    barHostEl = container;
+    barRoot = createRoot(container);
+    barRoot.render(<LiveBarBridge />);
+  }
+}
+
+export function openLiveRadioComposer(): void {
+  ensureOverlayMounted();
+  void liveEngine.refreshStations();
+  setComposerOpen(true);
+}
+
+export function unmountLiveRadio(): void {
+  liveEngine.stopStationPolling();
+  void liveEngine.leaveRoom({ silent: true });
+  setComposerOpen(false);
+  if (barRoot) {
+    try { barRoot.unmount(); } catch {}
+    barRoot = null;
+  }
+  barHostEl = null;
 }

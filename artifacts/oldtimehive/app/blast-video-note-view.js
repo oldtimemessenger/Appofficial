@@ -256,7 +256,7 @@ function notesHome(ctx) {
       ? ""
       : `<button type="button" class="bvn-record-cta" data-bvn-open-camera>${ctx.icon("camera")} Create a moment</button>`;
   const emptyState = `<section class="bvn-empty"><span class="bvn-empty-icon">${ctx.icon(timelineFilter === "communities" ? "users" : "camera")}</span><h3>${emptyTitle}</h3><p>${emptyCopy}</p>${emptyAction}</section>`;
-  const stories = ["saved", "communities"].includes(timelineFilter) || timelineQuery ? "" : renderBlastStoriesStrip(ctx);
+  const stories = "";
   const discover = timelineScope === "for-you" && timelineFilter === "all" && !timelineQuery ? renderBlastDiscoveryStrip(ctx) : "";
   return `<main class="blast-screen bvn-screen bvn-twitter-feed"><div class="blast-wrap bvn-wrap">
     ${header(ctx, "notes")}

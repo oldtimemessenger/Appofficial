@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 import { preview } from "vite";
 import { chromium } from "playwright-core";
 
-// Exercise the actual production build, not the development preview that signs
-// into a sample account. Synthetic API responses stay inside this test.
+// Exercise the actual production build as a logged-out visitor.
+// Synthetic API responses stay inside this test.
 test("production sign-in loads without preview requests and submits to real auth", { timeout: 60_000 }, async t => {
   const server = await preview({
     configFile: resolve("vite.config.ts"),
@@ -49,8 +49,6 @@ test("production sign-in loads without preview requests and submits to real auth
   assert.equal(await page.locator("#login").isEnabled(), true);
   assert.deepEqual(errors, []);
   const html = readFileSync(resolve("dist/public/index.html"), "utf8");
-  const entry = html.match(/src="([^"]*\/assets\/app-[^"]+\.js)"/)?.[1];
+  const entry = html.match(/src="([^"]*assets\/[^"]+\.js)"/)?.[1];
   assert.ok(entry, "production entry exists");
-  // The startup behavior above is the regression assertion; preview sign-in
-  // may not be reachable even if its disabled helper name survives minification.
 });

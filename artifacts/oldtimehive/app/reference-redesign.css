@@ -7109,10 +7109,11 @@ svg[data-icon="search"] {
   display: none !important;
 }
 
-/* Always keep Emoji Picker above Comment Sheet, Share Sheet, and Facepop Capture */
+/* Always keep Emoji & Sticker Picker above Note Composer, Comment Sheet, Share Sheet, and Facepop Capture */
 .emoji-overlay,
-.emoji-overlay.chat-emoji-overlay {
-  z-index: 6200 !important;
+.emoji-overlay.chat-emoji-overlay,
+.emoji-overlay.ot-stk-overlay {
+  z-index: 16000 !important;
 }
 
 .emoji-overlay .emoji-search,

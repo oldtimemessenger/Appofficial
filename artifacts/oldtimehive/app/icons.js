@@ -19,10 +19,13 @@ import { __iconNode as banNode } from "lucide-react/icons/ban";
 import { __iconNode as barChart2Node } from "lucide-react/icons/chart-no-axes-column";
 import { __iconNode as bellNode } from "lucide-react/icons/bell";
 import { __iconNode as bookmarkNode } from "lucide-react/icons/bookmark";
+import { __iconNode as building2Node } from "lucide-react/icons/building-2";
 import { __iconNode as calendarNode } from "lucide-react/icons/calendar";
 import { __iconNode as cameraNode } from "lucide-react/icons/camera";
 import { __iconNode as captionsNode } from "lucide-react/icons/captions";
 import { __iconNode as carNode } from "lucide-react/icons/car";
+import { __iconNode as coffeeNode } from "lucide-react/icons/coffee";
+import { __iconNode as cpuNode } from "lucide-react/icons/cpu";
 import { __iconNode as checkNode } from "lucide-react/icons/check";
 import { __iconNode as chevronDownNode } from "lucide-react/icons/chevron-down";
 import { __iconNode as chevronLeftNode } from "lucide-react/icons/chevron-left";
@@ -51,6 +54,7 @@ import { __iconNode as flagNode } from "lucide-react/icons/flag";
 import { __iconNode as flameNode } from "lucide-react/icons/flame";
 import { __iconNode as footprintsNode } from "lucide-react/icons/footprints";
 import { __iconNode as forwardNode } from "lucide-react/icons/forward";
+import { __iconNode as gamepad2Node } from "lucide-react/icons/gamepad-2";
 import { __iconNode as gaugeNode } from "lucide-react/icons/gauge";
 import { __iconNode as giftNode } from "lucide-react/icons/gift";
 import { __iconNode as globeNode } from "lucide-react/icons/globe";
@@ -85,7 +89,12 @@ import { __iconNode as messagesSquareNode } from "lucide-react/icons/messages-sq
 import { __iconNode as micNode } from "lucide-react/icons/mic";
 import { __iconNode as minimize2Node } from "lucide-react/icons/minimize-2";
 import { __iconNode as minusNode } from "lucide-react/icons/minus";
+import { __iconNode as moonNode } from "lucide-react/icons/moon";
 import { __iconNode as musicNode } from "lucide-react/icons/music";
+import { __iconNode as radioNode } from "lucide-react/icons/radio";
+import { __iconNode as shoppingBagNode } from "lucide-react/icons/shopping-bag";
+import { __iconNode as sunNode } from "lucide-react/icons/sun";
+import { __iconNode as wavesNode } from "lucide-react/icons/waves";
 import { __iconNode as navigationNode } from "lucide-react/icons/navigation";
 import { __iconNode as paletteNode } from "lucide-react/icons/palette";
 import { __iconNode as pauseNode } from "lucide-react/icons/pause";
@@ -169,10 +178,13 @@ const L = {
   barChart2: renderLucideNodes(barChart2Node),
   bell: renderLucideNodes(bellNode),
   bookmark: renderLucideNodes(bookmarkNode),
+  building2: renderLucideNodes(building2Node),
   calendar: renderLucideNodes(calendarNode),
   camera: renderLucideNodes(cameraNode),
   captions: renderLucideNodes(captionsNode),
   car: renderLucideNodes(carNode),
+  coffee: renderLucideNodes(coffeeNode),
+  cpu: renderLucideNodes(cpuNode),
   check: renderLucideNodes(checkNode),
   chevronDown: renderLucideNodes(chevronDownNode),
   chevronLeft: renderLucideNodes(chevronLeftNode),
@@ -201,6 +213,7 @@ const L = {
   flame: renderLucideNodes(flameNode),
   footprints: renderLucideNodes(footprintsNode),
   forward: renderLucideNodes(forwardNode),
+  gamepad2: renderLucideNodes(gamepad2Node),
   gauge: renderLucideNodes(gaugeNode),
   gift: renderLucideNodes(giftNode),
   globe: renderLucideNodes(globeNode),
@@ -208,8 +221,8 @@ const L = {
   heartCrack: renderLucideNodes(heartCrackNode),
   heartOff: renderLucideNodes(heartOffNode),
   house: renderLucideNodes(houseNode),
-  image: renderLucideNodes(imageNode),
-  images: renderLucideNodes(imagesNode),
+  image: '<rect x="3.5" y="7" width="13.5" height="13.5" rx="1.4"/><path d="M3.5 17.8 7.5 14 10.1 16.5 13.4 12.2 17 16.3"/><path d="M6.6 7 7.1 4.1a1.1 1.1 0 0 1 1.25-.9l11.1 1.85a1.1 1.1 0 0 1 .9 1.25l-1.9 11.4a1.1 1.1 0 0 1-1.25.9l-.2-.04"/>',
+  images: '<rect x="3.5" y="7" width="13.5" height="13.5" rx="1.4"/><path d="M3.5 17.8 7.5 14 10.1 16.5 13.4 12.2 17 16.3"/><path d="M6.6 7 7.1 4.1a1.1 1.1 0 0 1 1.25-.9l11.1 1.85a1.1 1.1 0 0 1 .9 1.25l-1.9 11.4a1.1 1.1 0 0 1-1.25.9l-.2-.04"/>',
   inbox: renderLucideNodes(inboxNode),
   info: renderLucideNodes(infoNode),
   languages: renderLucideNodes(languagesNode),
@@ -235,7 +248,12 @@ const L = {
   mic: renderLucideNodes(micNode),
   minimize2: renderLucideNodes(minimize2Node),
   minus: renderLucideNodes(minusNode),
+  moon: renderLucideNodes(moonNode),
   music: renderLucideNodes(musicNode),
+  radio: renderLucideNodes(radioNode),
+  shoppingBag: renderLucideNodes(shoppingBagNode),
+  sun: renderLucideNodes(sunNode),
+  waves: renderLucideNodes(wavesNode),
   navigation: renderLucideNodes(navigationNode),
   palette: renderLucideNodes(paletteNode),
   pause: renderLucideNodes(pauseNode),
@@ -316,8 +334,9 @@ const paths = {
   navCommunity: '<path fill="currentColor" stroke="none" d="M12 11.15a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.15.95a2.95 2.95 0 1 0 0-5.9 2.95 2.95 0 0 0 0 5.9Zm14.3 0a2.95 2.95 0 1 0 0-5.9 2.95 2.95 0 0 0 0 5.9ZM12 12.75c-3.75 0-6.75 2.3-6.75 5.25 0 1.1.88 1.95 1.98 1.95h9.54c1.1 0 1.98-.85 1.98-1.95 0-2.95-3-5.25-6.75-5.25Zm-7.55.55c-2.38.18-4.2 1.78-4.2 3.85 0 .92.74 1.65 1.65 1.65h2.65c-.26-.64-.4-1.34-.4-2.08 0-1.25.44-2.4 1.2-3.32-.3-.06-.6-.1-.9-.1Zm15.1 0c-.3 0-.6.04-.9.1.76.92 1.2 2.07 1.2 3.32 0 .74-.14 1.44-.4 2.08h2.65c.91 0 1.65-.73 1.65-1.65 0-2.07-1.82-3.67-4.2-3.85Z"/>',
   navCamera: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.1 3.4H15.9C17.05 3.4 17.75 4.05 18.2 5L18.68 5.95C18.92 6.38 19.28 6.55 19.85 6.55H20C21.85 6.55 23 7.9 23 9.95V17.2C23 19.45 21.35 20.9 18.95 20.9H5.05C2.65 20.9 1 19.45 1 17.2V9.95C1 7.9 2.15 6.55 4 6.55H4.15C4.72 6.55 5.08 6.38 5.32 5.95L5.8 5C6.25 4.05 6.95 3.4 8.1 3.4ZM12 8.75A4.95 4.95 0 1 0 12 18.65A4.95 4.95 0 1 0 12 8.75ZM12 10.85A2.85 2.85 0 1 0 12 16.55A2.85 2.85 0 1 0 12 10.85ZM19.2 9.15A1.25 1.25 0 1 0 19.2 11.65A1.25 1.25 0 1 0 19.2 9.15Z"/>',
   navMessages: '<path fill="currentColor" stroke="none" d="M4.6 2.8h9.6c1.82 0 3.3 1.48 3.3 3.3v5.15c0 1.82-1.48 3.3-3.3 3.3H8.15l-3.6 3.02c-.52.44-1.32.07-1.32-.61v-2.46c-1.15-.42-1.98-1.52-1.98-2.82V6.1c0-1.82 1.48-3.3 3.3-3.3Zm14.3 5.1h.65c1.78 0 3.2 1.42 3.2 3.2v4.95c0 1.24-.8 2.3-1.92 2.72v2.3c0 .66-.78 1.02-1.28.6l-3.45-2.87h-5.3c-1.28 0-2.4-.76-2.92-1.85h6.12c2.7 0 4.9-2.2 4.9-4.9V7.9Z"/>',
-  navStories: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4.6 2.8h10c1.88 0 3.4 1.52 3.4 3.4v11.6c0 1.88-1.52 3.4-3.4 3.4h-10c-1.88 0-3.4-1.52-3.4-3.4V6.2c0-1.88 1.52-3.4 3.4-3.4Zm5 5.1a4.1 4.1 0 1 0 0 8.2 4.1 4.1 0 0 0 0-8.2Zm-1.1 2.15 3.3 1.95-3.3 1.95v-3.9Zm11-5.15c1.05.48 1.75 1.55 1.75 2.78v8.64c0 1.23-.7 2.3-1.75 2.78V4.9Zm2.55 1.9c.7.46 1.15 1.25 1.15 2.15v6.1c0 .9-.45 1.69-1.15 2.15V6.8Z"/>',
-  stories: '<rect x="4.5" y="3.5" width="11" height="17" rx="3.2"/><circle cx="10" cy="12" r="2.2"/><path d="M15.5 6.3h1.3a2.7 2.7 0 0 1 2.7 2.7v6a2.7 2.7 0 0 1-2.7 2.7h-1.3"/>',
+  navStories: '<path fill="currentColor" stroke="none" d="M2.15 10.97A9.9 9.9 0 0 1 10.97 2.15L11.26 4.94A7.1 7.1 0 0 0 4.94 11.26ZM13.03 2.15A9.9 9.9 0 0 1 18.23 4.31L16.47 6.48A7.1 7.1 0 0 0 12.74 4.94ZM19.69 5.77A9.9 9.9 0 0 1 21.85 10.97L19.06 11.26A7.1 7.1 0 0 0 17.52 7.53ZM21.85 13.03A9.9 9.9 0 0 1 13.03 21.85L12.74 19.06A7.1 7.1 0 0 0 19.06 12.74ZM10.97 21.85A9.9 9.9 0 0 1 2.15 13.03L4.94 12.74A7.1 7.1 0 0 0 11.26 19.06ZM12 7.8Q12.6 11.4 16.2 12Q12.6 12.6 12 16.2Q11.4 12.6 7.8 12Q11.4 11.4 12 7.8Z"/>',
+  navStoryPage: '<path fill="currentColor" stroke="none" d="M2.15 10.97A9.9 9.9 0 0 1 10.97 2.15L11.26 4.94A7.1 7.1 0 0 0 4.94 11.26ZM13.03 2.15A9.9 9.9 0 0 1 18.23 4.31L16.47 6.48A7.1 7.1 0 0 0 12.74 4.94ZM19.69 5.77A9.9 9.9 0 0 1 21.85 10.97L19.06 11.26A7.1 7.1 0 0 0 17.52 7.53ZM21.85 13.03A9.9 9.9 0 0 1 13.03 21.85L12.74 19.06A7.1 7.1 0 0 0 19.06 12.74ZM10.97 21.85A9.9 9.9 0 0 1 2.15 13.03L4.94 12.74A7.1 7.1 0 0 0 11.26 19.06ZM12 7.8Q12.6 11.4 16.2 12Q12.6 12.6 12 16.2Q11.4 12.6 7.8 12Q11.4 11.4 12 7.8Z"/>',
+  stories: '<path fill="currentColor" stroke="none" d="M2.15 10.97A9.9 9.9 0 0 1 10.97 2.15L11.26 4.94A7.1 7.1 0 0 0 4.94 11.26ZM13.03 2.15A9.9 9.9 0 0 1 18.23 4.31L16.47 6.48A7.1 7.1 0 0 0 12.74 4.94ZM19.69 5.77A9.9 9.9 0 0 1 21.85 10.97L19.06 11.26A7.1 7.1 0 0 0 17.52 7.53ZM21.85 13.03A9.9 9.9 0 0 1 13.03 21.85L12.74 19.06A7.1 7.1 0 0 0 19.06 12.74ZM10.97 21.85A9.9 9.9 0 0 1 2.15 13.03L4.94 12.74A7.1 7.1 0 0 0 11.26 19.06ZM12 7.8Q12.6 11.4 16.2 12Q12.6 12.6 12 16.2Q11.4 12.6 7.8 12Q11.4 11.4 12 7.8Z"/>',
   camera: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.6 4.7H15.4C16.35 4.7 16.95 5.25 17.35 6.05L17.75 6.85C17.95 7.2 18.25 7.35 18.75 7.35H18.9C20.75 7.35 22 8.65 22 10.6V16.2C22 18.35 20.45 19.7 18.2 19.7H5.8C3.55 19.7 2 18.35 2 16.2V10.6C2 8.65 3.25 7.35 5.1 7.35H5.25C5.75 7.35 6.05 7.2 6.25 6.85L6.65 6.05C7.05 5.25 7.65 4.7 8.6 4.7ZM12 9.15A4.35 4.35 0 1 0 12 17.85A4.35 4.35 0 1 0 12 9.15ZM12 10.85A2.65 2.65 0 1 0 12 16.15A2.65 2.65 0 1 0 12 10.85ZM18.5 9.55A1.15 1.15 0 1 0 18.5 11.85A1.15 1.15 0 1 0 18.5 9.55Z"/>',
   cameraPlus: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.6 4.7H15.4C16.35 4.7 16.95 5.25 17.35 6.05L17.75 6.85C17.95 7.2 18.25 7.35 18.75 7.35H18.9C20.75 7.35 22 8.65 22 10.6V16.2C22 18.35 20.45 19.7 18.2 19.7H5.8C3.55 19.7 2 18.35 2 16.2V10.6C2 8.65 3.25 7.35 5.1 7.35H5.25C5.75 7.35 6.05 7.2 6.25 6.85L6.65 6.05C7.05 5.25 7.65 4.7 8.6 4.7ZM12 9.15A4.35 4.35 0 1 0 12 17.85A4.35 4.35 0 1 0 12 9.15ZM12 10.85A2.65 2.65 0 1 0 12 16.15A2.65 2.65 0 1 0 12 10.85ZM18.5 9.55A1.15 1.15 0 1 0 18.5 11.85A1.15 1.15 0 1 0 18.5 9.55Z"/>',
   search: '<circle cx="10.5" cy="10.5" r="7"/><path d="M7.35 8.3A3.9 3.9 0 0 1 10.35 6.6"/><path d="M15.6 15.6 20.5 20.5"/>',
@@ -382,6 +401,13 @@ const paths = {
   image: L.image,
   images: L.images,
   gallery: L.image,
+  photo: L.image,
+  picture: L.image,
+  profileTabGrid: '<rect x="3.75" y="3.75" width="6.75" height="6.75" rx="2"/><rect x="13.5" y="3.75" width="6.75" height="6.75" rx="2"/><rect x="3.75" y="13.5" width="6.75" height="6.75" rx="2"/><rect x="13.5" y="13.5" width="6.75" height="6.75" rx="2"/>',
+  profileTabVideo: '<rect x="2.75" y="5.5" width="13.25" height="13" rx="3.2"/><path d="M6.2 10.1h3"/><path d="m16 10.2 3.9-2.55a1 1 0 0 1 1.55.84v7.02a1 1 0 0 1-1.55.84L16 13.8"/>',
+  profileTabPhotos: L.image,
+  profileTabHeart: '<path d="M12 20.1c-.35 0-.7-.12-1-.35C6.5 16.1 3 13 3 8.9 3 5.8 5.4 3.6 8.3 3.6c1.7 0 3.05.82 3.7 2.08.65-1.26 2-2.08 3.7-2.08 2.9 0 5.3 2.2 5.3 5.3 0 4.1-3.5 7.2-8 10.85-.3.23-.65.35-1 .35Z"/>',
+  profileTabCommunity: '<path d="M6.8 3.8h10.4a3.2 3.2 0 0 1 3.2 3.2v8.2a3.2 3.2 0 0 1-3.2 3.2h-2.5L12 21l-2.7-2.6H6.8a3.2 3.2 0 0 1-3.2-3.2V7a3.2 3.2 0 0 1 3.2-3.2Z"/><circle cx="12" cy="9.6" r="2.7"/><path d="M7.6 17.6c.75-2.1 2.4-3.15 4.4-3.15s3.65 1.05 4.4 3.15"/>',
   flip: L.refreshCcw,
   layers: L.layers,
   filters: L.wandSparkles,
@@ -402,7 +428,7 @@ const paths = {
   zap: L.zap,
 
   // People, community & clubs
-  user: L.user,
+  user: '<circle cx="12" cy="7.35" r="4.05" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M4.1 18.2c0-3.25 3.35-5.05 7.9-5.05s7.9 1.8 7.9 5.05c0 1.35-.98 2.2-2.35 2.2H6.45c-1.37 0-2.35-.85-2.35-2.2Z"/>',
   users: L.users,
   friends: L.users,
   officialFriendsGroup: '<circle cx="12" cy="7.2" r="3.45" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M6.4 18.6c0-3.15 2.5-5.35 5.6-5.35s5.6 2.2 5.6 5.35c0 .95-.75 1.7-1.7 1.7H8.1c-.95 0-1.7-.75-1.7-1.7Z"/><circle cx="5.2" cy="9.4" r="2.25" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M1.5 17.3c0-2.15 1.6-3.7 3.7-3.7.85 0 1.62.26 2.24.71-.95 1.08-1.54 2.52-1.54 4.19 0 .14.01.28.03.4H2.9c-.78 0-1.4-.62-1.4-1.6Z"/><circle cx="18.8" cy="9.4" r="2.25" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M22.5 17.3c0-2.15-1.6-3.7-3.7-3.7-.85 0-1.62.26-2.24.71.95 1.08 1.54 2.52 1.54 4.19 0 .14-.01.28-.03.4h3.03c.78 0 1.4-.62 1.4-1.6Z"/>',
@@ -467,7 +493,7 @@ const paths = {
   official: L.badgeCheck,
   about: L.info,
   campaigns: L.megaphone,
-  closeFriends: L.star,
+  closeFriends: '<defs><linearGradient id="ot-cf-tr" x1="12" y1="3" x2="18" y2="7" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff8a50"/><stop offset="100%" stop-color="#b852ea"/></linearGradient><linearGradient id="ot-cf-star" x1="8.4" y1="8.4" x2="15.6" y2="15.6" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff7a48"/><stop offset="48%" stop-color="#ff4d72"/><stop offset="100%" stop-color="#9e45f5"/></linearGradient></defs><path fill="none" stroke="#ff9f50" stroke-width="2.7" stroke-linecap="butt" d="M3.65 11.12A8.4 8.4 0 0 1 11.12 3.65"/><path fill="none" stroke="url(#ot-cf-tr)" stroke-width="2.7" stroke-linecap="butt" d="M12.88 3.65A8.4 8.4 0 0 1 17.29 5.47"/><path fill="none" stroke="#ad4bf7" stroke-width="2.7" stroke-linecap="butt" d="M18.53 6.71A8.4 8.4 0 0 1 20.35 11.12"/><path fill="none" stroke="#9942f5" stroke-width="2.7" stroke-linecap="butt" d="M20.35 12.88A8.4 8.4 0 0 1 12.88 20.35"/><path fill="none" stroke="#ff5c63" stroke-width="2.7" stroke-linecap="butt" d="M11.12 20.35A8.4 8.4 0 0 1 3.65 12.88"/><path fill="url(#ot-cf-star)" stroke="none" d="M12 8.2Q12.5 11.5 15.8 12Q12.5 12.5 12 15.8Q11.5 12.5 8.2 12Q11.5 11.5 12 8.2Z"/>',
   clearData: L.trash2,
   save: '<path d="M5.2 5.2C5.2 3.98 6.18 3 7.4 3H16.6C17.82 3 18.8 3.98 18.8 5.2V20.5L12 15.8L5.2 20.5V5.2Z"/>',
   timeCircle: L.timer,
@@ -477,13 +503,35 @@ const paths = {
   locate: L.locateFixed,
   qr: L.qrCode,
   scan: L.scanLine,
-  person: L.user,
+  person: '<circle cx="12" cy="7.35" r="4.05" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M4.1 18.2c0-3.25 3.35-5.05 7.9-5.05s7.9 1.8 7.9 5.05c0 1.35-.98 2.2-2.35 2.2H6.45c-1.37 0-2.35-.85-2.35-2.2Z"/>',
   gift: L.gift,
 
-  // Interest & category icons
-  basketball: L.trophy,
-  soccer: L.compass,
-  football: L.flame,
+  // Interest, place & category icons
+  trophy: L.trophy,
+  flame: L.flame,
+  film: L.film,
+  palette: L.palette,
+  coffee: L.coffee,
+  building: L.building2,
+  building2: L.building2,
+  shoppingBag: L.shoppingBag,
+  waves: L.waves,
+  gamepad: L.gamepad2,
+  cpu: L.cpu,
+  radio: L.radio,
+  live: L.radio,
+  moon: L.moon,
+  sun: L.sun,
+  circleAlert: L.circleAlert,
+  sparkle: L.sparkles,
+  volumeOn: L.volume2,
+  soundOn: L.volume2,
+  basketball: '<circle cx="12" cy="12" r="9.5"/><path d="M12 2.5v19"/><path d="M2.5 12h19"/><path d="M5.4 5.2a9.5 9.5 0 0 1 0 13.6"/><path d="M18.6 5.2a9.5 9.5 0 0 0 0 13.6"/>',
+  soccer: '<circle cx="12" cy="12" r="9.5"/><polygon points="12,8.1 15.6,10.7 14.2,15 9.8,15 8.4,10.7"/><path d="M12 2.5V8.1M15.6 10.7l5.4-1.7M14.2 15l3.5 4.7M9.8 15l-3.5 4.7M8.4 10.7L3 9"/>',
+  football: '<path d="M18.6 5.4c3.1 3.1 1.9 9.1-2.5 13.5S5.7 21.7 2.6 18.6 3.5 9.5 7.9 5.1 15.5 2.3 18.6 5.4Z"/><path d="M8.8 15.2 15.2 8.8"/><path d="m10 11.4 2.6 2.6M11.6 9.8l2.6 2.6M8.4 13l2.6 2.6"/>',
+  baseball: '<circle cx="12" cy="12" r="9.5"/><path d="M6.4 4.7a10.5 10.5 0 0 1 0 14.6"/><path d="M17.6 4.7a10.5 10.5 0 0 0 0 14.6"/><path d="M7.6 9.2h1.6M7.9 12h1.7M7.6 14.8h1.6M14.8 9.2h1.6M14.4 12h1.7M14.8 14.8h1.6"/>',
+  tennis: '<circle cx="12" cy="12" r="9.5"/><path d="M4.6 6.2a8.2 8.2 0 0 1 0 11.6"/><path d="M19.4 6.2a8.2 8.2 0 0 0 0 11.6"/>',
+  hockey: '<path d="M5 4.5 14.5 18h4a1.5 1.5 0 0 0 1.5-1.5"/><path d="M19 4.5 9.5 18h-4A1.5 1.5 0 0 1 4 16.5"/><rect x="9.5" y="19.5" width="5" height="2" rx="1"/>',
   runner: L.footprints,
   car: L.car,
   food: L.utensils,
@@ -511,6 +559,9 @@ export const iconPaths = paths;
 export function renderIcon(name, { className = "navic lucide", filled = false, strokeWidth = ICON_STROKE_WIDTH } = {}) {
   const key = Object.prototype.hasOwnProperty.call(paths, name) ? name : "more";
   const cls = String(className || "navic lucide").replace(/"/g, "&quot;");
+  if (key === "closeFriends") {
+    return `<svg viewBox="0 0 24 24" class="${cls}" data-icon="${key}" aria-hidden="true" focusable="false" fill="none">${paths[key]}</svg>`;
+  }
   if (
     key === "camera" ||
     key === "cameraPlus" ||
@@ -520,7 +571,11 @@ export function renderIcon(name, { className = "navic lucide", filled = false, s
     key === "navCommunity" ||
     key === "navCamera" ||
     key === "navMessages" ||
-    key === "navStories"
+    key === "navStories" ||
+    key === "navStoryPage" ||
+    key === "stories" ||
+    key === "user" ||
+    key === "person"
   ) {
     return `<svg viewBox="0 0 24 24" class="${cls}" data-icon="${key}" aria-hidden="true" focusable="false" fill="currentColor" stroke="none">${paths[key]}</svg>`;
   }

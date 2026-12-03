@@ -6,6 +6,7 @@ import {
   formatInterestDisplay,
 } from "./interest-catalog.js";
 import { normalizeInterestWord } from "./interest-entry.js";
+import { renderIcon } from "./icons.js";
 
 const escapeHtml = value => String(value ?? "")
   .replace(/&/g, "&amp;")
@@ -14,18 +15,44 @@ const escapeHtml = value => String(value ?? "")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#39;");
 
-const CHEVRON_DOWN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
-const CLOSE_X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
-const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+const CHEVRON_DOWN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+const CLOSE_X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+
+function pickInterestIconName(item) {
+  const key = `${item?.id || ""} ${item?.label || ""}`.toLowerCase();
+  if (/gym|fitness|workout|working-out|lift|crossfit|pilates|yoga|pilate|strength|bodybuilding/.test(key)) return "dumbbell";
+  if (/run|marathon|track|hike|hiking|walk|outdoor|camp/.test(key)) return "runner";
+  if (/soccer|fifa|premier|champions/.test(key)) return "soccer";
+  if (/basketball|nba|hoops/.test(key)) return "basketball";
+  if (/football|nfl/.test(key)) return "football";
+  if (/baseball|mlb/.test(key)) return "baseball";
+  if (/tennis|atp|wta/.test(key)) return "tennis";
+  if (/hockey|nhl/.test(key)) return "hockey";
+  if (/sport|golf|ufc|boxing|cricket|f1|racing|volley|skate|gymnastics/.test(key)) return "trophy";
+  if (/beach|surf|swim|ocean|water/.test(key)) return "waves";
+  if (/music|hip|rap|pop|rock|jazz|dj|vinyl|concert|festival|sing|guitar|piano|audio|podcast/.test(key)) return "music";
+  if (/movie|film|cinema|tv|anime|series|netflix|show|theater|comedy|standup/.test(key)) return "film";
+  if (/coffee|cafe|tea|espresso|matcha/.test(key)) return "coffee";
+  if (/food|cook|bake|baking|patisserie|brunch|ramen|sushi|taco|pizza|wine|cocktail|restaurant|dining|vegan|bbq|cheese|beer|eating/.test(key)) return "food";
+  if (/city|architecture|urban|building|office/.test(key)) return "building2";
+  if (/travel|road|flight|adventure|world|explore/.test(key)) return "compass";
+  if (/photo|camera|video|edit|vlogging|vlog|creator|content/.test(key)) return "camera";
+  if (/art|design|draw|paint|craft|diy|tattoo|ceramic|pottery|graphic|embroidery|lego/.test(key)) return "palette";
+  if (/fashion|style|streetwear|sneaker|beauty|makeup|skincare|thrift|vintage|jewelry/.test(key)) return "hanger";
+  if (/dog|cat|pet|animal|wildlife|bird|horse/.test(key)) return "pet";
+  if (/car|auto|motor|bike|cycling|drifting|ev|truck/.test(key)) return "car";
+  if (/game|gaming|esport|chess|board|puzzle|vr|stream/.test(key)) return "gamepad";
+  if (/tech|code|coding|ai|crypto|startup|science|space|finance|business/.test(key)) return "cpu";
+  if (/book|read|write|writing|poetry|history|philosophy|journal|news|politics|law/.test(key)) return "document";
+  if (/dance|party|nightlife|club|social|dating|community|friends/.test(key)) return "flame";
+  if (/wellness|meditat|mindful|sleep|mental|health|astrology|plant|garden|eco|sustain/.test(key)) return "heart";
+  return "globe";
+}
 
 function renderIconPart(item) {
-  if (item.badge) {
-    return `<span class="ot-ip-badge" aria-hidden="true">${escapeHtml(item.badge)}</span>`;
-  }
-  if (item.emoji) {
-    return `<span class="ot-ip-emoji" aria-hidden="true">${escapeHtml(item.emoji)}</span>`;
-  }
-  return `<span class="ot-ip-emoji" aria-hidden="true">✨</span>`;
+  const iconName = pickInterestIconName(item);
+  return `<span class="ot-ip-emoji" aria-hidden="true">${renderIcon(iconName, { className: "ot-ip-svg navic lucide", strokeWidth: 1.75 })}</span>`;
 }
 
 function renderPillButton(item, { attribute, optionClass = "", testIdPrefix = "", isSelected = false }) {
@@ -112,7 +139,7 @@ export function renderInterestPicker(_catalog, {
   return `<div class="ot-ip-root ${escapeHtml(variantClass)}" data-ip-root data-ip-attribute="${escapeHtml(attribute)}" data-ip-max="${max}" data-ip-min="${min}">
     ${showHero ? `
       <div class="ot-ip-hero">
-        <h2 class="ot-ip-heading">What are you into lately? <span class="ot-ip-sparkle" aria-hidden="true">✨</span></h2>
+        <h2 class="ot-ip-heading">What are you into lately?</h2>
         <p class="ot-ip-subtitle">Music, memes, mushroom foraging — whatever you&rsquo;re into. Add your own if it&rsquo;s not listed.</p>
       </div>
     ` : ""}

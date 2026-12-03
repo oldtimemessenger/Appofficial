@@ -3,6 +3,8 @@ import "./places-view.css";
 import "./place-profile.css";
 import { isDefaultAvatarMediaReference } from "./story-media.js";
 import { renderIcon } from "./icons.js";
+import { OFFICIAL_VIDEO_ICONS, renderSoundTile } from "./home-video-rail.js";
+import { renderTwitterRepostAttribution } from "./community-repost-attribution.js";
 import { renderRichReviewCard, getLocalReviewsForPlace, getHelpfulState } from "./places-reviews-overlay.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -291,13 +293,13 @@ function landingMarkup(landing, location) {
 }
 
 const SNAP_PLACE_CATEGORIES = [
-  { id: "popular", label: "🔥 Popular" },
-  { id: "food", label: "🍽️ Food" },
-  { id: "coffee", label: "☕ Coffee" },
-  { id: "nightlife", label: "🎵 Nightlife" },
-  { id: "outdoors", label: "🏖️ Outdoors" },
-  { id: "shopping", label: "🛍️ Shopping" },
-  { id: "saved", label: "❤️ Saved" },
+  { id: "popular", label: "Popular", icon: "flame" },
+  { id: "food", label: "Food", icon: "food" },
+  { id: "coffee", label: "Coffee", icon: "coffee" },
+  { id: "nightlife", label: "Nightlife", icon: "music" },
+  { id: "outdoors", label: "Outdoors", icon: "waves" },
+  { id: "shopping", label: "Shopping", icon: "shoppingBag" },
+  { id: "saved", label: "Saved", icon: "heart" },
 ];
 
 function placeMatchesSnapCategory(item, categoryId, savedIds = new Set()) {
@@ -318,145 +320,11 @@ function placeMatchesSnapCategory(item, categoryId, savedIds = new Set()) {
   return re ? re.test(haystack) : true;
 }
 
-export const CURATED_SNAP_HOTSPOTS = [
-  {
-    place: {
-      id: "osm:first-watch-renaissance",
-      label: "First Watch - Renaissance Commons",
-      source: "osm",
-      category: "Brunch Restaurant",
-      city: "Boynton Beach, FL",
-      address: "1880 N Congress Ave Ste 170, Boynton Beach, FL 33426, United States",
-      lat: 26.5446,
-      lon: -80.0913,
-    },
-    postCount: 18,
-    placeRating: { averageRating: 4.8, ratingCount: 9 },
-    starterReviews: [
-      {
-        id: "curated-rev-fw-1",
-        rating: 5,
-        tip: "Excelente restaurante para ir a Brunch! Comida deliciosa para elegir y un café buenísimo, me encantó el ambiente.",
-        createdAt: "2026-04-05T14:20:00.000Z",
-        author: { id: "rev-yuma", displayName: "Yumavacha", username: "yumavacha" },
-        level: 3,
-        helpfulCount: 4,
-      },
-      {
-        id: "curated-rev-fw-2",
-        rating: 5,
-        tip: "It was a 10/10 everything was top-notch: the food, the atmosphere. I highly recommend paying them a visit.",
-        createdAt: "2026-05-05T15:10:00.000Z",
-        author: { id: "rev-faith", displayName: "faithgodness93-backup", username: "faithgodness93" },
-        level: 1,
-        helpfulCount: 1,
-      },
-      {
-        id: "curated-rev-fw-3",
-        rating: 5,
-        tip: "Fresh avocado toast and iced coffee hit the spot every weekend morning.",
-        createdAt: "2026-11-20T12:00:00.000Z",
-        author: { id: "rev-queen", displayName: "QueenTutsi ~ Just a girl", username: "queentutsi" },
-        level: 1,
-        helpfulCount: 2,
-      },
-    ],
-  },
-  {
-    place: {
-      id: "osm:wynwood-walls-miami",
-      label: "Wynwood Walls",
-      source: "osm",
-      category: "Outdoors & Art District",
-      city: "Miami, FL",
-      address: "2516 NW 2nd Ave, Miami, FL 33127, United States",
-      lat: 25.8011,
-      lon: -80.1994,
-    },
-    postCount: 42,
-    placeRating: { averageRating: 4.7, ratingCount: 24 },
-    starterReviews: [
-      {
-        id: "curated-rev-ww-1",
-        rating: 5,
-        tip: "Incredible murals around every corner and great coffee shops right next door.",
-        createdAt: "2026-10-18T18:30:00.000Z",
-        author: { id: "rev-mia", displayName: "ElenaVibe", username: "elenavibe" },
-        level: 3,
-        helpfulCount: 6,
-      },
-    ],
-  },
-  {
-    place: {
-      id: "osm:blue-bottle-soho",
-      label: "Blue Bottle Coffee",
-      source: "osm",
-      category: "Coffee Roaster",
-      city: "New York, NY",
-      address: "76 N 4th St, Brooklyn, NY 11249, United States",
-      lat: 40.7176,
-      lon: -73.9615,
-    },
-    postCount: 29,
-    placeRating: { averageRating: 4.6, ratingCount: 15 },
-    starterReviews: [
-      {
-        id: "curated-rev-bb-1",
-        rating: 5,
-        tip: "Le meilleur espresso glacé du quartier, service super rapide.",
-        createdAt: "2026-09-22T11:00:00.000Z",
-        author: { id: "rev-leo", displayName: "LeoParis", username: "leoparis" },
-        level: 2,
-        helpfulCount: 3,
-      },
-    ],
-  },
-  {
-    place: {
-      id: "osm:e11even-rooftop-miami",
-      label: "Sugar Rooftop Lounge",
-      source: "osm",
-      category: "Nightlife & Rooftop Bar",
-      city: "Miami, FL",
-      address: "788 Brickell Plaza #40, Miami, FL 33131, United States",
-      lat: 25.7676,
-      lon: -80.1932,
-    },
-    postCount: 35,
-    placeRating: { averageRating: 4.9, ratingCount: 19 },
-    starterReviews: [
-      {
-        id: "curated-rev-sg-1",
-        rating: 5,
-        tip: "Unmatched skyline views at sunset with live DJs and lush garden seating.",
-        createdAt: "2026-11-02T22:15:00.000Z",
-        author: { id: "rev-jay", displayName: "JayC", username: "jayc" },
-        level: 3,
-        helpfulCount: 5,
-      },
-    ],
-  },
-  {
-    place: {
-      id: "osm:ponce-city-market",
-      label: "Ponce City Market",
-      source: "osm",
-      category: "Shopping & Food Hall",
-      city: "Atlanta, GA",
-      address: "675 Ponce De Leon Ave NE, Atlanta, GA 30308, United States",
-      lat: 33.7725,
-      lon: -84.3655,
-    },
-    postCount: 27,
-    placeRating: { averageRating: 4.8, ratingCount: 14 },
-    starterReviews: [],
-  },
-];
+export const CURATED_SNAP_HOTSPOTS = [];
 
 export function curatedPlaceReviewsFor(placeId) {
-  const hit = CURATED_SNAP_HOTSPOTS.find(item => item.place.id === String(placeId || ""));
-  return Array.isArray(hit?.starterReviews) ? hit.starterReviews : [];
+  void placeId;
+  return [];
 }
 
 function collectBrowsePlaces(places, landing, posts) {
@@ -495,7 +363,7 @@ function snapHotspotBubble(item) {
   return `<button type="button" class="snap-hotspot-bubble" data-action="select-place" data-place-id="${esc(place.id)}" data-place-label="${esc(place.label)}" data-place-source="${esc(place.source || "custom")}" ${coords} aria-label="Explore ${esc(place.label)}">
     <span class="snap-hotspot-ring">
       <span class="snap-hotspot-ring-inner">
-        ${previewAttrs ? `<img ${previewAttrs} alt="" loading="lazy" decoding="async">` : `<span style="color:#14c38e">${icon("pin")}</span>`}
+        ${previewAttrs ? `<img ${previewAttrs} alt="" loading="lazy" decoding="async">` : `<span style="color:currentColor">${icon("pin")}</span>`}
       </span>
       ${count > 0 ? `<span class="snap-hotspot-badge">${count > 99 ? "99+" : count}</span>` : ""}
     </span>
@@ -516,7 +384,7 @@ function snapPlaceRowCard(item) {
 
   return `<button type="button" class="snap-place-row-card" data-testid="button-place-${esc(place.id)}" data-action="select-place" data-place-id="${esc(place.id)}" data-place-label="${esc(place.label)}" data-place-source="${esc(place.source || "custom")}" ${coords} aria-label="Open ${esc(place.label)}">
     <span class="snap-place-row-thumb">
-      ${previewAttrs ? `<img ${previewAttrs} alt="" loading="lazy" decoding="async">` : `<span style="color:#14c38e">${icon("pin")}</span>`}
+      ${previewAttrs ? `<img ${previewAttrs} alt="" loading="lazy" decoding="async">` : `<span style="color:currentColor">${icon("pin")}</span>`}
     </span>
     <span class="snap-place-row-info">
       <span class="snap-place-row-title">${esc(place.label)}</span>
@@ -592,7 +460,7 @@ export function renderPlacesBrowse({
     <h1 id="places-heading" class="sr-only">Places</h1>
 
     <div class="snap-map-stage">
-      <div class="places-map" data-place-discovery-map aria-label="Interactive Snap Map of places"></div>
+      <div class="places-map" data-place-discovery-map aria-label="Interactive map of places"></div>
       <p class="places-map-status" data-place-map-status role="status">Loading map…</p>
     </div>
 
@@ -613,7 +481,7 @@ export function renderPlacesBrowse({
       </div>
 
       <div class="snap-category-rail" role="tablist" aria-label="Place categories">
-        ${SNAP_PLACE_CATEGORIES.map(cat => `<button type="button" role="tab" class="snap-cat-chip${activeCategory === cat.id ? " is-active" : ""}" data-snap-cat="${esc(cat.id)}" aria-selected="${activeCategory === cat.id}">${esc(cat.label)}</button>`).join("")}
+        ${SNAP_PLACE_CATEGORIES.map(cat => `<button type="button" role="tab" class="snap-cat-chip${activeCategory === cat.id ? " is-active" : ""}" data-snap-cat="${esc(cat.id)}" aria-selected="${activeCategory === cat.id}">${renderIcon(cat.icon, { className: "snap-cat-icon navic lucide", strokeWidth: 1.85 })}<span>${esc(cat.label)}</span></button>`).join("")}
       </div>
 
       ${searchDropdown}
@@ -869,9 +737,56 @@ export function placeFeedCard(post, { personForPost = null, showPlace = true, sh
     showPlace && place ? `<button type="button" class="place-feed-chip" data-action="select-place" data-place-id="${esc(place.id)}" data-place-label="${esc(place.label)}" data-place-source="${esc(place.source || "custom")}" ${placeCoordinateAttributes(place)}>${icon("pin")}<span>${esc(place.label)}</span></button>` : "",
     rating ? `<span class="place-feed-chip is-static" aria-label="Place rated ${esc(rating.avg.toFixed(1))} out of 5 from ${number(rating.count)} ${rating.count === 1 ? "rating" : "ratings"}"><span class="place-feed-star" aria-hidden="true">★</span><span aria-hidden="true">${esc(rating.avg.toFixed(1))} (${number(rating.count)})</span></span>` : "",
   ].filter(Boolean).join("");
-  return `<article class="place-feed-card${media ? "" : " is-text"}" data-post-id="${pid}" data-testid="card-place-post-${pid}">
+  if (media) {
+    const soundLabel = `original sound - ${author.username || name}`;
+    const searchTerms = (place?.label || caption.split(/\s+/).slice(0, 4).join(" ") || name).slice(0, 42);
+    const searchLabel = searchTerms ? `Search · ${searchTerms}` : "Search";
+    const avatarInner = personAvatar(author, "ot-place-rail-avatar-img");
+    const soundTile = renderSoundTile({
+      postId: post.id,
+      avatarHtml: avatarInner,
+      label: `Sound & Remix options: ${soundLabel}`,
+      esc,
+    });
+    return `<article class="place-feed-card ot-immersive-media-card" data-post-id="${pid}" data-id="${pid}" data-testid="card-place-post-${pid}">
+      <div class="ot-immersive-stage">
+        <button type="button" class="ot-immersive-media-btn" data-action="open-post" data-post-id="${pid}" aria-label="Open post by ${esc(name)}">${media}</button>
+      </div>
+      <div class="ot-immersive-shade" aria-hidden="true"></div>
+      <div class="ot-immersive-meta">
+        <div class="ot-immersive-meta-stack">
+          ${renderTwitterRepostAttribution(post, { esc, repostIcon: renderIcon("repost", { className: "navic" }), surface: "overlay" })}
+          ${chips ? `<div class="place-feed-chips">${chips}</div>` : ""}
+          <button type="button" class="ot-repost-pill" data-repost="${pid}" aria-label="Repost to followers">${renderIcon("repost", { className: "navic" })}<span>Repost to followers</span></button>
+          <div class="ot-immersive-author-row">
+            ${authorId ? `<button type="button" class="ot-immersive-author-btn" data-place-profile="${esc(authorId)}" aria-label="Open ${esc(name)}’s profile"><span class="ot-immersive-author-name">${esc(name)}</span></button>` : `<span class="ot-immersive-author-name">${esc(name)}</span>`}
+          </div>
+          ${caption ? `<p class="ot-immersive-caption">${captionWithTags(caption)}</p>` : ""}
+          <button type="button" class="ot-immersive-sound-line" data-action="open-post" data-post-id="${pid}" aria-label="${esc(soundLabel)}"><span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLabel)}</span></button>
+        </div>
+      </div>
+      <aside class="ot-video-official-rail" aria-label="Post actions">
+        <div class="ot-rail-avatar-wrap">
+          ${authorId ? `<button type="button" class="ot-rail-avatar-btn" data-place-profile="${esc(authorId)}" aria-label="Open ${esc(name)}’s profile">${avatarInner}</button>` : `<span class="ot-rail-avatar-btn">${avatarInner}</span>`}
+        </div>
+        <button type="button" class="ot-rail-btn${liked ? " is-on on" : ""}" data-place-post-like="${pid}" aria-pressed="${liked}" aria-label="${liked ? "Unlike" : "Like"} post, ${number(likes)} likes">${OFFICIAL_VIDEO_ICONS.heart}<span class="act-count">${number(likes)}</span></button>
+        <button type="button" class="ot-rail-btn" data-place-post-comment="${pid}" aria-label="Comments, ${number(commentsCount)}">${OFFICIAL_VIDEO_ICONS.comment}<span class="act-count">${number(commentsCount)}</span></button>
+        <button type="button" class="ot-rail-btn" data-save="${pid}" aria-label="Save post">${OFFICIAL_VIDEO_ICONS.bookmark}</button>
+        <button type="button" class="ot-rail-btn" data-place-post-share="${pid}" aria-label="Share post">${OFFICIAL_VIDEO_ICONS.share}</button>
+        ${soundTile}
+      </aside>
+      <div class="ot-bottom-dock ot-immersive-search-dock">
+        <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(searchLabel)}">
+          ${icon("search")}<span>${esc(searchLabel)}</span>
+        </button>
+        <div class="ot-immersive-search-dock-right">
+          <span class="ot-immersive-search-dock-chevron" aria-hidden="true">${renderIcon("chevronRight", { className: "navic" })}</span>
+        </div>
+      </div>
+    </article>`;
+  }
+  return `<article class="place-feed-card is-text" data-post-id="${pid}" data-testid="card-place-post-${pid}">
     <button type="button" class="place-feed-open" data-action="open-post" data-post-id="${pid}" aria-label="Open post by ${esc(name)}"></button>
-    ${media ? `<div class="place-feed-media" aria-hidden="true">${media}</div>` : ""}
     <div class="place-feed-panel">
       <div class="place-feed-byline">
         ${authorId ? `<button type="button" class="place-feed-author" data-place-profile="${esc(authorId)}" aria-label="Open ${esc(name)}’s profile">${personAvatar(author, "place-feed-avatar")}<b>${esc(name)}</b></button>` : `<span class="place-feed-author">${personAvatar(author, "place-feed-avatar")}<b>${esc(name)}</b></span>`}

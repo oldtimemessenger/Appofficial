@@ -120,58 +120,79 @@
   filter: drop-shadow(0 1.5px 2.2px rgba(15, 23, 42, 0.16));
 }
 
-/* --- Unified Stickers & Emojis Drawer Sheet (Sleek Light Sheet) --- */
+/* --- Unified Stickers & Emojis Floating Swipeable Sheet --- */
 .emoji-overlay.ot-stk-overlay {
   position: fixed !important;
   inset: 0;
-  z-index: 12000;
+  z-index: 16000 !important;
   display: flex !important;
   align-items: flex-end !important;
   justify-content: center !important;
-  background: rgba(15, 23, 42, 0.24) !important;
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-  padding: 0 !important;
+  background: rgba(15, 23, 42, 0.32) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  padding: 12px 10px max(12px, env(safe-area-inset-bottom, 12px)) !important;
   margin: 0 !important;
+  box-sizing: border-box !important;
 }
 
 .emoji-panel.ot-stk-panel {
   width: 100% !important;
-  max-width: 540px !important;
+  max-width: 500px !important;
   height: min(56vh, 456px) !important;
   min-height: 332px;
   background: #ffffff !important;
   color: #0f172a !important;
-  border-radius: 24px 24px 0 0 !important;
-  border: 1px solid rgba(15, 23, 42, 0.07) !important;
-  border-bottom: none !important;
-  box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.16) !important;
+  border-radius: 26px !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 20px 52px rgba(15, 23, 42, 0.28), 0 4px 14px rgba(15, 23, 42, 0.12) !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
-  padding: 0 !important;
-  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  padding: 0 0 6px !important;
+  box-sizing: border-box !important;
+  touch-action: pan-y;
+  will-change: transform, opacity;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
   animation: otStkSheetIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.emoji-panel.ot-stk-panel.is-dragging {
+  transition: none !important;
+  animation: none !important;
+}
+
+.emoji-panel.ot-stk-panel.is-closing {
+  transform: translateY(112%) !important;
+  opacity: 0 !important;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 1, 1), opacity 0.18s ease !important;
+}
+
 @keyframes otStkSheetIn {
-  from { transform: translateY(24px); opacity: 0.72; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translateY(32px) scale(0.98); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
 .ot-stk-grab-wrap {
   display: flex;
   justify-content: center;
-  padding: 10px 0 6px;
+  padding: 12px 0 8px;
   flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ot-stk-grab-wrap:active {
+  cursor: grabbing;
 }
 
 .ot-stk-grab {
-  width: 38px;
-  height: 4px;
+  width: 42px;
+  height: 4.5px;
   border-radius: 999px;
-  background: #6b7280;
-  opacity: 0.65;
+  background: #94a3b8;
+  opacity: 0.78;
 }
 
 /* Pill Search Bar */

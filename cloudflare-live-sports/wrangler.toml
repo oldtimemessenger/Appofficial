@@ -1,0 +1,46 @@
+name = "oldtime-live-sports"
+main = "src/index.js"
+compatibility_date = "2025-03-01"
+compatibility_flags = ["nodejs_compat"]
+
+# ----------------------------------------------------------------------------
+# Environment Variables
+# Set ALLOWED_ORIGIN to your Cloudflare Pages domain (e.g. https://oldtimehive.pages.dev)
+# Set POST_TTL_HOURS to "24" to auto-prune Match Thread posts older than 24 hours,
+# or "0" to retain posts indefinitely.
+#
+# Optional Secrets (set via `npx wrangler secret put ...`, never commit keys):
+#   API_SPORTS_KEY   -> Enables KBO (South Korea Baseball), NPB (Japan Baseball), EuroLeague
+#   CRICKET_API_KEY  -> Enables CricketData.org (IPL, T20, ODI, Test Cricket)
+# ----------------------------------------------------------------------------
+[vars]
+ALLOWED_ORIGIN = "https://oldtimehive.pages.dev"
+POST_TTL_HOURS = "24"
+
+# ----------------------------------------------------------------------------
+# Cloudflare D1 SQLite Database Binding
+# Replace database_id with the UUID returned by:
+#   npx wrangler d1 create live-sports-db
+# ----------------------------------------------------------------------------
+[[d1_databases]]
+binding = "DB"
+database_name = "live-sports-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# ----------------------------------------------------------------------------
+# Cloudflare Durable Objects Binding (Real-Time WebSocket Match Rooms)
+# Uses WebSocket Hibernation API (included on Workers Free plan)
+# ----------------------------------------------------------------------------
+[[durable_objects.bindings]]
+name = "MATCH_ROOM"
+class_name = "MatchRoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchRoomDO"]
+
+# ----------------------------------------------------------------------------
+# Background Auto-Sync Cron Trigger (Runs every minute automatically at $0)
+# ----------------------------------------------------------------------------
+[triggers]
+crons = ["* * * * *"]

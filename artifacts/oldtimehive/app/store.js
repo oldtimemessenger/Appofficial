@@ -52,7 +52,6 @@ let cloudPostComments = new Map();
 let cloudPostCommentVersions = new Map();
 let deletedCloudPostIds = new Set();
 let cloudProfiles = new Map();
-const cloudProfileStatsRequests = new Map();
 let cloudProfileRepostLists = new Map();
 let cloudFeedLoaded = false;
 let cloudFeedLoading = false;
@@ -352,28 +351,52 @@ async function cloudRequest(path, {
   if (signal?.aborted) relayAbort();
   else signal?.addEventListener("abort", relayAbort, { once: true });
   let timeoutId;
+  const isIdempotentRead = requestInfo.method === "GET" || requestInfo.method === "HEAD";
+  const maxAttempts = isIdempotentRead ? 3 : 1;
   const request = async () => {
     let response;
-    try {
-      const headers = { Authorization: `Bearer ${session.accessToken}` };
-      if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-      if (rawBody !== undefined) headers["Content-Type"] = contentType || "image/png";
-      else if (body !== undefined) headers["Content-Type"] = "application/json";
-      response = await fetch(cloudApiUrl(path), {
-        method,
-        headers,
-        ...(rawBody !== undefined ? { body: rawBody } : body === undefined ? {} : { body: JSON.stringify(body) }),
-         ...(controller ? { signal: controller.signal } : signal ? { signal } : {}),
-      });
-    } catch (cause) {
-      ensureCurrentCloudSession(session);
-      const error = new Error(controller?.signal.aborted && !signal?.aborted
-        ? "The online request took too long. Check your connection and try again."
-        : "Unable to connect. Check your connection and try again.");
-      error.name = cause instanceof Error ? cause.name : "NetworkError";
-      error.cause = cause;
-      error.request = requestInfo;
-      throw error;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const headers = { Authorization: `Bearer ${session.accessToken}` };
+        if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+        if (rawBody !== undefined) headers["Content-Type"] = contentType || "image/png";
+        else if (body !== undefined) headers["Content-Type"] = "application/json";
+        response = await fetch(cloudApiUrl(path), {
+          method,
+          headers,
+          ...(rawBody !== undefined ? { body: rawBody } : body === undefined ? {} : { body: JSON.stringify(body) }),
+          ...(controller ? { signal: controller.signal } : signal ? { signal } : {}),
+        });
+        break;
+      } catch (cause) {
+        ensureCurrentCloudSession(session);
+        const abortedByCaller = Boolean(signal?.aborted);
+        const abortedByTimeout = Boolean(controller?.signal.aborted && !abortedByCaller);
+        const canRetryTransient =
+          isIdempotentRead &&
+          attempt + 1 < maxAttempts &&
+          !abortedByCaller &&
+          !abortedByTimeout &&
+          (typeof navigator === "undefined" || navigator.onLine !== false);
+        if (canRetryTransient) {
+          await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1) + Math.floor(Math.random() * 120)));
+          if (signal?.aborted || controller?.signal.aborted) {
+            const abortErr = new Error("The online request took too long. Check your connection and try again.");
+            abortErr.name = "AbortError";
+            abortErr.cause = cause;
+            abortErr.request = requestInfo;
+            throw abortErr;
+          }
+          continue;
+        }
+        const error = new Error(abortedByTimeout
+          ? "The online request took too long. Check your connection and try again."
+          : "Unable to connect. Check your connection and try again.");
+        error.name = cause instanceof Error ? cause.name : "NetworkError";
+        error.cause = cause;
+        error.request = requestInfo;
+        throw error;
+      }
     }
 
     ensureCurrentCloudSession(session);
@@ -685,7 +708,6 @@ async function migrateLegacyCloudReposts(session) {
 
 function saveCloudAccount(auth) {
   clearCloudContent();
-  try { globalThis.sessionStorage?.removeItem("oldtime-preview-logged-out"); } catch { /* ignore */ }
   const account = auth.account;
   const email = String(account.email || "").trim().toLowerCase();
   const username = String(account.username || "").trim().toLowerCase();
@@ -1220,18 +1242,6 @@ export const api = {
   cloudAccountStateLoaded: () => !!getCloudSession()?.accessToken &&
     cloudAccountStateOwnerToken === getCloudSession()?.accessToken && cloudAccountStateValue !== null,
   cloudAccountStateLoading: () => !!cloudAccountStateLoadPromise,
-  async startPreviewSession() {
-    if (!import.meta.env?.DEV) {
-      throw new Error("Preview sign-in is available only in the development app.");
-    }
-    const version = ++authOperationVersion;
-    try { globalThis.sessionStorage?.removeItem("oldtime-preview-logged-out"); } catch { /* ignore */ }
-    const auth = await authRequest("preview-session", {});
-    ensureCurrentAuthOperation(version, auth);
-    saveCloudAccount(auth);
-    await this.loadCloudAccountState();
-    return "cloud";
-  },
   async restoreCloudAccount() {
     const session = getCloudSession();
     if (!session?.accessToken) return false;
@@ -1586,115 +1596,81 @@ export const api = {
       closeFriends: Array.isArray(local.closeFriends) ? local.closeFriends : cloud.closeFriends,
     };
   },
-  isCloudProfileStatsRequestActive(id) {
-    const user = this.user(id);
-    const cloudId = user?.cloudAccountId || id;
-    const pending = cloudProfileStatsRequests.get(cloudId);
-    return Boolean(pending && pending.accessToken === getCloudSession()?.accessToken);
-  },
   async refreshCloudProfileStats(id, username, { force = false } = {}) {
     const session = getCloudSession(), user = api.user(id);
-    if (!user || !username) return null;
+    if (!session?.accessToken || !user || !username) return null;
     const cloudId = user.cloudAccountId || id;
     const cached = cloudProfiles.get(cloudId) || { ...user };
     const statsComplete = ["followerCount", "followingCount", "viewCount", "likeCount", "saveCount"].every(key =>
       Number.isSafeInteger(cached.stats?.[key]) && cached.stats[key] >= 0
     ) && (Number.isSafeInteger(cached.profilePostCount) && cached.profilePostCount >= 0 ||
       Number.isSafeInteger(cached.stats?.postCount) && cached.stats.postCount >= 0);
-    if (!session?.accessToken) {
-      if (!statsComplete) {
-        cached.statsLoading = false;
-        cached.statsError = "Sign in to load profile totals.";
-        cached.statsErrorCode = "auth-required";
-        cached.statsFetchedAt = Date.now();
-        cloudProfiles.set(cloudId, cached);
-      }
-      return statsComplete ? cached.stats : null;
-    }
-    ensureCurrentCloudSession(session);
-    const pending = cloudProfileStatsRequests.get(cloudId);
-    if (pending?.accessToken === session.accessToken) return pending.promise;
-    // A loading flag without a matching request can only be stale; allow a new fetch.
-    if (cached.statsLoading) cached.statsLoading = false;
-    if (!force && statsComplete && Date.now() - (cached.statsFetchedAt || 0) < 15_000) return cached.stats;
+    if (cached.statsLoading || !force && statsComplete && Date.now() - (cached.statsFetchedAt || 0) < 15_000) return null;
     cached.statsLoading = true;
-    cached.statsError = "";
-    cached.statsErrorCode = "";
     cloudProfiles.set(cloudId, cached);
     const previousPostIds = new Set((cloudProfilePostLists.get(cloudId)?.posts || []).map(post => post.id));
-    const request = (async () => {
-      try {
-        const result = await cloudRequest(`/api/profiles/${encodeURIComponent(username)}`, { session, timeoutMs: 15_000 });
-        ensureCurrentCloudSession(session);
-        if (result.profile?.id !== cloudId || !Array.isArray(result.posts) || !result.stats ||
-            !Number.isSafeInteger(result.postCount) || result.postCount < 0 ||
-             !["followerCount", "followingCount", "viewCount", "likeCount", "saveCount"].every(key =>
-              Number.isSafeInteger(result.stats[key]) && result.stats[key] >= 0)) {
-          throw new Error("Profile posts and totals could not be loaded. Please try again.");
-        }
-        const confirmedPosts = result.posts.filter(post => !deletedCloudPostIds.has(post.id)).map(normalizeCloudPost);
-        const confirmedIds = new Set(confirmedPosts.map(post => post.id));
-        const publishedDuringLoad = (cloudProfilePostLists.get(cloudId)?.posts || [])
-          .filter(post => !previousPostIds.has(post.id));
-        const publishedOutsidePage = publishedDuringLoad.filter(post => !confirmedIds.has(post.id));
-        const mergedProfilePosts = [...new Map([...publishedDuringLoad, ...confirmedPosts].map(post => [post.id, post])).values()];
-        cloudProfilePostLists.set(cloudId, {
-          ...(cloudProfilePostLists.get(cloudId) || {}),
-          ownerToken: session.accessToken, loaded: true,
-          posts: mergedProfilePosts,
-          loading: false,
-          error: "",
-          hasMore: result.hasMore === true || result.postCount > mergedProfilePosts.length,
-          nextOffset: Number.isSafeInteger(result.nextOffset) && result.nextOffset >= 0
-            ? result.nextOffset + publishedOutsidePage.length : mergedProfilePosts.length,
-        });
-        const profile = result.profile;
-        const city = typeof profile.city === "string" ? profile.city : "";
-        const interests = Array.isArray(profile.interests)
-          ? profile.interests.filter(interest => typeof interest === "string") : [];
-        const listVisibility = result.profile?.profileListVisibility ?? result.profile?.profile?.profileListVisibility ?? result.profileListVisibility;
-        Object.assign(cached, {
+    try {
+      const result = await cloudRequest(`/api/profiles/${encodeURIComponent(username)}`, { session, timeoutMs: 15_000 });
+      ensureCurrentCloudSession(session);
+      if (result.profile?.id !== cloudId || !Array.isArray(result.posts) || !result.stats ||
+          !Number.isSafeInteger(result.postCount) || result.postCount < 0 ||
+           !["followerCount", "followingCount", "viewCount", "likeCount"].every(key =>
+            Number.isSafeInteger(result.stats[key]) && result.stats[key] >= 0)) {
+        throw new Error("Profile posts and totals could not be loaded. Please try again.");
+      }
+      const confirmedPosts = result.posts.filter(post => !deletedCloudPostIds.has(post.id)).map(normalizeCloudPost);
+      const confirmedIds = new Set(confirmedPosts.map(post => post.id));
+      const publishedDuringLoad = (cloudProfilePostLists.get(cloudId)?.posts || [])
+        .filter(post => !previousPostIds.has(post.id));
+      const publishedOutsidePage = publishedDuringLoad.filter(post => !confirmedIds.has(post.id));
+      const mergedProfilePosts = [...new Map([...publishedDuringLoad, ...confirmedPosts].map(post => [post.id, post])).values()];
+      cloudProfilePostLists.set(cloudId, {
+        ...(cloudProfilePostLists.get(cloudId) || {}),
+        ownerToken: session.accessToken, loaded: true,
+        posts: mergedProfilePosts,
+        loading: false,
+        error: "",
+        hasMore: result.hasMore === true || result.postCount > mergedProfilePosts.length,
+        nextOffset: Number.isSafeInteger(result.nextOffset) && result.nextOffset >= 0
+          ? result.nextOffset + publishedOutsidePage.length : mergedProfilePosts.length,
+      });
+      const profile = result.profile;
+      const city = typeof profile.city === "string" ? profile.city : "";
+      const interests = Array.isArray(profile.interests)
+        ? profile.interests.filter(interest => typeof interest === "string") : [];
+      const listVisibility = result.profile?.profileListVisibility ?? result.profile?.profile?.profileListVisibility ?? result.profileListVisibility;
+      Object.assign(cached, {
+        id: cloudId,
+        cloudAccountId: cloudId,
+        username: typeof profile.username === "string" ? profile.username : cached.username,
+        name: typeof profile.displayName === "string" && profile.displayName
+          ? profile.displayName
+          : typeof profile.username === "string" ? profile.username : cached.name,
+        avatar: resolveProfileAvatar({
           id: cloudId,
           cloudAccountId: cloudId,
-          username: typeof profile.username === "string" ? profile.username : cached.username,
-          name: typeof profile.displayName === "string" && profile.displayName
-            ? profile.displayName
-            : typeof profile.username === "string" ? profile.username : cached.name,
-          avatar: resolveProfileAvatar({
-            id: cloudId,
-            cloudAccountId: cloudId,
-            avatar: typeof profile.avatar === "string" ? profile.avatar : "",
-          }, DEFAULT_AVATAR),
-          cover: typeof profile.cover === "string" ? profile.cover : null,
-          bio: typeof profile.bio === "string" ? profile.bio : "",
-          profileNote: typeof profile.profileNote === "string" ? profile.profileNote : "",
-          category: typeof profile.category === "string" ? profile.category : "",
-          city,
-          interests,
-          profileVisibility: { city: !!city, interests: Array.isArray(profile.interests) },
-          stats: { ...result.stats, postCount: result.postCount },
-          profilePostCount: result.postCount,
-          statsError: "",
-          statsErrorCode: "",
-        },
-          listVisibility && typeof listVisibility === "object" ? { profileListVisibility: { followers: listVisibility.followers === true, following: listVisibility.following !== false } } : {});
-        cloudProfiles.set(cloudId, cached);
-        return cached.stats;
-      } catch (error) {
-        ensureCurrentCloudSession(session);
-        cached.statsError = error?.message || "Profile totals could not be loaded.";
-        cached.statsErrorCode = "unavailable";
-        throw error;
-      } finally {
-        cached.statsLoading = false;
-        cached.statsFetchedAt = Date.now();
-      }
-    })();
-    cloudProfileStatsRequests.set(cloudId, { accessToken: session.accessToken, promise: request });
-    try {
-      return await request;
+          avatar: typeof profile.avatar === "string" ? profile.avatar : "",
+        }, DEFAULT_AVATAR),
+        cover: typeof profile.cover === "string" ? profile.cover : null,
+        bio: typeof profile.bio === "string" ? profile.bio : "",
+        profileNote: typeof profile.profileNote === "string" ? profile.profileNote : "",
+        category: typeof profile.category === "string" ? profile.category : "",
+        city,
+        interests,
+        profileVisibility: { city: !!city, interests: Array.isArray(profile.interests) },
+        stats: { ...result.stats, postCount: result.postCount },
+        profilePostCount: result.postCount,
+        statsError: "",
+      },
+        listVisibility && typeof listVisibility === "object" ? { profileListVisibility: { followers: listVisibility.followers === true, following: listVisibility.following !== false } } : {});
+      return cached.stats;
+    } catch (error) {
+      ensureCurrentCloudSession(session);
+      cached.statsError = error?.message || "Profile totals could not be loaded.";
+      throw error;
     } finally {
-      if (cloudProfileStatsRequests.get(cloudId)?.promise === request) cloudProfileStatsRequests.delete(cloudId);
+      cached.statsLoading = false;
+      cached.statsFetchedAt = Date.now();
     }
   },
   profilePosts(userId) {

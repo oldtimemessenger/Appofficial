@@ -128,6 +128,7 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
 
   const layer = document.createElement("div");
   layer.className = `emoji-overlay ot-stk-overlay${chat ? " chat-emoji-overlay" : ""}`;
+  layer.style.zIndex = "16000";
   layer.innerHTML = `<section class="emoji-panel ot-stk-panel${chat ? " chat-emoji-panel" : ""}" role="dialog" aria-modal="true" aria-label="Stickers and emoji picker">
     <div class="ot-stk-grab-wrap"><div class="ot-stk-grab"></div></div>
     <div class="ot-stk-search-bar emoji-search-row${chat ? " chat-emoji-search-row" : ""}">
@@ -498,27 +499,110 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     }
   };
 
-  let gridTouchStart = null;
-  grid.addEventListener("touchstart", event => {
-    if (event.touches.length !== 1) { gridTouchStart = null; return; }
-    gridTouchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-  }, { passive: true });
-  grid.addEventListener("touchend", event => {
-    if (search.value.trim() || !gridTouchStart) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - gridTouchStart.x;
-    const dy = touch.clientY - gridTouchStart.y;
-    gridTouchStart = null;
-    if (Math.abs(dx) < 64 || Math.abs(dy) > 56) return;
+  const panel = layer.querySelector(".ot-stk-panel");
+  const grabWrap = layer.querySelector(".ot-stk-grab-wrap");
+  const searchBar = layer.querySelector(".ot-stk-search-bar");
+  let closingAnimated = false;
+  const dismissWithSlide = () => {
+    if (closingAnimated) return;
+    closingAnimated = true;
+    panel.classList.remove("is-dragging");
+    panel.classList.add("is-closing");
+    setTimeout(close, 190);
+  };
 
-    if (activeView === "stickers" && stickersEnabled) {
-      const packOrder = ["recent", "avatar", ...STICKER_PACKS.map(p => p.id)];
-      const idx = packOrder.indexOf(activePackId);
-      const nextIdx = Math.max(0, Math.min(packOrder.length - 1, idx + (dx < 0 ? 1 : -1)));
-      if (nextIdx === idx) return;
-      activePackId = packOrder[nextIdx];
+  // Vertical swipe-down to dismiss floating sheet (grab handle, header, or grid when scrolled to top)
+  let sheetDrag = null;
+  const startSheetDrag = (clientX, clientY, fromGrid) => {
+    sheetDrag = {
+      startX: clientX,
+      startY: clientY,
+      startTime: Date.now(),
+      fromGrid,
+      mode: null, // "vertical" | "horizontal"
+      dy: 0,
+    };
+  };
+  const moveSheetDrag = (clientX, clientY, event) => {
+    if (!sheetDrag) return;
+    const dx = clientX - sheetDrag.startX;
+    const dy = clientY - sheetDrag.startY;
+    if (!sheetDrag.mode) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        if (dy > 0 && (!sheetDrag.fromGrid || grid.scrollTop <= 0)) {
+          sheetDrag.mode = "vertical";
+          panel.classList.add("is-dragging");
+        } else {
+          sheetDrag = null;
+          return;
+        }
+      } else {
+        sheetDrag.mode = "horizontal";
+        return;
+      }
+    }
+    if (sheetDrag.mode === "vertical") {
+      if (event?.cancelable) event.preventDefault();
+      const clampedY = Math.max(0, dy);
+      sheetDrag.dy = clampedY;
+      panel.style.transform = `translateY(${clampedY}px)`;
+      const fade = Math.max(0.35, 1 - clampedY / 360);
+      panel.style.opacity = String(fade);
+    }
+  };
+  const endSheetDrag = (clientX, clientY) => {
+    if (!sheetDrag) return;
+    const drag = sheetDrag;
+    sheetDrag = null;
+    if (drag.mode === "vertical") {
+      const elapsed = Math.max(1, Date.now() - drag.startTime);
+      const velocity = drag.dy / elapsed;
+      panel.classList.remove("is-dragging");
+      if (drag.dy > 74 || (drag.dy > 32 && velocity > 0.42)) {
+        dismissWithSlide();
+      } else {
+        panel.style.transform = "";
+        panel.style.opacity = "";
+      }
+      return;
+    }
+    if (!drag.fromGrid || search.value.trim()) return;
+    const dx = clientX - drag.startX;
+    const dy = clientY - drag.startY;
+    if (Math.abs(dx) < 44 || Math.abs(dy) > 72) return;
+
+    if (stickersEnabled) {
+      const fullOrder = ["emojis", "recent", "avatar", ...STICKER_PACKS.map(p => p.id)];
+      if (activeView === "stickers") {
+        const idx = fullOrder.indexOf(activePackId);
+        const nextIdx = Math.max(0, Math.min(fullOrder.length - 1, idx + (dx < 0 ? 1 : -1)));
+        if (nextIdx === idx) return;
+        const nextKey = fullOrder[nextIdx];
+        if (nextKey === "emojis") {
+          activeView = "emojis";
+        } else {
+          activePackId = nextKey;
+        }
+        draw();
+        packBar?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+        return;
+      }
+      // In emojis mode: swipe across emoji categories, and swiping left past the last category enters stickers
+      const categories = [...(chat ? ["Favorites"] : []), "Recent", ...groups.map(group => group[0]), "Flags"];
+      const index = categories.indexOf(category);
+      if (dx < 0 && index === categories.length - 1) {
+        activeView = "stickers";
+        activePackId = "recent";
+        draw();
+        packBar?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+        return;
+      }
+      const nextIndex = Math.max(0, Math.min(categories.length - 1, index + (dx < 0 ? 1 : -1)));
+      if (nextIndex === index) return;
+      category = categories[nextIndex];
       draw();
-      packBar?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+      [...tabs.querySelectorAll("button")].find(button => button.getAttribute("aria-label") === category)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
       return;
     }
 
@@ -529,11 +613,55 @@ export function openEmojiPicker(target, onChange = () => {}, options = {}) {
     category = categories[nextIndex];
     draw();
     [...tabs.querySelectorAll("button")].find(button => button.getAttribute("aria-label") === category)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  };
+
+  for (const dragHandle of [grabWrap, searchBar].filter(Boolean)) {
+    dragHandle.addEventListener("touchstart", event => {
+      if (event.touches.length !== 1 || event.target.closest("input, button")) return;
+      startSheetDrag(event.touches[0].clientX, event.touches[0].clientY, false);
+    }, { passive: true });
+    dragHandle.addEventListener("touchmove", event => {
+      if (!sheetDrag || event.touches.length !== 1) return;
+      moveSheetDrag(event.touches[0].clientX, event.touches[0].clientY, event);
+    }, { passive: false });
+    dragHandle.addEventListener("touchend", event => {
+      if (!sheetDrag) return;
+      const t = event.changedTouches[0];
+      endSheetDrag(t.clientX, t.clientY);
+    }, { passive: true });
+    dragHandle.addEventListener("pointerdown", event => {
+      if (event.pointerType === "touch" || event.button !== 0 || event.target.closest("input, button")) return;
+      startSheetDrag(event.clientX, event.clientY, false);
+      const onMove = mv => moveSheetDrag(mv.clientX, mv.clientY, mv);
+      const onUp = up => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        endSheetDrag(up.clientX, up.clientY);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    });
+  }
+
+  grid.addEventListener("touchstart", event => {
+    if (event.touches.length !== 1) { sheetDrag = null; return; }
+    startSheetDrag(event.touches[0].clientX, event.touches[0].clientY, true);
+  }, { passive: true });
+  grid.addEventListener("touchmove", event => {
+    if (!sheetDrag || event.touches.length !== 1) return;
+    moveSheetDrag(event.touches[0].clientX, event.touches[0].clientY, event);
+  }, { passive: false });
+  grid.addEventListener("touchend", event => {
+    if (!sheetDrag) return;
+    const touch = event.changedTouches[0];
+    endSheetDrag(touch.clientX, touch.clientY);
   }, { passive: true });
 
   search.oninput = draw;
-  layer.querySelector(".emoji-close").onclick = close;
-  layer.onclick = e => { if (e.target === layer) close(); };
+  layer.querySelector(".emoji-close").onclick = dismissWithSlide;
+  layer.onclick = e => { if (e.target === layer) dismissWithSlide(); };
   document.addEventListener("keydown", keydown);
   draw();
   if (!chat && activeView !== "stickers") search.focus();

@@ -1,0 +1,949 @@
+/* ============================================================================
+   UNIFIED FULL-BLEED IMMERSIVE MEDIA FEED LAYOUT
+   Applies to every photo, picture, carousel, and video post across every feed
+   (Home, Community media posts, Places media posts, Explore/Search media posts,
+   and Full-Screen Post Viewer).
+   Strictly EXCLUDES:
+     - Stories page & Story viewer (.stories-library, #storyview)
+     - Community text-only posts (.community-post-card.is-text-post)
+   Preserves 100% of existing icons, click handlers, and interactive features.
+   ============================================================================ */
+
+/* --------------------------------------------------------------------------
+   1. FULL-BLEED MEDIA CARD CONTAINERS (ALL FEEDS)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .home-screen[data-home-reference-feed="true"] #feed {
+  padding: 0 !important;
+  background: #08090b !important;
+  color: #ffffff !important;
+  scroll-snap-type: y mandatory !important;
+}
+
+#app.oldtime-app .home-screen[data-home-reference-feed="true"] .home-feed-post-card.home-reference-post {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #08090b !important;
+  color: #ffffff !important;
+  isolation: isolate !important;
+  scroll-snap-align: start !important;
+  scroll-snap-stop: always !important;
+}
+
+/* Inline vertical feed media cards (Community media, Places media, Explore media) */
+#app.oldtime-app .ot-immersive-media-card {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  min-height: min(76dvh, 660px) !important;
+  aspect-ratio: 9 / 15.2 !important;
+  margin: 0 0 10px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #08090b !important;
+  color: #ffffff !important;
+  isolation: isolate !important;
+  box-shadow: none !important;
+}
+
+/* Edge-to-edge full bleed inside Community & Profile Community timelines */
+#app.oldtime-app .community-post-card.ot-immersive-media-card {
+  width: 100% !important;
+  margin: 0 0 8px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #08090b !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .community-post-card.ot-immersive-media-card:has(details.post-actions-menu[open]),
+#app.oldtime-app .home-reference-post:has(details.post-actions-menu[open]),
+#app.oldtime-app .ot-immersive-media-card:has(details.post-actions-menu[open]) {
+  overflow: visible !important;
+  z-index: 40 !important;
+}
+
+/* Places feed media cards */
+#app.oldtime-app .place-feed-card.ot-immersive-media-card {
+  grid-template-columns: 1fr !important;
+  min-height: min(72dvh, 620px) !important;
+  aspect-ratio: 9 / 15 !important;
+  border-radius: 16px !important;
+  margin-bottom: 14px !important;
+}
+
+/* Explore / Search media cards */
+#app.oldtime-app .xe-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 14px !important;
+}
+
+@media (min-width: 780px) {
+  #app.oldtime-app .xe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+  }
+}
+
+@media (min-width: 1180px) {
+  #app.oldtime-app .xe-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+#app.oldtime-app .xe-card.ot-immersive-media-card {
+  min-height: min(68dvh, 580px) !important;
+  aspect-ratio: 9 / 15 !important;
+  border-radius: 14px !important;
+  margin: 0 !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. FULL-BLEED MEDIA LAYER + MEASURED CONTRAST SCRIM
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-immersive-media-card > .ot-immersive-stage,
+#app.oldtime-app .home-reference-post > .home-reference-media {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  background: #0d0f13 !important;
+  line-height: 0 !important;
+}
+
+#app.oldtime-app .ot-immersive-stage > img,
+#app.oldtime-app .ot-immersive-stage > video,
+#app.oldtime-app .ot-immersive-stage .ot-immersive-media-btn,
+#app.oldtime-app .ot-immersive-stage .ot-immersive-media-btn > img,
+#app.oldtime-app .ot-immersive-stage .ot-immersive-media-btn > video,
+#app.oldtime-app .ot-immersive-stage .places-post-media,
+#app.oldtime-app .ot-immersive-stage .places-post-media > img,
+#app.oldtime-app .ot-immersive-stage .places-post-media > video,
+#app.oldtime-app .ot-immersive-stage .xe-open,
+#app.oldtime-app .ot-immersive-stage .xe-open > img,
+#app.oldtime-app .ot-immersive-stage .xe-open > video,
+#app.oldtime-app .home-reference-post > .home-reference-media > img,
+#app.oldtime-app .home-reference-post > .home-reference-media > video {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+#app.oldtime-app .ot-immersive-media-card > .ot-immersive-shade,
+#app.oldtime-app .home-reference-post > .home-reference-shade,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) > .shade {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.16) 0%,
+    rgba(0, 0, 0, 0) 22%,
+    rgba(0, 0, 0, 0) 48%,
+    rgba(0, 0, 0, 0.36) 72%,
+    rgba(0, 0, 0, 0.84) 100%
+  ) !important;
+}
+
+/* Carousel count badge & dots on multi-photo posts */
+#app.oldtime-app .ot-immersive-carousel-count {
+  position: absolute !important;
+  top: 14px !important;
+  right: 14px !important;
+  z-index: 11 !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  background: #16181f !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  pointer-events: none !important;
+}
+
+#app.oldtime-app .ot-immersive-carousel-dots {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: 36px !important;
+  transform: translateX(-50%) !important;
+  z-index: 12 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 8px !important;
+}
+
+#app.oldtime-app .home-reference-post .ot-immersive-carousel-dots {
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+#app.oldtime-app .ot-immersive-carousel-dots > button {
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.44) !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease, background-color 140ms ease !important;
+}
+
+#app.oldtime-app .ot-immersive-carousel-dots > button.on {
+  background: #ffffff !important;
+  transform: scale(1.3) !important;
+}
+
+/* Community video sound toggle positioned neatly at top-left */
+#app.oldtime-app .ot-immersive-media-card .cvc-sound {
+  position: absolute !important;
+  top: 14px !important;
+  left: 14px !important;
+  right: auto !important;
+  bottom: auto !important;
+  z-index: 12 !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  background: #181a22 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid #2e3240 !important;
+}
+
+#app.oldtime-app .ot-immersive-media-card .cvc-float {
+  position: absolute !important;
+  top: 14px !important;
+  right: 14px !important;
+  z-index: 12 !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. RIGHT-SIDE VERTICAL ACTION RAIL (TIGHTENED + PUSHED TOWARD NAV BAR)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .home-reference-post .home-reference-rail,
+#app.oldtime-app .ot-immersive-media-card .ot-video-official-rail,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) > .ot-video-official-rail,
+#app.oldtime-app #feed .clip:not(.is-text-post) > .ot-video-official-rail {
+  position: absolute !important;
+  top: auto !important;
+  left: auto !important;
+  right: 8px !important;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 14 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 46px !important;
+  gap: 5px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: #ffffff !important;
+  pointer-events: auto !important;
+}
+
+/* On inline cards (Community, Places, Explore) & Post Viewer, rail sits cleanly above Search row */
+#app.oldtime-app .ot-immersive-media-card .ot-video-official-rail,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) > .ot-video-official-rail {
+  bottom: 38px !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-fp-trigger {
+  margin: 0 !important;
+  gap: 1px !important;
+}
+
+/* Creator circular avatar + coral-pink '+' Follow badge on the right rail */
+#app.oldtime-app .ot-rail-avatar-wrap {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 44px !important;
+  margin-bottom: 3px !important;
+  flex: 0 0 auto !important;
+}
+
+#app.oldtime-app .ot-rail-avatar-btn {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  border: 2px solid #ffffff !important;
+  background: #1c1e24 !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  overflow: hidden !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42) !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-rail-avatar-btn img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+}
+
+#app.oldtime-app .ot-rail-follow-plus {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: -8px !important;
+  transform: translateX(-50%) !important;
+  z-index: 3 !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px !important;
+  min-height: 19px !important;
+  padding: 0 !important;
+  border: 1.5px solid #ffffff !important;
+  border-radius: 50% !important;
+  background: #fe2c55 !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36) !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-rail-follow-plus:active {
+  transform: translateX(-50%) scale(0.9) !important;
+}
+
+/* Rail icon buttons: tightened spacing with crisp white icons & solid state highlights */
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-rail-btn,
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .home-reference-action {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 44px !important;
+  min-width: 44px !important;
+  min-height: 28px !important;
+  gap: 1.5px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-vid-ic,
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .ot-rail-btn > svg {
+  width: 26px !important;
+  height: 26px !important;
+  filter: drop-shadow(0 1.5px 4px rgba(0, 0, 0, 0.58)) !important;
+}
+
+/* Active Like = vibrant coral red heart */
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-like],
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).is-on[data-place-post-like] {
+  color: #fe2c55 !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-like] > svg,
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).is-on[data-place-post-like] > svg {
+  fill: #fe2c55 !important;
+  stroke: #fe2c55 !important;
+}
+
+/* Active Save / Bookmark = vibrant warm gold */
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-save] {
+  color: #face15 !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) :is(.ot-rail-btn, .home-reference-action).on[data-save] > svg {
+  fill: #face15 !important;
+  stroke: #face15 !important;
+}
+
+#app.oldtime-app :is(.home-reference-rail, .ot-video-official-rail) .act-count {
+  display: block !important;
+  min-height: 12px !important;
+  color: #ffffff !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.01em !important;
+  font-variant-numeric: tabular-nums !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* Restored Rounded-Square Sound / Remix Art Box from previous version */
+#app.oldtime-app .ot-sound-tile {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+  padding: 2px !important;
+  margin: 1px 0 0 !important;
+  border-radius: 10px !important;
+  border: 2px solid #ffffff !important;
+  background: #111318 !important;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5) !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .ot-sound-tile-art {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 7px !important;
+  overflow: hidden !important;
+  display: grid !important;
+  place-items: center !important;
+  background: #1b1e26 !important;
+}
+
+#app.oldtime-app .ot-sound-tile-art img {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 7px !important;
+  object-fit: cover !important;
+}
+
+#app.oldtime-app .ot-sound-tile-eq {
+  display: inline-flex !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. BOTTOM-LEFT METADATA STACK (REPOST CHIP, NAME + COLLABS, CAPTION, SOUND)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .home-reference-post .home-reference-post-header,
+#app.oldtime-app .ot-immersive-media-card .ot-immersive-meta,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) > .meta {
+  position: absolute !important;
+  top: auto !important;
+  left: 14px !important;
+  right: 66px !important;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 12 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  max-height: min(38dvh, 270px) !important;
+  overflow-y: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .ot-immersive-media-card .ot-immersive-meta,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) > .meta {
+  bottom: 38px !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-header-content,
+#app.oldtime-app .ot-immersive-meta-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+/* Solid "Repost to followers" chip directly above Creator Name */
+#app.oldtime-app .ot-repost-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 28px !important;
+  padding: 4px 10px !important;
+  margin: 0 0 2px !important;
+  border: 1px solid #2d303b !important;
+  border-radius: 7px !important;
+  background: #1b1d24 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.01em !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, transform 120ms ease !important;
+}
+
+#app.oldtime-app .ot-repost-pill span {
+  display: inline !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#app.oldtime-app .ot-repost-pill:active {
+  transform: scale(0.96) !important;
+}
+
+#app.oldtime-app .ot-repost-pill.is-active {
+  background: #face15 !important;
+  border-color: #face15 !important;
+  color: #111318 !important;
+}
+
+#app.oldtime-app .ot-repost-pill svg,
+#app.oldtime-app .ot-repost-pill .navic {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  flex: 0 0 15px !important;
+  stroke: currentColor !important;
+  fill: none !important;
+}
+
+/* Creator Name + Verified Badge + Inline Collaborators Pill row */
+#app.oldtime-app .ot-immersive-author-row,
+#app.oldtime-app .home-reference-post .home-reference-identity-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+#app.oldtime-app .ot-immersive-author-btn,
+#app.oldtime-app .home-reference-post .home-reference-header-identity {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-immersive-author-name,
+#app.oldtime-app .home-reference-post .home-reference-header-copy b {
+  color: #ffffff !important;
+  font-size: 16.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.015em !important;
+  text-transform: none !important;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* Hide redundant avatar inside bottom-left header since creator avatar lives on right rail */
+#app.oldtime-app .home-reference-post .home-reference-header-identity > .home-reference-avatar,
+#app.oldtime-app .home-reference-post .home-reference-header-copy > small,
+#app.oldtime-app .home-reference-post .home-reference-identity-row > .home-reference-follow {
+  display: none !important;
+}
+
+/* Collaborators pill styled cleanly beside creator name */
+#app.oldtime-app .ot-immersive-author-row .ot-collab-byline,
+#app.oldtime-app .home-reference-identity-row .ot-collab-byline {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 3px 8px !important;
+  border-radius: 6px !important;
+  background: #1b1d24 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  border: 1px solid #2d303b !important;
+}
+
+#app.oldtime-app .ot-immersive-caption,
+#app.oldtime-app .home-reference-post .home-reference-caption,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) .cap {
+  margin: 0 !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+  font-size: 14.5px !important;
+  font-weight: 450 !important;
+  line-height: 1.36 !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72) !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  max-height: none !important;
+}
+
+#app.oldtime-app .home-reference-post .home-reference-caption.is-expanded,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) .cap.is-expanded {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+}
+
+/* Sound line directly below caption */
+#app.oldtime-app .ot-immersive-sound-line {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding: 1px 0 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  text-align: left !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78) !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .ot-immersive-sound-line .ot-sound-note {
+  flex: 0 0 auto !important;
+  font-size: 14px !important;
+}
+
+#app.oldtime-app .ot-immersive-sound-line .ot-sound-copy {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. COMPLETELY TRANSPARENT BOTTOM SEARCH ROW + THREE DOTS (NO BOX)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-bottom-dock.ot-immersive-search-dock {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(54px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 15 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  min-height: 26px !important;
+  padding: 0 8px 2px 14px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top: 0 !important;
+  box-shadow: none !important;
+  pointer-events: auto !important;
+}
+
+/* On inline cards (Community, Places, Explore) & Post Viewer, dock sits flush along bottom edge */
+#app.oldtime-app .ot-immersive-media-card .ot-bottom-dock.ot-immersive-search-dock,
+#app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) .ot-bottom-dock.ot-immersive-search-dock {
+  bottom: 4px !important;
+  padding-bottom: max(2px, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+#app.oldtime-app .ot-immersive-media-card .ot-bottom-dock.ot-immersive-search-dock {
+  padding-bottom: 2px !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock .home-reference-search-chip {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+  font-size: 13px !important;
+  font-weight: 550 !important;
+  text-align: left !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78) !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock .home-reference-search-chip > span {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock .home-reference-search-chip .navic {
+  width: 15px !important;
+  height: 15px !important;
+  flex: 0 0 15px !important;
+  color: #ffffff !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.72)) !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  gap: 0 !important;
+  flex: 0 0 46px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock-chevron {
+  display: none !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock .home-reference-search-chip:hover,
+#app.oldtime-app .ot-immersive-search-dock .home-reference-search-chip:active,
+#app.oldtime-app .ot-immersive-search-dock .home-reference-search-chip:focus-visible {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Transparent three-dots post-actions trigger centered evenly under the square sound box */
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu,
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu > summary,
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu > summary:hover,
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu > summary:active,
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu > summary:focus-visible,
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu[open] > summary,
+#app.oldtime-app .post-viewer-screen.post-viewer-media .ot-immersive-search-dock details.post-actions-menu > summary,
+#app.oldtime-app .ot-immersive-search-dock .xe-cap-more,
+#app.oldtime-app .ot-immersive-search-dock .xe-cap-more:hover,
+#app.oldtime-app .ot-immersive-search-dock .xe-cap-more:active {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 46px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu > summary,
+#app.oldtime-app .ot-immersive-search-dock .xe-cap-more {
+  display: grid !important;
+  place-items: center !important;
+  width: 46px !important;
+  height: 26px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: #ffffff !important;
+  list-style: none !important;
+  cursor: pointer !important;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.72)) !important;
+}
+
+#app.oldtime-app .ot-immersive-search-dock details.post-actions-menu > summary::-webkit-details-marker {
+  display: none !important;
+}
+
+/* Place tag pill cleanly over dark scrim */
+#app.oldtime-app .ot-immersive-media-card .place-feed-chip,
+#app.oldtime-app .ot-immersive-media-card .ot-place-feed-pill,
+#app.oldtime-app .home-reference-post .ot-place-feed-pill {
+  background: #1b1d24 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #ffffff !important;
+  border: 1px solid #2f3340 !important;
+}
+
+#app.oldtime-app .ot-immersive-media-card .community-repost-attribution,
+#app.oldtime-app .ot-x-repost-attribution,
+#app.oldtime-app .ot-x-from-attribution {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 0 1px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.005em !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+/* Over dark full-bleed photos/videos: Twitter/X muted slate-gray */
+#app.oldtime-app .ot-x-repost-attribution.is-overlay,
+#app.oldtime-app .ot-x-from-attribution.is-overlay,
+#app.oldtime-app .ot-immersive-media-card .community-repost-attribution {
+  color: rgba(203, 212, 222, 0.88) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.82) !important;
+}
+
+#app.oldtime-app .ot-x-repost-attribution.is-overlay b,
+#app.oldtime-app .ot-x-from-attribution.is-overlay b {
+  font-weight: 700 !important;
+  color: rgba(226, 233, 240, 0.94) !important;
+}
+
+/* On light surfaces (Community text posts / light cards): exact Twitter/X #536471 slate gray */
+#app.oldtime-app .ot-x-repost-attribution.is-light,
+#app.oldtime-app .ot-x-from-attribution.is-light {
+  color: #536471 !important;
+  font-weight: 600 !important;
+  margin: 0 0 6px !important;
+  text-shadow: none !important;
+}
+
+#app.oldtime-app .ot-x-repost-attribution.is-light b,
+#app.oldtime-app .ot-x-from-attribution.is-light b {
+  font-weight: 700 !important;
+  color: #536471 !important;
+}
+
+#app.oldtime-app .ot-x-repost-attribution:hover .ot-x-repost-text,
+#app.oldtime-app .ot-x-from-attribution:hover .ot-x-from-user {
+  text-decoration: underline !important;
+}
+
+#app.oldtime-app .ot-x-repost-attribution .ot-x-repost-ic {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 14px !important;
+  width: 14px !important;
+  height: 14px !important;
+}
+
+#app.oldtime-app .ot-x-repost-attribution .ot-x-repost-ic svg,
+#app.oldtime-app .ot-x-repost-attribution .ot-x-repost-ic .navic {
+  width: 14px !important;
+  height: 14px !important;
+  stroke: currentColor !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65)) !important;
+}
+
+#app.oldtime-app .ot-x-repost-attribution.is-light .ot-x-repost-ic svg,
+#app.oldtime-app .ot-x-repost-attribution.is-light .ot-x-repost-ic .navic {
+  filter: none !important;
+}
+
+#app.oldtime-app .ot-x-repost-attribution .ot-x-repost-text,
+#app.oldtime-app .ot-x-from-attribution .ot-x-from-user {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Topic chips inside Explore immersive cards */
+#app.oldtime-app .xe-card.ot-immersive-media-card .xe-cap-topics {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  margin-top: 2px !important;
+}
+
+#app.oldtime-app .xe-card.ot-immersive-media-card .xe-cap-topic {
+  padding: 2px 8px !important;
+  border-radius: 6px !important;
+  background: #232630 !important;
+  color: #ffffff !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  border: 0 !important;
+}
+
+/* Mobile compact adjustment */
+@media (max-width: 360px) {
+  #app.oldtime-app .home-reference-post .home-reference-rail,
+  #app.oldtime-app .ot-immersive-media-card .ot-video-official-rail,
+  #app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) > .ot-video-official-rail {
+    right: 6px !important;
+    gap: 4px !important;
+  }
+  #app.oldtime-app .home-reference-post .home-reference-post-header,
+  #app.oldtime-app .ot-immersive-media-card .ot-immersive-meta,
+  #app.oldtime-app .post-viewer-screen .clip:not(.is-text-post) > .meta {
+    left: 10px !important;
+    right: 62px !important;
+  }
+  #app.oldtime-app .ot-bottom-dock.ot-immersive-search-dock {
+    padding-left: 10px !important;
+    padding-right: 6px !important;
+  }
+}

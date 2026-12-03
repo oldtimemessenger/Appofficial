@@ -43,9 +43,9 @@ test("the sign-in page does not surface a missing optional secure-login route", 
   assert.match(storeSource, /response\.status === 404 && endpoint === "login"/);
 });
 
-test("preview account startup and entry points are restricted to development builds", () => {
-  assert.match(appSource, /if \(import\.meta\.env\.DEV && !result && \(!api\.me\(\) \|\| !api\.cloudAccountId\(\)\)\)/);
-  assert.match(storeSource, /async startPreviewSession\(\) \{\s*if \(!import\.meta\.env\?\.DEV\)/);
-  assert.doesNotMatch(authDesign.loginMarkup("/brand.svg"), /id="preview-enter"|Continue as Krysti/);
-  assert.doesNotMatch(designSource, /VITE_ENABLE_PREVIEW_LOGIN/);
+test("the sign-in screen and startup do not offer preview-account login", () => {
+  assert.doesNotMatch(authDesign.loginMarkup("/brand.svg"), /preview-enter|Continue as Krysti/);
+  assert.doesNotMatch(designSource, /showPreviewLogin|preview-enter|Continue as Krysti/);
+  assert.doesNotMatch(appSource, /startPreviewSession|preview-session|oldtime-preview-logged-out/);
+  assert.doesNotMatch(storeSource, /startPreviewSession|preview-session|oldtime-preview-logged-out/);
 });

@@ -2,7 +2,7 @@
 // decorations (text, emoji, draw) -> one explicit "Send to Status".
 // Heavy modules are imported lazily so this file stays cheap to load and testable.
 import { tipIllustration } from "./tip-illustrations.js";
-import { icons as lucideIcons } from "./icons.js";
+import { icons as lucideIcons, renderIcon } from "./icons.js";
 import { bindMentionAutocomplete } from "./mention-autocomplete.js";
 import { PICKER_KINDS, STICKER_LABELS, STICKER_THEMES, STICKER_STARTERS, PROMPT_MAX, ANSWER_MAX, ANSWER_PROMPT_MAX, DEFAULT_PROMPTS, normalizeStickers, canAddSticker, addSticker, removeSticker,
   updateStickerText, resizeSticker, moveSticker, hitSticker, pinchDelta, clampMediaTransform, publishStickers, clampSticker, isUuid } from "./status-sticker-editor.js";
@@ -1640,7 +1640,7 @@ export function openStatusCapture({ source = "landing", mode = "story", maxRecor
   function renderAudience() {
     const box = root.querySelector(".sc-audience"); if (!box) return;
     if (isPrivate && audience === "public") audience = "close-friends";
-    const cfStar = `<svg class="sc-aud-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 5.7 6.3.9-4.55 4.4 1.1 6.3L12 17l-5.65 2.9 1.1-6.3L2.9 9.2l6.3-.9z" fill="currentColor" stroke="none"/></svg>`;
+    const cfStar = renderIcon("closeFriends", { className: "sc-aud-star" });
     const audienceButtons = (testPrefix) => statusAudiences(isPrivate).map(o =>
       `<button type="button" role="radio" class="sc-aud${o.value === "close-friends" ? " sc-aud-cf" : ""}" data-aud="${o.value}" aria-checked="${audience === o.value}" ${o.allowed && privacyKnown ? "" : "disabled"} data-testid="${testPrefix}-${o.value}">${o.value === "close-friends" ? cfStar : ""}<span>${o.label}</span></button>`
     ).join("");

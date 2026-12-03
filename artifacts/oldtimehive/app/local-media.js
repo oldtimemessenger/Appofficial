@@ -7,11 +7,51 @@ const urlExpiries = new Map();
 const pendingUrls = new Map();
 const pendingFeedVideoLoads = new WeakMap();
 const quotaBlockedUntil = new Map();
+let pageUnloading = false;
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("pagehide", () => { pageUnloading = true; });
+  window.addEventListener("beforeunload", () => { pageUnloading = true; });
+  window.addEventListener("pageshow", () => { pageUnloading = false; });
+}
 const cloudClient = () => import("./store.js");
 const safeRequestPath = path => String(path || "").split("?")[0]
   .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id");
 
-function diagnoseMediaFailure(stage, error, request = null) {
+const MAX_CONCURRENT_MEDIA_URLS = 4;
+let activeMediaUrlRequests = 0;
+const mediaUrlQueue = [];
+
+function enqueueMediaUrlRequest(task) {
+  return new Promise((resolve, reject) => {
+    const run = () => {
+      activeMediaUrlRequests++;
+      Promise.resolve()
+        .then(task)
+        .then(resolve, reject)
+        .finally(() => {
+          activeMediaUrlRequests = Math.max(0, activeMediaUrlRequests - 1);
+          const next = mediaUrlQueue.shift();
+          if (next) next();
+        });
+    };
+    if (activeMediaUrlRequests < MAX_CONCURRENT_MEDIA_URLS) run();
+    else mediaUrlQueue.push(run);
+  });
+}
+
+function isTransientCanceledLoad(source, request) {
+  const method = String(request?.method || source?.request?.method || "").toUpperCase();
+  if (method && method !== "GET" && method !== "HEAD") return false;
+  if (source?.status != null) return false;
+  const origMsg = String(source?.cause?.message || source?.message || "");
+  const isLoadFailed = source?.name === "TimeoutError" || /load failed|failed to fetch|networkerror|aborted|timed?\s*out|took too long/i.test(origMsg);
+  if (!isLoadFailed) return false;
+  const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  return pageUnloading || hidden || offline;
+}
+
+function diagnoseMediaFailure(stage, error, request = null, { quiet = false } = {}) {
   if (error?.mediaDiagnostic) return error;
   const source = error instanceof Error ? error : new Error(String(error || "Unknown media error"));
   const original = source.cause || source.causingError || null;
@@ -38,7 +78,9 @@ function diagnoseMediaFailure(stage, error, request = null) {
     requestId: source.requestId || null,
     video: source.videoDiagnostics || null,
   };
-  console.error("[Oldtime media diagnostic]", diagnostic);
+  if (!quiet && !isTransientCanceledLoad(source, request)) {
+    console.error("[Oldtime media diagnostic]", diagnostic);
+  }
   try {
     source.mediaStage = stage;
     source.mediaDiagnostic = diagnostic;
@@ -70,7 +112,7 @@ async function mediaStep(onProgress, stage, label, action, request = null) {
   }
 }
 
-const cloudMediaRequest = async (requestCloudApi, path, options, timeoutMessage, timeoutMs = 20_000, stage = "cloud-request") => {
+const cloudMediaRequest = async (requestCloudApi, path, options, timeoutMessage, timeoutMs = 35_000, stage = "cloud-request", { quiet = false } = {}) => {
   try {
     return await requestCloudApi(path, { ...options, timeoutMs });
   } catch (error) {
@@ -84,7 +126,7 @@ const cloudMediaRequest = async (requestCloudApi, path, options, timeoutMessage,
     throw diagnoseMediaFailure(stage, failure, {
       method: String(options?.method || "GET").toUpperCase(),
       path: safeRequestPath(path),
-    });
+    }, { quiet });
   }
 };
 const sha256Placeholder = "0".repeat(64);
@@ -464,7 +506,7 @@ export async function putLocalMedia(blob, requestedId, onProgress, options = {})
   return `${PREFIX}${id}`;
 }
 
-export async function mediaUrl(value, { timeoutMs = 20_000 } = {}) {
+export async function mediaUrl(value, { timeoutMs = 35_000, quiet = false } = {}) {
   if (!isLocalMedia(value)) {
     const url = String(value || "");
     if (!url || !/^(https?:|blob:|data:(audio|video|image)\/|\/|\.\/)/i.test(url)) {
@@ -488,14 +530,16 @@ export async function mediaUrl(value, { timeoutMs = 20_000 } = {}) {
   if (pendingUrls.has(cacheKey)) return pendingUrls.get(cacheKey);
   const safeTimeoutMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
     ? Math.max(5, Math.min(120_000, Number(timeoutMs)))
-    : 20_000;
-  const pending = cloudMediaRequest(
+    : 35_000;
+  const pending = enqueueMediaUrlRequest(() => cloudMediaRequest(
     requestCloudApi,
     `/api/media/${encodeURIComponent(id)}/url`,
     {},
     "The selected sound took too long to prepare. Your edit is still here; try again.",
     safeTimeoutMs,
-  )
+    "cloud-request",
+    { quiet },
+  ))
     .then(result => {
       if (!result?.url) throw new Error("This media is unavailable.");
       urls.set(cacheKey, result.url);
@@ -608,14 +652,26 @@ async function loadElement(element, { quiet = false } = {}) {
   const reference = element.dataset.localMedia;
   if (!reference || element.dataset.loadedMedia === reference) return { loaded: false };
   element.dataset.loadedMedia = reference;
+  const resolveWithRetry = async (ref) => {
+    try {
+      return await mediaUrl(ref, { quiet: true });
+    } catch (err) {
+      if (err?.name === "TimeoutError" && element.isConnected) {
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (!element.isConnected) throw err;
+        return await mediaUrl(ref, { quiet: true });
+      }
+      throw err;
+    }
+  };
   try {
     if (element.tagName === "VIDEO" && element.dataset.localPoster && !element.poster) {
       const posterReference = element.dataset.localPoster;
-      const posterUrl = await mediaUrl(posterReference);
+      const posterUrl = await resolveWithRetry(posterReference);
       if (!element.isConnected || element.dataset.localMedia !== reference) return;
       element.poster = posterUrl;
     }
-    const url = await mediaUrl(reference);
+    const url = await resolveWithRetry(reference);
     if (!element.isConnected || element.dataset.localMedia !== reference) return;
     element.parentElement?.querySelector(":scope > .local-media-unavailable")?.remove();
     element.classList.remove("media-load-failed");
@@ -673,7 +729,7 @@ async function loadFeedVideoPoster(element) {
   if (element.dataset.loadingPoster === posterReference) return;
   element.dataset.loadingPoster = posterReference;
   try {
-    const posterUrl = await mediaUrl(posterReference);
+    const posterUrl = await mediaUrl(posterReference, { quiet: true });
     if (!element.isConnected || element.dataset.localPoster !== posterReference) return;
     element.poster = posterUrl;
     element.dataset.loadedPoster = posterReference;

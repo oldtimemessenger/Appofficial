@@ -27,17 +27,32 @@ import { subscribeChatUpdates } from "./comms/signaling.js";
 import { openChatSettings } from "./chat-settings.js";
 import { bindMentionAutocomplete, renderMentionText } from "./mention-autocomplete.js";
 import { encodeSharedCoordinates, isLocationRequest, LOCATION_REQUEST_BODY, mountChatLocationMaps, parseSharedCoordinates } from "./chat-location.js";
-import { REDNOTE_GROUP_CATEGORIES, getDiscoverableGroups, publishDiscoverableGroup, getJoinRequestMap, setJoinRequestState, categoryLabelFor } from "./rednote-groups.js";
+import {
+  REDNOTE_GROUP_CATEGORIES,
+  getAllProfileGroups,
+  upsertProfileGroup,
+  removeProfileGroup,
+  resolveJoinRequest,
+  categoryLabelFor,
+} from "./rednote-groups.js";
 import "./chat-story-console.css";
 import "./chat-inbox-console.css";
 import "./chat-conversation-refinement.css";
 import "./chat-reference-refinement.css";
+import "./chat-snap-redesign.css";
+import {
+  renderAvatarNoteBubble,
+  openAvatarNoteComposer,
+  openAvatarNoteViewer,
+  getActiveAvatarNote,
+  hasActiveAvatarNote,
+} from "./avatar-notes.js";
 import { PACE_ICON_SVG } from "./pace-icon.js";
 import { parseRunChatCard, summarizeRunChatCard, PACE_SPORTS, formatScheduleWhen } from "./pace-store.js";
 import { joinRunSessionFromCard } from "./pace-social.js";
 
 const REACTS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
-let ui = { reply: null, screen: "thread", q: "", call: null, filter: "all", inboxTab: "inbox", groupsView: "mine", plazaCategory: "all", inboxUnreadOnly: false, inboxQuery: "", inboxSearchOpen: false, dismissedSuggested: new Set(), pendingLocation: null };
+let ui = { reply: null, screen: "thread", q: "", call: null, filter: "all", inboxTab: "inbox", inboxUnreadOnly: false, inboxQuery: "", inboxSearchOpen: false, dismissedSuggested: new Set(), pendingLocation: null };
 let pendingBottomChatId = null;
 let expiryTimer = null;
 let stopMentionAutocomplete = () => {};
@@ -236,11 +251,22 @@ function nameOf(c, me) {
   if (c.group) return c.group.name || c.title || "Group";
   return c.title || c.members.filter(id => id !== me.id).map(id => api.user(id)?.name).filter(Boolean).join(", ") || "Chat";
 }
+function isVideoNoteMessage(m) {
+  if (!m || m.kind !== "video") return false;
+  if (m.videoNote) return true;
+  const fn = String(m.fileName || "").toLowerCase();
+  if (fn.startsWith("video-note")) return true;
+  return String(m.body || "").trim().toLowerCase() === "video note";
+}
+function formatVideoNoteDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
 function preview(m) {
   if (!m) return "New chat";
   if (m.kind === "shared-post") return m.body || (m.sharedCommentId ? "Shared a comment" : "Shared a post");
   if (m.kind === "photo") return "Photo";
-  if (m.kind === "video") return "Video";
+  if (m.kind === "video") return isVideoNoteMessage(m) ? "Video note" : "Video";
   if (m.kind === "voice") return "Voice message";
   if (m.kind === "file") return m.fileName || "Document";
   if (m.kind === "poll") return "Poll";
@@ -532,15 +558,112 @@ export function openChatList(ctx) {
       </ul>
     </section>`;
   };
+  const getBesties = () => {
+    const q = (ui.inboxQuery || "").trim().toLowerCase();
+    const dmMap = new Map();
+    for (const c of allVisibleConvos) {
+      if (c.group || c.legacyArchive) continue;
+      const peerId = c.members.find(id => id !== me.id);
+      if (!peerId || dmMap.has(peerId)) continue;
+      const user = api.user(peerId);
+      if (!user || api.blocked(me.id, peerId)) continue;
+      dmMap.set(peerId, { user, convo: c });
+    }
+    const candidates = [...dmMap.values()];
+    for (const u of api.db().users || []) {
+      if (!u || u.id === me.id || dmMap.has(u.id) || api.blocked(me.id, u.id)) continue;
+      if (meFollowing.has(u.id) || meFollowers.has(u.id) || hasActiveAvatarNote(u)) {
+        if (api.canSee(u.id)) candidates.push({ user: u, convo: null });
+      }
+    }
+    return candidates
+      .filter(({ user }) => {
+        const activeText = String(getActiveAvatarNote(user)?.text || user.profileNote || "").toLowerCase();
+        return !q || String(user.name || "").toLowerCase().includes(q) || String(user.username || "").toLowerCase().includes(q) || activeText.includes(q);
+      })
+      .sort((a, b) => Number(hasActiveAvatarNote(b.user)) - Number(hasActiveAvatarNote(a.user)))
+      .slice(0, 14)
+      .map(({ user, convo: c }) => {
+        const visible = c ? c.messages.filter(m => !m.hiddenFor?.includes(me.id)) : [];
+        const last = visible.at(-1);
+        const unread = c ? unreadCount(c, me) : 0;
+        const unreadIncoming = c ? visible.filter(m => m.author !== me.id && !m.read) : [];
+        let pillText = "Active";
+        let pillClass = "is-active";
+        if (unreadIncoming.some(m => m.kind === "voice") || last?.kind === "voice") {
+          pillText = "Voice Note";
+          pillClass = "is-voice";
+        } else if (unreadIncoming.some(m => m.kind === "photo" || m.kind === "video")) {
+          const isVNote = unreadIncoming.some(m => isVideoNoteMessage(m));
+          pillText = isVNote ? "Video Note" : "New Photo";
+          pillClass = "is-snap";
+        } else if (unread > 0) {
+          pillText = "New Chat";
+          pillClass = "is-chat";
+        }
+        const firstName = String(user.name || user.username || "Friend").trim().split(/\s+/)[0];
+        return { user, convo: c, firstName, pillText, pillClass, noteObj: getActiveAvatarNote(user) };
+      });
+  };
+  const renderBestiesMarkup = () => {
+    if (ui.inboxTab !== "inbox") return "";
+    const besties = getBesties();
+    const myNoteObj = getActiveAvatarNote(me);
+    const myAvatarUrl = me.avatar || me.avatarUrl || "";
+    const myNoteItem = `<li class="chat-bestie-item is-my-note">
+      <div class="ot-avnote-anchor">
+        ${renderAvatarNoteBubble({ note: myNoteObj, isMine: true, theme: "dark", esc: ctxEsc })}
+        <button type="button" class="chat-bestie-btn" data-avatar-note-edit="me" aria-label="${myNoteObj ? "Edit your note" : "Share a note on your avatar"}">
+          <span class="chat-bestie-ring is-mine-note">
+            <span class="chat-bestie-avatar">
+              <span aria-hidden="true">${ic.user}</span>
+              ${myAvatarUrl ? `<img ${mediaSource({ media: myAvatarUrl, author: me.id })} alt="" loading="lazy" decoding="async" />` : ""}
+            </span>
+          </span>
+          <span class="chat-bestie-name is-muted">Your note</span>
+        </button>
+      </div>
+    </li>`;
+    return `<section class="chat-besties-section" aria-label="Notes and Besties">
+      <h2 class="chat-besties-heading">Besties</h2>
+      <ul class="chat-besties-track">
+        ${myNoteItem}
+        ${besties.map(({ user, convo: c, firstName, pillText, pillClass, noteObj }) => {
+          const avatarUrl = user.avatar || user.avatarUrl || "";
+          return `<li class="chat-bestie-item">
+            <div class="ot-avnote-anchor">
+              ${noteObj ? renderAvatarNoteBubble({ note: noteObj, isMine: false, userId: user.id, theme: "dark", esc: ctxEsc }) : ""}
+              <button type="button" class="chat-bestie-btn" data-bestie-chat="${ctxEsc(user.id)}"${c ? ` data-bestie-cv="${ctxEsc(c.id)}"` : ""} aria-label="Message ${ctxEsc(user.name || user.username || firstName)} (${ctxEsc(pillText)})">
+                <span class="chat-bestie-ring">
+                  <span class="chat-bestie-avatar">
+                    <span aria-hidden="true">${ic.user}</span>
+                    ${avatarUrl ? `<img ${mediaSource({ media: avatarUrl, author: user.id })} alt="" loading="lazy" decoding="async" />` : ""}
+                  </span>
+                  <span class="chat-bestie-dot" aria-hidden="true"></span>
+                </span>
+                <span class="chat-bestie-name">${ctxEsc(firstName)}</span>
+                <span class="chat-bestie-pill ${pillClass}">${ctxEsc(pillText)}</span>
+              </button>
+            </div>
+          </li>`;
+        }).join("")}
+      </ul>
+    </section>`;
+  };
   ui.inboxUnreadOnly = false;
   const requestCount = allVisibleConvos.filter(isRequestConvo).length;
   const groupUnreadCount = allVisibleConvos.filter(isGroupConvo).reduce((sum, c) => sum + unreadCount(c, me), 0);
   const searchOpen = Boolean(ui.inboxSearchOpen || (ui.inboxQuery || "").trim());
   const rows = getFilteredConvos();
-  ctx.shell(`<section class="screen on light chat-list-screen chat-threads-inbox" data-chat-view="inbox"><div class="scroll page">
-    <div class="chat-list-heading chat-threads-heading">
+  const meInitial = String(me.name || me.username || "O").trim().slice(0, 1).toUpperCase() || "O";
+  const meAvatarUrl = me.avatar || me.avatarUrl || "";
+  ctx.shell(`<section class="screen on chat-list-screen chat-threads-inbox chat-snap-inbox" data-chat-view="inbox"><div class="scroll page">
+    <div class="chat-list-heading chat-threads-heading chat-snap-heading">
       <div class="chat-list-topline">
-        <h1 class="chat-title">Messages</h1>
+        <button type="button" class="chat-snap-me-btn" id="chat-inbox-me-profile" aria-label="Open your profile">
+          <span aria-hidden="true">${ic.user}</span>
+          ${meAvatarUrl ? `<img ${mediaSource({ media: meAvatarUrl, author: me.id })} alt="" />` : ""}
+        </button>
         <div class="chat-inbox-top-actions" role="toolbar" aria-label="Message controls">
           <div class="chat-inbox-tab-icons" role="tablist" aria-label="Message folders">
             <button type="button" role="tab" class="chat-top-icon-btn${ui.inboxTab === "inbox" ? " is-on" : ""}" data-inbox-tab="inbox" aria-selected="${ui.inboxTab === "inbox"}" aria-label="Inbox" title="Inbox">
@@ -557,8 +680,8 @@ export function openChatList(ctx) {
           </div>
           <span class="chat-top-actions-sep" aria-hidden="true"></span>
           <button type="button" class="chat-top-icon-btn chat-pace-top-btn" id="chat-inbox-pace-open" aria-label="Open New Heights" title="New Heights · 3D Routes">${PACE_ICON_SVG}</button>
-          <button type="button" class="chat-top-icon-btn${searchOpen ? " is-on" : ""}" id="chat-inbox-search-toggle" aria-label="Search messages" aria-expanded="${searchOpen}" aria-controls="chat-inbox-search-bar" title="Search">${ic.search}</button>
-          <button type="button" class="chat-list-picker-trigger chat-top-icon-btn" id="chat-list-picker-toggle" aria-label="New message" aria-expanded="false" title="New message">${ic.messagePlus}</button>
+          <button type="button" class="chat-top-icon-btn is-circle-btn${searchOpen ? " is-on" : ""}" id="chat-inbox-search-toggle" aria-label="Search messages" aria-expanded="${searchOpen}" aria-controls="chat-inbox-search-bar" title="Search">${ic.search}</button>
+          <button type="button" class="chat-list-picker-trigger chat-top-icon-btn is-circle-btn" id="chat-list-picker-toggle" aria-label="New message" aria-expanded="false" title="New message">${ic.messagePlus}</button>
         </div>
       </div>
       <div class="chat-inbox-search-bar" id="chat-inbox-search-bar"${searchOpen ? "" : " hidden"}>
@@ -570,19 +693,17 @@ export function openChatList(ctx) {
       </div>
     </div>
     <div class="chat-list-body">
+      <div id="chat-besties-host">${renderBestiesMarkup()}</div>
       <div class="chat-groups-quick-bar rn-groups-bar" id="chat-groups-quick-bar"${ui.inboxTab === "groups" ? "" : " hidden"}>
         <div class="rn-groups-bar-top">
-          <div class="rn-groups-seg" role="tablist" aria-label="Group chat views">
-            <button type="button" role="tab" class="rn-groups-subtab${ui.groupsView === "mine" ? " is-active" : ""}" data-rn-groups-view="mine" aria-selected="${ui.groupsView === "mine"}">My Groups</button>
-            <button type="button" role="tab" class="rn-groups-subtab${ui.groupsView === "plaza" ? " is-active" : ""}" data-rn-groups-view="plaza" aria-selected="${ui.groupsView === "plaza"}">Discover Plaza</button>
+          <div class="rn-groups-heading">
+            <b>My Group Chats</b>
+            <small>List groups on your profile for followers to join</small>
           </div>
           <button type="button" class="chat-groups-quick-btn" id="chat-groups-create-btn">
             ${ic.officialFriendsGroup}
             <span>New group</span>
           </button>
-        </div>
-        <div class="rn-plaza-cats" id="rn-plaza-cats"${ui.groupsView === "plaza" ? "" : " hidden"}>
-          ${REDNOTE_GROUP_CATEGORIES.map(cat => `<button type="button" class="rn-plaza-cat${ui.plazaCategory === cat.id ? " is-active" : ""}" data-rn-cat="${ctxEsc(cat.id)}">${ctxEsc(cat.label)}</button>`).join("")}
         </div>
       </div>
       <div class="chat-options">
@@ -597,7 +718,7 @@ export function openChatList(ctx) {
             </button>
             <button type="button" class="chat-picker-action" id="newgroup" aria-label="New group">
               <span class="chat-picker-icon" aria-hidden="true">${ic.officialFriendsGroup}</span>
-              <span class="chat-picker-copy"><b>New group chat</b><small>Create a private or discoverable group</small></span>
+              <span class="chat-picker-copy"><b>New group chat</b><small>Create a group &amp; optionally list it on your profile</small></span>
               <span class="chat-picker-chev" aria-hidden="true">${ic.chevronRight}</span>
             </button>
             <button type="button" class="chat-picker-action" id="chat-more" aria-label="Message settings">
@@ -610,162 +731,15 @@ export function openChatList(ctx) {
       </div>
       ${locked.map(c => `<button class="listbtn" data-unlock="${c.id}">Show hidden chat · ${ctxEsc(nameOf(c, me))}</button>`).join("")}
       <div id="crows">${rows.map(c => row(c, me)).join("") || pendingInbox()}</div>
-      <div id="rn-plaza-host"${ui.inboxTab === "groups" && ui.groupsView === "plaza" ? "" : " hidden"}></div>
       <div id="chat-suggested-host">${renderSuggestedMarkup()}</div>
     </div>
-  </div></section>`, "light");
+  </div></section>`, "");
   void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(ctx.app)).catch(() => {});
+  if (ctx.$("#chat-inbox-me-profile")) ctx.$("#chat-inbox-me-profile").onclick = () => ctx.openProfile?.(me.id);
   ctx.$("#newchat").onclick = () => { setMenu(false); pick(ctx, false); };
   if (ctx.$("#chat-inbox-pace-open")) ctx.$("#chat-inbox-pace-open").onclick = () => ctx.openPace?.();
   if (ctx.$("#newgroup")) ctx.$("#newgroup").onclick = () => { setMenu(false); pick(ctx, true); };
   if (ctx.$("#chat-groups-create-btn")) ctx.$("#chat-groups-create-btn").onclick = () => pick(ctx, true);
-  const joinOrOpenPlazaGroup = (entry) => {
-    const existing = api.db().convos.find(c =>
-      c.members?.includes(me.id) &&
-      (c.id === entry.convoId || c.group?.plazaId === entry.id)
-    );
-    if (existing) {
-      ui.screen = "thread";
-      ctx.setChat(existing.id);
-      return;
-    }
-    if (entry.joinMode === "approval") {
-      const reqMap = getJoinRequestMap();
-      if (reqMap[entry.id]?.status === "pending") {
-        setJoinRequestState(entry.id, null);
-        ctx.toast("Join request withdrawn");
-        renderPlaza();
-        return;
-      }
-      setJoinRequestState(entry.id, "pending");
-      ctx.toast(`Request sent to ${entry.hostName}`);
-      renderPlaza();
-      return;
-    }
-    const now = Date.now();
-    const otherUsers = (api.db().users || []).filter(u => u.id !== me.id).slice(0, 2);
-    const memberIds = [me.id, ...otherUsers.map(u => u.id)];
-    const created = blankConvo(memberIds, entry.name);
-    created.group = groupMeta(entry.name, otherUsers[0]?.id || me.id, {
-      description: entry.description || "",
-      notice: entry.notice || "",
-      discoverable: true,
-      category: entry.category || "local",
-      joinMode: entry.joinMode || "open",
-      tags: entry.tags || [],
-      plazaId: entry.id,
-    });
-    created.messages.push({
-      id: "m" + crypto.randomUUID(),
-      kind: "system",
-      body: `You joined ${entry.name} from Group Plaza`,
-      created: now - 45000,
-      author: me.id,
-      status: "read",
-      reactions: {},
-      editHistory: [],
-    });
-    (entry.sampleMessages || []).forEach((sample, idx) => {
-      const authorId = otherUsers[idx % Math.max(1, otherUsers.length)]?.id || me.id;
-      created.messages.push({
-        id: "m" + crypto.randomUUID(),
-        kind: "text",
-        body: sample.body,
-        senderName: sample.sender,
-        senderRole: sample.role || "",
-        created: now - (30000 - idx * 8000),
-        author: authorId === me.id ? `plaza-host-${entry.id}` : authorId,
-        status: "read",
-        reactions: {},
-        editHistory: [],
-      });
-    });
-    mutate(db => db.convos.unshift(created));
-    ctx.toast(`Joined ${entry.name}`);
-    ui.screen = "thread";
-    ctx.setChat(created.id);
-  };
-  const renderPlaza = () => {
-    const host = ctx.$("#rn-plaza-host");
-    const catsEl = ctx.$("#rn-plaza-cats");
-    if (catsEl) catsEl.hidden = !(ui.inboxTab === "groups" && ui.groupsView === "plaza");
-    if (!host) return;
-    const showingPlaza = ui.inboxTab === "groups" && ui.groupsView === "plaza";
-    host.hidden = !showingPlaza;
-    if (!showingPlaza) return;
-    const q = (ui.inboxQuery || "").trim().toLowerCase();
-    const reqMap = getJoinRequestMap();
-    const myConvos = api.db().convos.filter(c => c.members?.includes(me.id));
-    const list = getDiscoverableGroups().filter(g => {
-      if (ui.plazaCategory !== "all" && g.category !== ui.plazaCategory) return false;
-      if (!q) return true;
-      return `${g.name} ${g.description} ${g.notice} ${(g.tags || []).join(" ")} ${g.hostName}`.toLowerCase().includes(q);
-    });
-    host.innerHTML = `<div class="rn-plaza-wrap">
-      <div class="rn-plaza-banner">
-        <div class="rn-plaza-banner-copy">
-          <b>Group Chat Plaza</b>
-          <span>Discover public circles, local clubs, and interest chats to join.</span>
-        </div>
-      </div>
-      ${list.length ? `<div class="rn-plaza-grid">${list.map(g => {
-        const joined = myConvos.some(c => c.id === g.convoId || c.group?.plazaId === g.id);
-        const pending = !joined && reqMap[g.id]?.status === "pending";
-        const ctaLabel = joined ? "Open" : pending ? "Requested" : g.joinMode === "approval" ? "Request" : "Join";
-        const ctaClass = joined ? "is-open" : pending ? "is-pending" : g.joinMode === "approval" ? "is-approval" : "is-join";
-        return `<article class="rn-plaza-card" data-rn-card="${ctxEsc(g.id)}">
-          <div class="rn-plaza-head">
-            <div class="rn-plaza-avatar" style="background:${ctxEsc(g.accent || "linear-gradient(135deg,#111318,#334155)")}">
-              <span>${ctxEsc((g.initials?.[0] || g.name.charAt(0) || "G").toUpperCase())}</span>
-            </div>
-            <div class="rn-plaza-title-wrap">
-              <h3>${ctxEsc(g.name)}</h3>
-              <p class="rn-plaza-meta">${ctxEsc(categoryLabelFor(g.category))} · ${g.memberCount}/${g.maxMembers} · ${g.joinMode === "approval" ? "Host approval" : "Open join"}</p>
-            </div>
-            <button type="button" class="rn-plaza-join-btn ${ctaClass}" data-rn-join="${ctxEsc(g.id)}">${ctaLabel}</button>
-          </div>
-          ${g.notice ? `<div class="rn-plaza-notice"><b>Notice</b><span>${ctxEsc(g.notice)}</span></div>` : ""}
-          <div class="rn-plaza-foot">
-            <span class="rn-plaza-host">Hosted by ${ctxEsc(g.hostName)}</span>
-            <span class="rn-plaza-tags">${(g.tags || []).slice(0, 3).map(t => `#${ctxEsc(t)}`).join(" ")}</span>
-          </div>
-        </article>`;
-      }).join("")}</div>` : `<div class="chat-inbox-empty">No discoverable groups match this filter yet. Tap New group to launch one!</div>`}
-    </div>`;
-    host.querySelectorAll("[data-rn-join]").forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const found = getDiscoverableGroups().find(x => x.id === btn.dataset.rnJoin);
-        if (found) joinOrOpenPlazaGroup(found);
-      };
-    });
-    host.querySelectorAll("[data-rn-card]").forEach(card => {
-      card.onclick = () => {
-        const found = getDiscoverableGroups().find(x => x.id === card.dataset.rnCard);
-        if (found) joinOrOpenPlazaGroup(found);
-      };
-    });
-  };
-  ctx.app.querySelectorAll("[data-rn-groups-view]").forEach(btn => {
-    btn.onclick = () => {
-      ui.groupsView = btn.dataset.rnGroupsView === "plaza" ? "plaza" : "mine";
-      ctx.app.querySelectorAll("[data-rn-groups-view]").forEach(el => {
-        const active = el.dataset.rnGroupsView === ui.groupsView;
-        el.classList.toggle("is-active", active);
-        el.setAttribute("aria-selected", String(active));
-      });
-      renderRows();
-    };
-  });
-  ctx.app.querySelectorAll("[data-rn-cat]").forEach(btn => {
-    btn.onclick = () => {
-      ui.plazaCategory = btn.dataset.rnCat || "all";
-      ctx.app.querySelectorAll("[data-rn-cat]").forEach(el => {
-        el.classList.toggle("is-active", el.dataset.rnCat === ui.plazaCategory);
-      });
-      renderPlaza();
-    };
-  });
   const bindSuggested = () => {
     const host = ctx.$("#chat-suggested-host");
     if (!host) return;
@@ -794,41 +768,86 @@ export function openChatList(ctx) {
     const hasSearch = Boolean((ui.inboxQuery || "").trim() || ui.inboxUnreadOnly);
     const groupsQuickBar = ctx.$("#chat-groups-quick-bar");
     if (groupsQuickBar) groupsQuickBar.hidden = ui.inboxTab !== "groups";
-    const showingPlaza = ui.inboxTab === "groups" && ui.groupsView === "plaza";
     const crowsEl = ctx.$("#crows");
-    if (crowsEl) crowsEl.hidden = showingPlaza;
-    renderPlaza();
-    if (!showingPlaza) {
-      const emptyMarkup = !allVisibleConvos.length && !hasSearch && ui.inboxTab === "inbox"
-        ? pendingInbox()
-        : emptyInboxState(hasSearch, ui.inboxTab);
-      reconcileChildren(crowsEl, filtered.map(conversation => row(conversation, me)).join("") || emptyMarkup);
-      const emptyNewChat = ctx.$("#empty-newchat");
-      const emptyNewGroup = ctx.$("#empty-newgroup");
-      const emptyOpenPlaza = ctx.$("#empty-open-plaza");
-      const retry = ctx.$("#inbox-retry");
-      if (retry) retry.onclick = () => {
-        inboxError = false;
-        const refresh = api.refreshCloudChats({force:true});
-        renderRows();
-        void refresh.then(() => refreshActiveChat({conversationId:null})).catch(() => {
-          if (api.cloudAccountId() !== inboxOwner) return;
-          inboxError = true;
-          if (!api.cloudChatsReady() && ctx.$("#crows") && !ctx.$("#crows").querySelector("[data-inbox-row]")) renderRows();
-        });
-      };
-      if (emptyNewChat) emptyNewChat.onclick = () => pick(ctx, false);
-      if (emptyNewGroup) emptyNewGroup.onclick = () => pick(ctx, true);
-      if (emptyOpenPlaza) emptyOpenPlaza.onclick = () => {
-        ui.groupsView = "plaza";
-        ctx.app.querySelectorAll("[data-rn-groups-view]").forEach(el => {
-          const active = el.dataset.rnGroupsView === "plaza";
-          el.classList.toggle("is-active", active);
-          el.setAttribute("aria-selected", String(active));
-        });
-        renderRows();
-      };
-      bindRows(ctx);
+    if (crowsEl) crowsEl.hidden = false;
+    const emptyMarkup = !allVisibleConvos.length && !hasSearch && ui.inboxTab === "inbox"
+      ? pendingInbox()
+      : emptyInboxState(hasSearch, ui.inboxTab);
+    reconcileChildren(crowsEl, filtered.map(conversation => row(conversation, me)).join("") || emptyMarkup);
+    const emptyNewChat = ctx.$("#empty-newchat");
+    const emptyNewGroup = ctx.$("#empty-newgroup");
+    const retry = ctx.$("#inbox-retry");
+    if (retry) retry.onclick = () => {
+      inboxError = false;
+      const refresh = api.refreshCloudChats({force:true});
+      renderRows();
+      void refresh.then(() => refreshActiveChat({conversationId:null})).catch(() => {
+        if (api.cloudAccountId() !== inboxOwner) return;
+        inboxError = true;
+        if (!api.cloudChatsReady() && ctx.$("#crows") && !ctx.$("#crows").querySelector("[data-inbox-row]")) renderRows();
+      });
+    };
+    if (emptyNewChat) emptyNewChat.onclick = () => pick(ctx, false);
+    if (emptyNewGroup) emptyNewGroup.onclick = () => pick(ctx, true);
+    bindRows(ctx);
+    const bestiesHost = ctx.$("#chat-besties-host");
+    if (bestiesHost) {
+      bestiesHost.innerHTML = renderBestiesMarkup();
+      bestiesHost.querySelectorAll("[data-bestie-chat]").forEach(btn => {
+        btn.onclick = () => {
+          const existingCv = btn.dataset.bestieCv;
+          const uid = btn.dataset.bestieChat;
+          if (existingCv) {
+            ui.screen = "thread";
+            ctx.setChat(existingCv);
+            return;
+          }
+          if (!uid) return;
+          try {
+            const cid = ensureConvo([uid]);
+            ui.screen = "thread";
+            ctx.setChat(cid);
+          } catch (error) {
+            ctx.toast?.(error?.message || "Could not open conversation.");
+          }
+        };
+      });
+      bestiesHost.querySelectorAll("[data-avatar-note-edit]").forEach(btn => {
+        btn.onclick = event => {
+          event.stopPropagation();
+          openAvatarNoteComposer({
+            api,
+            mutate,
+            app: ctx.app,
+            esc: ctxEsc,
+            mediaSource: src => mediaSource({ media: src, author: me.id }),
+            toast: ctx.toast,
+            onSaved: () => openChatList(ctx),
+          });
+        };
+      });
+      bestiesHost.querySelectorAll("[data-avatar-note-view]").forEach(btn => {
+        btn.onclick = event => {
+          event.stopPropagation();
+          const uid = btn.dataset.avatarNoteView;
+          const person = api.user(uid);
+          if (!person) return;
+          openAvatarNoteViewer({
+            person,
+            app: ctx.app,
+            esc: ctxEsc,
+            mediaSource: src => mediaSource({ media: src, author: person.id }),
+            onOpenProfile: id => ctx.openProfile?.(id),
+            toast: ctx.toast,
+            onReply: (target, replyText, noteText) => {
+              const cid = ensureConvo([target.id]);
+              pushMsg(cid, { kind: "text", body: `Replying to note “${noteText}”: ${replyText}` });
+              if (ui.screen === "list") openChatList(ctx);
+            },
+          });
+        };
+      });
+      void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(bestiesHost)).catch(() => {});
     }
     const host = ctx.$("#chat-suggested-host");
     if (host) {
@@ -984,18 +1003,17 @@ function emptyInboxState(hasConversations = false, tab = "inbox") {
     return `<div class="chat-inbox-empty chat-threads-empty">
       <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.officialFriendsGroup}</span>
       <h3>No group chats yet</h3>
-      <p>Create your own circle or browse public interest groups in Discover Plaza.</p>
+      <p>Create a group chat to feature on your profile.</p>
       <div class="chat-inbox-empty-actions">
-        <button type="button" class="chat-inbox-empty-cta" id="empty-open-plaza"><span>Explore Plaza</span></button>
-        <button type="button" class="chat-inbox-empty-cta is-secondary" id="empty-newgroup">${ic.officialFriendsGroup}<span>New group</span></button>
+        <button type="button" class="chat-inbox-empty-cta" id="empty-newgroup">${ic.officialFriendsGroup}<span>New group chat</span></button>
       </div>
     </div>`;
   }
   if (hasConversations) return `<p class="chat-inbox-empty">No conversations match your filter.</p>`;
   return `<div class="chat-inbox-empty chat-threads-empty">
     <span class="chat-inbox-empty-icon" aria-hidden="true">${ic.messages}</span>
-    <h3>Keep it real in direct messages</h3>
-    <p>Start a side conversation, create a group chat, or share posts. Your chats will show up here.</p>
+    <h3>Messages</h3>
+    <p>Start a chat or create a group.</p>
     <div class="chat-inbox-empty-actions">
       <button type="button" class="chat-inbox-empty-cta" id="empty-newchat"><span>Send a message</span></button>
       <button type="button" class="chat-inbox-empty-cta is-secondary" id="empty-newgroup">${ic.officialFriendsGroup}<span>New group</span></button>
@@ -1017,6 +1035,153 @@ function renderGroupAvatarCluster(members, fallbackLabel = "G") {
   }).join("")}</span>`;
 }
 
+const SNAP_ICONS = {
+  snapSolid: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5.2"/></svg>',
+  snapOutline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4.8"/></svg>',
+  chatSolid: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5c5.1 0 9.2 3.5 9.2 7.85 0 4.35-4.1 7.85-9.2 7.85-1.28 0-2.5-.22-3.6-.62L4.2 20.1c-.45.16-.88-.24-.75-.7l1.02-3.45C3.42 14.66 2.8 13.07 2.8 11.35 2.8 7 6.9 3.5 12 3.5Z"/></svg>',
+  miniSnapSolid: '<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="2.6"/></svg>',
+  miniChatSolid: '<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 1.5c2.65 0 4.75 1.82 4.75 4.05S8.65 9.6 6 9.6c-.66 0-1.3-.12-1.85-.32L2 10.1c-.24.08-.46-.12-.39-.36l.53-1.78A3.68 3.68 0 0 1 1.25 5.55C1.25 3.32 3.35 1.5 6 1.5Z"/></svg>',
+  miniPlayOutline: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.1 9.6 6 3 9.9V2.1Z"/></svg>',
+  flame: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2.4c.3 2.6-.9 4.5-2.3 6.1-1.3 1.5-2.5 2.9-2.5 5 0 1.4.8 2.6 2 3.2-.6-.9-.7-2.2 0-3.2.6-.8 1.5-1.4 1.8-2.4.9 1.2 1.7 2.4 1.7 3.9 0 1.3-.6 2.4-1.5 3.2 2.8-.5 5.1-3 5.1-6.2 0-3.3-1.9-6.6-4.3-9.6ZM11.8 21.6c-3.8 0-6.8-2.9-6.8-6.7 0-2.9 1.6-5.2 3.3-7.1.3 1.2 1 2 1.8 2.5C9.4 11.7 9 13 9 14.3c0 2.6 1.8 4.4 4.1 4.4.4 0 .8-.06 1.2-.17-.75 1.85-1.55 3.07-2.5 3.07Z"/></svg>',
+  cameraOutline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8.5h2.3l1.4-2.1c.3-.45.8-.7 1.35-.7h4.9c.55 0 1.05.25 1.35.7l1.4 2.1h2.3c1.1 0 2 .9 2 2v7.2c0 1.1-.9 2-2 2h-15c-1.1 0-2-.9-2-2v-7.2c0-1.1.9-2 2-2Z"/><circle cx="12" cy="13.8" r="3.2"/></svg>',
+};
+
+function computeChatStreak(c, me) {
+  const list = (c?.messages || []).filter(m => m && m.kind !== "system" && !m.hiddenFor?.includes(me.id));
+  if (list.length < 2) return 0;
+  const dayBuckets = new Map();
+  for (const m of list) {
+    const dt = new Date(m.created || Date.now());
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    const entry = dayBuckets.get(key) || { me: false, other: false, ts: dt.setHours(0, 0, 0, 0) };
+    if (m.author === me.id) entry.me = true;
+    else entry.other = true;
+    dayBuckets.set(key, entry);
+  }
+  const activeDays = [...dayBuckets.values()].sort((a, b) => b.ts - a.ts);
+  if (!activeDays.length) return 0;
+  const todayMid = new Date();
+  todayMid.setHours(0, 0, 0, 0);
+  if (todayMid.getTime() - activeDays[0].ts > 2 * 86_400_000) return 0;
+  let consecutive = 1;
+  for (let i = 1; i < activeDays.length; i++) {
+    const diffDays = Math.round((activeDays[i - 1].ts - activeDays[i].ts) / 86_400_000);
+    if (diffDays <= 1) consecutive++;
+    else break;
+  }
+  return consecutive >= 2 ? consecutive : 0;
+}
+
+function classifySnapRowState(c, me, visible, last, unread, isGroup, matchedMessage, match) {
+  if (matchedMessage) {
+    return {
+      glyphClass: "is-opened",
+      glyphSvg: SNAP_ICONS.snapOutline,
+      miniSvg: SNAP_ICONS.miniPlayOutline,
+      label: match?.text || preview(matchedMessage),
+      previewClass: "",
+      unreadSnapMsg: null,
+    };
+  }
+  if (c.legacyArchive) {
+    return {
+      glyphClass: "is-opened",
+      glyphSvg: SNAP_ICONS.snapOutline,
+      miniSvg: SNAP_ICONS.miniPlayOutline,
+      label: `Archive · ${last ? preview(last) : "No messages"}`,
+      previewClass: "",
+      unreadSnapMsg: null,
+    };
+  }
+  if (c.draft) {
+    return {
+      glyphClass: "is-draft",
+      glyphSvg: SNAP_ICONS.snapOutline,
+      miniSvg: SNAP_ICONS.miniPlayOutline,
+      label: `Draft: ${c.draft}`,
+      previewClass: "",
+      unreadSnapMsg: null,
+    };
+  }
+  const unreadIncoming = visible.filter(m => m.author !== me.id && !m.read);
+  const unreadSnapMsg = [...unreadIncoming].reverse().find(m => m.kind === "photo" || m.kind === "video") || null;
+  if (unread > 0) {
+    if (unreadSnapMsg) {
+      const isVNote = isVideoNoteMessage(unreadSnapMsg);
+      return {
+        glyphClass: "is-new-snap",
+        glyphSvg: SNAP_ICONS.snapSolid,
+        miniSvg: SNAP_ICONS.miniSnapSolid,
+        label: isVNote ? "New Video Note" : "New Photo",
+        previewClass: "is-snap-accent",
+        unreadSnapMsg,
+      };
+    }
+    if (last?.kind === "voice") {
+      return {
+        glyphClass: "is-new-voice",
+        glyphSvg: SNAP_ICONS.chatSolid,
+        miniSvg: SNAP_ICONS.miniChatSolid,
+        label: "New Voice Note",
+        previewClass: "is-chat-accent",
+        unreadSnapMsg: null,
+      };
+    }
+    return {
+      glyphClass: "is-new-chat",
+      glyphSvg: SNAP_ICONS.chatSolid,
+      miniSvg: SNAP_ICONS.miniChatSolid,
+      label: unread > 1 ? `${unread} New Chats` : "New Chat",
+      previewClass: "is-chat-accent",
+      unreadSnapMsg: null,
+    };
+  }
+  if (last?.kind === "system") {
+    return {
+      glyphClass: "is-opened",
+      glyphSvg: SNAP_ICONS.snapOutline,
+      miniSvg: SNAP_ICONS.miniPlayOutline,
+      label: last.body || "Group created",
+      previewClass: "",
+      unreadSnapMsg: null,
+    };
+  }
+  if (last?.author === me.id) {
+    const isRead = last.status === "read";
+    const isMedia = last.kind === "photo" || last.kind === "video";
+    return {
+      glyphClass: isMedia && !isRead ? "is-opened-warm" : "is-delivered",
+      glyphSvg: SNAP_ICONS.snapOutline,
+      miniSvg: SNAP_ICONS.miniPlayOutline,
+      label: isRead ? "Opened" : "Delivered",
+      previewClass: "",
+      unreadSnapMsg: null,
+    };
+  }
+  if (last) {
+    const recentMedia = (last.kind === "photo" || last.kind === "video") && (Date.now() - (last.created || 0)) < 24 * 3_600_000;
+    const senderPrefix = isGroup
+      ? `${String(api.user(last.author)?.name || api.user(last.author)?.username || "Member").split(/\s+/)[0]}: `
+      : "";
+    return {
+      glyphClass: recentMedia ? "is-opened-warm" : "is-opened",
+      glyphSvg: SNAP_ICONS.snapOutline,
+      miniSvg: SNAP_ICONS.miniPlayOutline,
+      label: isGroup ? `${senderPrefix}${preview(last)}` : "Opened",
+      previewClass: "",
+      unreadSnapMsg: null,
+    };
+  }
+  return {
+    glyphClass: "is-opened",
+    glyphSvg: SNAP_ICONS.snapOutline,
+    miniSvg: SNAP_ICONS.miniPlayOutline,
+    label: "Tap to chat",
+    previewClass: "",
+    unreadSnapMsg: null,
+  };
+}
+
 function row(c, me, query = "", match = null) {
   const visible = c.messages.filter(m => !m.hiddenFor?.includes(me.id));
   const last = visible.at(-1);
@@ -1025,52 +1190,32 @@ function row(c, me, query = "", match = null) {
   const matchedMessage = match?.message || null;
   const shownMessage = matchedMessage || last;
   const time = shownMessage ? inboxTime(shownMessage.created) : "";
-  let text = c.legacyArchive
-    ? `Private archive · ${last ? preview(last) : c.draft ? "Unsent draft" : "No messages"}`
-    : c.draft ? `Draft: ${c.draft}` : "";
-  if (c.legacyArchive) {
-    if (matchedMessage) text = match.text;
-  } else if (matchedMessage) text = match.text;
-  else if (!c.draft && unread) text = `${unread} new message${unread === 1 ? "" : "s"}`;
-  else if (!c.draft && last?.kind === "system") text = last.body || "Group created";
-  else if (!c.draft && isGroup && last) {
-    const senderName = last.author === me.id
-      ? "You"
-      : String(api.user(last.author)?.name || api.user(last.author)?.username || "Member").split(/\s+/)[0];
-    text = `${senderName}: ${preview(last)}`;
-  } else if (!c.draft && last?.author === me.id) {
-    const state = last.status === "read" ? "Seen" : "Sent";
-    text = time === "now" ? `${state} just now` : `${state} ${time} ago`;
-  } else if (!c.draft) text = preview(last);
   const others = c.members.filter(id => id !== me.id).map(api.user).filter(Boolean);
-  const storyPerson = others[0];
   const conversationName = nameOf(c, me);
-  const storyName = storyPerson?.name || storyPerson?.username || conversationName;
   const muted = c.mutedUntil > Date.now();
-  const hasStory = Boolean(!isGroup && storyPerson && api.stories().some(story =>
-    story.author === storyPerson.id &&
-    isStoryActive(story) &&
-    api.canSeeStory(story)
-  ));
-  const age = matchedMessage || (last && (unread || last.author !== me.id || isGroup)) ? ` · ${time}` : "";
-  const avatarInner = isGroup
-    ? renderGroupAvatarCluster(others.length ? others : [me], conversationName)
-    : `<span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((storyName || conversationName || "O").trim().slice(0, 1).toUpperCase())}</span><img ${mediaSource({ media: storyPerson?.avatar || storyPerson?.avatarUrl || "", author: storyPerson?.id })} alt="${ctxEsc(storyName)}" />`;
-  return `<div class="chat-inbox-row${isGroup ? " is-group-row" : ""}" data-inbox-row="${ctxEsc(c.id)}">
-    <button type="button" class="chat-inbox-avatar${isGroup ? " is-group-avatar" : ""}${hasStory ? " has-story" : ""}" ${hasStory
-      ? `data-inbox-story="${ctxEsc(storyPerson.id)}" aria-label="View ${ctxEsc(storyName)}'s story"`
-      : storyPerson && !isGroup
-        ? `data-inbox-profile="${ctxEsc(storyPerson.id)}" aria-label="Open ${ctxEsc(storyName)}'s profile"`
-        : `data-cv="${ctxEsc(c.id)}" aria-label="Open group chat ${ctxEsc(conversationName)}"`}>
-      ${avatarInner}
-    </button>
+  const snapState = classifySnapRowState(c, me, visible, last, unread, isGroup, matchedMessage, match);
+  const streak = isGroup ? 0 : computeChatStreak(c, me);
+  const age = time ? ` • ${time}` : "";
+  const leftTrigger = isGroup
+    ? `<button type="button" class="chat-snap-status-btn is-group-glyph" data-cv="${ctxEsc(c.id)}" aria-label="Open group chat ${ctxEsc(conversationName)}">${renderGroupAvatarCluster(others.length ? others : [me], conversationName)}</button>`
+    : snapState.unreadSnapMsg
+      ? `<button type="button" class="chat-snap-status-btn ${snapState.glyphClass}" data-quick-snap-view="${ctxEsc(c.id)}" data-quick-snap-msg="${ctxEsc(snapState.unreadSnapMsg.id)}" aria-label="View new snap from ${ctxEsc(conversationName)}">${snapState.glyphSvg}</button>`
+      : `<button type="button" class="chat-snap-status-btn ${snapState.glyphClass}" data-cv="${ctxEsc(c.id)}" aria-label="Open conversation with ${ctxEsc(conversationName)}">${snapState.glyphSvg}</button>`;
+  return `<div class="chat-inbox-row is-snap-card${isGroup ? " is-group-row" : ""}${unread ? " has-unread" : ""}" data-inbox-row="${ctxEsc(c.id)}">
+    ${leftTrigger}
     <button type="button" class="chat-inbox-main" data-cv="${ctxEsc(c.id)}"${matchedMessage ? ` data-cv-msg="${ctxEsc(matchedMessage.id)}"` : ""}>
       <span class="chat-inbox-copy">
         <b class="chat-inbox-title-row"><span>${ctxEsc(conversationName)}</span>${isGroup ? `<span class="chat-inbox-group-pill" aria-label="${c.members.length} members">${c.members.length}</span>` : ""}</b>
-        <span class="chat-inbox-preview ${unread ? "is-unread" : ""}">${ctxEsc(text)}${age ? `<span class="chat-inbox-age">${ctxEsc(age)}</span>` : ""}${muted ? `<span class="chat-inbox-muted"> · Muted</span>` : ""}</span>
+        <span class="chat-inbox-preview ${snapState.previewClass}${unread ? " is-unread" : ""}">
+          <span class="chat-snap-mini-ic" aria-hidden="true">${snapState.miniSvg}</span>
+          <span class="chat-snap-status-label">${ctxEsc(snapState.label)}</span>${age ? `<span class="chat-inbox-age">${ctxEsc(age)}</span>` : ""}${muted ? `<span class="chat-inbox-muted"> · Muted</span>` : ""}
+        </span>
       </span>
-      ${unread ? `<span class="chat-inbox-unread-dot" aria-label="${unread} unread messages"></span>` : ""}
     </button>
+    <div class="chat-snap-row-right">
+      ${streak >= 2 ? `<span class="chat-snap-streak" aria-label="${streak} day streak">${SNAP_ICONS.flame}<span>${streak}</span></span>` : ""}
+      ${!c.legacyArchive ? `<button type="button" class="chat-snap-cam-btn" data-snap-camera="${ctxEsc(c.id)}" aria-label="Send video note to ${ctxEsc(conversationName)}" title="Send video note">${SNAP_ICONS.cameraOutline}</button>` : ""}
+    </div>
   </div>`;
 }
 function inboxTime(timestamp) {
@@ -1080,21 +1225,519 @@ function inboxTime(timestamp) {
   if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)}h`;
   return `${Math.floor(elapsed / 86_400_000)}d`;
 }
+
+function openQuickSnapViewer(convoId, msgId, ctx) {
+  const c = convo(convoId);
+  const me = api.me();
+  if (!c || !me) return;
+  const msg = (c.messages || []).find(m => m.id === msgId) || (c.messages || []).slice().reverse().find(m => m.author !== me.id && (m.kind === "photo" || m.kind === "video"));
+  if (!msg) {
+    ui.screen = "thread";
+    ctx.setChat(convoId);
+    return;
+  }
+  const sender = api.user(msg.author) || {};
+  const senderName = sender.name || sender.username || nameOf(c, me);
+  const initial = String(senderName).slice(0, 1).toUpperCase();
+  const avatarUrl = sender.avatar || sender.avatarUrl || "";
+  const isVideo = msg.kind === "video";
+  const isVNote = isVideoNoteMessage(msg);
+  mutate(db => {
+    const room = db.convos.find(x => x.id === convoId);
+    const target = room?.messages?.find(m => m.id === msg.id);
+    if (target) {
+      target.read = true;
+      if (db.settings?.readReceipts !== false) target.status = "read";
+    }
+  });
+  if (api.authMode() === "cloud" && !c.legacyArchive) {
+    void api.markCloudChatRead(convoId, api.db().settings?.readReceipts !== false).catch(() => {});
+  }
+  document.querySelector(".chat-quick-snap-overlay")?.remove();
+  const overlay = document.createElement("div");
+  overlay.className = `chat-quick-snap-overlay${isVNote ? " is-vnote-viewer" : ""}`;
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", `${isVNote ? "Video note" : isVideo ? "Video" : "Photo"} from ${senderName}`);
+  const mediaTag = isVNote
+    ? `<div class="chat-vnote-viewer-circle"><video ${mediaSource({ media: msg.media || "", author: msg.author })} autoplay loop playsinline controls></video></div>`
+    : isVideo
+      ? `<video ${mediaSource({ media: msg.media || "", author: msg.author })} autoplay loop playsinline controls></video>`
+      : `<img ${mediaSource({ media: msg.media || "", author: msg.author })} alt="Photo from ${ctxEsc(senderName)}" />`;
+  const rawBody = String(msg.caption || msg.body || "").trim();
+  const captionText = rawBody && !/^(photo|video|video note)$/i.test(rawBody) ? rawBody : "";
+  overlay.innerHTML = `
+    <div class="chat-qsnap-bar">
+      <div class="chat-qsnap-peer">
+        <span class="chat-qsnap-peer-avatar">${avatarUrl ? `<img ${mediaSource({ media: avatarUrl, author: sender.id })} alt="" />` : ctxEsc(initial)}</span>
+        <span class="chat-qsnap-peer-copy"><b>${ctxEsc(senderName)}</b><small>${isVNote ? "Video Note · " : ""}${ctxEsc(inboxTime(msg.created))} ago · Opened</small></span>
+      </div>
+      <button type="button" class="chat-qsnap-close" data-qsnap-close aria-label="Close">${ic.close}</button>
+    </div>
+    <div class="chat-qsnap-stage">
+      ${mediaTag}
+      ${captionText ? `<div class="chat-qsnap-caption">${ctxEsc(captionText)}</div>` : ""}
+    </div>
+    <form class="chat-qsnap-footer" data-qsnap-reply-form>
+      <button type="button" class="chat-snap-cam-btn" data-qsnap-cam-back aria-label="Send video note back" title="Send video note back">${SNAP_ICONS.cameraOutline}</button>
+      <input type="text" class="chat-qsnap-reply-input" placeholder="Reply to ${ctxEsc(senderName)}…" autocomplete="off" />
+      <button type="submit" class="chat-qsnap-send-btn">Send</button>
+    </form>
+  `;
+  const close = () => {
+    overlay.remove();
+    if (ui.screen === "list") openChatList(ctx);
+  };
+  overlay.querySelector("[data-qsnap-close]").onclick = close;
+  overlay.querySelector("[data-qsnap-cam-back]").onclick = () => {
+    overlay.remove();
+    openVideoNoteComposer(convoId, ctx);
+  };
+  overlay.querySelector("[data-qsnap-reply-form]").onsubmit = e => {
+    e.preventDefault();
+    const input = overlay.querySelector(".chat-qsnap-reply-input");
+    const text = String(input?.value || "").trim();
+    if (!text) return;
+    try {
+      pushMsg(convoId, { kind: "text", body: text, replyTo: msg.id });
+      ctx.toast?.(`Reply sent to ${senderName}`);
+      close();
+    } catch (error) {
+      ctx.toast?.(error?.message || "Could not send reply.");
+    }
+  };
+  ctx.app.appendChild(overlay);
+  void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(overlay)).catch(() => {});
+}
+
+function pickVideoNoteMime() {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "";
+  const candidates = [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ];
+  return candidates.find(type => {
+    try { return MediaRecorder.isTypeSupported(type); } catch { return false; }
+  }) || "";
+}
+
+function openVideoNoteComposer(convoId, ctx) {
+  const c = convo(convoId);
+  const me = api.me();
+  if (!c || !me) return;
+  const targetName = nameOf(c, me);
+  const otherId = !c.group ? c.members.find(id => id !== me.id) : "";
+  const peer = otherId ? api.user(otherId) : null;
+  const peerAvatar = peer?.avatar || peer?.avatarUrl || "";
+  const peerInitial = String(targetName || "F").trim().slice(0, 1).toUpperCase();
+  const MAX_SECONDS = 60;
+  const RING_RADIUS = 126;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+  document.querySelector(".chat-vnote-backdrop")?.remove();
+  document.querySelector(".chat-quick-snap-composer")?.remove();
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "chat-vnote-backdrop";
+  backdrop.setAttribute("role", "dialog");
+  backdrop.setAttribute("aria-modal", "true");
+  backdrop.setAttribute("aria-label", `Send video note to ${targetName}`);
+
+  backdrop.innerHTML = `
+    <div class="chat-vnote-popup">
+      <header class="chat-vnote-head">
+        <div class="chat-vnote-peer">
+          <span class="chat-vnote-peer-av">${peerAvatar ? `<img ${mediaSource({ media: peerAvatar, author: peer?.id })} alt="" />` : `<span>${ctxEsc(peerInitial)}</span>`}</span>
+          <span class="chat-vnote-peer-copy">
+            <b>Video Note</b>
+            <small>To ${ctxEsc(targetName)}</small>
+          </span>
+        </div>
+        <button type="button" class="chat-vnote-close" data-vnote-close aria-label="Close video note">${ic.close}</button>
+      </header>
+
+      <div class="chat-vnote-stage">
+        <div class="chat-vnote-ring-wrap" data-vnote-ring-wrap>
+          <svg class="chat-vnote-ring-svg" viewBox="0 0 264 264" aria-hidden="true">
+            <circle class="chat-vnote-ring-track" cx="132" cy="132" r="${RING_RADIUS}" />
+            <circle class="chat-vnote-ring-progress" data-vnote-progress cx="132" cy="132" r="${RING_RADIUS}" stroke-dasharray="${RING_CIRCUMFERENCE.toFixed(2)}" stroke-dashoffset="${RING_CIRCUMFERENCE.toFixed(2)}" />
+          </svg>
+          <div class="chat-vnote-circle" data-vnote-circle>
+            <video class="chat-vnote-video is-mirrored" data-vnote-live autoplay playsinline muted></video>
+            <video class="chat-vnote-video" data-vnote-preview playsinline loop hidden></video>
+            <button type="button" class="chat-vnote-play-overlay" data-vnote-play-toggle hidden aria-label="Play or pause preview">${ic.play}</button>
+            <button type="button" class="chat-vnote-mute-btn" data-vnote-mute hidden aria-label="Toggle sound">${ic.volumeOn || ic.soundOn || "🔊"}</button>
+            <div class="chat-vnote-fallback" data-vnote-fallback hidden>
+              <span class="chat-vnote-fallback-ic" aria-hidden="true">${SNAP_ICONS.cameraOutline}</span>
+              <p data-vnote-fallback-msg>Camera preview isn’t active yet. Allow camera access or pick a video clip.</p>
+              <div class="chat-vnote-fallback-actions">
+                <button type="button" class="chat-vnote-mini-btn is-primary" data-vnote-retry-cam>Enable camera</button>
+                <button type="button" class="chat-vnote-mini-btn" data-vnote-pick-fallback>Upload video</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-vnote-meta">
+          <span class="chat-vnote-timer" data-vnote-timer>0:00</span>
+          <span class="chat-vnote-sep" aria-hidden="true">·</span>
+          <span class="chat-vnote-status" data-vnote-status>Tap to record a video note</span>
+        </div>
+      </div>
+
+      <div class="chat-vnote-controls" data-vnote-capture-controls>
+        <button type="button" class="chat-vnote-side-btn" data-vnote-pick aria-label="Choose video from library" title="Choose video">
+          ${ic.gallery || ic.photo || ic.video}
+          <span>Library</span>
+        </button>
+        <button type="button" class="chat-vnote-rec-btn" data-vnote-rec aria-label="Start recording video note" title="Record video note">
+          <span class="chat-vnote-rec-core"></span>
+        </button>
+        <button type="button" class="chat-vnote-side-btn" data-vnote-flip aria-label="Switch camera" title="Flip camera">
+          ${ic.rotateCw || ic.refresh || SNAP_ICONS.cameraOutline}
+          <span>Flip</span>
+        </button>
+        <input type="file" accept="video/*" capture="user" hidden data-vnote-file />
+      </div>
+
+      <form class="chat-vnote-review" data-vnote-review-form hidden>
+        <input type="text" class="chat-vnote-caption-input" data-vnote-caption placeholder="Add a short note (optional)…" maxlength="140" autocomplete="off" />
+        <div class="chat-vnote-review-actions">
+          <button type="button" class="chat-vnote-retake-btn" data-vnote-retake>Retake</button>
+          <button type="submit" class="chat-vnote-send-btn" data-vnote-send>Send Video Note</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  let stream = null;
+  let recorder = null;
+  let chunks = [];
+  let recordedFile = null;
+  let previewUrl = "";
+  let facingMode = "user";
+  let isRecording = false;
+  let startTs = 0;
+  let elapsedSec = 0;
+  let tickTimer = null;
+  let closed = false;
+
+  const liveVideo = backdrop.querySelector("[data-vnote-live]");
+  const previewVideo = backdrop.querySelector("[data-vnote-preview]");
+  const playOverlay = backdrop.querySelector("[data-vnote-play-toggle]");
+  const muteBtn = backdrop.querySelector("[data-vnote-mute]");
+  const fallbackBox = backdrop.querySelector("[data-vnote-fallback]");
+  const fallbackMsg = backdrop.querySelector("[data-vnote-fallback-msg]");
+  const ringWrap = backdrop.querySelector("[data-vnote-ring-wrap]");
+  const progressCircle = backdrop.querySelector("[data-vnote-progress]");
+  const timerEl = backdrop.querySelector("[data-vnote-timer]");
+  const statusEl = backdrop.querySelector("[data-vnote-status]");
+  const captureControls = backdrop.querySelector("[data-vnote-capture-controls]");
+  const reviewForm = backdrop.querySelector("[data-vnote-review-form]");
+  const recBtn = backdrop.querySelector("[data-vnote-rec]");
+  const flipBtn = backdrop.querySelector("[data-vnote-flip]");
+  const fileInput = backdrop.querySelector("[data-vnote-file]");
+
+  const updateProgress = (sec) => {
+    elapsedSec = Math.min(MAX_SECONDS, Math.max(0, sec));
+    const ratio = Math.min(1, elapsedSec / MAX_SECONDS);
+    progressCircle.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - ratio)).toFixed(2);
+    timerEl.textContent = formatVideoNoteDuration(elapsedSec);
+  };
+
+  const stopTick = () => {
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  };
+
+  const stopStream = () => {
+    stream?.getTracks?.().forEach(t => t.stop());
+    stream = null;
+    if (liveVideo) liveVideo.srcObject = null;
+  };
+
+  const cleanup = () => {
+    closed = true;
+    stopTick();
+    try {
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+    } catch {}
+    recorder = null;
+    stopStream();
+    if (previewVideo) {
+      previewVideo.pause();
+      previewVideo.removeAttribute("src");
+    }
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+    }
+    backdrop.remove();
+  };
+
+  const startLiveCamera = async () => {
+    if (closed) return;
+    stopStream();
+    liveVideo.classList.toggle("is-mirrored", facingMode === "user");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      liveVideo.hidden = true;
+      fallbackBox.hidden = false;
+      fallbackMsg.textContent = "Live camera isn’t supported on this browser. Choose a video clip to send as a Video Note.";
+      statusEl.textContent = "Choose a video from library";
+      return;
+    }
+    statusEl.textContent = "Starting camera…";
+    try {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode, width: { ideal: 720 }, height: { ideal: 720 } },
+          audio: true,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode },
+          audio: false,
+        });
+      }
+      if (closed) { stopStream(); return; }
+      liveVideo.srcObject = stream;
+      await liveVideo.play().catch(() => {});
+      liveVideo.hidden = false;
+      fallbackBox.hidden = true;
+      statusEl.textContent = "Tap to record a video note";
+    } catch {
+      if (closed) return;
+      liveVideo.hidden = true;
+      fallbackBox.hidden = false;
+      fallbackMsg.textContent = "Allow camera access to record a live Video Note, or upload a short clip.";
+      statusEl.textContent = "Camera access needed";
+    }
+  };
+
+  const enterPreviewMode = (file, durationSeconds = 0) => {
+    recordedFile = file;
+    isRecording = false;
+    stopTick();
+    stopStream();
+    ringWrap.classList.remove("is-recording");
+    recBtn.classList.remove("is-recording");
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+
+    liveVideo.hidden = true;
+    fallbackBox.hidden = true;
+    previewVideo.hidden = false;
+    previewVideo.src = previewUrl;
+    previewVideo.muted = false;
+    previewVideo.currentTime = 0;
+    previewVideo.onloadedmetadata = () => {
+      if (!durationSeconds && Number.isFinite(previewVideo.duration) && previewVideo.duration > 0) {
+        updateProgress(Math.min(MAX_SECONDS, previewVideo.duration));
+      }
+    };
+    previewVideo.play().then(() => {
+      playOverlay.hidden = true;
+    }).catch(() => {
+      previewVideo.muted = true;
+      previewVideo.play().catch(() => {});
+      playOverlay.hidden = true;
+    });
+    muteBtn.hidden = false;
+    muteBtn.textContent = previewVideo.muted ? "Muted" : "Sound";
+    if (durationSeconds > 0) updateProgress(durationSeconds);
+    statusEl.textContent = "Preview video note";
+    captureControls.hidden = true;
+    reviewForm.hidden = false;
+  };
+
+  const startRecording = async () => {
+    if (!stream) {
+      await startLiveCamera();
+      if (!stream) {
+        fileInput.click();
+        return;
+      }
+    }
+    if (typeof MediaRecorder === "undefined") {
+      ctx.toast?.("Live video recording isn’t supported here. Pick a video from your library.");
+      fileInput.click();
+      return;
+    }
+    chunks = [];
+    const mimeType = pickVideoNoteMime();
+    try {
+      recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 1_500_000 } : undefined);
+    } catch {
+      recorder = new MediaRecorder(stream);
+    }
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    recorder.onstop = () => {
+      stopTick();
+      if (closed) return;
+      const resolvedMime = recorder?.mimeType || mimeType || "video/webm";
+      const ext = resolvedMime.includes("mp4") ? "mp4" : "webm";
+      const blob = new Blob(chunks, { type: resolvedMime });
+      const recordedDuration = Math.max(1, Math.round((Date.now() - startTs) / 1000));
+      if (!blob.size) {
+        isRecording = false;
+        ringWrap.classList.remove("is-recording");
+        recBtn.classList.remove("is-recording");
+        statusEl.textContent = "Tap to record a video note";
+        updateProgress(0);
+        return;
+      }
+      const file = new File([blob], `video-note-${Date.now()}.${ext}`, { type: resolvedMime });
+      enterPreviewMode(file, recordedDuration);
+    };
+    isRecording = true;
+    startTs = Date.now();
+    updateProgress(0);
+    ringWrap.classList.add("is-recording");
+    recBtn.classList.add("is-recording");
+    recBtn.setAttribute("aria-label", "Stop recording video note");
+    flipBtn.disabled = true;
+    statusEl.textContent = "Recording… tap to finish";
+    recorder.start(250);
+    tickTimer = setInterval(() => {
+      const sec = (Date.now() - startTs) / 1000;
+      updateProgress(sec);
+      if (sec >= MAX_SECONDS) stopRecording();
+    }, 100);
+  };
+
+  const stopRecording = () => {
+    if (!isRecording) return;
+    isRecording = false;
+    flipBtn.disabled = false;
+    recBtn.setAttribute("aria-label", "Start recording video note");
+    try {
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+    } catch {}
+  };
+
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop && !isRecording) cleanup();
+  };
+  backdrop.querySelector("[data-vnote-close]").onclick = cleanup;
+  backdrop.querySelector("[data-vnote-pick]").onclick = () => { if (!isRecording) fileInput.click(); };
+  backdrop.querySelector("[data-vnote-pick-fallback]").onclick = () => fileInput.click();
+  backdrop.querySelector("[data-vnote-retry-cam]").onclick = () => { void startLiveCamera(); };
+
+  fileInput.onchange = () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    if (!file) return;
+    if (!String(file.type || "").startsWith("video/")) {
+      ctx.toast?.("Please choose a video clip for a Video Note.");
+      return;
+    }
+    const ext = file.name.includes(".") ? file.name.split(".").pop() : "mp4";
+    const normalized = new File([file], `video-note-${Date.now()}.${ext}`, { type: file.type || "video/mp4" });
+    enterPreviewMode(normalized, 0);
+  };
+
+  recBtn.onclick = () => {
+    if (isRecording) stopRecording();
+    else void startRecording();
+  };
+
+  flipBtn.onclick = () => {
+    if (isRecording) return;
+    facingMode = facingMode === "user" ? "environment" : "user";
+    void startLiveCamera();
+  };
+
+  previewVideo.onclick = () => {
+    if (previewVideo.paused) {
+      previewVideo.play().catch(() => {});
+      playOverlay.hidden = true;
+    } else {
+      previewVideo.pause();
+      playOverlay.hidden = false;
+    }
+  };
+  playOverlay.onclick = () => {
+    previewVideo.play().catch(() => {});
+    playOverlay.hidden = true;
+  };
+  muteBtn.onclick = (e) => {
+    e.stopPropagation();
+    previewVideo.muted = !previewVideo.muted;
+    muteBtn.textContent = previewVideo.muted ? "Muted" : "Sound";
+  };
+
+  backdrop.querySelector("[data-vnote-retake]").onclick = () => {
+    recordedFile = null;
+    previewVideo.pause();
+    previewVideo.hidden = true;
+    playOverlay.hidden = true;
+    muteBtn.hidden = true;
+    reviewForm.hidden = true;
+    captureControls.hidden = false;
+    flipBtn.disabled = false;
+    updateProgress(0);
+    void startLiveCamera();
+  };
+
+  reviewForm.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!recordedFile) return;
+    const sendBtn = backdrop.querySelector("[data-vnote-send]");
+    const caption = String(backdrop.querySelector("[data-vnote-caption]")?.value || "").trim();
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Sending…";
+    try {
+      const { putLocalMedia } = await import("./local-media.js");
+      const mediaRef = await putLocalMedia(recordedFile, undefined, undefined, { scope: "message" });
+      const durationLabel = formatVideoNoteDuration(elapsedSec || previewVideo.duration || 1);
+      pushMsg(convoId, {
+        kind: "video",
+        videoNote: true,
+        media: mediaRef,
+        duration: durationLabel,
+        caption,
+        body: caption || "Video Note",
+        fileName: recordedFile.name || `video-note-${Date.now()}.webm`,
+        fileSize: `${Math.max(1, Math.ceil(recordedFile.size / 1024))} KB`,
+      });
+      cleanup();
+      ctx.toast?.(`Video note sent to ${targetName}`);
+      if (ui.screen === "list") openChatList(ctx);
+      else ctx.render?.();
+    } catch (error) {
+      sendBtn.disabled = false;
+      sendBtn.textContent = "Send Video Note";
+      ctx.toast?.(error?.message || "Could not send video note.");
+    }
+  };
+
+  ctx.app.appendChild(backdrop);
+  void import("./local-media.js").then(({ hydrateLocalMedia }) => hydrateLocalMedia(backdrop)).catch(() => {});
+  void startLiveCamera();
+}
+
 function bindRows(ctx) {
+  ctx.app.querySelectorAll("[data-quick-snap-view]").forEach(btn => btn.onclick = event => {
+    event.stopPropagation();
+    openQuickSnapViewer(btn.dataset.quickSnapView, btn.dataset.quickSnapMsg, ctx);
+  });
+  ctx.app.querySelectorAll("[data-snap-camera]").forEach(btn => btn.onclick = event => {
+    event.stopPropagation();
+    openVideoNoteComposer(btn.dataset.snapCamera, ctx);
+  });
   ctx.app.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => {
     ui.screen = "thread"; ctx.setChat(b.dataset.cv);
     const target = b.dataset.cvMsg;
     if (target) setTimeout(() => { const el = [...document.querySelectorAll("[data-msg]")].find(x => x.dataset.msg === target); el?.scrollIntoView?.({ block: "center" }); }, 0);
   });
-  ctx.app.querySelectorAll("[data-inbox-row]").forEach(row => row.onclick = event => {
+  ctx.app.querySelectorAll("[data-inbox-row]").forEach(rowEl => rowEl.onclick = event => {
     if (event.target.closest("button")) return;
     ui.screen = "thread";
-    ctx.setChat(row.dataset.inboxRow);
-  });
-  ctx.app.querySelectorAll("[data-inbox-story]").forEach(button => button.onclick = event => {
-    event.stopPropagation();
-    if (typeof ctx.openStory !== "function") return ctx.toast("Story viewer is unavailable.");
-    ctx.openStory(button.dataset.inboxStory);
+    ctx.setChat(rowEl.dataset.inboxRow);
   });
   ctx.app.querySelectorAll("[data-inbox-profile]").forEach(button => button.onclick = event => {
     event.stopPropagation();
@@ -1693,6 +2336,37 @@ export function openThread(id, ctx) {
     };
   });
   bindVoice(ctx.app);
+  ctx.app.querySelectorAll(".chat-vnote-msg").forEach(wrap => {
+    const vid = wrap.querySelector(".chat-vnote-bubble-video");
+    const playBtn = wrap.querySelector("[data-vnote-bubble-play]");
+    if (!vid || !playBtn) return;
+    const syncState = () => {
+      const playing = !vid.paused && !vid.ended;
+      wrap.classList.toggle("is-playing", playing);
+      playBtn.setAttribute("aria-label", playing ? "Pause video note" : "Play video note");
+    };
+    const toggle = (event) => {
+      event.stopPropagation();
+      if (vid.paused || vid.ended) {
+        ctx.app.querySelectorAll(".chat-vnote-bubble-video").forEach(other => {
+          if (other !== vid && !other.paused) other.pause();
+        });
+        vid.muted = false;
+        vid.play().catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => {});
+        });
+      } else {
+        vid.pause();
+      }
+    };
+    playBtn.onclick = toggle;
+    vid.onclick = toggle;
+    vid.onplay = syncState;
+    vid.onpause = syncState;
+    vid.onended = syncState;
+    syncState();
+  });
    ctx.app.querySelectorAll("[data-vote]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const [mid, i] = b.dataset.vote.split(":"); vote(id, mid, +i, ctx); ctx.render(); });
    ctx.app.querySelectorAll("[data-retry]").forEach(button => {
      const retryMessage = event => {
@@ -1848,7 +2522,22 @@ function body(m, readOnly = false, mine = false) {
   if (m.expired) return "This photo has expired.";
   if (m.kind === "shared-post") return renderSharedMessage(m, ctxEsc);
   if (m.kind === "photo" || m.kind === "gif") return m.viewOnce ? "Photo · View once" : m.media ? `<img class="message-media" ${mediaSource(m)} alt="${ctxEsc(m.caption || "Shared photo")}" />${m.caption ? `<div class="message-media-caption">${ctxEsc(m.caption)}</div>` : ""}` : "Photo unavailable";
-  if (m.kind === "video") return m.media ? `<video class="message-media" ${mediaSource(m)} controls playsinline preload="none"></video>` : "Video unavailable";
+  if (m.kind === "video") {
+    if (!m.media) return "Video unavailable";
+    if (isVideoNoteMessage(m)) {
+      const rawNote = String(m.caption || m.body || "").trim();
+      const noteCaption = rawNote && !/^video(\s+note)?$/i.test(rawNote) ? rawNote : "";
+      return `<div class="chat-vnote-msg" data-vnote-msg="${ctxEsc(m.id)}">
+        <div class="chat-vnote-bubble">
+          <video class="chat-vnote-bubble-video" ${mediaSource(m)} playsinline preload="metadata" loop></video>
+          <button type="button" class="chat-vnote-bubble-play" data-vnote-bubble-play aria-label="Play video note">${ic.play}</button>
+          ${m.duration ? `<span class="chat-vnote-bubble-dur">${ctxEsc(m.duration)}</span>` : ""}
+        </div>
+        ${noteCaption ? `<div class="message-media-caption">${ctxEsc(noteCaption)}</div>` : ""}
+      </div>`;
+    }
+    return `<video class="message-media" ${mediaSource(m)} controls playsinline preload="none"></video>`;
+  }
   if (m.kind === "voice") return voiceBody(m);
   if (m.kind === "file") return m.media ? `<a class="message-file" ${mediaSource(m, "href")} download="${ctxEsc(m.fileName || "download")}">${ctxEsc(m.fileName || "File")}</a> · ${ctxEsc(m.fileSize || "")}` : "File unavailable";
   const singleSticker = parseSingleStickerToken(text);
@@ -2511,12 +3200,14 @@ function info(ctx, id) {
   const admins = Array.isArray(c.group.admins) ? c.group.admins : [];
   const isAdmin = admins.includes(me.id);
   const description = String(c.group.description || "").trim();
+  const listedEntry = getAllProfileGroups().find(g => g.convoId === id || (c.group.plazaId && g.id === c.group.plazaId));
+  const pendingReqs = isAdmin && listedEntry?.pendingRequests?.length ? listedEntry.pendingRequests : [];
   ctx.shell(`<section class="screen on light chat-details-screen" data-chat-view="details"><div class="scroll details-scroll">
     <div class="details-topbar"><button id="back" class="detail-back" aria-label="Back to conversation">${ic.back}</button><span>Group details</span><button id="details-more" class="details-more" type="button" aria-label="More chat actions">${ic.more}</button></div>
     <header class="details-hero">
       <div class="group-avatar-stack">${members.slice(0, 3).map((u, i) => `<img class="stack-${i}" ${mediaSource({ media: u.avatar || u.avatarUrl || "", author: u.id })} alt="" />`).join("")}</div>
       <h1>${ctxEsc(nameOf(c, me))}</h1>
-      <p>${members.length} ${members.length === 1 ? "member" : "members"} · Group chat</p>
+      <p>${members.length} ${members.length === 1 ? "member" : "members"} · ${c.group.discoverable ? (c.group.joinMode === "approval" ? "Listed on Profile · Approval" : "Listed on Profile · Instant Join") : "Private group chat"}</p>
       ${description ? `<p class="chat-group-details-bio">${ctxEsc(description)}</p>` : ""}
       <div class="details-shortcuts contact-shortcuts">
         <button type="button" class="shortcut contact-shortcut" id="group-add-shortcut"><span class="contact-shortcut-icon">${ic.officialFriendsGroup}</span><span>Add people</span></button>
@@ -2524,6 +3215,21 @@ function info(ctx, id) {
         <button type="button" class="shortcut contact-shortcut" id="group-mute-shortcut"><span class="contact-shortcut-icon">${ic.mute}</span><span>${c.mutedUntil > Date.now() ? "Unmute" : "Mute"}</span></button>
       </div>
     </header>
+    ${pendingReqs.length ? `<section class="details-section">
+      <div class="section-heading"><b>Join Requests (${pendingReqs.length})</b></div>
+      <div class="chat-group-members-list">
+        ${pendingReqs.map(req => `<div class="chat-group-member-row">
+          <div class="chat-group-member-main">
+            <span class="chat-group-member-avatar"><span class="chat-avatar-initial" aria-hidden="true">${ctxEsc((req.name || req.username || "M").slice(0, 1).toUpperCase())}</span></span>
+            <span class="chat-group-member-copy"><b>${ctxEsc(req.name || req.username)}</b><small>@${ctxEsc(req.username || "member")} wants to join</small></span>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            <button type="button" class="chat-group-perm-toggle" data-approve-req="${ctxEsc(req.userId)}">Approve</button>
+            <button type="button" class="chat-group-perm-toggle" data-decline-req="${ctxEsc(req.userId)}">Decline</button>
+          </div>
+        </div>`).join("")}
+      </div>
+    </section>` : ""}
     <section class="details-section">
       <div class="section-heading"><b>Members (${members.length})</b><button type="button" id="group-members-add" class="section-link">Add ${ic.plus}</button></div>
       <div class="chat-group-members-list">
@@ -2600,6 +3306,39 @@ function info(ctx, id) {
   ctx.$("#report").onclick = () => { mutate(db => db.reports.push({ id: "r" + Date.now(), by: me.id, target: id, reason: "chat", at: Date.now() })); ctx.toast("Report saved."); };
   ctx.app.querySelectorAll("[data-group-member-profile]").forEach(btn => {
     btn.onclick = () => ctx.openProfile?.(btn.dataset.groupMemberProfile);
+  });
+  ctx.app.querySelectorAll("[data-approve-req]").forEach(btn => {
+    btn.onclick = () => {
+      const uid = btn.dataset.approveReq;
+      const req = resolveJoinRequest(listedEntry?.id || id, uid, true);
+      if (uid) {
+        mutate(db => {
+          const chat = db.convos.find(x => x.id === id);
+          if (!chat) return;
+          if (!chat.members.includes(uid)) chat.members.push(uid);
+          chat.messages.push({
+            id: "m" + crypto.randomUUID(),
+            kind: "system",
+            body: `${req?.name || "Member"} was approved to join the group`,
+            created: Date.now(),
+            author: me.id,
+            status: "read",
+            reactions: {},
+            editHistory: [],
+          });
+        });
+      }
+      ctx.toast(`Approved ${req?.name || "member"}`);
+      ctx.render();
+    };
+  });
+  ctx.app.querySelectorAll("[data-decline-req]").forEach(btn => {
+    btn.onclick = () => {
+      const uid = btn.dataset.declineReq;
+      resolveJoinRequest(listedEntry?.id || id, uid, false);
+      ctx.toast("Join request declined");
+      ctx.render();
+    };
   });
   ctx.app.querySelectorAll("[data-group-member-manage]").forEach(btn => {
     btn.onclick = () => {
@@ -2911,17 +3650,17 @@ function group(ctx, id) {
     <div class="chat-group-settings-card">
       <div class="chat-group-settings-row">
         <div>
-          <b>Discoverable in Group Plaza</b>
-          <small>${g.discoverable ? "Public · People can find & join" : "Private · Invite only"}</small>
+          <b>List on my Profile</b>
+          <small>${g.discoverable ? "Shown on your profile so visitors can join" : "Hidden from your profile · Invite only"}</small>
         </div>
-        ${isAdmin ? `<button type="button" class="chat-group-perm-toggle" id="gperm-discover">${g.discoverable ? "Make private" : "Publish"}</button>` : ""}
+        ${isAdmin ? `<button type="button" class="chat-group-perm-toggle" id="gperm-discover">${g.discoverable ? "Hide" : "List on Profile"}</button>` : ""}
       </div>
       <div class="chat-group-settings-row">
         <div>
           <b>Join access</b>
-          <small>${g.joinMode === "approval" ? "Host approval required" : "Open instant join"}</small>
+          <small>${g.joinMode === "approval" ? "Approval required before joining" : "Instant join without approval"}</small>
         </div>
-        ${isAdmin ? `<button type="button" class="chat-group-perm-toggle" id="gperm-join">${g.joinMode === "approval" ? "Switch to open" : "Require approval"}</button>` : ""}
+        ${isAdmin ? `<button type="button" class="chat-group-perm-toggle" id="gperm-join">${g.joinMode === "approval" ? "Instant join" : "Require approval"}</button>` : ""}
       </div>
       <div class="chat-group-settings-row">
         <div>
@@ -2957,13 +3696,16 @@ function group(ctx, id) {
       });
       const updated = convo(id);
       if (updated?.group?.discoverable) {
-        publishDiscoverableGroup({
-          id: updated.group.plazaId || `plaza-${updated.id}`,
+        upsertProfileGroup({
+          id: updated.group.plazaId || `pg-${updated.id}`,
           convoId: updated.id,
+          ownerId: me.id,
+          ownerUsername: me.username || "",
           name,
           category: updated.group.category || "local",
           notice: notice || desc,
           description: desc,
+          listOnProfile: true,
           joinMode: updated.group.joinMode || "open",
           memberCount: updated.members.length,
           hostName: me.name || me.username || "Host",
@@ -2988,24 +3730,28 @@ function group(ctx, id) {
       const chat = db.convos.find(x => x.id === id);
       if (!chat?.group) return;
       chat.group.discoverable = !chat.group.discoverable;
-      if (chat.group.discoverable && !chat.group.plazaId) chat.group.plazaId = `plaza-${chat.id}`;
+      if (chat.group.discoverable && !chat.group.plazaId) chat.group.plazaId = `pg-${chat.id}`;
     });
     const updated = convo(id);
     if (updated?.group?.discoverable) {
-      publishDiscoverableGroup({
-        id: updated.group.plazaId || `plaza-${updated.id}`,
+      upsertProfileGroup({
+        id: updated.group.plazaId || `pg-${updated.id}`,
         convoId: updated.id,
+        ownerId: me.id,
+        ownerUsername: me.username || "",
         name: updated.group.name || updated.title || "Group",
         category: updated.group.category || "local",
         notice: updated.group.notice || updated.group.description || "Welcome to our group!",
         description: updated.group.description || "",
+        listOnProfile: true,
         joinMode: updated.group.joinMode || "open",
         memberCount: updated.members.length,
         hostName: me.name || me.username || "Host",
       });
-      ctx.toast("Published to Group Plaza");
+      ctx.toast("Listed on your profile");
     } else {
-      ctx.toast("Group is now private");
+      removeProfileGroup(updated?.group?.plazaId || id);
+      ctx.toast("Removed from your profile");
     }
     ctx.render();
   };
@@ -3017,7 +3763,21 @@ function group(ctx, id) {
       chat.group.joinMode = chat.group.joinMode === "approval" ? "open" : "approval";
       chat.group.approval = chat.group.joinMode === "approval";
     });
-    ctx.toast("Join access updated");
+    const updated = convo(id);
+    if (updated?.group?.discoverable) {
+      upsertProfileGroup({
+        id: updated.group.plazaId || `pg-${updated.id}`,
+        convoId: updated.id,
+        ownerId: me.id,
+        ownerUsername: me.username || "",
+        name: updated.group.name || updated.title || "Group",
+        joinMode: updated.group.joinMode || "open",
+        listOnProfile: true,
+        memberCount: updated.members.length,
+        hostName: me.name || me.username || "Host",
+      });
+    }
+    ctx.toast(updated?.group?.joinMode === "approval" ? "Approval required to join" : "Instant join enabled");
     ctx.render();
   };
   const permBtn = ctx.$("#gperm-send");
@@ -3063,6 +3823,9 @@ function saved(ctx) {
   </div></section>`, "light");
   ctx.$("#back").onclick = () => ctx.render();
   bindRows(ctx);
+}
+export function openGroupCreator(ctx) {
+  pick(ctx, true);
 }
 function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" } = {}) {
   const sheet = ctx.$("#sheet");
@@ -3122,21 +3885,21 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
       <div class="rn-compose-opts">
         <div class="rn-compose-row">
           <div class="rn-compose-copy">
-            <b>Discoverable in Plaza</b>
-            <small>${discoverable ? "Anyone can find this group & join" : "Private invite-only group"}</small>
+            <b>List on my Profile</b>
+            <small>${discoverable ? "Shown on your profile so visitors can join" : "Private invite-only group"}</small>
           </div>
-          <button type="button" class="rn-toggle-pill${discoverable ? " is-on" : ""}" id="rn-toggle-discover" aria-pressed="${discoverable}">${discoverable ? "Public" : "Private"}</button>
+          <button type="button" class="rn-toggle-pill${discoverable ? " is-on" : ""}" id="rn-toggle-discover" aria-pressed="${discoverable}">${discoverable ? "Listed" : "Private"}</button>
         </div>
         ${discoverable ? `<div class="rn-compose-extra">
           <div class="rn-compose-row">
-            <span class="rn-compose-mini-label">Join access</span>
+            <span class="rn-compose-mini-label">Who can join</span>
             <div class="rn-join-seg">
-              <button type="button" class="rn-join-opt${joinMode === "open" ? " is-on" : ""}" data-rn-jmode="open">Open</button>
+              <button type="button" class="rn-join-opt${joinMode === "open" ? " is-on" : ""}" data-rn-jmode="open">Instant Join</button>
               <button type="button" class="rn-join-opt${joinMode === "approval" ? " is-on" : ""}" data-rn-jmode="approval">Approval</button>
             </div>
           </div>
-          <div class="rn-compose-cats">${REDNOTE_GROUP_CATEGORIES.filter(c => c.id !== "all").map(cat => `<button type="button" class="rn-compose-cat${category === cat.id ? " is-on" : ""}" data-rn-new-cat="${ctxEsc(cat.id)}">${ctxEsc(cat.label)}</button>`).join("")}</div>
-          <input class="rn-compose-notice-input" id="rn-new-notice" maxlength="160" placeholder="Pinned group notice (optional)" value="${ctxEsc(groupNotice)}" />
+          <div class="rn-compose-cats">${REDNOTE_GROUP_CATEGORIES.map(cat => `<button type="button" class="rn-compose-cat${category === cat.id ? " is-on" : ""}" data-rn-new-cat="${ctxEsc(cat.id)}">${ctxEsc(cat.label)}</button>`).join("")}</div>
+          <input class="rn-compose-notice-input" id="rn-new-notice" maxlength="160" placeholder="Group notice shown to visitors (optional)" value="${ctxEsc(groupNotice)}" />
         </div>` : ""}
       </div>` : ""}
       <p class="chat-compose-status" id="chat-contact-status" role="status"></p>
@@ -3244,21 +4007,21 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
       const status = ctx.$("#chat-contact-status");
       if (status) {
         status.textContent = searchStatus || (group && !existingId && !discoverable && picked.size === 1
-          ? "Select at least 1 more person (or switch to Public Plaza)."
+          ? "Select at least 1 more person (or turn on List on my Profile)."
           : "");
       }
       const action = ctx.$("#chat-compose-action");
       if (action) {
-        const canLaunchPublic = Boolean(!existingId && discoverable && title.trim().length >= 2);
-        const readyToStart = existingId ? picked.size >= 1 : (picked.size >= 2 || canLaunchPublic);
+        const canLaunchProfileGroup = Boolean(!existingId && discoverable && title.trim().length >= 2);
+        const readyToStart = existingId ? picked.size >= 1 : (picked.size >= 2 || canLaunchProfileGroup);
         const ctaLabel = existingId
           ? `Add ${picked.size} ${picked.size === 1 ? "person" : "people"}`
-          : canLaunchPublic && picked.size < 2
-            ? "Launch public group"
+          : canLaunchProfileGroup && picked.size < 2
+            ? "Create & list on profile"
             : picked.size >= 2
               ? `Create group (${picked.size + 1})`
               : discoverable
-                ? "Enter a group name to launch"
+                ? "Enter a group name"
                 : "Select 2+ people";
         action.innerHTML = (picked.size || discoverable)
           ? `<button type="button" class="chat-compose-start" id="start"${readyToStart ? "" : " disabled"}>${ic.officialFriendsGroup}<span>${ctaLabel}</span></button>`
@@ -3309,20 +4072,20 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
               : `${pickedNames.slice(0, 2).join(", ")} +${pickedNames.length - 2}`;
             const finalTitle = title.trim() || fallbackTitle || "Group chat";
             const conversation = blankConvo([api.me().id, ...picked], finalTitle);
-            const plazaId = discoverable ? `plaza-${conversation.id}` : "";
+            const profileGroupId = discoverable ? `pg-${conversation.id}` : "";
             conversation.group = groupMeta(finalTitle, api.me().id, {
               discoverable,
               joinMode,
               category,
               notice: groupNotice.trim(),
-              tags: discoverable ? [categoryLabelFor(category), joinMode === "approval" ? "Approval" : "Open"] : [],
-              plazaId,
+              tags: discoverable ? [categoryLabelFor(category), joinMode === "approval" ? "Approval" : "Instant Join"] : [],
+              plazaId: profileGroupId,
             });
             conversation.messages.push({
               id: "m" + crypto.randomUUID(),
               kind: "system",
               body: discoverable
-                ? `You launched "${finalTitle}" in Group Plaza`
+                ? `You created "${finalTitle}" and listed it on your profile`
                 : `You created "${finalTitle}"`,
               created: Date.now(),
               author: api.me().id,
@@ -3332,16 +4095,19 @@ function pick(ctx, group, { initialId = "", initialQuery = "", existingId = "" }
             });
             mutate(db => db.convos.unshift(conversation));
             if (discoverable) {
-              publishDiscoverableGroup({
-                id: plazaId,
+              upsertProfileGroup({
+                id: profileGroupId,
                 convoId: conversation.id,
+                ownerId: api.me().id,
+                ownerUsername: api.me()?.username || "",
                 name: finalTitle,
                 category,
-                notice: groupNotice.trim() || "Welcome in! Introduce yourself when you join.",
+                notice: groupNotice.trim() || "Welcome in! Say hello when you join.",
+                listOnProfile: true,
                 joinMode,
                 memberCount: conversation.members.length,
                 hostName: api.me()?.name || api.me()?.username || "Host",
-                tags: [categoryLabelFor(category), joinMode === "approval" ? "Approval" : "Open"],
+                tags: [categoryLabelFor(category), joinMode === "approval" ? "Approval" : "Instant Join"],
               });
             }
             if (isCloudMode && picked.size >= 1) {

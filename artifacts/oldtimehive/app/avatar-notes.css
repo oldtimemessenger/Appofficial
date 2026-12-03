@@ -1,0 +1,1018 @@
+/* ============================================================================
+   CONSOLIDATED INSTAGRAM-STYLE AVATAR NOTES
+   Floating thought bubbles perched on user avatars in Messages, Stories, and
+   Profile (never inside the main Home Feed) + Full-Featured Rich Note Composer
+   (Stickers, Facepops, Photos, Uploaded Videos, 20s Video Notes, Music, Place,
+   Bubble Themes, Audience) & Note Reply Popup.
+   ============================================================================ */
+
+/* --------------------------------------------------------------------------
+   1. FLOATING THOUGHT BUBBLE OVER CIRCULAR AVATARS
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-avnote-anchor {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 36px;
+}
+
+#app.oldtime-app .ot-avnote-bubble {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: 112px;
+  min-width: 54px;
+  min-height: 28px;
+  padding: 5px 10px;
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #24262e;
+  color: #f4f5f8;
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 1.24;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+#app.oldtime-app .ot-avnote-bubble:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+#app.oldtime-app .ot-avnote-bubble.is-placeholder {
+  color: #9ba1ae;
+  background: #1d1f26;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+#app.oldtime-app .ot-avnote-bubble.is-close-friends {
+  border-color: rgba(255, 122, 54, 0.72) !important;
+  box-shadow: 0 6px 18px rgba(249, 104, 21, 0.32);
+}
+
+#app.oldtime-app .ot-avnote-bubble.is-sticker {
+  padding: 4px 8px;
+}
+
+#app.oldtime-app .ot-avnote-bubble.is-light {
+  background: #ffffff;
+  color: #12141a;
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+
+#app.oldtime-app .ot-avnote-bubble.is-light.is-placeholder {
+  color: #6b7280;
+  background: #f8f9fb;
+}
+
+#app.oldtime-app .ot-avnote-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+#app.oldtime-app .ot-avnote-media-row,
+#app.oldtime-app .ot-avnote-facepop-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+#app.oldtime-app .ot-avnote-vid-pill {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  background: #a855f7;
+  color: #ffffff;
+}
+
+#app.oldtime-app .ot-avnote-vid-pill svg {
+  width: 9px;
+  height: 9px;
+  margin-left: 1px;
+}
+
+#app.oldtime-app .ot-avnote-thumb-mini {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex: none;
+  display: block;
+}
+
+#app.oldtime-app .ot-avnote-fp-pic {
+  position: relative;
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+#app.oldtime-app .ot-avnote-fp-pic img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  display: block;
+}
+
+#app.oldtime-app .ot-avnote-fp-em {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+#app.oldtime-app .ot-avnote-sticker-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+#app.oldtime-app .ot-avnote-sticker-mini img,
+#app.oldtime-app .ot-avnote-sticker-mini svg {
+  width: 24px !important;
+  height: 24px !important;
+  display: block;
+}
+
+/* Classic Instagram descending circular thought dots */
+#app.oldtime-app .ot-avnote-dot-lg,
+#app.oldtime-app .ot-avnote-dot-sm {
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+  border: inherit;
+  pointer-events: none;
+}
+
+#app.oldtime-app .ot-avnote-bubble .ot-avnote-dot-lg {
+  width: 9px;
+  height: 9px;
+  left: 16px;
+  bottom: -5px;
+}
+
+#app.oldtime-app .ot-avnote-bubble .ot-avnote-dot-sm {
+  width: 5px;
+  height: 5px;
+  left: 12px;
+  bottom: -10px;
+}
+
+/* Profile avatar note anchor spacing */
+#app.oldtime-app .ot-ep-avatar-wrap.has-avnote {
+  position: relative;
+  overflow: visible !important;
+}
+
+#app.oldtime-app .ot-ep-avatar-wrap.has-avnote .ot-avnote-bubble {
+  top: -28px;
+  left: 50%;
+  max-width: 138px;
+  font-size: 11.5px;
+  padding: 6px 11px;
+}
+
+/* --------------------------------------------------------------------------
+   2. FULL-FEATURED INSTAGRAM-STYLE NOTE COMPOSER & NOTE REPLY POPUP
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-avnote-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 6400 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(14px, env(safe-area-inset-top, 14px)) 14px max(14px, env(safe-area-inset-bottom, 14px)) !important;
+  background: rgba(5, 6, 10, 0.82) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+}
+
+#app.oldtime-app .ot-avnote-modal {
+  width: min(392px, 100%) !important;
+  max-height: 92dvh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  padding: 16px 18px 18px !important;
+  border-radius: 28px !important;
+  background: #14151a !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65) !important;
+  color: #f4f5f8 !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app .ot-avnote-modal-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+
+#app.oldtime-app .ot-avnote-modal-title {
+  margin: 0 !important;
+  color: #f6f7f9 !important;
+  font-size: 16.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+}
+
+#app.oldtime-app .ot-avnote-modal-close {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #202229 !important;
+  color: #e4e7ee !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .ot-avnote-modal-close svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+#app.oldtime-app .ot-avnote-modal-share {
+  min-height: 36px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #8b5cf6 !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 680 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-avnote-modal-share:disabled {
+  opacity: 0.38 !important;
+  cursor: default !important;
+}
+
+#app.oldtime-app .ot-avnote-profile-link {
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: #202229 !important;
+  color: #f4f5f8 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-avnote-viewer-who {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  min-width: 0 !important;
+}
+
+#app.oldtime-app .ot-avnote-viewer-who b {
+  color: #f6f7f9 !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+#app.oldtime-app .ot-avnote-viewer-who small {
+  color: #8f95a3 !important;
+  font-size: 12px !important;
+}
+
+/* Live editable thought bubble perched directly above avatar */
+#app.oldtime-app .ot-avnote-composer-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 4px 0 2px !important;
+}
+
+#app.oldtime-app .ot-avnote-composer-anchor {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 100% !important;
+}
+
+#app.oldtime-app .ot-avnote-live-bubble {
+  position: relative !important;
+  z-index: 2 !important;
+  width: min(268px, 80vw) !important;
+  min-height: 58px !important;
+  margin-bottom: -14px !important;
+  padding: 12px 16px !important;
+  border-radius: 22px !important;
+  background: #24262f !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app .ot-avnote-live-bubble .ot-avnote-dot-lg {
+  width: 14px !important;
+  height: 14px !important;
+  left: 44px !important;
+  bottom: -8px !important;
+}
+
+#app.oldtime-app .ot-avnote-live-bubble .ot-avnote-dot-sm {
+  width: 8px !important;
+  height: 8px !important;
+  left: 36px !important;
+  bottom: -17px !important;
+}
+
+#app.oldtime-app .ot-avnote-live-input {
+  width: 100% !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 560 !important;
+  line-height: 1.35 !important;
+  text-align: center !important;
+  resize: none !important;
+  outline: none !important;
+  overflow: hidden !important;
+  font-family: inherit !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .ot-avnote-live-input::placeholder {
+  color: rgba(255, 255, 255, 0.52) !important;
+}
+
+#app.oldtime-app .ot-avnote-readonly-text {
+  margin: 0 !important;
+  color: #ffffff !important;
+  font-size: 15.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.38 !important;
+  text-align: center !important;
+  word-break: break-word !important;
+}
+
+/* Rich previews inside the thought bubble */
+#app.oldtime-app .ot-avnote-sticker-preview {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 4px !important;
+}
+
+#app.oldtime-app .ot-avnote-attach-box {
+  position: relative !important;
+  width: 100% !important;
+  max-width: 196px !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .ot-avnote-photo-preview {
+  width: 100% !important;
+  max-height: 148px !important;
+  object-fit: cover !important;
+  border-radius: 14px !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-avnote-photo-preview.is-viewer {
+  max-height: 190px !important;
+}
+
+#app.oldtime-app .ot-avnote-attach-rm,
+#app.oldtime-app .ot-avnote-chip-rm {
+  position: absolute !important;
+  top: 6px !important;
+  right: 6px !important;
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: rgba(12, 14, 20, 0.78) !important;
+  color: #ffffff !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-avnote-attach-rm.is-inline {
+  position: static !important;
+}
+
+#app.oldtime-app .ot-avnote-facepop-preview {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 4px 10px 4px 4px !important;
+  border-radius: 999px !important;
+  background: rgba(0, 0, 0, 0.28) !important;
+}
+
+#app.oldtime-app .ot-avnote-facepop-preview.is-viewer {
+  background: transparent !important;
+  padding: 2px !important;
+}
+
+#app.oldtime-app .ot-avnote-fp-circle {
+  position: relative !important;
+  width: 44px !important;
+  height: 44px !important;
+  flex: none !important;
+}
+
+#app.oldtime-app .ot-avnote-fp-circle.is-lg {
+  width: 76px !important;
+  height: 76px !important;
+}
+
+#app.oldtime-app .ot-avnote-fp-circle img {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: 2px solid #ffffff !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-avnote-fp-badge {
+  position: absolute !important;
+  right: -3px !important;
+  bottom: -3px !important;
+  font-size: 17px !important;
+  line-height: 1 !important;
+}
+
+#app.oldtime-app .ot-avnote-fp-circle.is-lg .ot-avnote-fp-badge {
+  font-size: 24px !important;
+}
+
+#app.oldtime-app .ot-avnote-fp-label {
+  font-size: 12px !important;
+  font-weight: 620 !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+#app.oldtime-app .ot-avnote-meta-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  max-width: 100% !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  background: rgba(0, 0, 0, 0.28) !important;
+  color: #ffffff !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+#app.oldtime-app .ot-avnote-meta-chip svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex: none !important;
+}
+
+#app.oldtime-app .ot-avnote-meta-chip span {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#app.oldtime-app .ot-avnote-meta-chip button {
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  padding: 0 2px !important;
+  cursor: pointer !important;
+}
+
+/* Avatar Stage & Corner Buttons (Camera Video Note + Bubble Palette) */
+#app.oldtime-app .ot-avnote-avatar-stage {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#app.oldtime-app .ot-avnote-composer-avatar {
+  width: 108px !important;
+  height: 108px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  border: 3px solid rgba(255, 255, 255, 0.16) !important;
+  background: #1b1d24 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48) !important;
+}
+
+#app.oldtime-app .ot-avnote-composer-avatar.has-video {
+  border-color: #a855f7 !important;
+  box-shadow: 0 0 24px rgba(168, 85, 247, 0.5) !important;
+}
+
+#app.oldtime-app .ot-avnote-composer-avatar.is-playable {
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-avnote-composer-avatar img,
+#app.oldtime-app .ot-avnote-avatar-video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .ot-avnote-corner-btn {
+  position: absolute !important;
+  bottom: 0 !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  border: 2px solid #14151a !important;
+  background: #252834 !important;
+  color: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42) !important;
+}
+
+#app.oldtime-app .ot-avnote-corner-btn.is-cam {
+  right: -2px !important;
+  background: #8b5cf6 !important;
+}
+
+#app.oldtime-app .ot-avnote-corner-btn.is-palette {
+  left: -2px !important;
+}
+
+#app.oldtime-app .ot-avnote-corner-btn svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+#app.oldtime-app .ot-avnote-palette-dot {
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(255, 255, 255, 0.85) !important;
+}
+
+#app.oldtime-app .ot-avnote-video-pill {
+  margin-top: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  background: #6d28d9 !important;
+  border: 1px solid #7c3aed !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 620 !important;
+}
+
+#app.oldtime-app .ot-avnote-video-pill button {
+  border: 0 !important;
+  background: transparent !important;
+  color: #fca5a5 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+/* Tool Row (Stickers, Facepop, Photo, Video, Music, Place) */
+#app.oldtime-app .ot-avnote-tool-row {
+  width: 100% !important;
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+#app.oldtime-app .ot-avnote-tool-btn {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  min-height: 52px !important;
+  padding: 6px 2px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #1d1f27 !important;
+  color: #d6dae4 !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: background-color 130ms ease, border-color 130ms ease, transform 120ms ease !important;
+}
+
+#app.oldtime-app .ot-avnote-tool-btn:active {
+  transform: scale(0.94) !important;
+}
+
+#app.oldtime-app .ot-avnote-tool-btn.is-active {
+  background: #7c3aed !important;
+  border-color: #7c3aed !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .ot-avnote-tool-btn svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+/* Music / Location Tray */
+#app.oldtime-app .ot-avnote-tray {
+  width: 100% !important;
+  padding: 10px !important;
+  border-radius: 16px !important;
+  background: #1b1d25 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+#app.oldtime-app .ot-avnote-tray-row {
+  display: flex !important;
+  gap: 8px !important;
+}
+
+#app.oldtime-app .ot-avnote-tray-input {
+  width: 100% !important;
+  height: 38px !important;
+  padding: 0 12px !important;
+  border-radius: 11px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: #12141a !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  outline: none !important;
+}
+
+#app.oldtime-app .ot-avnote-tray-map {
+  flex: none !important;
+  height: 38px !important;
+  padding: 0 14px !important;
+  border-radius: 11px !important;
+  border: 0 !important;
+  background: #8b5cf6 !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-avnote-tray-picks {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+#app.oldtime-app .ot-avnote-tray-pick {
+  padding: 5px 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: #252834 !important;
+  color: #e4e7ee !important;
+  font-size: 11.5px !important;
+  cursor: pointer !important;
+}
+
+/* Quick Emoji Strip */
+#app.oldtime-app .ot-avnote-emoji-row {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
+}
+
+#app.oldtime-app .ot-avnote-emoji-chip {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: #1e2028 !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 18px !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+/* Footer: Audience selector + Counter + Delete */
+#app.oldtime-app .ot-avnote-modal-foot {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#app.oldtime-app .ot-avnote-audience-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: #1f212a !important;
+  color: #e4e7ee !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-avnote-audience-btn.is-cf {
+  background: #2b1f3d !important;
+  border-color: #a855f7 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .ot-avnote-audience-btn svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+#app.oldtime-app .ot-avnote-foot-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+#app.oldtime-app .ot-avnote-counter {
+  color: #9ba1ae !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#app.oldtime-app .ot-avnote-delete-btn {
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid #dc2626 !important;
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 620 !important;
+  cursor: pointer !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. BUILT-IN 20s CIRCULAR VIDEO NOTE RECORDER POPUP
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .ot-avnote-vrec-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 6600 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+  background: rgba(4, 5, 9, 0.88) !important;
+  backdrop-filter: blur(16px) !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-card {
+  width: min(350px, 100%) !important;
+  padding: 16px 18px 22px !important;
+  border-radius: 28px !important;
+  background: #14151b !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 18px !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-head h3 {
+  margin: 0 !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-circle {
+  position: relative !important;
+  width: 224px !important;
+  height: 224px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  background: #0b0c10 !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-ring {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: rotate(-90deg) !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-track {
+  fill: none !important;
+  stroke: rgba(255, 255, 255, 0.16) !important;
+  stroke-width: 3.5 !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-prog {
+  fill: none !important;
+  stroke: #a855f7 !important;
+  stroke-width: 3.5 !important;
+  stroke-linecap: round !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-video.is-mirrored {
+  transform: scaleX(-1) !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-fallback {
+  position: absolute !important;
+  inset: 24px !important;
+  display: grid !important;
+  place-items: center !important;
+  text-align: center !important;
+  font-size: 13px !important;
+  color: #cbd5e1 !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-timer {
+  font-size: 13.5px !important;
+  font-weight: 680 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #e2e8f0 !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-upload,
+#app.oldtime-app .ot-avnote-vrec-use {
+  min-height: 40px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: #222530 !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-use {
+  border-color: transparent !important;
+  background: #8b5cf6 !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-shutter {
+  width: 66px !important;
+  height: 66px !important;
+  border-radius: 50% !important;
+  border: 3px solid #ffffff !important;
+  background: transparent !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-shutter span {
+  width: 50px !important;
+  height: 50px !important;
+  border-radius: 50% !important;
+  background: #ef4444 !important;
+  transition: border-radius 140ms ease, transform 140ms ease !important;
+}
+
+#app.oldtime-app .ot-avnote-vrec-shutter.is-recording span {
+  border-radius: 10px !important;
+  transform: scale(0.56) !important;
+}
+
+/* Quick emoji reactions & reply input in Friend Note Viewer */
+#app.oldtime-app .ot-avnote-reactions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+}
+
+#app.oldtime-app .ot-avnote-react-btn {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #1f2129 !important;
+  font-size: 20px !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+#app.oldtime-app .ot-avnote-react-btn:active {
+  transform: scale(0.9) !important;
+}
+
+#app.oldtime-app .ot-avnote-reply-form {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+#app.oldtime-app .ot-avnote-reply-input {
+  flex: 1 1 auto !important;
+  height: 44px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: #1d1f26 !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  outline: none !important;
+}
+
+#app.oldtime-app .ot-avnote-reply-input:focus {
+  border-color: #8b5cf6 !important;
+}
+
+#app.oldtime-app .ot-avnote-reply-send {
+  height: 44px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #8b5cf6 !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 660 !important;
+  cursor: pointer !important;
+}

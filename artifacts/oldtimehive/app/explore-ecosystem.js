@@ -6,6 +6,8 @@ export function exploreViewerSource(query) {
 // All results come from GET /api/discovery/explore; nothing is persisted in the browser.
 import { isDefaultAvatarMediaReference } from "./story-media.js";
 import { renderMentionText } from "./mention-autocomplete.js";
+import { OFFICIAL_VIDEO_ICONS, renderSoundTile } from "./home-video-rail.js";
+import { renderTwitterRepostAttribution } from "./community-repost-attribution.js";
 import { isFeedHomePost } from "./post-surfaces.js";
 import { createVideoStillQueue, stillPlaceholderMarkup, bindStillPlaceholders, saveDataOn } from "./video-still.js";
 const POST_TYPES = new Set(["all", "videos"]);
@@ -240,10 +242,61 @@ export function createExploreEcosystem(deps) {
     const topicChips = topics.slice(0, 2).map(item =>
       `<button type="button" class="xe-cap-topic" data-xe-topic="${esc(item.id)}" aria-label="See more about ${esc(item.label)}">${esc(item.label)}</button>`
     ).join("");
-    return `<article class="xe-card" aria-label="${esc(label)}"><div class="xe-tile ${isVideo ? "is-video" : media ? "is-photo" : "is-text"}">
-      <button type="button" class="xe-open" data-xe-post="${esc(post.id)}" aria-label="${esc(label + (isVideo ? ", video" : ""))}">${inner}
-        ${isVideo ? `<span class="xe-play" aria-hidden="true">${ic.playFilled}</span>` : ""}
-      </button>
+    if (media) {
+      const commentCount = Number.isFinite(post.commentCount) ? post.commentCount : Array.isArray(post.comments) ? post.comments.length : 0;
+      const saveCount = Number.isFinite(post.saveCount) ? post.saveCount : Array.isArray(post.saves) ? post.saves.length : 0;
+      const soundLabel = `original sound - ${author.username || authorName}`;
+      const searchTerms = (topics[0]?.label || text.split(/\s+/).slice(0, 4).join(" ") || authorName).slice(0, 42);
+      const searchLabel = searchTerms ? `Search · ${searchTerms}` : "Search";
+      const railAvatarInner = avatarMarkup(author, author.id || authorId, authorName, "small");
+      const soundTile = renderSoundTile({
+        postId: post.id,
+        avatarHtml: railAvatarInner,
+        label: `Open post by ${authorName}`,
+        esc,
+      }).replace('class="ot-sound-tile"', `class="ot-sound-tile" data-xe-post="${esc(post.id)}"`);
+      return `<article class="xe-card ot-immersive-media-card" aria-label="${esc(label)}">
+        <div class="ot-immersive-stage">
+          <button type="button" class="xe-open ot-immersive-media-btn" data-xe-post="${esc(post.id)}" aria-label="${esc(label + (isVideo ? ", video" : ""))}">${inner}</button>
+          ${mine ? `<button type="button" class="xe-adjust" data-xe-adjust="${esc(post.id)}" aria-label="Adjust topics for this post">Topics</button>` : ""}
+        </div>
+        <div class="ot-immersive-shade" aria-hidden="true"></div>
+        <div class="ot-immersive-meta">
+          <div class="ot-immersive-meta-stack">
+            ${renderTwitterRepostAttribution(post, { esc, repostIcon: ic.repost || "", surface: "overlay" })}
+            <div class="ot-immersive-author-row">
+              <button type="button" class="ot-immersive-author-btn" data-xe-profile="${esc(authorId)}" aria-label="Open ${esc(authorName)}'s profile">
+                <span class="ot-immersive-author-name">${esc(authorName)}</span>
+              </button>
+            </div>
+            ${text ? `<p class="ot-immersive-caption">${esc(text.slice(0, 120))}</p>` : ""}
+            ${topicChips ? `<div class="xe-cap-topics" aria-label="Post topics">${topicChips}</div>` : ""}
+            <button type="button" class="ot-immersive-sound-line" data-xe-post="${esc(post.id)}" aria-label="${esc(soundLabel)}"><span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLabel)}</span></button>
+          </div>
+        </div>
+        <aside class="ot-video-official-rail" aria-label="Post actions">
+          <div class="ot-rail-avatar-wrap">
+            <button type="button" class="ot-rail-avatar-btn" data-xe-profile="${esc(authorId)}" aria-label="Open ${esc(authorName)}'s profile">${railAvatarInner}</button>
+          </div>
+          <button type="button" class="ot-rail-btn" data-xe-post="${esc(post.id)}" aria-label="${likes || 0} likes">${OFFICIAL_VIDEO_ICONS.heart}<span class="act-count">${likes ? compact(likes) : "0"}</span></button>
+          <button type="button" class="ot-rail-btn" data-xe-post="${esc(post.id)}" aria-label="Comments">${OFFICIAL_VIDEO_ICONS.comment}<span class="act-count">${compact(commentCount)}</span></button>
+          <button type="button" class="ot-rail-btn" data-xe-post="${esc(post.id)}" aria-label="Saves">${OFFICIAL_VIDEO_ICONS.bookmark}<span class="act-count">${compact(saveCount)}</span></button>
+          <button type="button" class="ot-rail-btn" data-xe-post="${esc(post.id)}" aria-label="Share">${OFFICIAL_VIDEO_ICONS.share}</button>
+          ${soundTile}
+        </aside>
+        <div class="ot-bottom-dock ot-immersive-search-dock">
+          <button type="button" class="home-reference-search-chip" data-xe-search="${esc(searchTerms)}" aria-label="${esc(searchLabel)}">
+            ${ic.search}<span>${esc(searchLabel)}</span>
+          </button>
+          <div class="ot-immersive-search-dock-right">
+            ${mine ? "" : `<button type="button" class="xe-cap-more" data-xe-why="${esc(post.id)}" aria-label="Why this post and Not interested" style="color:#fff">${ic.more}</button>`}
+            <span class="ot-immersive-search-dock-chevron" aria-hidden="true">${ic.chevronRight}</span>
+          </div>
+        </div>
+      </article>`;
+    }
+    return `<article class="xe-card" aria-label="${esc(label)}"><div class="xe-tile is-text">
+      <button type="button" class="xe-open" data-xe-post="${esc(post.id)}" aria-label="${esc(label)}">${inner}</button>
       ${mine ? `<button type="button" class="xe-adjust" data-xe-adjust="${esc(post.id)}" aria-label="Adjust topics for this post">Topics</button>` : ""}
     </div>
     <div class="xe-cap">${caption}<span class="xe-cap-meta"><button type="button" class="xe-cap-author" data-xe-profile="${esc(authorId)}">${avatarMarkup(author, author.id || authorId, authorName, "small")}<span>${esc(authorName)}</span></button>

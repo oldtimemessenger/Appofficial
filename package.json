@@ -1,31 +1,15 @@
 {
-  "name": "oldtime-app",
+  "name": "oldtime",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "workspaces": [
-    "artifacts/oldtimehive",
-    "artifacts/api-server",
-    "lib/*"
+    "artifacts/oldtimehive"
   ],
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "npm run build --workspace=artifacts/oldtimehive",
-    "start": "NODE_ENV=production tsx server.ts",
-    "lint": "tsc -b lib/api-client-react lib/api-zod && tsc -p artifacts/oldtimehive/tsconfig.json --noEmit && tsc -p artifacts/api-server/tsconfig.json --noEmit",
-    "typecheck": "npm run lint"
-  },
-  "dependencies": {
-    "@mediapipe/camera_utils": "^0.3.1675466862",
-    "@mediapipe/drawing_utils": "^0.3.1675466124",
-    "@types/ws": "^8.18.2",
-    "express": "^5.3.0",
-    "ws": "^8.23.1"
-  },
-  "devDependencies": {
-    "@types/express": "^5.0.6",
-    "@types/node": "^22.10.0",
-    "tsx": "^4.19.3",
-    "typescript": "^5.8.2"
+    "dev": "npm run dev --workspace=@workspace/oldtimehive",
+    "build": "npm run build --workspace=@workspace/oldtimehive",
+    "start": "npm run serve --workspace=@workspace/oldtimehive",
+    "lint": "node --check artifacts/oldtimehive/app/release-entry.js && node --check artifacts/oldtimehive/app/app.js"
   }
 }

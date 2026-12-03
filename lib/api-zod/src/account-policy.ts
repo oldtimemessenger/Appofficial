@@ -1,23 +1,24 @@
-// Product identity policy shared by current and future backend adapters.
-// Preserve this account ID when moving backends so the official badge remains attached.
-export const OFFICIAL_OLDTIME_ACCOUNT_ID = "48730889-e245-440a-b8d6-6dc627a1c880";
+export const OFFICIAL_OLDTIME_ACCOUNT_ID = "00000000-0000-4000-8000-000000000001";
 export const OFFICIAL_OLDTIME_USERNAME = "oldtime";
-export const PERMANENT_BLUE_BADGE_ACCOUNT_IDS: readonly string[] = Object.freeze([
-  OFFICIAL_OLDTIME_ACCOUNT_ID,
-]);
+
+const PERMANENT_BLUE_BADGE_IDS = new Set([OFFICIAL_OLDTIME_ACCOUNT_ID.toLowerCase()]);
+
+function normalizeId(value: unknown): string {
+  return String(value ?? "").trim().toLowerCase();
+}
 
 export function isOfficialOldtimeAccount(accountId: unknown): boolean {
-  return typeof accountId === "string" &&
-    accountId.toLowerCase() === OFFICIAL_OLDTIME_ACCOUNT_ID;
+  const normalized = normalizeId(accountId);
+  return normalized.length > 0 && normalized === OFFICIAL_OLDTIME_ACCOUNT_ID.toLowerCase();
 }
 
 export function hasPermanentBlueBadge(accountId: unknown): boolean {
-  return typeof accountId === "string" &&
-    PERMANENT_BLUE_BADGE_ACCOUNT_IDS.some(id => id === accountId.toLowerCase());
+  const normalized = normalizeId(accountId);
+  return normalized.length > 0 && PERMANENT_BLUE_BADGE_IDS.has(normalized);
 }
 
 export function isReservedAccountUsername(username: unknown, accountId?: unknown): boolean {
-  return typeof username === "string" &&
-    username.trim().toLowerCase() === OFFICIAL_OLDTIME_USERNAME &&
-    !isOfficialOldtimeAccount(accountId);
+  const normalized = String(username ?? "").trim().toLowerCase();
+  if (normalized !== OFFICIAL_OLDTIME_USERNAME) return false;
+  return !isOfficialOldtimeAccount(accountId);
 }

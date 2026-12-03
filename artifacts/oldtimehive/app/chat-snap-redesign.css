@@ -1,0 +1,1693 @@
+/* ============================================================================
+   DARK SNAP-STYLE MESSAGES INBOX UI & INTERACTIVE BEHAVIORS
+   Obsidian canvas, ember-orange live Snap/Chat states, Besties active strip,
+   elevated dark conversation cards, streak flames, quick camera snap reply,
+   and full-screen Quick Snap viewer. Preserves all existing nav icons & routes.
+   ============================================================================ */
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) {
+  background: #0f1013 !important;
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) .nav {
+  background: #0f1013 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top: 1px solid #1f2229 !important;
+  color: #8b909b !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) .nav > button {
+  color: #8b909b !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) .nav > button.on {
+  color: #ff6a2b !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) .nav > button.on svg {
+  filter: drop-shadow(0 0 10px rgba(255, 106, 43, 0.45)) !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox {
+  background: #0f1013 !important;
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox > .scroll.page {
+  background: #0f1013 !important;
+  padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* --------------------------------------------------------------------------
+   1. TOP HEADER BAR (USER AVATAR LEFT + GLASS ICON TOOLBAR RIGHT)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-list-heading.chat-snap-heading {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px !important;
+  background: #0f1013 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-list-topline {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  min-height: 44px !important;
+}
+
+#app.oldtime-app .chat-snap-me-btn {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+  background: #1e2026 !important;
+  color: #f4f5f7 !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease, border-color 140ms ease !important;
+}
+
+#app.oldtime-app .chat-snap-me-btn:active {
+  transform: scale(0.93) !important;
+}
+
+#app.oldtime-app .chat-snap-me-btn {
+  background: #0d0e11 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .chat-snap-me-btn svg {
+  width: 21px !important;
+  height: 21px !important;
+  display: block !important;
+}
+
+#app.oldtime-app .chat-snap-me-btn img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-top-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-left: auto !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-tab-icons {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-icon-btn {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  color: #b4b9c4 !important;
+  cursor: pointer !important;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-icon-btn:active {
+  transform: scale(0.92) !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-icon-btn.is-on {
+  background: rgba(255, 255, 255, 0.13) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-icon-btn.is-circle-btn {
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #dcdfe6 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-icon-btn.is-circle-btn.is-on {
+  background: rgba(255, 106, 43, 0.22) !important;
+  color: #ff7e47 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-icon-btn svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-actions-sep {
+  display: inline-block !important;
+  width: 1px !important;
+  height: 20px !important;
+  margin: 0 2px !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-top-icon-badge {
+  position: absolute !important;
+  top: 2px !important;
+  right: 2px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  padding: 0 4px !important;
+  border-radius: 999px !important;
+  background: #ff6a2b !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+/* Search bar inside dark header */
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-search-bar {
+  margin-top: 10px !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-search-pill {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 40px !important;
+  padding: 0 12px !important;
+  border-radius: 13px !important;
+  background: #1a1b1f !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-search-pill:focus-within {
+  border-color: rgba(255, 106, 43, 0.55) !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-search-pill input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #f4f5f7 !important;
+  font-size: 14px !important;
+  outline: none !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-search-pill input::placeholder {
+  color: #7d838f !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-search-icon,
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-search-close {
+  color: #8b909b !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. BESTIES ACTIVE STRIP (ORANGE GLOW RINGS + GREEN PRESENCE + STATUS PILLS)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-list-body {
+  padding: 6px 16px 24px !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  overflow-x: clip !important;
+  background: #0f1013 !important;
+}
+
+#app.oldtime-app .chat-besties-section {
+  margin: 2px 0 16px !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .chat-besties-heading {
+  margin: 0 0 12px 2px !important;
+  font-size: 17px !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.02em !important;
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .chat-besties-track {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  padding: 6px 2px 6px !important;
+  margin: 0 !important;
+  list-style: none !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+#app.oldtime-app .chat-besties-track::-webkit-scrollbar {
+  display: none !important;
+}
+
+#app.oldtime-app .chat-bestie-item {
+  flex: 0 0 84px !important;
+  width: 84px !important;
+  display: flex !important;
+  justify-content: center !important;
+}
+
+#app.oldtime-app .chat-bestie-item .ot-avnote-anchor {
+  width: 100% !important;
+}
+
+#app.oldtime-app .chat-bestie-btn {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 100% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #f4f5f7 !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease !important;
+}
+
+#app.oldtime-app .chat-bestie-btn:active {
+  transform: scale(0.94) !important;
+}
+
+#app.oldtime-app .chat-bestie-ring {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 64px !important;
+  height: 64px !important;
+  padding: 2.5px !important;
+  border-radius: 50% !important;
+  background: linear-gradient(145deg, #ff7a3c, #ff581a) !important;
+  box-shadow: 0 0 16px rgba(255, 106, 43, 0.42) !important;
+  margin-bottom: 7px !important;
+}
+
+#app.oldtime-app .chat-bestie-ring.is-mine-note {
+  background: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .chat-bestie-name.is-muted {
+  color: #8f95a3 !important;
+}
+
+#app.oldtime-app .chat-bestie-avatar {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50% !important;
+  border: 2.5px solid #0f1013 !important;
+  background: #0d0e11 !important;
+  color: #ffffff !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .chat-bestie-avatar svg {
+  width: 30px !important;
+  height: 30px !important;
+  display: block !important;
+}
+
+#app.oldtime-app .chat-bestie-avatar img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+}
+
+#app.oldtime-app .chat-bestie-dot {
+  position: absolute !important;
+  right: 1px !important;
+  bottom: 1px !important;
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 50% !important;
+  background: #34c759 !important;
+  border: 2.5px solid #0f1013 !important;
+  box-shadow: 0 0 6px rgba(52, 199, 89, 0.45) !important;
+  z-index: 2 !important;
+}
+
+#app.oldtime-app .chat-bestie-name {
+  display: block !important;
+  max-width: 74px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
+  font-weight: 550 !important;
+  line-height: 1.25 !important;
+  color: #eceef2 !important;
+  margin-bottom: 4px !important;
+}
+
+#app.oldtime-app .chat-bestie-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  max-width: 74px !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#app.oldtime-app .chat-bestie-pill.is-active {
+  background: rgba(52, 199, 89, 0.14) !important;
+  color: #4ade80 !important;
+}
+
+#app.oldtime-app .chat-bestie-pill.is-voice {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #b4bac6 !important;
+}
+
+#app.oldtime-app .chat-bestie-pill.is-snap,
+#app.oldtime-app .chat-bestie-pill.is-chat {
+  background: rgba(255, 106, 43, 0.18) !important;
+  color: #ff8952 !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. DARK ELEVATED SNAP/CHAT CONVERSATION CARDS
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox #crows {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-row.is-snap-card {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-height: 68px !important;
+  margin: 0 !important;
+  padding: 11px 12px 11px 13px !important;
+  border-radius: 16px !important;
+  background: #1a1b1f !important;
+  border: 1px solid rgba(255, 255, 255, 0.055) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28) !important;
+  cursor: pointer !important;
+  transition: transform 130ms ease, background-color 140ms ease, border-color 140ms ease !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-row.is-snap-card:active {
+  transform: scale(0.985) !important;
+  background: #202228 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-row.is-snap-card.has-unread {
+  border-color: rgba(255, 106, 43, 0.18) !important;
+}
+
+/* Left Snap/Chat Status Indicator Glyph */
+#app.oldtime-app .chat-snap-status-btn {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  cursor: pointer !important;
+  transition: transform 130ms ease !important;
+}
+
+#app.oldtime-app .chat-snap-status-btn:active {
+  transform: scale(0.9) !important;
+}
+
+#app.oldtime-app .chat-snap-status-btn svg {
+  width: 24px !important;
+  height: 24px !important;
+  display: block !important;
+}
+
+#app.oldtime-app .chat-snap-status-btn.is-new-snap svg,
+#app.oldtime-app .chat-snap-status-btn.is-new-chat svg,
+#app.oldtime-app .chat-snap-status-btn.is-new-voice svg {
+  color: #ff6a2b !important;
+  filter: drop-shadow(0 0 9px rgba(255, 106, 43, 0.52)) !important;
+}
+
+#app.oldtime-app .chat-snap-status-btn.is-opened-warm svg {
+  color: #ff6a2b !important;
+  filter: drop-shadow(0 0 5px rgba(255, 106, 43, 0.28)) !important;
+}
+
+#app.oldtime-app .chat-snap-status-btn.is-opened svg,
+#app.oldtime-app .chat-snap-status-btn.is-delivered svg,
+#app.oldtime-app .chat-snap-status-btn.is-draft svg {
+  color: #555b66 !important;
+}
+
+#app.oldtime-app .chat-snap-status-btn.is-group-glyph {
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  background: #262932 !important;
+}
+
+/* Center Conversation Copy */
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-main {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-title-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: #f4f5f7 !important;
+  font-size: 15.5px !important;
+  font-weight: 620 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.012em !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-title-row > span:first-child {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-group-pill {
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #b4b9c4 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-preview {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  font-size: 13px !important;
+  font-weight: 450 !important;
+  line-height: 1.3 !important;
+  color: #888d98 !important;
+}
+
+#app.oldtime-app .chat-snap-mini-ic {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 12px !important;
+  width: 12px !important;
+  height: 12px !important;
+}
+
+#app.oldtime-app .chat-snap-mini-ic svg {
+  width: 11px !important;
+  height: 11px !important;
+}
+
+#app.oldtime-app .chat-snap-status-label {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-preview.is-snap-accent {
+  color: #ff7b42 !important;
+  font-weight: 600 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-preview.is-chat-accent {
+  color: #b5bac4 !important;
+  font-weight: 550 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-preview.is-chat-accent .chat-snap-mini-ic {
+  color: #ff6a2b !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-preview.is-snap-accent .chat-snap-mini-ic {
+  color: #ff6a2b !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-age {
+  flex: 0 0 auto !important;
+  color: #777d89 !important;
+  font-weight: 450 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-muted {
+  flex: 0 0 auto !important;
+  color: #656a75 !important;
+}
+
+/* Right Actions: Streak Flame + Quick Camera Reply */
+#app.oldtime-app .chat-snap-row-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 0 0 auto !important;
+}
+
+#app.oldtime-app .chat-snap-streak {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  color: #eceef2 !important;
+  font-size: 13.5px !important;
+  font-weight: 650 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#app.oldtime-app .chat-snap-streak svg {
+  width: 16px !important;
+  height: 16px !important;
+  color: #ff6a2b !important;
+  filter: drop-shadow(0 0 6px rgba(255, 106, 43, 0.45)) !important;
+}
+
+#app.oldtime-app .chat-snap-cam-btn {
+  display: grid !important;
+  place-items: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #797f8b !important;
+  cursor: pointer !important;
+  transition: color 140ms ease, background-color 140ms ease, transform 120ms ease !important;
+}
+
+#app.oldtime-app .chat-snap-cam-btn:hover {
+  color: #ff7e47 !important;
+  background: rgba(255, 106, 43, 0.1) !important;
+}
+
+#app.oldtime-app .chat-snap-cam-btn:active {
+  transform: scale(0.9) !important;
+  color: #ff6a2b !important;
+}
+
+#app.oldtime-app .chat-snap-cam-btn svg {
+  width: 21px !important;
+  height: 21px !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. DARK SUB-SURFACES (SUGGESTED, GROUPS PLAZA, EMPTY STATES, COMPOSE SHEET)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-suggested-section {
+  margin-top: 20px !important;
+  padding: 0 2px !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-suggested-title {
+  color: #9ba1ad !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  margin-bottom: 10px !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-suggested-row {
+  background: #17181c !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  margin-bottom: 8px !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-suggested-copy b {
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-suggested-copy small {
+  color: #888d98 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-suggested-msg-btn {
+  background: rgba(255, 106, 43, 0.16) !important;
+  color: #ff854f !important;
+  border: 1px solid rgba(255, 106, 43, 0.3) !important;
+  border-radius: 999px !important;
+  font-weight: 650 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-suggested-dismiss {
+  color: #6d7380 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-empty,
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-status {
+  color: #9aa0ac !important;
+  background: #17181c !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 18px !important;
+  padding: 28px 20px !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-empty h3 {
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-empty-icon {
+  background: rgba(255, 106, 43, 0.14) !important;
+  color: #ff7e47 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-empty-cta {
+  background: #ff6a2b !important;
+  color: #ffffff !important;
+  border: 0 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-inbox-empty-cta.is-secondary {
+  background: #25272e !important;
+  color: #f4f5f7 !important;
+  border: 1px solid #32353f !important;
+}
+
+/* Groups bar & Plaza cards in dark mode */
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-groups-bar[hidden],
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-cats[hidden] {
+  display: none !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-groups-bar:not([hidden]) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  background: #17181c !important;
+  border: 1px solid #262932 !important;
+  border-radius: 16px !important;
+  padding: 12px !important;
+  margin: 0 0 12px !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-groups-bar-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-groups-seg {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  background: #101114 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-groups-subtab {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  padding: 0 10px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  color: #9ba1ad !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-groups-subtab.is-active {
+  background: #25272e !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .chat-groups-quick-btn {
+  flex: 0 0 auto !important;
+  background: #ff6a2b !important;
+  color: #ffffff !important;
+  border: 0 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-cats:not([hidden]) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-x: contain !important;
+  scroll-padding-inline: 2px !important;
+  padding: 2px 0 !important;
+  margin: 0 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-cat {
+  flex: 0 0 auto !important;
+  background: #22242a !important;
+  color: #d4d8e2 !important;
+  border: 0 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-cat.is-active {
+  background: #ff6a2b !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-banner,
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-card {
+  background: #1a1b1f !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-title-wrap h3,
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-banner b {
+  color: #f4f5f7 !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-meta,
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-host,
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-banner span {
+  color: #9ba1ad !important;
+}
+
+#app.oldtime-app .phone .chat-list-screen.chat-snap-inbox .rn-plaza-notice {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #d4d8e0 !important;
+}
+
+/* Dark compose sheet & compose panel when opened from dark Messages inbox */
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet.on > .chat-options-menu:not([hidden]),
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-options-menu.chat-compose-menu-redesign:not([hidden]) {
+  background: #15171d !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-bottom: 0 !important;
+  box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.56) !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-filter-sheet-heading h2,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-copy b {
+  color: #f8fafc !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-copy small {
+  color: #9ca3b5 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-filter-close {
+  background: #252833 !important;
+  color: #f1f5f9 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-actions {
+  background: #1d2028 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-action {
+  background: transparent !important;
+  color: #f8fafc !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-action:last-child {
+  border-bottom: 0 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-action:hover,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-action:active {
+  background: #262a35 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-action > svg,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-chevron {
+  color: #9ca3b5 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.chat-compose-sheet .chat-picker-icon {
+  background: rgba(255, 106, 43, 0.16) !important;
+  color: #ff7e47 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel {
+  background: #15171d !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-bottom: 0 !important;
+  box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.56) !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-header h2,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-person b,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-people button {
+  color: #f8fafc !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-cancel,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-switch {
+  background: #252833 !important;
+  color: #f1f5f9 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-mode-seg {
+  background: #0f1116 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-mode-btn {
+  color: #9ca3b5 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-mode-btn.is-on {
+  background: #252833 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-search,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-group-name,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .rn-group-create-box,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .rn-group-field {
+  background: #1d2028 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #e2e8f0 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel input,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel select,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel textarea {
+  color: #f8fafc !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel input::placeholder,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel textarea::placeholder,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-empty,
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-group-name > span {
+  color: #9ca3b5 !important;
+}
+
+#app.oldtime-app .phone:has(.chat-snap-inbox) #sheet.on > .panel.chat-compose-panel .chat-compose-start {
+  background: #ff6a2b !important;
+  color: #ffffff !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. QUICK SNAP VIEWER OVERLAY & QUICK SNAP CAMERA REPLY MODAL
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .chat-quick-snap-overlay,
+#app.oldtime-app .chat-quick-snap-composer {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 6200 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background: #0a0b0d !important;
+  color: #ffffff !important;
+  animation: chatSnapFadeIn 180ms ease !important;
+}
+
+@keyframes chatSnapFadeIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+#app.oldtime-app .chat-qsnap-bar {
+  position: relative !important;
+  z-index: 4 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px !important;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72), transparent) !important;
+}
+
+#app.oldtime-app .chat-qsnap-peer {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
+
+#app.oldtime-app .chat-qsnap-peer-avatar {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  border: 2px solid #ff6a2b !important;
+  background: #23262e !important;
+  overflow: hidden !important;
+  display: grid !important;
+  place-items: center !important;
+  font-weight: 700 !important;
+  flex: 0 0 34px !important;
+}
+
+#app.oldtime-app .chat-qsnap-peer-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+#app.oldtime-app .chat-qsnap-peer-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+}
+
+#app.oldtime-app .chat-qsnap-peer-copy b {
+  font-size: 14.5px !important;
+  font-weight: 650 !important;
+  color: #ffffff !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#app.oldtime-app .chat-qsnap-peer-copy small {
+  font-size: 12px !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+#app.oldtime-app .chat-qsnap-close {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-qsnap-stage {
+  position: relative !important;
+  flex: 1 1 auto !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  background: #0d0e11 !important;
+}
+
+#app.oldtime-app .chat-qsnap-stage > img,
+#app.oldtime-app .chat-qsnap-stage > video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+#app.oldtime-app .chat-qsnap-caption {
+  position: absolute !important;
+  left: 16px !important;
+  right: 16px !important;
+  bottom: 18px !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  background: rgba(12, 13, 16, 0.68) !important;
+  backdrop-filter: blur(8px) !important;
+  color: #ffffff !important;
+  font-size: 14.5px !important;
+  text-align: center !important;
+}
+
+#app.oldtime-app .chat-qsnap-footer {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  background: #101114 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#app.oldtime-app .chat-qsnap-reply-input {
+  flex: 1 1 auto !important;
+  height: 42px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: #1b1d22 !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  outline: none !important;
+}
+
+#app.oldtime-app .chat-qsnap-reply-input:focus {
+  border-color: #ff6a2b !important;
+}
+
+#app.oldtime-app .chat-qsnap-send-btn {
+  height: 42px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #ff6a2b !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-qsnap-send-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: default !important;
+}
+
+#app.oldtime-app .chat-qsnap-cam-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 18px !important;
+  padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px)) !important;
+  background: #101114 !important;
+}
+
+#app.oldtime-app .chat-qsnap-shutter {
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 50% !important;
+  border: 4px solid #ffffff !important;
+  background: #ff6a2b !important;
+  box-shadow: 0 0 22px rgba(255, 106, 43, 0.5) !important;
+  cursor: pointer !important;
+  transition: transform 120ms ease !important;
+}
+
+#app.oldtime-app .chat-qsnap-shutter:active {
+  transform: scale(0.9) !important;
+}
+
+#app.oldtime-app .chat-qsnap-pick-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  height: 42px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: #1b1d22 !important;
+  color: #f4f5f7 !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-qsnap-fallback {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 24px !important;
+  text-align: center !important;
+  color: #a6acb8 !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. CIRCULAR VIDEO NOTES POPUP RECORDER & THREAD VIDEO NOTE BUBBLES
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .chat-vnote-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 6300 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(18px, env(safe-area-inset-top, 18px)) 16px max(18px, env(safe-area-inset-bottom, 18px)) !important;
+  background: rgba(5, 6, 9, 0.76) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  animation: chatSnapFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+#app.oldtime-app .chat-vnote-popup {
+  width: min(360px, 100%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  padding: 18px 18px 20px !important;
+  border-radius: 28px !important;
+  background: #141519 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65) !important;
+  color: #f4f5f7 !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app .chat-vnote-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+#app.oldtime-app .chat-vnote-peer {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
+
+#app.oldtime-app .chat-vnote-peer-av {
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid #ff6a2b !important;
+  background: #1d1f26 !important;
+  color: #f4f5f7 !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  overflow: hidden !important;
+}
+
+#app.oldtime-app .chat-vnote-peer-av img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .chat-vnote-peer-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+}
+
+#app.oldtime-app .chat-vnote-peer-copy b {
+  color: #f6f7f9 !important;
+  font-size: 15.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+
+#app.oldtime-app .chat-vnote-peer-copy small {
+  color: #989ea9 !important;
+  font-size: 12.5px !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#app.oldtime-app .chat-vnote-close {
+  width: 40px !important;
+  height: 40px !important;
+  flex: 0 0 40px !important;
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #202229 !important;
+  color: #e4e7ee !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .chat-vnote-close svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+#app.oldtime-app .chat-vnote-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+#app.oldtime-app .chat-vnote-ring-wrap {
+  position: relative !important;
+  width: 264px !important;
+  height: 264px !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+#app.oldtime-app .chat-vnote-ring-svg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: rotate(-90deg) !important;
+  pointer-events: none !important;
+}
+
+#app.oldtime-app .chat-vnote-ring-track {
+  fill: none !important;
+  stroke: rgba(255, 255, 255, 0.1) !important;
+  stroke-width: 4 !important;
+}
+
+#app.oldtime-app .chat-vnote-ring-progress {
+  fill: none !important;
+  stroke: #ff6a2b !important;
+  stroke-width: 5 !important;
+  stroke-linecap: round !important;
+  transition: stroke-dashoffset 110ms linear !important;
+  filter: drop-shadow(0 0 8px rgba(255, 106, 43, 0.5)) !important;
+}
+
+#app.oldtime-app .chat-vnote-circle {
+  position: relative !important;
+  width: 242px !important;
+  height: 242px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  background: #0d0e12 !important;
+  border: 2px solid #0d0e12 !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06) !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+#app.oldtime-app .chat-vnote-ring-wrap.is-recording .chat-vnote-circle {
+  box-shadow: 0 0 28px rgba(255, 106, 43, 0.25) !important;
+}
+
+#app.oldtime-app .chat-vnote-video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .chat-vnote-video[hidden] {
+  display: none !important;
+}
+
+#app.oldtime-app .chat-vnote-video.is-mirrored {
+  transform: scaleX(-1) !important;
+}
+
+#app.oldtime-app .chat-vnote-play-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  margin: auto !important;
+  width: 54px !important;
+  height: 54px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: rgba(14, 15, 18, 0.72) !important;
+  color: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-vnote-play-overlay[hidden],
+#app.oldtime-app .chat-vnote-mute-btn[hidden],
+#app.oldtime-app .chat-vnote-fallback[hidden],
+#app.oldtime-app .chat-vnote-controls[hidden],
+#app.oldtime-app .chat-vnote-review[hidden] {
+  display: none !important;
+}
+
+#app.oldtime-app .chat-vnote-mute-btn {
+  position: absolute !important;
+  bottom: 14px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  min-height: 28px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(14, 15, 18, 0.76) !important;
+  color: #f4f5f7 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-vnote-fallback {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  padding: 22px !important;
+  text-align: center !important;
+  background: radial-gradient(circle at 50% 30%, #1f222a 0%, #101116 100%) !important;
+}
+
+#app.oldtime-app .chat-vnote-fallback-ic {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  background: rgba(255, 106, 43, 0.16) !important;
+  color: #ff7a3c !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+#app.oldtime-app .chat-vnote-fallback-ic svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+#app.oldtime-app .chat-vnote-fallback p {
+  margin: 0 !important;
+  color: #c7ccd6 !important;
+  font-size: 12.5px !important;
+  line-height: 1.38 !important;
+  max-width: 190px !important;
+}
+
+#app.oldtime-app .chat-vnote-fallback-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  gap: 6px !important;
+}
+
+#app.oldtime-app .chat-vnote-mini-btn {
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: #23262f !important;
+  color: #f4f5f7 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-vnote-mini-btn.is-primary {
+  border-color: transparent !important;
+  background: #ff6a2b !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .chat-vnote-meta {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  color: #9ba1ad !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+}
+
+#app.oldtime-app .chat-vnote-timer {
+  color: #f6f7f9 !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#app.oldtime-app .chat-vnote-controls {
+  display: grid !important;
+  grid-template-columns: 1fr auto 1fr !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding-top: 4px !important;
+}
+
+#app.oldtime-app .chat-vnote-side-btn {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  min-height: 52px !important;
+  padding: 6px 10px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #1c1e24 !important;
+  color: #d6dae3 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-vnote-side-btn:disabled {
+  opacity: 0.35 !important;
+  cursor: default !important;
+}
+
+#app.oldtime-app .chat-vnote-side-btn svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+#app.oldtime-app .chat-vnote-rec-btn {
+  width: 72px !important;
+  height: 72px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 3.5px solid #ffffff !important;
+  background: transparent !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+#app.oldtime-app .chat-vnote-rec-btn:active {
+  transform: scale(0.93) !important;
+}
+
+#app.oldtime-app .chat-vnote-rec-core {
+  width: 54px !important;
+  height: 54px !important;
+  border-radius: 50% !important;
+  background: linear-gradient(135deg, #ff7a36, #ff571a) !important;
+  box-shadow: 0 0 22px rgba(255, 106, 43, 0.48) !important;
+  transition: border-radius 160ms ease, transform 160ms ease !important;
+}
+
+#app.oldtime-app .chat-vnote-rec-btn.is-recording .chat-vnote-rec-core {
+  border-radius: 12px !important;
+  transform: scale(0.56) !important;
+}
+
+#app.oldtime-app .chat-vnote-review {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+#app.oldtime-app .chat-vnote-caption-input {
+  width: 100% !important;
+  height: 42px !important;
+  padding: 0 14px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: #1c1e24 !important;
+  color: #f6f7f9 !important;
+  font-size: 14px !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+}
+
+#app.oldtime-app .chat-vnote-caption-input:focus {
+  border-color: #ff6a2b !important;
+}
+
+#app.oldtime-app .chat-vnote-review-actions {
+  display: grid !important;
+  grid-template-columns: auto 1fr !important;
+  gap: 10px !important;
+}
+
+#app.oldtime-app .chat-vnote-retake-btn {
+  min-height: 44px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: #1d1f26 !important;
+  color: #e6e9f0 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-vnote-send-btn {
+  min-height: 44px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: linear-gradient(135deg, #ff7a36, #ff571a) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 680 !important;
+  cursor: pointer !important;
+  box-shadow: 0 8px 22px rgba(255, 106, 43, 0.34) !important;
+}
+
+#app.oldtime-app .chat-vnote-send-btn:disabled {
+  opacity: 0.5 !important;
+  cursor: default !important;
+}
+
+/* Circular Video Note viewer (when opening unread Video Note from inbox) */
+#app.oldtime-app .chat-quick-snap-overlay.is-vnote-viewer .chat-qsnap-stage {
+  background: radial-gradient(circle at 50% 45%, #191b22 0%, #090a0d 100%) !important;
+}
+
+#app.oldtime-app .chat-vnote-viewer-circle {
+  width: min(300px, 78vw) !important;
+  height: min(300px, 78vw) !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  border: 3px solid #ff6a2b !important;
+  box-shadow: 0 0 40px rgba(255, 106, 43, 0.32) !important;
+  background: #0d0e12 !important;
+}
+
+#app.oldtime-app .chat-vnote-viewer-circle video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+/* Circular Video Note bubble inside chat thread */
+#app.oldtime-app .chat-vnote-msg {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+#app.oldtime-app .chat-vnote-bubble {
+  position: relative !important;
+  width: 196px !important;
+  height: 196px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  border: 2.5px solid #ff6a2b !important;
+  background: #0e0f13 !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24) !important;
+}
+
+#app.oldtime-app .chat-vnote-bubble-video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+  cursor: pointer !important;
+}
+
+#app.oldtime-app .chat-vnote-bubble-play {
+  position: absolute !important;
+  inset: 0 !important;
+  margin: auto !important;
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: rgba(14, 15, 18, 0.66) !important;
+  color: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  transition: opacity 150ms ease, transform 150ms ease !important;
+}
+
+#app.oldtime-app .chat-vnote-bubble-play svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+#app.oldtime-app .chat-vnote-msg.is-playing .chat-vnote-bubble-play {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+#app.oldtime-app .chat-vnote-bubble-dur {
+  position: absolute !important;
+  bottom: 10px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  background: rgba(12, 13, 16, 0.72) !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  font-variant-numeric: tabular-nums !important;
+  pointer-events: none !important;
+}
+

@@ -12,7 +12,6 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const shotDir = resolve(tmpdir(), "oldtime-profile-header");
 const chromiumPath = [process.env.CHROMIUM_PATH, "/repl/tools/bin/chromium", "/usr/bin/chromium"].filter(Boolean).find(existsSync);
 const profileHeaderCss = readFileSync(new URL("./profile-header-refinement.css", import.meta.url), "utf8");
-const profileEditorialCss = readFileSync(new URL("./profile-editorial-redesign.css", import.meta.url), "utf8");
 const profileHeaderViewports = [
   { width: 320, height: 844 }, { width: 390, height: 844 }, { width: 512, height: 439 },
   { width: 768, height: 844 }, { width: 1280, height: 844 },
@@ -27,13 +26,6 @@ const selectedProfileViewports = requestedProfileWidth == null
 test("profile refinement leaves built-in avatar artwork visible", () => {
   assert.doesNotMatch(profileHeaderCss, /img\[src\*="\/brand\/avatars\/"\][^{]*\{[^}]*visibility\s*:\s*hidden/i);
   assert.doesNotMatch(profileHeaderCss, /linearGradient[^}]*visibility\s*:\s*hidden/i);
-});
-
-test("editorial profile counts use a visible skeleton instead of ellipsis while loading", () => {
-  assert.match(profileEditorialCss, /\.ot-ep-stats[^{}]*\.profile-count-card\.is-count-loading[^{}]*\.profile-count-text b/);
-  assert.match(profileEditorialCss, /width:\s*24px\s*!important/);
-  assert.match(profileEditorialCss, /font-size:\s*0\s*!important/);
-  assert.match(profileEditorialCss, /background:\s*rgba\(255,\s*255,\s*255,\s*0\.38\)\s*!important/);
 });
 
 const person = (id, extra = {}) => ({
@@ -106,7 +98,6 @@ test("profile header owner and visitor layouts at phone, tablet, and desktop wid
         const visitor = initial.users.find(person => person.id === "visitor-target");
         visitor.stats = { followerCount: 0 };
         visitor.statsFetchedAt = Date.now();
-        visitor.statsLoading = true; // A stale local flag must not block the authoritative refresh.
         if (!localStorage.getItem("oldtime-v1")) localStorage.setItem("oldtime-v1", JSON.stringify(initial));
         sessionStorage.clear();
         sessionStorage.setItem("oldtime-cloud-session-v1", JSON.stringify({ account: { id: initial.session }, accessToken: "a".repeat(43), expiresAt: Date.now() + 600_000 }));
@@ -131,7 +122,6 @@ test("profile header owner and visitor layouts at phone, tablet, and desktop wid
           const posts = await page.locator("[data-testid='profile-post-count']").innerText().catch(() => "");
           throw new Error(`${label} profile stats did not load as expected; stats=${JSON.stringify(stats)} postCount=${JSON.stringify(posts)}; ${error.message}`);
         }
-        if (process.env.OLDTIME_PROFILE_HEADER_COUNTS_ONLY === "1") continue;
         await page.waitForTimeout(1200); // let entrance motion and stats refresh settle
         const m = await page.evaluate(() => {
           const r = s => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };

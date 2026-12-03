@@ -159,7 +159,7 @@ export const INTEREST_CATEGORIES = [
     items: [
       { id: "roblox", label: "Roblox", emoji: "🎮" },
       { id: "technology", label: "Technology", emoji: "💻" },
-      { id: "tiktok", label: "Tiktok", emoji: "🎵" },
+      { id: "short-video", label: "Short Video", emoji: "" },
     ],
   },
 ];

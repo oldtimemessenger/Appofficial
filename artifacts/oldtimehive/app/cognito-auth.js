@@ -98,7 +98,6 @@ export async function mountCognitoAction(container, { intent = "login", onError 
 }
 
 export function logoutAccount() {
-  try { sessionStorage.setItem("oldtime-preview-logged-out", "1"); } catch { /* ignore */ }
   const provider = api.authProvider();
   api.logout();
   if (provider !== "cognito") return;

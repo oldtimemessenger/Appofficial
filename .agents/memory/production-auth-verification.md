@@ -2,8 +2,8 @@
 name: Production authentication verification
 description: Why sign-in regression tests must exercise the production build independently of the development preview.
 ---
-Exercise logged-out startup using an actual production build, not only source assertions or the development preview. Confirm that no sample-account request is sent before a user signs in.
+Exercise logged-out startup using an actual production build, not only source assertions or the development preview. Facepop has no preview-session API route, so do not add a sample-account startup request or preview-login control. Confirm that normal password sign-in remains available without a preview request.
 
-**Why:** The development preview intentionally signs into a sample account. An unguarded startup request survived production publishing and displayed the missing preview endpoint's error on the real sign-in page even though the real password sign-in endpoint was healthy.
+**Why:** A development-only startup request to the missing preview-session route displayed “Not found” on the sign-in screen, while password sign-in uses a separate endpoint.
 
-**How to apply:** Retain development-only sample access without enabling it in production. Check startup network requests and the displayed sign-in error state; an API health check alone does not verify sign-in.
+**How to apply:** Check startup network requests and the displayed sign-in error state in both development and production builds. An API health check alone does not verify sign-in.

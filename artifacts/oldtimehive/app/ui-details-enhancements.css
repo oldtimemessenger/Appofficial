@@ -2665,25 +2665,165 @@ body,
   color: rgba(255, 255, 255, 0.78);
 }
 
+.ot-qr-stage {
+  z-index: 2147483000;
+}
+
+.ot-qr-topbar-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+}
+
+.ot-qr-matrix-skeleton {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  background: #f1f3f6;
+}
+
+.ot-qr-matrix-err {
+  margin: 0;
+  padding: 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.ot-qr-scan-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ot-qr-viewfinder {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 310px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: rgba(11, 13, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.32);
+}
+
+.ot-qr-vf-idle {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.ot-qr-vf-idle svg {
+  width: 36px;
+  height: 36px;
+  stroke: #ffffff;
+  fill: none;
+  stroke-width: 1.9;
+}
+
+.ot-qr-vf-idle p {
+  margin: 0;
+  max-width: 224px;
+}
+
+.ot-qr-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ot-qr-corner {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 2.5px solid #ffffff;
+  pointer-events: none;
+}
+
+.ot-qr-corner.tl { top: 15%; left: 15%; border-right: 0; border-bottom: 0; border-radius: 10px 0 0; }
+.ot-qr-corner.tr { top: 15%; right: 15%; border-left: 0; border-bottom: 0; border-radius: 0 10px 0 0; }
+.ot-qr-corner.bl { bottom: 15%; left: 15%; border-right: 0; border-top: 0; border-radius: 0 0 0 10px; }
+.ot-qr-corner.br { right: 15%; bottom: 15%; border-left: 0; border-top: 0; border-radius: 0 0 10px; }
+
+.ot-qr-status {
+  min-height: 20px;
+  margin: 0;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.ot-qr-status[data-tone="warn"] {
+  color: #fde68a;
+}
+
+.ot-qr-status[data-tone="ok"] {
+  color: #86efac;
+}
+
+.ot-qr-pill-btn.is-active {
+  background: #111318;
+  color: #ffffff;
+}
+
+.ot-qr-offscreen {
+  position: fixed !important;
+  top: 0;
+  left: -9999px !important;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ==========================================================================
    REDNOTE-STYLE DISCOVERABLE GROUP PLAZA & GROUP NOTICE UI
    ========================================================================== */
-.rn-groups-bar {
+.rn-groups-bar,
+#app .chat-groups-quick-bar.rn-groups-bar {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 10px;
-  padding: 10px 0 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 12px;
 }
 
 .rn-groups-bar-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .rn-groups-seg {
   display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
   padding: 3px;
   border-radius: 12px;
   background: #f1f2f5;
@@ -2692,7 +2832,7 @@ body,
 
 .rn-groups-subtab {
   height: 32px;
-  padding: 0 12px;
+  padding: 0 11px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -2701,6 +2841,9 @@ body,
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rn-groups-subtab.is-active {
@@ -2713,9 +2856,17 @@ body,
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  padding: 2px 0;
+  margin: 0;
 }
 
 .rn-plaza-cats::-webkit-scrollbar {

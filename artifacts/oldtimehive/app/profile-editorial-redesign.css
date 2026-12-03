@@ -90,7 +90,7 @@
   transform: none !important;
 }
 
-#app.oldtime-app .home-screen .home-header-actions :is(.home-notifications-button, .home-profile-shortcut) {
+#app.oldtime-app .home-screen .home-header-actions :is(.home-notifications-button, .home-camera-button, .home-profile-shortcut) {
   width: 40px !important;
   height: 40px !important;
   min-width: 40px !important;
@@ -105,6 +105,29 @@
 #app.oldtime-app .home-screen .home-header-actions :is(.home-notifications-button, .home-profile-shortcut) svg {
   width: 21px !important;
   height: 21px !important;
+}
+
+#app.oldtime-app .home-screen .home-header-actions .home-camera-button {
+  background: transparent !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .home-screen .home-header-actions .home-camera-button svg {
+  width: 23px !important;
+  height: 23px !important;
+  color: #ffffff !important;
+  fill: #ffffff !important;
+  stroke: none !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55)) !important;
+}
+
+#app.oldtime-app .home-screen:not([data-home-reference-feed="true"]):not(:has(.clip)) .home-header-actions .home-camera-button {
+  background: #111318 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .home-screen:not([data-home-reference-feed="true"]):not(:has(.clip)) .home-header-actions .home-camera-button svg {
+  filter: none !important;
 }
 
 @media (max-width: 390px) {
@@ -242,6 +265,20 @@
   stroke: #ffffff !important;
   color: #ffffff !important;
   fill: none;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-icon-btn.is-group-icon svg {
+  width: 24px !important;
+  height: 24px !important;
+  fill: #ffffff !important;
+  stroke: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-topbar-spacer {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: none;
 }
 
 #app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-icon-btn.is-enabled {
@@ -519,48 +556,11 @@
   line-height: 1.1 !important;
 }
 
-#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card.is-count-loading .profile-count-text b {
-  display: block !important;
-  width: 24px !important;
-  height: 12px !important;
-  padding: 0 !important;
-  color: transparent !important;
-  font-size: 0 !important;
-  line-height: 0 !important;
-  border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.38) !important;
-  animation: ot-ep-count-pulse 1.2s ease-in-out infinite alternate;
-}
-
 #app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card small {
   color: rgba(255, 255, 255, 0.72) !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   line-height: 1.1 !important;
-}
-
-@keyframes ot-ep-count-pulse {
-  to { opacity: 0.48; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats .profile-count-card.is-count-loading .profile-count-text b {
-    animation: none;
-  }
-}
-
-#app.oldtime-app .profile-screen.ot-editorial-profile .ot-ep-stats-retry {
-  align-self: flex-start;
-  margin: -8px 0 0;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.84);
-  font: inherit;
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
 }
 
 /* Own Profile Frosted Quick-Action Row (History & Settings) */
@@ -1347,3 +1347,1607 @@
   font-size: 13.5px;
   line-height: 1.45;
 }
+
+/* ============================================================================
+   CLEAN CENTERED SQUIRCLE PROFILE HEADER + CRISP ICON TAB BAR
+   Matches user reference cover banner, overlapping squircle avatar,
+   4-column stats, centered pill CTAs, centered bio, and icon-only tab strip.
+   ============================================================================ */
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-page {
+  background: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-hero {
+  background: #ffffff !important;
+  color: #242a3d !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+/* Top Cover Banner */
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-cover-banner {
+  position: relative !important;
+  width: 100% !important;
+  height: calc(clamp(124px, 18vh, 158px) + env(safe-area-inset-top, 0px)) !important;
+  padding: max(10px, env(safe-area-inset-top, 10px)) 16px 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  background: linear-gradient(95deg, #43d3c8 0%, #5ea7f6 34%, #ee5aa3 68%, #f8a26d 100%) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-cover-banner .ot-ep-hero-bg {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-cover-banner .ot-ep-hero-bg img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-cover-banner .ot-ep-topbar {
+  position: relative !important;
+  z-index: 2 !important;
+  min-height: 40px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-cover-banner .ot-ep-icon-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  background: #1a1d26 !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-cover-banner .ot-ep-icon-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-cover-banner .ot-ep-icon-btn.is-group-icon svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+/* White Centered Header Body */
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-hero-inner {
+  position: relative !important;
+  z-index: 3 !important;
+  background: #ffffff !important;
+  padding: 0 16px 18px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 14px !important;
+  box-sizing: border-box !important;
+}
+
+/* Centered Overlapping Circular Avatar + Identity */
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-identity {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin-top: -54px !important;
+  text-align: center !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-avatar-wrap {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-avatar {
+  width: 108px !important;
+  height: 108px !important;
+  border-radius: 50% !important;
+  border: 5px solid #ffffff !important;
+  background: #f1f3f7 !important;
+  object-fit: cover !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-avatar-ring {
+  width: 114px !important;
+  height: 114px !important;
+  border-radius: 50% !important;
+  padding: 3px !important;
+  background: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-avatar-ring .ot-ep-avatar {
+  width: 102px !important;
+  height: 102px !important;
+  border-radius: 50% !important;
+  border: 3px solid #ffffff !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-identity-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 2px !important;
+  width: 100% !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-name-row {
+  justify-content: center !important;
+  max-width: 100% !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-name {
+  color: #242a3d !important;
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  text-align: center !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-handle-row {
+  justify-content: center !important;
+  color: #8c92a4 !important;
+  font-size: 13px !important;
+  gap: 5px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-copy-handle {
+  color: #8c92a4 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-copy-handle svg {
+  stroke: #8c92a4 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-meta-sep,
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-meta-city {
+  color: #8c92a4 !important;
+  font-size: 13px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-meta-city small {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #f2f4f8;
+  color: #6b7280;
+}
+
+/* Centered 4-Column Stats Row (Following | Followers | Likes | Videos) */
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-stats.ot-ep-stats {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  align-items: start !important;
+  justify-items: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+  max-width: 390px !important;
+  margin: 2px auto 0 !important;
+  padding: 2px 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-stats .profile-count-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  padding: 4px 2px !important;
+  color: #293047 !important;
+  text-align: center !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-stats .profile-count-text {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 3px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-stats .profile-count-card b {
+  color: #293047 !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.15 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-stats .profile-count-card small {
+  color: #969ba8 !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+}
+
+/* Centered Pill Action Buttons (Follow / Message or Edit / Share) */
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-visitor-actions,
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-owner-pills {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  max-width: 356px !important;
+  margin: 2px auto 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-visitor-actions #pfollow,
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-pill-primary {
+  flex: 1 1 0 !important;
+  max-width: 150px !important;
+  height: 44px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #ec3c65 !important;
+  color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+  box-shadow: 0 8px 20px rgba(236, 60, 101, 0.24) !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-visitor-actions #pfollow.is-following,
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-visitor-actions #pfollow[aria-pressed="true"] {
+  background: #eef0f5 !important;
+  color: #293047 !important;
+  border: 1.5px solid #d7dce6 !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-visitor-actions #pmsg,
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-pill-outline {
+  flex: 1 1 0 !important;
+  max-width: 150px !important;
+  height: 44px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+  border: 1.5px solid #cfd4e0 !important;
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #293047 !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-visitor-actions #sharep {
+  flex: 0 0 44px !important;
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 999px !important;
+  border: 1.5px solid #cfd4e0 !important;
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #293047 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-visitor-actions #sharep svg {
+  stroke: #293047 !important;
+  color: #293047 !important;
+}
+
+/* Centered Bio Below Buttons */
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-bio-wrap {
+  width: 100% !important;
+  max-width: 340px !important;
+  align-items: center !important;
+  text-align: center !important;
+  margin-top: 2px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-bio {
+  color: #8c92a4 !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.48 !important;
+  text-align: center !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-bio-add {
+  align-self: center !important;
+  color: #8c92a4 !important;
+  font-size: 13.5px !important;
+  text-align: center !important;
+}
+
+/* Own-Profile Quick Tool Cards & Recommendations on White */
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-quick-cards {
+  width: 100% !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-top: 4px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-quick-card {
+  background: #f5f6fa !important;
+  border: 1px solid #e6e9f0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #242a3d !important;
+  padding: 10px 10px !important;
+  min-height: 54px !important;
+  border-radius: 14px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-quick-head {
+  color: #242a3d !important;
+  font-size: 13px !important;
+  gap: 5px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-quick-head svg {
+  stroke: #242a3d !important;
+  width: 15px !important;
+  height: 15px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-quick-sub {
+  color: #7f8699 !important;
+  font-size: 11px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-rec-box {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: #f6f7fa !important;
+  border: 1px solid #e6e9f0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-rec-title,
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-rec-name {
+  color: #242a3d !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-rec-meta,
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-rec-dismiss {
+  color: #858b9e !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-rec-follow {
+  background: #ec3c65 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-rec-follow.is-following {
+  background: #e9ecf2 !important;
+  color: #293047 !important;
+  border: 1px solid #d5dae5 !important;
+}
+
+/* Flat White Sheet + Crisp Full-Width Icon-Only Tab Strip (Reference Image 2) */
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-sheet {
+  margin-top: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-tabs-bar {
+  border-radius: 0 !important;
+  padding: 0 !important;
+  border-top: 1px solid #f0f1f5 !important;
+  border-bottom: 1px solid #e9ebf0 !important;
+  background: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-tabs-inner {
+  max-width: 100% !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs {
+  display: grid !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  width: 100% !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 48px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #9398a6 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-label {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .ot-ep-tab-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .ot-ep-tab-icon svg {
+  width: 23px !important;
+  height: 23px !important;
+  stroke: currentColor !important;
+  stroke-width: 1.85 !important;
+  fill: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab.on,
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab[aria-selected="true"] {
+  color: #111318 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab.on::after,
+#app.oldtime-app .profile-screen.ot-clean-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab[aria-selected="true"]::after {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  transform: none !important;
+  width: 100% !important;
+  height: 2px !important;
+  border-radius: 0 !important;
+  background: #111318 !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. REDNOTE-STYLE PROFILE GROUP CHATS SECTION (Join / Request / Open)
+   -------------------------------------------------------------------------- */
+#app.oldtime-app .profile-screen .ot-ep-groups-section {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-groups-section {
+  background: #f6f7fa !important;
+  border: 1px solid #e6e9f0 !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-groups-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-groups-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-groups-title {
+  font-size: 13.5px;
+  font-weight: 740;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-groups-title {
+  color: #242a3d !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-groups-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 36, 66, 0.16);
+  color: #ff4d67;
+  font-size: 11px;
+  font-weight: 760;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-groups-count {
+  background: rgba(236, 60, 101, 0.12);
+  color: #ec3c65;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-groups-new {
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 680;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-groups-new {
+  background: #ffffff !important;
+  border: 1px solid #d5dae5 !important;
+  color: #242a3d !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  background: rgba(15, 20, 32, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-group-card {
+  background: #ffffff !important;
+  border: 1px solid #e7eaf2 !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-av {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-name {
+  font-size: 13.5px;
+  font-weight: 720;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-group-name {
+  color: #1c2233 !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-policy {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-group-policy {
+  background: #f1f3f8 !important;
+  color: #5b6376 !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-meta {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.65);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-group-meta {
+  color: #7b8294 !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-notice {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.78);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-group-notice {
+  color: #4f5669 !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 12.5px;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-btn.is-primary {
+  background: #ec3c65 !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-btn.is-open {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-group-btn.is-open {
+  background: #eef0f6 !important;
+  color: #242a3d !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-group-btn.is-pending {
+  background: rgba(250, 204, 21, 0.16) !important;
+  color: #facc15 !important;
+  border: 1px solid rgba(250, 204, 21, 0.35) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-group-btn.is-pending {
+  background: #fef9c3 !important;
+  color: #854d0e !important;
+  border: 1px solid #fde047 !important;
+}
+
+#app.oldtime-app .profile-screen .ot-ep-groups-empty {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.68);
+  text-align: left;
+}
+
+#app.oldtime-app .profile-screen.ot-clean-profile .ot-ep-groups-empty {
+  color: #7c8396 !important;
+}
+
+/* RedNote Groups Tab Header Bar in Chat */
+#app.oldtime-app .rn-groups-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 16px 6px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+#app.oldtime-app .rn-groups-heading-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#app.oldtime-app .rn-groups-heading-copy b {
+  font-size: 14px;
+  font-weight: 740;
+}
+
+#app.oldtime-app .rn-groups-heading-copy span {
+  font-size: 12px;
+  opacity: 0.72;
+}
+
+#app.oldtime-app .rn-groups-create-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 0;
+  background: #ec3c65;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+/* ============================================================================
+   6. EDITORIAL GALLERY PROFILE — OBSIDIAN DARK (DEFAULT) + PURE WHITE LIGHT (OPTIONAL)
+      Fanned 3-Picture Hero · Fading-Down Backer Picture · Coral Tags · 3-Col Metrics
+      Dual Sculpted 50/50 CTAs · Preserved Classic Bottom Tabs & 2-Col Card Grid
+   ============================================================================ */
+#app.oldtime-app .profile-screen.ot-gallery-profile {
+  --gp-bg: #0e0f12;
+  --gp-sheet: #0e0f12;
+  --gp-grid-bg: #0b0c0f;
+  --gp-card-bg: #17191f;
+  --gp-card-border: rgba(255, 255, 255, 0.08);
+  --gp-surface: #21232a;
+  --gp-surface-hover: #292c35;
+  --gp-surface-border: rgba(255, 255, 255, 0.09);
+  --gp-ink: #f7f8fa;
+  --gp-ink-soft: #cfd2da;
+  --gp-muted: #868a96;
+  --gp-accent: #f9672d;
+  --gp-accent-hover: #ff773f;
+  --gp-accent-soft: rgba(249, 103, 45, 0.16);
+  --gp-accent-glow: 0 10px 24px rgba(249, 103, 45, 0.24);
+  --gp-tag: #e86b35;
+  --gp-card-halo: #0e0f12;
+  --gp-card-shadow: 0 18px 36px rgba(0, 0, 0, 0.56);
+  --gp-side-shadow: 0 12px 24px rgba(0, 0, 0, 0.44);
+  --gp-tab-inactive: #747885;
+  --gp-tab-active: #ffffff;
+  --gp-divider: rgba(255, 255, 255, 0.09);
+  background: var(--gp-bg) !important;
+  color: var(--gp-ink) !important;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile[data-profile-theme="light"] {
+  --gp-bg: #ffffff;
+  --gp-sheet: #ffffff;
+  --gp-grid-bg: #f6f7f9;
+  --gp-card-bg: #ffffff;
+  --gp-card-border: rgba(15, 23, 42, 0.06);
+  --gp-surface: #f2f4f7;
+  --gp-surface-hover: #e8ebf0;
+  --gp-surface-border: #e3e6ee;
+  --gp-ink: #111318;
+  --gp-ink-soft: #4c5262;
+  --gp-muted: #868c9a;
+  --gp-accent: #f9672d;
+  --gp-accent-hover: #ff753d;
+  --gp-accent-soft: rgba(249, 103, 45, 0.12);
+  --gp-accent-glow: 0 8px 20px rgba(249, 103, 45, 0.22);
+  --gp-tag: #e85d26;
+  --gp-card-halo: #ffffff;
+  --gp-card-shadow: 0 16px 32px rgba(15, 23, 42, 0.14);
+  --gp-side-shadow: 0 10px 22px rgba(15, 23, 42, 0.11);
+  --gp-tab-inactive: #9398a6;
+  --gp-tab-active: #111318;
+  --gp-divider: #e9ebf0;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .profile-page {
+  background: var(--gp-bg) !important;
+  background-image: none !important;
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-hero {
+  position: relative !important;
+  isolation: isolate !important;
+  background: var(--gp-bg) !important;
+  color: var(--gp-ink) !important;
+  padding: max(10px, env(safe-area-inset-top, 10px)) 0 18px !important;
+  overflow: hidden !important;
+}
+
+/* Fading-Down Backer Picture behind the Top Hero */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-backdrop {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 290px !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.56) 44%, rgba(0, 0, 0, 0.14) 76%, rgba(0, 0, 0, 0) 100%) !important;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.56) 44%, rgba(0, 0, 0, 0.14) 76%, rgba(0, 0, 0, 0) 100%) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-backdrop::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  background: linear-gradient(180deg, rgba(14, 15, 18, 0.25) 0%, rgba(14, 15, 18, 0.58) 58%, #0e0f12 100%) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile[data-profile-theme="light"] .ot-fan-backdrop {
+  display: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile[data-profile-theme="light"] .ot-ep-hero {
+  background: #ffffff !important;
+  background-image: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-backdrop img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center 25% !important;
+  display: block !important;
+  transform: scale(1.12) !important;
+  filter: blur(18px) saturate(1.08) !important;
+  opacity: 0.62 !important;
+}
+
+/* Minimal Floating Top Bar */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-topbar {
+  position: relative !important;
+  z-index: 4 !important;
+  width: 100% !important;
+  max-width: 720px !important;
+  margin-inline: auto !important;
+  padding: 0 14px !important;
+  box-sizing: border-box !important;
+  min-height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-topbar .ot-ep-icon-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  background: rgba(14, 15, 18, 0.32) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  color: var(--gp-ink) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile[data-profile-theme="light"] .ot-fan-topbar .ot-ep-icon-btn {
+  background: #f4f5f8 !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-topbar .ot-ep-icon-btn:hover {
+  background: var(--gp-surface) !important;
+  border-color: var(--gp-surface-border) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-topbar .ot-ep-icon-btn svg {
+  width: 19px !important;
+  height: 19px !important;
+  stroke: var(--gp-ink) !important;
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-topbar .ot-ep-icon-btn.is-group-icon svg {
+  width: 21px !important;
+  height: 21px !important;
+  fill: var(--gp-ink) !important;
+  stroke: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-topbar .ot-ep-icon-btn.is-enabled {
+  background: var(--gp-accent-soft) !important;
+  border-color: rgba(249, 103, 45, 0.38) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-topbar .ot-ep-icon-btn.is-enabled svg {
+  stroke: var(--gp-accent) !important;
+  color: var(--gp-accent) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile[data-profile-theme="light"] .ot-fan-topbar .ot-ep-icon-btn.is-enabled {
+  background: #111318 !important;
+  border-color: #111318 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile[data-profile-theme="light"] .ot-fan-topbar .ot-ep-icon-btn.is-enabled svg {
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+}
+
+/* Hero Body */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-hero-inner {
+  position: relative !important;
+  z-index: 2 !important;
+  background: transparent !important;
+  max-width: 560px !important;
+  padding: 6px 18px 8px !important;
+  gap: 16px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-identity {
+  margin-top: 0 !important;
+  gap: 10px !important;
+}
+
+/* Fanned 3-Picture Profile Stage (Pictures Only + Soft Downward Fade on Side Backers) */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-stage {
+  position: relative !important;
+  width: 276px !important;
+  height: 162px !important;
+  margin: 4px auto 4px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-stage.has-avnote {
+  margin-top: 26px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card {
+  position: absolute !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  background: var(--gp-surface) !important;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-left,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-right {
+  width: 108px !important;
+  height: 128px !important;
+  border-radius: 22px !important;
+  z-index: 1 !important;
+  box-shadow: var(--gp-side-shadow) !important;
+  border: 1.5px solid var(--gp-surface-border) !important;
+  -webkit-mask-image: linear-gradient(180deg, #000000 54%, rgba(0, 0, 0, 0.65) 80%, rgba(0, 0, 0, 0.14) 100%) !important;
+  mask-image: linear-gradient(180deg, #000000 54%, rgba(0, 0, 0, 0.65) 80%, rgba(0, 0, 0, 0.14) 100%) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-left {
+  transform: translateX(-64px) translateY(7px) rotate(-14deg) !important;
+  transform-origin: bottom right !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-right {
+  transform: translateX(64px) translateY(7px) rotate(14deg) !important;
+  transform-origin: bottom left !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile button.ot-fan-card.is-left,
+#app.oldtime-app .profile-screen.ot-gallery-profile button.ot-fan-card.is-right {
+  cursor: pointer;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile button.ot-fan-card.is-left:hover {
+  transform: translateX(-72px) translateY(2px) rotate(-17deg) scale(1.04) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile button.ot-fan-card.is-right:hover {
+  transform: translateX(72px) translateY(2px) rotate(17deg) scale(1.04) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-left img,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-right img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-empty {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: var(--gp-surface) !important;
+  border: 1.5px dashed var(--gp-surface-border) !important;
+  color: var(--gp-muted, #8e8e93) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-empty .ot-fan-empty-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(128, 128, 134, 0.14);
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-empty .ot-fan-empty-plus svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-center {
+  position: relative !important;
+  z-index: 3 !important;
+  width: 136px !important;
+  height: 150px !important;
+  border-radius: 26px !important;
+  overflow: visible !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-center .ot-ep-avatar {
+  width: 136px !important;
+  height: 150px !important;
+  border-radius: 26px !important;
+  border: 3px solid var(--gp-card-halo) !important;
+  box-shadow: var(--gp-card-shadow) !important;
+  background: var(--gp-surface) !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-center.is-story-active .ot-ep-avatar {
+  outline: 2.5px solid var(--gp-accent) !important;
+  outline-offset: 2px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-card.is-center.has-avnote .ot-avnote-bubble {
+  top: -32px !important;
+  left: 50% !important;
+  z-index: 10 !important;
+}
+
+/* Name, Handle, Coral Hashtags, Bio */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-identity-copy {
+  gap: 3px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-name {
+  color: var(--gp-ink) !important;
+  font-size: 25px !important;
+  font-weight: 780 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.15 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-handle-row,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-copy-handle,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-meta-sep,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-meta-city {
+  color: var(--gp-muted) !important;
+  font-size: 14px !important;
+  font-weight: 480 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-copy-handle:hover {
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-meta-city small {
+  background: var(--gp-surface) !important;
+  color: var(--gp-muted) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-tags {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px 14px !important;
+  margin-top: 2px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-tag {
+  color: var(--gp-tag) !important;
+  font-size: 13.5px !important;
+  font-weight: 560 !important;
+  letter-spacing: -0.005em !important;
+  line-height: 1.3 !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-tag.is-add {
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-fan-tag.is-add:hover {
+  opacity: 1;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-bio-wrap {
+  max-width: 316px !important;
+  margin-top: 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-bio {
+  color: var(--gp-ink-soft) !important;
+  font-size: 14.5px !important;
+  font-weight: 450 !important;
+  line-height: 1.48 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-bio-add {
+  color: var(--gp-muted) !important;
+  font-size: 13.5px !important;
+}
+
+/* 3-Column Metrics Row (Posts | Followers | Following) */
+#app.oldtime-app .profile-screen.ot-gallery-profile .profile-stats.ot-ep-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  max-width: 318px !important;
+  gap: 8px !important;
+  margin: 0 auto !important;
+  padding: 2px 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-stats .profile-count-card {
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-stats .profile-count-card b {
+  color: var(--gp-ink) !important;
+  font-size: 22px !important;
+  font-weight: 720 !important;
+  letter-spacing: -0.025em !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-stats .profile-count-card small {
+  color: var(--gp-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+
+/* Dual Sculpted 50/50 Rounded-Rectangle Action Buttons */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-owner-pills {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  max-width: 368px !important;
+  margin: 2px auto 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pfollow,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-pill-primary {
+  width: 100% !important;
+  max-width: none !important;
+  height: 48px !important;
+  border-radius: 14px !important;
+  border: 0 !important;
+  background: var(--gp-accent) !important;
+  color: #ffffff !important;
+  font-size: 15.5px !important;
+  font-weight: 680 !important;
+  letter-spacing: -0.01em !important;
+  box-shadow: var(--gp-accent-glow) !important;
+  transition: background-color 150ms ease, transform 120ms ease !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pfollow:hover,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-pill-primary:hover {
+  background: var(--gp-accent-hover) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pfollow:active,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-pill-primary:active,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pmsg:active,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-pill-outline:active {
+  transform: scale(0.98);
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pfollow.is-following,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pfollow[aria-pressed="true"] {
+  background: var(--gp-surface) !important;
+  color: var(--gp-ink) !important;
+  border: 1px solid var(--gp-surface-border) !important;
+  box-shadow: none !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pmsg,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-pill-outline {
+  width: 100% !important;
+  max-width: none !important;
+  height: 48px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--gp-surface-border) !important;
+  background: var(--gp-surface) !important;
+  color: var(--gp-ink) !important;
+  font-size: 15.5px !important;
+  font-weight: 640 !important;
+  letter-spacing: -0.01em !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, transform 120ms ease !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-visitor-actions #pmsg:hover,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-pill-outline:hover {
+  background: var(--gp-surface-hover) !important;
+}
+
+/* Quick Tool Cards, Recommendations & Profile Group Chats */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-quick-cards {
+  max-width: 368px !important;
+  margin-inline: auto !important;
+  gap: 8px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-quick-card {
+  background: var(--gp-surface) !important;
+  border: 1px solid var(--gp-surface-border) !important;
+  color: var(--gp-ink) !important;
+  border-radius: 14px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-quick-card:hover {
+  background: var(--gp-surface-hover) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-quick-head {
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-quick-head svg {
+  stroke: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-quick-sub {
+  color: var(--gp-muted) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-rec-box,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-groups-section {
+  max-width: 368px !important;
+  margin-inline: auto !important;
+  background: var(--gp-surface) !important;
+  border: 1px solid var(--gp-surface-border) !important;
+  border-radius: 16px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-rec-title,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-rec-name,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-groups-title,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-group-name {
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-rec-meta,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-rec-dismiss,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-group-meta,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-group-notice,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-groups-empty {
+  color: var(--gp-muted) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-rec-follow,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-group-btn.is-primary {
+  background: var(--gp-accent) !important;
+  color: #ffffff !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-rec-follow.is-following,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-group-btn.is-open,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-groups-new {
+  background: var(--gp-bg) !important;
+  color: var(--gp-ink) !important;
+  border: 1px solid var(--gp-surface-border) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-groups-count {
+  background: var(--gp-accent-soft) !important;
+  color: var(--gp-accent) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-group-card {
+  background: var(--gp-bg) !important;
+  border: 1px solid var(--gp-surface-border) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-group-policy {
+  background: var(--gp-surface) !important;
+  color: var(--gp-muted) !important;
+}
+
+/* PRESERVED ORIGINAL BOTTOM SECTION (Flat Full-Width Sheet, Icon Tabs, Classic 2-Col Cards) */
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-sheet {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: var(--gp-sheet) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  min-height: 58vh !important;
+  padding-bottom: 108px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-tabs-bar {
+  background: var(--gp-sheet) !important;
+  border-top: 1px solid var(--gp-divider) !important;
+  border-bottom: 1px solid var(--gp-divider) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab {
+  color: var(--gp-tab-inactive) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab.on,
+#app.oldtime-app .profile-screen.ot-gallery-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab[aria-selected="true"] {
+  color: var(--gp-tab-active) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab.on::after,
+#app.oldtime-app .profile-screen.ot-gallery-profile .profile-section-tabs.ot-ep-icon-tabs .profile-section-tab[aria-selected="true"]::after {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  transform: none !important;
+  width: 100% !important;
+  height: 2px !important;
+  border-radius: 0 !important;
+  background: var(--gp-tab-active) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile #profile-content-grid {
+  background: var(--gp-grid-bg) !important;
+  padding: 8px 8px 28px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile #profile-content-grid.profile-community-timeline {
+  background: var(--gp-sheet) !important;
+  padding: 8px 0 28px !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card {
+  background: var(--gp-card-bg) !important;
+  border: 1px solid var(--gp-card-border) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card-media {
+  background: var(--gp-surface) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card-media.is-text {
+  background: var(--gp-surface) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card-media .profile-post-text-preview {
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card-body {
+  background: var(--gp-card-bg) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card-title {
+  color: var(--gp-ink) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card-name,
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-card-like {
+  color: var(--gp-muted) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-empty {
+  background: var(--gp-card-bg) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-empty-icon {
+  color: var(--gp-muted) !important;
+  opacity: 0.55;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-empty p {
+  color: var(--gp-muted) !important;
+}
+
+#app.oldtime-app .profile-screen.ot-gallery-profile .ot-ep-empty-cta {
+  background: var(--gp-surface) !important;
+  border: 1px solid var(--gp-surface-border) !important;
+  color: var(--gp-ink) !important;
+}
+
+/* ============================================================================
+   7. EDIT PROFILE — 3-PICTURE SHOWCASE PICKER (PICTURES ONLY, NO BACKGROUND)
+   ============================================================================ */
+.edit-profile-screen .ep-three-hero {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  padding: 20px 14px 16px !important;
+}
+
+.edit-profile-screen .ep-three-hero input[type="file"] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.edit-profile-screen .ep-three-photos {
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  max-width: 340px !important;
+}
+
+.edit-profile-screen .ep-three-slot {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.edit-profile-screen .ep-three-card {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 20px !important;
+  background: #f1f3f8 !important;
+  border: 1.5px solid #dfe3ec !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  transition: transform 140ms ease, border-color 140ms ease !important;
+}
+
+.edit-profile-screen .ep-three-card:active {
+  transform: scale(0.96) !important;
+}
+
+.edit-profile-screen .ep-three-slot.is-side .ep-three-card {
+  width: 82px !important;
+  height: 98px !important;
+}
+
+.edit-profile-screen .ep-three-slot.is-left .ep-three-card {
+  transform: rotate(-5deg) !important;
+}
+
+.edit-profile-screen .ep-three-slot.is-right .ep-three-card {
+  transform: rotate(5deg) !important;
+}
+
+.edit-profile-screen .ep-three-slot.is-main .ep-three-card {
+  width: 104px !important;
+  height: 118px !important;
+  border-radius: 24px !important;
+  border: 2px solid #f9672d !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12) !important;
+}
+
+.edit-profile-screen .ep-three-img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.edit-profile-screen .ep-three-placeholder {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #8b92a3 !important;
+}
+
+.edit-profile-screen .ep-three-placeholder svg {
+  width: 24px !important;
+  height: 24px !important;
+}
+
+.edit-profile-screen .ep-three-badge {
+  position: absolute !important;
+  right: 6px !important;
+  bottom: 6px !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 999px !important;
+  background: rgba(17, 19, 24, 0.78) !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: none !important;
+}
+
+.edit-profile-screen .ep-three-badge.is-accent {
+  background: #f9672d !important;
+}
+
+.edit-profile-screen .ep-three-badge svg {
+  width: 13px !important;
+  height: 13px !important;
+  stroke: #ffffff !important;
+}
+
+.edit-profile-screen .ep-three-clear {
+  position: absolute !important;
+  top: -6px !important;
+  right: -6px !important;
+  z-index: 3 !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 999px !important;
+  border: 2px solid #ffffff !important;
+  background: #171a22 !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+.edit-profile-screen .ep-three-clear[hidden],
+.edit-profile-screen .ep-three-img[hidden],
+.edit-profile-screen .ep-three-placeholder[hidden] {
+  display: none !important;
+}
+
+.edit-profile-screen .ep-three-label {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #7b8190 !important;
+}
+
+.edit-profile-screen .ep-three-label.is-main {
+  color: #171a22 !important;
+  font-weight: 700 !important;
+}
+
+.edit-profile-screen .ep-three-hint {
+  margin: 0 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #848a99 !important;
+}
+
+
+

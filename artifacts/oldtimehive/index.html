@@ -16,23 +16,17 @@
 <link rel="manifest" href="%BASE_URL%manifest.json" />
 <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="app-icon-180.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
 <style>
   .oldtime-startup {
     --font:Roboto, "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     position:fixed; inset:0; z-index:2000; overflow:hidden;
-    background:
-      radial-gradient(125% 70% at 50% 4%, #ffa94d 0%, rgba(255,154,54,.45) 30%, rgba(245,120,22,0) 64%),
-      linear-gradient(180deg, #ff8820 0%, #f57816 52%, #e6660a 100%);
+    background:#f57816;
     color:#050608;
     transition:opacity .34s cubic-bezier(.22,1,.36,1), transform .38s cubic-bezier(.22,1,.36,1);
     will-change:opacity,transform;
-  }
-  /* Subtle glossy top glass highlight */
-  .oldtime-startup::before {
-    content:""; position:absolute; left:-16%; right:-16%; top:-26%; height:52%;
-    border-radius:50%;
-    background:radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.32) 0%, rgba(255,234,205,.12) 48%, rgba(255,255,255,0) 76%);
-    pointer-events:none;
   }
   .oldtime-startup-lockup {
     position:absolute; top:50%; left:50%;

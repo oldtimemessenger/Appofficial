@@ -93,45 +93,6 @@ test("Cloudflare profile totals are authoritative even when device lists are emp
   assert.equal(calls, 1, "a render must not repeatedly load unchanged totals");
 });
 
-test("concurrent profile renders share one totals request and both settle", async t => {
-  const started = deferred(), responseGate = deferred();
-  let calls = 0;
-  withFetch(t, async url => {
-    assert.equal(url, `/api/profiles/${accounts.first.username}`);
-    calls++;
-    started.resolve();
-    return responseGate.promise;
-  });
-  await api.login("first", "fixture-password");
-  const id = api.me().id;
-  const first = api.refreshCloudProfileStats(id, accounts.first.username);
-  await started.promise;
-  assert.equal(api.isCloudProfileStatsRequestActive(id), true);
-  const second = api.refreshCloudProfileStats(id, accounts.first.username);
-  assert.equal(calls, 1, "overlapping renders must use the same request");
-  responseGate.resolve(response({
-    profile: accounts.first, posts: [], postCount: 0,
-    stats: { followerCount: 103, followingCount: 24, viewCount: 2508, likeCount: 52, saveCount: 22 },
-  }));
-  const [firstStats, secondStats] = await Promise.all([first, second]);
-  assert.deepEqual(firstStats, secondStats);
-  assert.equal(secondStats.followerCount, 103);
-  assert.equal(api.isCloudProfileStatsRequestActive(id), false);
-});
-
-test("profile totals stop showing loading when the cloud session is unavailable", async t => {
-  withFetch(t, async url => {
-    assert.fail(`Unexpected profile request without a session: ${url}`);
-  });
-  await api.login("first", "fixture-password");
-  const id = api.me().id;
-  sessionStorage.removeItem("oldtime-cloud-session-v1");
-  mutate(state => { state.session = null; });
-  assert.equal(await api.refreshCloudProfileStats(id, accounts.first.username), null);
-  assert.equal(api.user(id).statsLoading, false);
-  assert.equal(api.user(id).statsErrorCode, "auth-required");
-});
-
 test("visitor profile refresh replaces stale cover data and clears omitted private details", async t => {
   withFetch(t, async url => {
     assert.equal(url, `/api/profiles/${accounts.second.username}`);

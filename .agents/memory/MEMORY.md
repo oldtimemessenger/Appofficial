@@ -1,3 +1,4 @@
 - [App cost expectations](live-media-costs.md) — 100k daily users; budget-focused audio-only live, with live and recording content limited to Stories.
 - [Production authentication checks](production-auth-verification.md) — test logged-out startup in the production build; development sample sign-in can hide production errors.
 - [SFU provider validation](sfu-provider-validation.md) — real SFU rejects empty session creation despite broad optional-SDP documentation; prove audio flow, not just room signaling.
+- [Repository source of truth](repository-source-of-truth.md) — Facepop is authoritative for app code; target it for future changes, not Appofficial.

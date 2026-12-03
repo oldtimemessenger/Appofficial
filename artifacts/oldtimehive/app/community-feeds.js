@@ -1,8 +1,9 @@
 import "./community-feeds.css";
+import { mountInlineLiveSportsFeed, unmountInlineLiveSportsFeed } from "../src/sports/lazySports.ts";
 
 const FEEDS = [
   ["following", "Following"], ["discover", "Discover"], ["popular", "Popular"],
-  ["friends", "Mutuals / Friends"], ["media", "Photos & Video"],
+  ["friends", "Mutuals / Friends"], ["media", "Photos & Video"], ["sports", "Live Sports"],
 ];
 const DEFAULT_PINS = ["following", "discover", "popular", "friends"];
 const DEFAULTS = { hideReplies:false, hideReposts:false, hideQuotes:false, onlyFollowing:false, language:"all", includeUnlabelled:true };
@@ -102,7 +103,7 @@ async function loadSettings() {
   finally{if(owner===account){settingsLoading=false;repaint();}}
 }
 async function loadFeed(append=false) {
-  if(feed.loading)return;
+  if(active==="sports"||feed.loading)return;
   const account=owner,selected=active,sequence=++generation;
   feed.loading=true;feed.error="";
   try{
@@ -117,6 +118,7 @@ async function loadFeed(append=false) {
   finally{if(sequence===generation){feed.loading=false;repaint();}}
 }
 function selectFeed(id) {
+  if(active==="sports"&&id!=="sports")unmountInlineLiveSportsFeed();
   const scroller=dependencies.app.querySelector(".stories-feed-scroll");
   feedCache.set(active,{...feed,loading:false,scrollTop:scroller?.scrollTop||0});
   active=id;generation++;
@@ -369,8 +371,9 @@ export function renderCommunityFeeds(deps) {
   if(!id)return;
   const me=deps.api.me(),relationships=JSON.stringify([me?.following,me?.friends,deps.api.db()?.blocks]);
   if(relationshipKey!==relationships){relationshipKey=relationships;invalidateFeeds();}
-  if(!settingsLoading&&!feed.loading&&!feed.error&&Date.now()-feed.loadedAt>30000)void loadFeed();
-  const recommended=["discover","popular","media"].includes(active)&&!settingsLoading&&!settingsError&&!preferences.filters?.[active]?.onlyFollowing;
+  if(active!=="sports"&&!settingsLoading&&!feed.loading&&!feed.error&&Date.now()-feed.loadedAt>30000)void loadFeed();
+  const isSportsTab=active==="sports";
+  const recommended=!isSportsTab&&["discover","popular","media"].includes(active)&&!settingsLoading&&!settingsError&&!preferences.filters?.[active]?.onlyFollowing;
   if(recommended&&!suggestions.loading&&Date.now()-suggestions.loadedAt>60000)void loadSuggestions();
   const dismissedSuggestions=readSuggestionDismissals();
   const people=recommended?suggestions.people.filter(suggestion=>{
@@ -383,16 +386,19 @@ export function renderCommunityFeeds(deps) {
     active==="discover"?"Public Community posts from people you don’t follow, ranked by your interests, engagement and recency. Your filters always apply.":
     active==="popular"?"Community posts from the past 7 days, ordered by likes, comments and reposts.":
     active==="friends"?"Posts from your mutual follows and accepted friends, newest first.":
+    active==="sports"?"Live scores and sports topics.":
     active==="media"?"Community photo and video posts, newest first.":"Posts from this list’s members, newest first.";
-  const posts=feed.posts.map(post=>deps.api.cloudPost(post.id)).filter(Boolean);
-  const stamp=feed.caughtUpAt, newer=stamp?posts.filter(post=>Number(post.createdAt)>stamp).length:0;
+  const posts=isSportsTab?[]:feed.posts.map(post=>deps.api.cloudPost(post.id)).filter(Boolean);
+  const stamp=!isSportsTab?feed.caughtUpAt:null, newer=stamp?posts.filter(post=>Number(post.createdAt)>stamp).length:0;
+  const pinnedWithSports=preferences.pinned.includes("sports")?preferences.pinned:[...preferences.pinned,"sports"];
   deps.shell(`<section class="screen on community-screen cf-screen" aria-label="Community" data-scroll-context="community:${e(active)}">
       <div class="stories-feed-scroll" data-scroll-preserve="community-feed">
       <header class="community-header"><h1>Community</h1><div class="community-header-actions">
         <button class="community-search-button" data-cf-search aria-label="Search">${ic("search")}</button>
         <button type="button" class="community-new-post compose-trigger" data-cf-compose aria-label="New post">${ic("compose")}</button></div></header>
-      <div class="cf-feed-header"><nav class="cf-feed-tabs" aria-label="Pinned Community feeds">${preferences.pinned.map(id=>`<button type="button" data-cf-feed="${e(id)}" aria-current="${active===id?"page":"false"}">${e(label(id))}</button>`).join("")}</nav>
+      <div class="cf-feed-header"><nav class="cf-feed-tabs" aria-label="Pinned Community feeds">${pinnedWithSports.map(id=>`<button type="button" data-cf-feed="${e(id)}" aria-current="${active===id?"page":"false"}">${e(label(id))}</button>`).join("")}</nav>
       <button class="cf-controls" data-cf-controls aria-label="Community feed controls">${ic("feedPreferences")}</button></div>
+      ${isSportsTab?`<div id="cf-live-sports-slot" style="padding:10px 12px 24px;"></div>`:`
       ${stamp?`<div class="cf-caught-up">${ic("check")}<span>${newer?`${newer} newer ${newer===1?"post":"posts"} on this page`:"You’re caught up on this page"}</span></div>`:""}
       ${suggestedPeopleMarkup(otherPeople.slice(0,6),"People you may like","people",dismissedSuggestions)}
       ${recommended&&suggestions.error?`<div class="cf-suggestion-error" role="status">People suggestions couldn’t load. <button data-cf-people-retry>Retry</button></div>`:""}
@@ -402,16 +408,27 @@ export function renderCommunityFeeds(deps) {
       ${!feed.loading&&!posts.length&&!feed.error?`<section class="cf-empty">${ic("users")}<h2>${active==="friends"?"No posts from mutuals yet":"No posts in this feed yet"}</h2><p>${active==="friends"?"Follow people who follow you back to see them here.":active==="discover"&&preferences.filters[active]?.onlyFollowing?"Discover excludes followed accounts. Turn off “Only people I follow” to see recommendations.":"Try another feed, follow more people, or adjust this feed’s preferences."}</p><div class="cf-empty-actions"><button data-cf-controls>${ic("feedPreferences")}<span>Adjust preferences</span></button><button data-cf-search>${ic("search")}<span>Find people and posts</span></button></div></section>`:""}
       <div class="cf-footer">${feed.hasMore?`<button data-cf-more ${feed.loading?"disabled":""}>${feed.loading?"Loading…":"Load more"}</button>`:""}
       ${posts.length?`<button data-cf-catch-up>${ic("check")}Mark caught up</button>`:""}</div>
-       ${suggestedPeopleMarkup(sharedInterestPeople,"People who share your interests","shared-interests",dismissedSuggestions)}
+       ${suggestedPeopleMarkup(sharedInterestPeople,"People who share your interests","shared-interests",dismissedSuggestions)}`}
     </div></section>`,"light");
-  deps.bindPosts();
+  if(isSportsTab){
+    const slot=deps.app.querySelector("#cf-live-sports-slot");
+    mountInlineLiveSportsFeed(slot,{
+      currentUser: me?{id:me.id,username:me.username||"sportsfan",name:me.name||me.displayName||"",avatar:me.avatar||""}:null,
+      onOpenProfile: ()=>{if(me?.id)deps.onProfile(me.id);},
+    });
+  }else{
+    unmountInlineLiveSportsFeed();
+    deps.bindPosts();
+  }
   const pull=deps.app.querySelector(".stories-feed-scroll");
   let pullStart=null;
   pull?.addEventListener("touchstart",event=>{
+    if(isSportsTab)return;
     const touch=event.touches[0];
     pullStart=pull.scrollTop<=0&&touch&&!feed.loading?{x:touch.clientX,y:touch.clientY}:null;
   },{passive:true});
   pull?.addEventListener("touchend",event=>{
+    if(isSportsTab)return;
     const touch=event.changedTouches[0],start=pullStart;pullStart=null;
     if(start&&touch&&touch.clientY-start.y>75&&Math.abs(touch.clientX-start.x)<40&&!feed.loading)void loadFeed();
   },{passive:true});

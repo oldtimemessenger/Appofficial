@@ -1,8 +1,7 @@
 // ============================================================================
-// Oldtime 3D Avatar Studio — True 360° Non-Deforming 3D Cartoon Avatar & Drawer
-// Bright Daylight Cyclorama · Floating Undo/Redo & Camera Controls ·
-// Crisp White 3-Tab Bottom Drawer (Fashion · Closet · Avatar) ·
-// Sandals, Plush Slippers, Socks, Vests, Dresses, Bags, Novelty Hats & 120 Fits
+// Oldtime Avatar Studio — Crisp Sticker-Matched Character & Wardrobe Studio
+// Renders the exact illustrated sticker avatar (renderAvatarSvg) live at 60fps
+// with smooth zoom presets (Face / Full / Feet), moods, 120 outfits & closet
 // ============================================================================
 
 import {
@@ -45,7 +44,7 @@ import {
   renderFashionItemPreviewSvg,
 } from "./avatar-renderer.js";
 
-import { mountAvatar3DStage } from "./avatar-3d-stage.js";
+// Sticker-matched 2D SVG live stage — zero 3D mannequin dependency.
 
 const AVATAR_STORE_KEY = "oldtime_avatar_studio_v1";
 const AVATAR_CLOSET_KEY = "oldtime_avatar_closet_v1";
@@ -132,9 +131,6 @@ export function deleteClosetOutfit(id) {
 }
 
 export function getUserAvatarDataUrl(cfg = getUserAvatarConfig()) {
-  if (cfg && typeof cfg.snapshotDataUrl === "string" && cfg.snapshotDataUrl.startsWith("data:image/")) {
-    return cfg.snapshotDataUrl;
-  }
   return avatarSvgToDataUrl(cfg, { mode: "avatar-circle", withBackdrop: true });
 }
 
@@ -162,10 +158,6 @@ export async function avatarToPngFile(cfg = getUserAvatarConfig(), size = 512) {
 }
 
 export function renderUserAvatarCircleHtml(cfg = getUserAvatarConfig(), { withBackdrop = true, className = "" } = {}) {
-  if (cfg && typeof cfg.snapshotDataUrl === "string" && cfg.snapshotDataUrl.startsWith("data:image/")) {
-    const safeCls = className ? ` ${className}` : "";
-    return `<img class="ot-av-img${safeCls}" src="${cfg.snapshotDataUrl}" alt="3D Avatar portrait" />`;
-  }
   return renderAvatarSvg(cfg, { mode: "avatar-circle", withBackdrop, className });
 }
 
@@ -189,7 +181,7 @@ const ICONS = {
   undo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`,
   redo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>`,
   dice: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
-  spin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>`,
+  spin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7l-4 5 4 5"/><path d="M16 7l4 5-4 5"/></svg>`,
   zoomFace: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9.5" r="4.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>`,
   zoomFull: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"/><path d="M9.5 9h5l1 5.5h-2l-.5 6.5h-2l-.5-6.5h-2z"/></svg>`,
   pose: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.6 2.2 2.3 3.5 2.3s2.5-.7 3.5-2.3"/><circle cx="9.2" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>`,
@@ -301,47 +293,69 @@ export function openAvatarStudio({
   let wizardStep = 0;
   let cameraPreset = mode === "wizard" ? "headshot" : "full";
   let previewMoodIdx = -1;
+  let stageMirrored = false;
 
   // Clean 3-Tab Studio State (Fashion · Closet · Avatar)
   let mainTab = "fashion"; // fashion | closet | avatar
-  let fashionSub = "shoes"; // outfits | tops | bottoms | shoes | socks | headwear | eyewear | bags | extras
+  let fashionSub = "outfits"; // outfits | tops | bottoms | shoes | socks | headwear | eyewear | bags | extras
   let capsuleFilter = "all";
   let outfitSearch = "";
   let avatarSub = "hair"; // skin | hair | beard | eyes | features | morphs | glam | body
   let hairFilter = "all";
   let bodyGroupFilter = "all";
 
-  // Build stable DOM shell ONCE: true 360° Three.js WebGL Stage (NO 2D SVG overlay!) + HUD
+  // Build crisp 2D sticker-matched stage + HUD (matches chat stickers 1:1!)
   const overlay = document.createElement("div");
   overlay.className = "ot-avs-overlay";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label", "Oldtime 3D Avatar Studio");
+  overlay.setAttribute("aria-label", "Oldtime Avatar Studio");
   overlay.innerHTML = `<div class="ot-avs-shell">
-    <div class="ot-avs-canvas-mount" aria-label="Interactive 3D avatar — drag anywhere to rotate 360 degrees"></div>
+    <div class="ot-avs-sticker-stage is-cam-${cameraPreset}" aria-label="Live sticker avatar preview">
+      <div class="ot-avs-sticker-figure"></div>
+      <div class="ot-avs-sticker-shadow" aria-hidden="true"></div>
+      <div class="ot-avs-mood-badge" hidden></div>
+    </div>
     <div class="ot-avs-hud"></div>
   </div>`;
   document.body.appendChild(overlay);
 
-  const canvasMount = overlay.querySelector(".ot-avs-canvas-mount");
+  const stageEl = overlay.querySelector(".ot-avs-sticker-stage");
+  const figureEl = overlay.querySelector(".ot-avs-sticker-figure");
+  const moodBadgeEl = overlay.querySelector(".ot-avs-mood-badge");
   const hudRoot = overlay.querySelector(".ot-avs-hud");
 
-  // Mount TRUE 360° rotatable Three.js 3D Cartoon Avatar (stageOnly: false -> zero profile deformation!)
-  const stage3D = mountAvatar3DStage(canvasMount, draft, {
-    cameraMode: cameraPreset,
-    moodId: "",
-    interactive: true,
-    stageOnly: false,
-  });
-
-  const sync3D = () => {
-    const moodId = previewMoodIdx >= 0 ? AVATAR_STICKER_MOODS[previewMoodIdx]?.id || "" : "";
-    stage3D.updateConfig(draft, moodId);
+  const syncStage = () => {
+    const moodObj = previewMoodIdx >= 0 ? AVATAR_STICKER_MOODS[previewMoodIdx] : null;
+    const moodId = moodObj?.id || "";
+    const backdropObj = STUDIO_BACKDROPS.find(b => b.id === draft.backdrop) || STUDIO_BACKDROPS[0];
+    if (stageEl) {
+      stageEl.style.background = backdropObj?.css || "linear-gradient(180deg, #f5f7fb 0%, #e4e9f2 100%)";
+      stageEl.className = `ot-avs-sticker-stage is-cam-${cameraPreset}${stageMirrored ? " is-mirrored" : ""}${backdropObj?.isLight ? " is-light-bg" : ""}`;
+    }
+    if (figureEl) {
+      const animClass = moodObj?.anim ? ` ot-stk-anim-${moodObj.anim}` : "";
+      figureEl.className = `ot-avs-sticker-figure${animClass}`;
+      figureEl.innerHTML = renderAvatarSvg(draft, {
+        mode: "full",
+        moodId,
+        withBackdrop: false,
+      });
+    }
+    if (moodBadgeEl) {
+      if (moodObj) {
+        moodBadgeEl.hidden = false;
+        moodBadgeEl.textContent = moodObj.label;
+      } else {
+        moodBadgeEl.hidden = true;
+        moodBadgeEl.textContent = "";
+      }
+    }
   };
 
   const setCam = preset => {
-    cameraPreset = preset;
-    stage3D.setCameraPreset(preset);
+    cameraPreset = preset || "full";
+    syncStage();
   };
 
   const pushHistory = () => {
@@ -354,7 +368,7 @@ export function openAvatarStudio({
     if (!history.length) return;
     redoStack.push({ ...draft });
     draft = history.pop();
-    sync3D();
+    syncStage();
     renderHud();
   };
 
@@ -362,14 +376,14 @@ export function openAvatarStudio({
     if (!redoStack.length) return;
     history.push({ ...draft });
     draft = redoStack.pop();
-    sync3D();
+    syncStage();
     renderHud();
   };
 
   const updateDraft = (patch, { record = true, rerenderHud = true } = {}) => {
     if (record) pushHistory();
     draft = { ...draft, ...patch };
-    sync3D();
+    syncStage();
     if (rerenderHud) renderHud();
   };
 
@@ -394,7 +408,6 @@ export function openAvatarStudio({
 
   const close = () => {
     document.removeEventListener("keydown", onKey);
-    stage3D.dispose();
     overlay.remove();
   };
 
@@ -411,15 +424,9 @@ export function openAvatarStudio({
   document.addEventListener("keydown", onKey);
 
   const commitSave = ({ applyToProfile = false } = {}) => {
-    let snapshotDataUrl = "";
-    try {
-      snapshotDataUrl = stage3D.capturePortraitDataUrl(512) || "";
-    } catch {
-      snapshotDataUrl = "";
-    }
     const saved = saveUserAvatarConfig({
       ...draft,
-      snapshotDataUrl,
+      snapshotDataUrl: "",
       created: true,
       useAsProfilePhoto: applyToProfile ? true : draft.useAsProfilePhoto,
     });
@@ -450,8 +457,8 @@ export function openAvatarStudio({
           <div class="ot-avs-pill-cluster">
             <button type="button" class="ot-avs-float-pill${isFaceZoom ? " is-active" : ""}" data-cam-toggle="headshot" title="Face close-up" aria-label="Toggle face close-up">${ICONS.zoomFace}</button>
             <button type="button" class="ot-avs-float-pill${!isFaceZoom && !isFeetZoom ? " is-active" : ""}" data-cam-toggle="full" title="Full body view" aria-label="Full body view">${ICONS.zoomFull}</button>
-            <button type="button" class="ot-avs-float-pill" data-spin-stage title="Rotate 90°" aria-label="Rotate 90 degrees">${ICONS.spin}</button>
-            <button type="button" class="ot-avs-float-pill${moodObj ? " is-active" : ""}" data-avs-cycle-mood title="Switch pose & expression" aria-label="Switch pose">${ICONS.pose}</button>
+            <button type="button" class="ot-avs-float-pill${stageMirrored ? " is-active" : ""}" data-mirror-stage title="Flip pose" aria-label="Flip pose">${ICONS.spin}</button>
+            <button type="button" class="ot-avs-float-pill${moodObj ? " is-active" : ""}" data-avs-cycle-mood title="Switch sticker expression" aria-label="Switch sticker expression">${ICONS.pose}</button>
           </div>
         </div>
       </div>
@@ -464,7 +471,7 @@ export function openAvatarStudio({
     hudRoot.querySelector("[data-avs-random]")?.addEventListener("click", () => {
       pushHistory();
       draft = randomizeConfig(draft);
-      sync3D();
+      syncStage();
       renderHud();
     });
     hudRoot.querySelectorAll("[data-cam-toggle]").forEach(btn => {
@@ -473,12 +480,14 @@ export function openAvatarStudio({
         renderHud();
       };
     });
-    hudRoot.querySelector("[data-spin-stage]")?.addEventListener("click", () => {
-      stage3D.spinBy(Math.PI * 0.5);
+    hudRoot.querySelector("[data-mirror-stage]")?.addEventListener("click", () => {
+      stageMirrored = !stageMirrored;
+      syncStage();
+      renderHud();
     });
     hudRoot.querySelector("[data-avs-cycle-mood]")?.addEventListener("click", () => {
       previewMoodIdx = previewMoodIdx + 1 >= AVATAR_STICKER_MOODS.length ? -1 : previewMoodIdx + 1;
-      sync3D();
+      syncStage();
       renderHud();
     });
   };
@@ -590,8 +599,8 @@ export function openAvatarStudio({
       ${renderStagePillsHtml()}
 
       <div class="ot-avs-welcome-card">
-        <h2 class="ot-avs-welcome-title">Create your 3D Avatar</h2>
-        <p class="ot-avs-welcome-sub">Drag anywhere above to spin 360° and see real side &amp; back profiles. Style outfits, sandals, slippers, hair &amp; stickers.</p>
+        <h2 class="ot-avs-welcome-title">Create your Avatar</h2>
+        <p class="ot-avs-welcome-sub">Style your illustrated character to match your personal chat stickers — customize outfits, hair, expressions, and backdrops.</p>
         <div class="ot-avs-welcome-actions">
           <button type="button" class="ot-avs-primary-btn" data-intro-start>Quick Setup</button>
           <button type="button" class="ot-avs-secondary-btn" data-intro-skip>Open Full Studio</button>
@@ -619,8 +628,8 @@ export function openAvatarStudio({
   };
 
   const WIZARD_STEPS = [
-    { title: "Skin Tone", sub: "24 realistic & studio tones." },
-    { title: "Hairstyle & Texture", sub: "31 sculpted 3D cuts — spin to view every side." },
+    { title: "Skin Tone", sub: "24 expressive studio tones." },
+    { title: "Hairstyle & Texture", sub: "31 illustrated cuts matching your stickers." },
     { title: "Face Structure", sub: "Pick a base shape or fine-tune sliders." },
     { title: "Body Silhouette", sub: "Choose your build and proportions." },
   ];
@@ -845,8 +854,8 @@ export function openAvatarStudio({
         <div class="ot-avs-profile-apply-left">
           <div class="ot-avs-profile-apply-circle">${renderUserAvatarCircleHtml(draft, { withBackdrop: true })}</div>
           <div class="ot-avs-profile-apply-copy">
-            <b>Use 3D Avatar as Profile Photo</b>
-            <span>Captures a crisp 512px 3D headshot straight to your profile</span>
+            <b>Use Avatar as Profile Photo</b>
+            <span>Applies a crisp 512px sticker portrait straight to your profile</span>
           </div>
         </div>
         <button type="button" class="ot-avs-apply-btn" data-apply-profile-avatar>Apply</button>
@@ -1137,12 +1146,12 @@ export function openAvatarStudio({
         const valEl = hudRoot.querySelector(`[data-slider-val="${key}"]`);
         if (valEl) valEl.textContent = String(Math.round(val));
         draft = { ...draft, [key]: val };
-        sync3D();
+        syncStage();
       };
       input.onchange = e => {
         pushHistory();
         draft = { ...draft, [key]: Number(e.target.value) };
-        sync3D();
+        syncStage();
       };
     });
 
@@ -1262,7 +1271,7 @@ export function openAvatarStudio({
     else renderEditorHud();
   };
 
-  sync3D();
+  syncStage();
   renderHud();
   return { close };
 }

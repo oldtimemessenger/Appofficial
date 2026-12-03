@@ -277,6 +277,14 @@
   transition: transform 100ms ease, background-color 140ms ease, color 140ms ease;
 }
 
+.snap-cat-chip svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+}
+
 .snap-cat-chip:active {
   transform: scale(0.95);
 }
@@ -4882,3 +4890,1184 @@
   width: 20px;
   height: 20px;
 }
+
+/* ==========================================================================
+   10. STORY MAP V2 — MIDNIGHT / SUNSET / DAYLIGHT / TERRAIN + GLOW PINS
+   ========================================================================== */
+
+.ot-places-map-overlay.is-story-map-v2 {
+  --sm-glass: rgba(15, 21, 34, 0.82);
+  --sm-glass-strong: rgba(15, 21, 34, 0.94);
+  --sm-glass-border: rgba(255, 255, 255, 0.14);
+  --sm-glass-active: rgba(255, 255, 255, 0.2);
+  --sm-ink: #f8fafc;
+  --sm-ink-muted: rgba(226, 232, 240, 0.72);
+  --sm-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+  --sm-pin-label: #f8fafc;
+  --sm-pin-shadow: 0 2px 8px rgba(4, 9, 20, 0.92), 0 0 2px rgba(4, 9, 20, 0.95);
+  background: #0b1220;
+}
+
+.ot-places-map-overlay.is-story-map-v2.is-theme-sunset {
+  --sm-glass: rgba(34, 20, 48, 0.84);
+  --sm-glass-strong: rgba(34, 20, 48, 0.95);
+  --sm-glass-border: rgba(251, 191, 36, 0.24);
+  --sm-glass-active: rgba(249, 115, 22, 0.28);
+  background: #1a1127;
+}
+
+.ot-places-map-overlay.is-story-map-v2.is-theme-daylight,
+.ot-places-map-overlay.is-story-map-v2.is-theme-terrain {
+  --sm-glass: rgba(255, 255, 255, 0.88);
+  --sm-glass-strong: rgba(255, 255, 255, 0.96);
+  --sm-glass-border: rgba(15, 23, 42, 0.1);
+  --sm-glass-active: rgba(15, 23, 42, 0.92);
+  --sm-ink: #0f172a;
+  --sm-ink-muted: rgba(15, 23, 42, 0.62);
+  --sm-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  --sm-pin-label: #0f172a;
+  --sm-pin-shadow: 0 1px 4px rgba(255, 255, 255, 0.96), 0 0 2px rgba(255, 255, 255, 0.98);
+  background: #eaf1f8;
+}
+
+/* Ensure map stage fills cleanly and overlay layer passes map gestures through */
+.ot-places-map-overlay.is-story-map-v2 .ot-pm-layer {
+  pointer-events: none;
+}
+
+.ot-places-map-overlay.is-story-map-v2 .ot-sm-top-stack,
+.ot-places-map-overlay.is-story-map-v2 .ot-sm-rail-wrap,
+.ot-places-map-overlay.is-story-map-v2 .ot-sm-carousel-wrap,
+.ot-places-map-overlay.is-story-map-v2 .ot-sm-friend-card,
+.ot-places-map-overlay.is-story-map-v2 .ot-pm-sheet,
+.ot-places-map-overlay.is-story-map-v2 .ot-pm-modal-backdrop {
+  pointer-events: auto;
+}
+
+/* Top Floating Pill + Layer Tabs (IMG_7261 style) */
+.ot-sm-top-stack {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  left: 16px;
+  right: 16px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.ot-sm-top-pill {
+  pointer-events: auto;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--sm-glass);
+  border: 1px solid var(--sm-glass-border);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: var(--sm-shadow);
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+.ot-sm-pill-back,
+.ot-sm-pill-icon-btn {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--sm-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.ot-sm-pill-back:active,
+.ot-sm-pill-icon-btn:active {
+  background: rgba(148, 163, 184, 0.22);
+}
+
+.ot-sm-pill-back svg,
+.ot-sm-pill-icon-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ot-sm-pill-loc {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--sm-ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ot-sm-loc-pin {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--sm-ink);
+  display: grid;
+  place-items: center;
+}
+
+.ot-sm-loc-pin svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ot-sm-loc-label {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-sm-pill-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--sm-glass-border);
+  flex: 0 0 1px;
+}
+
+.ot-sm-pill-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--sm-ink);
+  font-size: 15px;
+  font-weight: 500;
+  outline: none;
+  padding: 0 4px;
+}
+
+.ot-sm-pill-input::placeholder {
+  color: var(--sm-ink-muted);
+}
+
+/* Filter Tabs Row (Friends | Hotspots | Events | Memories | Saved) */
+.ot-sm-tabs {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.ot-sm-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-sm-tab {
+  flex: 0 0 auto;
+  height: 35px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--sm-glass-border);
+  background: var(--sm-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--sm-ink-muted);
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ot-sm-tab.is-active {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.26);
+}
+
+.ot-places-map-overlay.is-theme-daylight .ot-sm-tab.is-active,
+.ot-places-map-overlay.is-theme-terrain .ot-sm-tab.is-active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+/* Right Floating Control Rail (Exact Day/Sunset/Night + 3D layout pattern) */
+.ot-sm-rail-wrap {
+  position: absolute;
+  right: 16px;
+  top: calc(max(12px, env(safe-area-inset-top, 12px)) + 106px);
+  z-index: 23;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ot-sm-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ot-sm-rail-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--sm-glass-border);
+  background: var(--sm-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--sm-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: var(--sm-shadow);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ot-sm-rail-btn:active {
+  opacity: 0.82;
+}
+
+.ot-sm-rail-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ot-sm-rail-3d {
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+
+.ot-sm-rail-emoji {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ot-sm-rail-btn.is-active {
+  background: linear-gradient(135deg, #22d3ee, #0284c7);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+.ot-sm-rail-btn.is-share-live {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #34d399;
+}
+
+.ot-sm-rail-btn.is-share-cf {
+  background: rgba(249, 115, 22, 0.24);
+  border-color: rgba(251, 146, 60, 0.7);
+  color: #fb923c;
+}
+
+.ot-sm-rail-btn.is-vibe-on {
+  border-color: rgba(251, 191, 36, 0.62);
+}
+
+.ot-sm-rail-btn.is-gps-on {
+  color: #38bdf8;
+}
+
+.ot-sm-rail-pulse {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(15, 21, 34, 0.9);
+}
+
+.ot-sm-rail-btn.is-share-cf .ot-sm-rail-pulse {
+  background: #f97316;
+}
+
+/* Floating Map Style & Vibe Popovers */
+.ot-sm-popover {
+  width: 222px;
+  padding: 10px;
+  border-radius: 20px;
+  background: var(--sm-glass-strong);
+  border: 1px solid var(--sm-glass-border);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
+  color: var(--sm-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+}
+
+.ot-sm-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 6px;
+  font-size: 12px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sm-ink-muted);
+}
+
+.ot-sm-popover-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--sm-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ot-sm-popover-row.is-selected {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.ot-sm-style-swatch {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+}
+
+.ot-sm-popover-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ot-sm-popover-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.ot-sm-popover-copy small {
+  font-size: 11px;
+  color: var(--sm-ink-muted);
+}
+
+.ot-sm-popover-check {
+  font-size: 10px;
+  color: #38bdf8;
+}
+
+.ot-sm-popover.is-vibe-pop {
+  width: 236px;
+}
+
+.ot-sm-vibe-clear {
+  border: 0;
+  background: transparent;
+  color: #f43f5e;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.ot-sm-vibe-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ot-sm-vibe-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--sm-glass-border);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--sm-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ot-sm-vibe-chip.is-selected {
+  background: rgba(249, 115, 22, 0.24);
+  border-color: rgba(251, 146, 60, 0.72);
+}
+
+/* Luminous Glow Map Pins (IMG_7261 look) */
+.ot-glow-pin {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ot-glow-pin-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 21, 34, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  z-index: 3;
+}
+
+.ot-glow-pin.is-bubble-side {
+  flex-direction: row-reverse;
+  gap: 0;
+}
+
+.ot-glow-pin.is-bubble-side .ot-glow-pin-bubble {
+  margin-left: -8px;
+  padding-left: 13px;
+}
+
+.ot-glow-pin-bubble-em {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ot-glow-pin-bubble-av {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-block;
+}
+
+.ot-glow-pin-bubble-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ot-glow-pin-badge {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+
+.ot-glow-pin.is-selected .ot-glow-pin-badge {
+  width: 60px;
+  height: 60px;
+}
+
+.ot-glow-pin-aura {
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  filter: blur(12px);
+  opacity: 0.78;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.72) 0%, rgba(34, 211, 238, 0) 68%);
+}
+
+.ot-glow-pin.is-glow-rose .ot-glow-pin-aura {
+  background: radial-gradient(circle, rgba(244, 63, 94, 0.76) 0%, rgba(244, 63, 94, 0) 68%);
+}
+
+.ot-glow-pin.is-glow-gold .ot-glow-pin-aura {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.72) 0%, rgba(251, 191, 36, 0) 68%);
+}
+
+.ot-glow-pin.is-glow-emerald .ot-glow-pin-aura {
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.72) 0%, rgba(52, 211, 153, 0) 68%);
+}
+
+.ot-glow-pin-ring {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  padding: 3px;
+  box-sizing: border-box;
+  background: conic-gradient(from 195deg, #22d3ee, #fde047, #fb7185, #ec4899, #22d3ee);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  display: grid;
+  place-items: center;
+}
+
+.ot-glow-pin.is-close-friend .ot-glow-pin-ring {
+  background: linear-gradient(135deg, #fb923c, #f97316, #fde047);
+}
+
+.ot-glow-pin-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #172133;
+  border: 2px solid #0b1220;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+
+.ot-glow-pin-core img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-glow-pin-emoji {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.ot-glow-pin-init {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.ot-glow-pin-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sm-pin-label);
+  text-shadow: var(--sm-pin-shadow);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+  z-index: 3;
+}
+
+/* User GPS Beacon with Live Vibe Bubble */
+.ot-user-vibe-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 21, 34, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.ot-map-user-gps.is-sharing .ot-map-user-gps-pulse {
+  background: rgba(16, 185, 129, 0.34);
+}
+
+.ot-map-user-gps.is-sharing .ot-map-user-gps-dot {
+  border-color: #34d399;
+}
+
+.ot-user-gps-me {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: 8px;
+  font-weight: 850;
+  color: #ffffff;
+}
+
+/* Wave Emoji Burst Animation on Map */
+.ot-map-wave-burst {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ot-map-wave-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid #22d3ee;
+  animation: otSmWaveRing 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ot-map-wave-em {
+  font-size: 30px;
+  line-height: 1;
+  animation: otSmWaveFloat 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes otSmWaveRing {
+  0% { transform: scale(0.45); opacity: 0.95; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes otSmWaveFloat {
+  0% { transform: translateY(4px) scale(0.6); opacity: 0; }
+  25% { transform: translateY(-10px) scale(1.18); opacity: 1; }
+  100% { transform: translateY(-44px) scale(1); opacity: 0; }
+}
+
+/* Bottom Floating Horizontal Story Card Carousel (IMG_7261 — NO story count pill!) */
+.ot-sm-carousel-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  z-index: 22;
+}
+
+.ot-sm-carousel {
+  display: flex;
+  align-items: stretch;
+  gap: 11px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 16px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ot-sm-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-sm-story-card {
+  position: relative;
+  flex: 0 0 116px;
+  height: 158px;
+  border-radius: 17px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: #131c2e;
+  padding: 0;
+  cursor: pointer;
+  scroll-snap-align: start;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ot-sm-story-card.is-cf {
+  border-color: rgba(251, 146, 60, 0.85);
+}
+
+.ot-sm-card-bg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ot-sm-card-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-sm-card-art-em {
+  font-size: 38px;
+  opacity: 0.9;
+  transform: translateY(-4px);
+}
+
+.ot-sm-card-top {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+}
+
+.ot-sm-card-av-ring {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  padding: 2px;
+  background: conic-gradient(from 180deg, #22d3ee, #fde047, #fb7185, #22d3ee);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+}
+
+.ot-sm-card-av-ring.is-cf {
+  background: linear-gradient(135deg, #fb923c, #f97316);
+}
+
+.ot-sm-card-av {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.ot-sm-card-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ot-sm-card-first {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-sm-card-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 26px 8px 8px;
+  background: linear-gradient(180deg, rgba(8, 12, 22, 0) 0%, rgba(8, 12, 22, 0.72) 52%, rgba(8, 12, 22, 0.94) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 2;
+}
+
+.ot-sm-card-title {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: #ffffff;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-sm-card-loc {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.8px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-sm-card-loc svg {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+}
+
+.ot-sm-card-loc span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Interactive Friend Live Card */
+.ot-sm-friend-card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  z-index: 26;
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--sm-glass-strong);
+  border: 1px solid var(--sm-glass-border);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
+  color: var(--sm-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ot-sm-fc-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.ot-sm-fc-av-wrap {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 50%;
+  padding: 2.5px;
+  background: conic-gradient(from 180deg, #22d3ee, #fde047, #fb7185, #22d3ee);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+
+.ot-sm-fc-av-wrap.is-cf {
+  background: linear-gradient(135deg, #fb923c, #f97316);
+}
+
+.ot-sm-fc-av-wrap img,
+.ot-sm-fc-av-wrap span {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #172133;
+  color: #ffffff;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.ot-sm-fc-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ot-sm-fc-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ot-sm-fc-name-row strong {
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.ot-sm-fc-vibe {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+}
+
+.ot-sm-fc-copy small {
+  font-size: 12px;
+  color: var(--sm-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-sm-fc-close {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--sm-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-sm-fc-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ot-sm-fc-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.ot-sm-fc-btn {
+  height: 40px;
+  border-radius: 13px;
+  border: 1px solid var(--sm-glass-border);
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--sm-ink);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.ot-sm-fc-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ot-sm-fc-btn.is-wave {
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.ot-sm-fc-btn.is-story {
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* Duration selector in Live Location Sharing sheet */
+.ot-sm-duration-block {
+  margin: 0 0 16px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #f8f9fb;
+  border: 1px solid #eceef2;
+}
+
+.ot-sm-duration-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 750;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+.ot-sm-duration-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ot-sm-dur-pill {
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-sm-dur-pill.is-active {
+  background: #111318;
+  border-color: #111318;
+  color: #ffffff;
+}
+
+.ot-sm-link-btn {
+  border: 0;
+  background: transparent;
+  color: #38bdf8;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* Search sheet height fits nicely below top floating bar */
+.ot-places-map-overlay.is-story-map-v2 .ot-sm-search-sheet {
+  height: 70dvh;
+  max-height: calc(100dvh - 130px);
+}
+
+/* Dark/Sunset adaptive theming for sheets so they match Midnight & Sunset cleanly */
+.ot-places-map-overlay.is-theme-night .ot-pm-sheet,
+.ot-places-map-overlay.is-theme-night .ot-pm-privacy-sheet,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-sheet,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-privacy-sheet {
+  background: #0f172a;
+  color: #f8fafc;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-grab,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-grab {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-section h3,
+.ot-places-map-overlay.is-theme-night .ot-pm-pl-section h3,
+.ot-places-map-overlay.is-theme-night .ot-pm-pl-title-wrap h2,
+.ot-places-map-overlay.is-theme-night .ot-pm-place-copy strong,
+.ot-places-map-overlay.is-theme-night .ot-pm-friend-copy strong,
+.ot-places-map-overlay.is-theme-night .ot-pm-privacy-copy strong,
+.ot-places-map-overlay.is-theme-night .ot-pm-invite-card h4,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-section h3,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-pl-section h3,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-pl-title-wrap h2,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-place-copy strong,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-friend-copy strong,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-privacy-copy strong,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-invite-card h4 {
+  color: #f8fafc;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-place-row,
+.ot-places-map-overlay.is-theme-night .ot-pm-friend-row,
+.ot-places-map-overlay.is-theme-night .ot-pm-pl-act,
+.ot-places-map-overlay.is-theme-night .ot-pm-review-item,
+.ot-places-map-overlay.is-theme-night .ot-pm-pl-empty,
+.ot-places-map-overlay.is-theme-night .ot-pm-empty-state,
+.ot-places-map-overlay.is-theme-night .ot-pm-invite-card,
+.ot-places-map-overlay.is-theme-night .ot-sm-duration-block,
+.ot-places-map-overlay.is-theme-night .ot-pm-friend-picker,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-place-row,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-friend-row,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-pl-act,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-review-item,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-pl-empty,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-empty-state,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-invite-card,
+.ot-places-map-overlay.is-theme-sunset .ot-sm-duration-block,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-friend-picker {
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-pl-act.is-primary,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-pl-act.is-primary {
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-review-input-row input,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-review-input-row input {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-pl-close,
+.ot-places-map-overlay.is-theme-night .ot-pm-place-save,
+.ot-places-map-overlay.is-theme-night .ot-pm-privacy-orb.is-none,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-pl-close,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-place-save,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-privacy-orb.is-none {
+  background: rgba(148, 163, 184, 0.16);
+  color: #f8fafc;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-sm-dur-pill,
+.ot-places-map-overlay.is-theme-sunset .ot-sm-dur-pill {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-sm-dur-pill.is-active,
+.ot-places-map-overlay.is-theme-sunset .ot-sm-dur-pill.is-active {
+  background: #38bdf8;
+  border-color: #38bdf8;
+  color: #0b1220;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-radio.is-checked,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-radio.is-checked {
+  border-color: #38bdf8;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-fp-name,
+.ot-places-map-overlay.is-theme-night .ot-pm-review-item p,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-fp-name,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-review-item p {
+  color: #e2e8f0;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-gps-banner,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-gps-banner {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.28), rgba(249, 115, 22, 0.22));
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-gps-banner-copy strong,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-gps-banner-copy strong {
+  color: #f8fafc;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-gps-banner-copy p,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-gps-banner-copy p {
+  color: #cbd5e1;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-gps-enable-btn,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-gps-enable-btn {
+  background: #38bdf8;
+  color: #0b1220;
+}
+
+.ot-places-map-overlay.is-theme-night .ot-pm-privacy-banner,
+.ot-places-map-overlay.is-theme-sunset .ot-pm-privacy-banner {
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}
+
+.ot-places-map-overlay.is-story-map-v2 .maplibregl-ctrl-attrib {
+  display: none;
+}
+

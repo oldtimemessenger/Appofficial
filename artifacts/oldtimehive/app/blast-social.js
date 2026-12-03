@@ -384,7 +384,7 @@ function hub(ctx) {
     <button type="button" class="blast-timeline-tab ${blastTimeline === "for-you" ? "is-active" : ""}" data-blast-timeline="for-you" aria-pressed="${blastTimeline === "for-you"}">For you</button>
     <button type="button" class="blast-timeline-tab ${blastTimeline === "following" ? "is-active" : ""}" data-blast-timeline="following" aria-pressed="${blastTimeline === "following"}">Following</button>
   </nav>`;
-  const stories = feedType === "saved" ? "" : renderBlastStoriesStrip(ctx);
+  const stories = "";
   const discover = feedType === "saved" ? "" : renderBlastDiscoveryStrip(ctx);
   const meAvatar = me.avatar ? `<img class="blast-me-avatar" src="${esc(me.avatar)}" alt="" />` : `<span class="blast-me-avatar"></span>`;
   return `<main class="blast-screen blast-hub"><div class="blast-wrap blast-anim">

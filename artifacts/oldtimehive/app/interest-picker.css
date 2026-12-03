@@ -395,6 +395,16 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  color: currentColor;
+}
+
+.ot-ip-emoji svg,
+.ot-ip-svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+  color: currentColor;
 }
 
 .ot-ip-badge {

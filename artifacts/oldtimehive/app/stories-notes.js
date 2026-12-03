@@ -173,9 +173,21 @@ export function groupNotesByAuthor(items = [], me = null) {
 
 export function saveStashedNote(entry) {
   const existing = readNotesStore();
+  const facepop = entry.facepop && entry.facepop.photoUrl
+    ? {
+        photoUrl: String(entry.facepop.photoUrl),
+        emoji: String(entry.facepop.emoji || "😂"),
+      }
+    : null;
   const note = {
     id: entry.id || `sn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    kind: entry.kind === "video" ? "video" : entry.photoUrl ? "photo" : "text",
+    kind: entry.kind === "video" || entry.videoUrl || entry.videoMediaRef
+      ? "video"
+      : facepop
+        ? "facepop"
+        : entry.photoUrl
+          ? "photo"
+          : "text",
     authorId: String(entry.authorId || "me"),
     name: String(entry.name || "You"),
     username: String(entry.username || ""),
@@ -185,19 +197,39 @@ export function saveStashedNote(entry) {
     track: String(entry.track || "").slice(0, 64),
     location: String(entry.location || "").slice(0, 64),
     photoUrl: entry.photoUrl ? String(entry.photoUrl) : "",
+    facepop,
     theme: String(entry.theme || "classic"),
     audience: String(entry.audience || "friends"),
     videoUrl: entry.videoUrl ? String(entry.videoUrl) : "",
+    videoMediaRef: entry.videoMediaRef ? String(entry.videoMediaRef) : "",
     durationSec: Math.min(MAX_VIDEO_NOTE_SECONDS, Math.max(1, Number(entry.durationSec) || 8)),
     createdAt: Number(entry.createdAt) || Date.now(),
     reactions: entry.reactions || {},
     replies: Array.isArray(entry.replies) ? entry.replies : [],
     myReaction: "",
   };
-  // Always append to the author's stack instead of overwriting previous active notes!
+  // Always place newest note at the top; if updating same id, replace in place.
   const next = [note, ...existing.filter(x => x.id !== note.id)];
   writeNotesStore(next);
   return note;
+}
+
+export function clearUserStashedNotes(authorId) {
+  const target = String(authorId || "").trim();
+  if (!target) return;
+  const existing = readNotesStore();
+  const next = existing.filter(item => String(item?.authorId || "") !== target);
+  writeNotesStore(next);
+}
+
+export function getLatestUserNote(authorId) {
+  const target = String(authorId || "").trim();
+  if (!target) return null;
+  const cutoff = Date.now() - 48 * 3600 * 1000;
+  const stored = readNotesStore()
+    .filter(n => n && n.id && String(n.authorId || "") === target && (Number(n.createdAt) || 0) >= cutoff)
+    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+  return stored[0] || null;
 }
 
 export function toggleStashedNoteReaction(noteId, emoji) {
@@ -264,6 +296,7 @@ function noteSnippet(note) {
     const clean = stripStickerTokensForPreview(note.text);
     return clean.length > 34 ? `${clean.slice(0, 32)}…` : clean;
   }
+  if (note.facepop?.photoUrl) return `${note.facepop.emoji || "😂"} Facepop`;
   if (note.kind === "video") return "🎥 20s note";
   if (note.photoUrl) return "📷 Photo";
   if (note.track) return `🎵 ${note.track.slice(0, 22)}`;

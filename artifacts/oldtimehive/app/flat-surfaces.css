@@ -144,15 +144,18 @@
 .account-settings-screen .hc-form label{font-size:12px}
 
 /* Account tools and Creator Center */
-.ap-wrap,.ct-wrap{background:#fff;color:#17191c;max-width:680px;margin:0 auto;width:100%;min-height:100%;padding-bottom:calc(var(--nav-h,74px) + 24px + env(safe-area-inset-bottom,0px))}
+.ap-wrap,.ct-wrap{background:#fff;color:#17191c;max-width:680px;margin:0 auto;width:100%;min-height:100%;padding-left:16px;padding-right:16px;padding-bottom:calc(var(--nav-h,74px) + 24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow-x:clip}
 .ap-wrap .ap-head h1,.ct-wrap .ct-head h1{font-size:17px;letter-spacing:-.02em}
 .ap-wrap .ap-icon,.ct-wrap .ct-icon{border:0;background:transparent}
-.ap-wrap .ap-card,.ct-wrap .ct-card{border:0;border-radius:0;background:transparent;padding:14px 0;margin:0;border-bottom:1px solid #f0f1f3;gap:6px}
+.ap-wrap .ap-card,.ct-wrap .ct-card{border:0;border-radius:0;background:transparent;padding:14px 0;margin:0;border-bottom:1px solid #f0f1f3;gap:10px;min-width:0;max-width:100%;box-sizing:border-box}
 .ap-wrap .ap-card h2,.ct-wrap .ct-card h2{font-size:16px;color:#17191c}
 .ap-wrap .ap-card p,.ap-wrap .ap-card li,.ap-wrap .ap-note,.ct-wrap .ct-card p,.ct-wrap .ct-card li,.ct-wrap .ct-note{font-size:14px;color:#6b6f76}
-.ap-wrap .ap-stat,.ct-wrap .ct-stats div{background:transparent;border-radius:0;padding:10px 0;border-bottom:1px solid #f0f1f3}
-.ap-wrap .ap-grid{gap:0 18px;margin-bottom:6px}
-.ap-wrap .ap-stat b,.ct-wrap .ct-stats b{font-size:20px}
+.ap-wrap .ap-grid,.ct-wrap .ct-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 6px;width:100%;max-width:100%;box-sizing:border-box}
+.ap-wrap .ap-stat,.ct-wrap .ct-stats div{background:#f7f8fa !important;border:1px solid #e6e9ef;border-radius:14px;padding:12px 14px;display:grid;gap:4px;align-content:start;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.ap-wrap .ap-grid>.ap-stat:last-child:nth-child(odd),.ct-wrap .ct-stats>div:last-child:nth-child(odd){grid-column:1 / -1}
+.ap-wrap .ap-stat b,.ct-wrap .ct-stats b{font-size:20px;line-height:1.18}
+.ap-wrap .ap-stat span,.ct-wrap .ct-stats span{font-size:12.5px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.ap-wrap .ap-stat small{font-size:11.5px;line-height:1.35;white-space:normal}
 .ap-wrap .ap-field,.ct-wrap .ct-json{border:0;border-bottom:1px solid #dfe1e5;border-radius:0;background:transparent}
 .ap-wrap .ap-tabs button,.ap-wrap .ap-seg button,.ct-wrap .ct-tabs button{background:#f2f3f5}
 .ap-wrap .ap-tabs button.on,.ap-wrap .ap-seg button.on,.ct-wrap .ct-tabs button.on{background:#17191c;color:#fff}

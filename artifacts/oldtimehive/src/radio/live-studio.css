@@ -1,0 +1,2447 @@
+/* ============================================================================
+   OLDTIME LIVE STUDIO — Hybrid Twitter/X Spaces + Instagram/TikTok Live Video
+   Solid broadcast obsidian surfaces, zero translucent button clutter,
+   GPU-composited animations, and responsive mobile + desktop stage geometry.
+   ============================================================================ */
+
+/* --------------------------------------------------------------------------
+   1. STORY HUB LIVE NOW BAR (#oldtime-radio-bar-mount)
+   -------------------------------------------------------------------------- */
+.ot-live-hub-strip {
+  padding: 6px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-live-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ot-live-hub-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ot-live-hub-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f43f5e;
+  box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7);
+  animation: ot-live-pulse 1.8s infinite;
+}
+
+@keyframes ot-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
+  70% { box-shadow: 0 0 0 7px rgba(244, 63, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+}
+
+.ot-live-hub-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  color: #f4f5f7;
+}
+
+.ot-live-hub-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #9ba1ae;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-live-hub-go-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: #ff6a2b;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.ot-live-hub-go-btn:active {
+  transform: scale(0.95);
+}
+
+.ot-live-hub-rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.ot-live-hub-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-live-hub-launch-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid #242733;
+  border-radius: 18px;
+  background: #14161e;
+  color: #f4f5f7;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.ot-live-hub-launch-card:hover {
+  border-color: #363b4c;
+  background: #181b25;
+}
+
+.ot-live-hub-launch-icon {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #ff6a2b;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.ot-live-hub-launch-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ot-live-hub-launch-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ot-live-hub-launch-copy span {
+  font-size: 12px;
+  color: #98a0b0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-live-hub-launch-action {
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #232736;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ot-live-station-card {
+  flex: 0 0 218px;
+  height: 126px;
+  padding: 0;
+  border: 1.5px solid #262a37;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #14161e;
+  cursor: pointer;
+  text-align: left;
+  position: relative;
+}
+
+.ot-live-station-card.is-joined {
+  border-color: #ff6a2b;
+}
+
+.ot-live-station-cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px;
+}
+
+.ot-live-station-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.68) saturate(1.1);
+}
+
+.ot-live-station-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(9, 10, 14, 0.38) 0%, rgba(9, 10, 14, 0.88) 100%);
+}
+
+.ot-live-station-top,
+.ot-live-station-bottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ot-live-station-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #f43f5e;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ot-live-station-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+
+.ot-live-station-wave i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: #ffffff;
+  transform-origin: bottom;
+  animation: ot-wave-dance 0.9s ease-in-out infinite alternate;
+}
+
+.ot-live-station-wave i:nth-child(2) { animation-delay: 0.18s; }
+.ot-live-station-wave i:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes ot-wave-dance {
+  0% { transform: scaleY(0.28); }
+  100% { transform: scaleY(1); }
+}
+
+.ot-live-station-viewers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #14161e;
+  color: #f4f5f7;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-live-station-bottom {
+  justify-content: flex-start;
+}
+
+.ot-live-station-host-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ff6a2b;
+  flex: 0 0 auto;
+}
+
+.ot-live-station-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ot-live-station-title {
+  font-size: 13px;
+  font-weight: 720;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-live-station-host {
+  font-size: 11.5px;
+  color: #c2c7d4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Light theme adaptation if mounted inside a light Stories screen */
+.phone.light .ot-live-hub-heading { color: #111318; }
+.phone.light .ot-live-hub-launch-card {
+  background: #14161e;
+  color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   2. FULLSCREEN PORTAL ROOT
+   -------------------------------------------------------------------------- */
+#oldtime-live-studio-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 1650;
+  pointer-events: none;
+  font-family: var(--font, system-ui, -apple-system, sans-serif);
+}
+
+#oldtime-live-studio-portal > * {
+  pointer-events: auto;
+}
+
+/* --------------------------------------------------------------------------
+   3. GO LIVE STUDIO COMPOSER
+   -------------------------------------------------------------------------- */
+.ot-live-composer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1700;
+  background: #06070a;
+  display: grid;
+  place-items: center;
+}
+
+.ot-live-composer-shell {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #0b0c10;
+  color: #ffffff;
+}
+
+@media (min-width: 640px) {
+  .ot-live-composer-backdrop {
+    background: rgba(5, 6, 9, 0.86);
+    padding: 20px;
+  }
+  .ot-live-composer-shell {
+    height: min(860px, calc(100dvh - 40px));
+    border-radius: 28px;
+    border: 1px solid #242836;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+  }
+}
+
+.ot-live-composer-backdrop-media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #0b0c10;
+}
+
+.ot-live-composer-preview-video,
+.ot-live-composer-cover-bg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-live-composer-preview-video.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.ot-live-composer-cover-bg {
+  filter: blur(22px) brightness(0.45) saturate(1.2);
+  transform: scale(1.12);
+}
+
+.ot-live-tiktok-scrim-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 150px;
+  background: linear-gradient(180deg, rgba(6, 7, 10, 0.78) 0%, rgba(6, 7, 10, 0) 100%);
+  pointer-events: none;
+}
+
+.ot-live-tiktok-scrim-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 240px;
+  background: linear-gradient(0deg, rgba(6, 7, 10, 0.92) 0%, rgba(6, 7, 10, 0.42) 55%, rgba(6, 7, 10, 0) 100%);
+  pointer-events: none;
+}
+
+.ot-live-tiktok-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: max(14px, env(safe-area-inset-top, 14px)) 16px 8px;
+}
+
+.ot-live-icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #2c3140;
+  background: #141720;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ot-live-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.ot-live-tiktok-title-box {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 16px;
+  background: #141720;
+  border: 1px solid #2a2f3f;
+}
+
+.ot-live-tiktok-av {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+
+.ot-live-tiktok-title-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ot-live-tiktok-input {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  outline: none;
+}
+
+.ot-live-tiktok-input::placeholder {
+  color: #9ba3b5;
+  font-weight: 600;
+}
+
+.ot-live-tiktok-audience-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #232837;
+  color: #e4e8f2;
+  font-size: 11.5px;
+  font-weight: 680;
+  cursor: pointer;
+}
+
+.ot-live-tiktok-middle {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.ot-live-composer-notice {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 76px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #181b25;
+  border: 1px solid #303648;
+  color: #f4f5f7;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ot-live-composer-notice > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ot-live-composer-retry-btn {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: none;
+  background: #ff6b2c;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ot-live-space-preview-center {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  pointer-events: none;
+  width: min(260px, calc(100% - 120px));
+}
+
+.ot-live-space-preview-ring {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  padding: 4px;
+  border: 2.5px solid #ff6a2b;
+  background: #141720;
+}
+
+.ot-live-space-preview-ring img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.ot-live-space-preview-center strong {
+  font-size: 18px;
+  font-weight: 760;
+  color: #ffffff;
+}
+
+.ot-live-space-preview-center span {
+  font-size: 12.5px;
+  color: #b4bccd;
+  line-height: 1.35;
+}
+
+.ot-live-tiktok-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-live-tiktok-tray {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 16px 10px;
+}
+
+.ot-live-tiktok-tray::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-live-choice-btn {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid #2b3040;
+  background: #161923;
+  color: #d4d9e5;
+  font-size: 12.5px;
+  font-weight: 680;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ot-live-choice-btn.is-active {
+  background: #ff6a2b;
+  border-color: #ff6a2b;
+  color: #ffffff;
+}
+
+.ot-live-tiktok-footer {
+  position: relative;
+  z-index: 2;
+  padding: 8px 20px max(22px, env(safe-area-inset-bottom, 22px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.ot-live-tiktok-go-cta {
+  width: min(260px, 100%);
+  min-height: 54px;
+  border: 0;
+  border-radius: 999px;
+  background: #ff6a2b;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(255, 106, 43, 0.34);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ot-live-tiktok-go-cta:active {
+  transform: scale(0.96);
+}
+
+.ot-live-tiktok-go-cta:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ot-live-tiktok-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.ot-live-tiktok-mode-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: #9ba3b5;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.ot-live-tiktok-mode-btn.is-active {
+  color: #ffffff;
+}
+
+.ot-live-tiktok-mode-btn.is-active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 3px;
+  border-radius: 999px;
+  background: #ff6a2b;
+}
+
+.ot-live-covers-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ot-live-cover-tile {
+  position: relative;
+  height: 68px;
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid #262a37;
+  overflow: hidden;
+  background: #0e1017;
+  cursor: pointer;
+}
+
+.ot-live-cover-tile.is-active {
+  border-color: #ff6a2b;
+}
+
+.ot-live-cover-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.75);
+}
+
+.ot-live-cover-tile span:not(.ot-live-cover-check) {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-live-cover-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ff6a2b;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.ot-live-quality-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ot-live-quality-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid #2b3040;
+  background: #1a1d27;
+  color: #e4e7f0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ot-live-quality-btn strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ot-live-quality-btn span {
+  font-size: 10.5px;
+  color: #98a0b0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-live-quality-btn.is-active {
+  background: #241914;
+  border-color: #ff6a2b;
+}
+
+.ot-live-quality-btn.is-active span {
+  color: #ff9d70;
+}
+
+.ot-live-limit-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #1a1c26;
+  border: 1px solid #2f3445;
+}
+
+.ot-live-limit-banner strong {
+  display: block;
+  font-size: 13.5px;
+  color: #ffffff;
+}
+
+.ot-live-limit-banner span {
+  font-size: 12px;
+  color: #a3aab9;
+}
+
+.ot-live-verify-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #ff6a2b;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.ot-live-countdown-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(8, 9, 13, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.ot-live-countdown-num {
+  font-size: 86px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  color: #ff6a2b;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ot-live-countdown-sub {
+  margin: 0;
+  font-size: 14.5px;
+  color: #d6dbe6;
+  font-weight: 600;
+}
+
+.ot-live-countdown-cancel {
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid #353b4e;
+  background: #181b25;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   4. FULLSCREEN LIVE ROOM STAGE (SPACE + VIDEO HYBRID)
+   -------------------------------------------------------------------------- */
+.ot-live-room {
+  position: fixed;
+  inset: 0;
+  z-index: 1680;
+  width: 100%;
+  max-width: 100vw;
+  background: #090a0e;
+  color: #ffffff;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+@media (min-width: 720px) {
+  .ot-live-room {
+    background: #06070a;
+  }
+}
+
+.ot-live-video-stage,
+.ot-live-space-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* Multi-Guest TikTok / Instagram Live Video Grid */
+.ot-live-video-stage {
+  display: grid;
+  gap: 3px;
+  background: #050609;
+}
+
+.ot-live-video-stage.count-1 {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+.ot-live-video-stage.count-2 {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(2, 1fr);
+}
+
+.ot-live-video-stage.count-3 {
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: 1.25fr 1fr;
+}
+
+.ot-live-video-stage.count-3 > .ot-live-video-tile:first-child {
+  grid-column: 1 / -1;
+}
+
+.ot-live-video-stage.count-4 {
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+}
+
+@media (min-width: 720px) {
+  .ot-live-video-stage.count-2 {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: 1fr;
+  }
+}
+
+.ot-live-video-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #10121a;
+}
+
+.ot-live-video-tile.is-speaking::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid #22c55e;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ot-live-video-el {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ot-live-video-el.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.ot-live-video-connecting {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #12141c;
+  color: #aeb5c5;
+  font-size: 13px;
+}
+
+.ot-live-video-connecting img {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #2d3242;
+}
+
+.ot-live-tile-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #12141c;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ot-live-video-scrim-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 140px;
+  background: linear-gradient(180deg, rgba(6, 7, 10, 0.82) 0%, rgba(6, 7, 10, 0) 100%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.ot-live-video-scrim-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 46%;
+  background: linear-gradient(0deg, rgba(6, 7, 10, 0.92) 0%, rgba(6, 7, 10, 0.45) 55%, rgba(6, 7, 10, 0) 100%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Space Atmospheric Cover Backdrop */
+.ot-live-space-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(42px) brightness(0.32) saturate(1.3);
+  transform: scale(1.18);
+}
+
+.ot-live-space-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 18%, rgba(255, 106, 43, 0.14) 0%, rgba(9, 10, 14, 0.94) 68%);
+}
+
+/* Reaction Particle Fountain */
+.ot-live-reaction-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ot-live-reaction-particle {
+  position: absolute;
+  bottom: 92px;
+  font-size: 30px;
+  line-height: 1;
+  user-select: none;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+}
+
+/* Main Foreground HUD */
+.ot-live-hud {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: min(540px, 100vw);
+  min-width: 0;
+  height: 100%;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top, 12px)) 16px max(14px, env(safe-area-inset-bottom, 14px));
+  box-sizing: border-box;
+  overflow: hidden;
+  gap: 10px;
+}
+
+/* Top Broadcast Bar */
+.ot-live-topbar {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+
+.ot-live-host-cluster {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ot-live-host-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ff6a2b;
+  flex: 0 0 auto;
+}
+
+.ot-live-host-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ot-live-room-title {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 740;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-live-host-sub-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #cfd4e2;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-live-badge-live {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #f43f5e;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+}
+
+.ot-live-host-handle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+}
+
+.ot-live-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.ot-live-viewer-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid #2b3040;
+  background: #14161e;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.ot-live-req-dot {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ff6a2b;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+}
+
+.ot-live-top-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #2b3040;
+  background: #14161e;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-live-leave-btn {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid #353b4e;
+  background: #1b1f2b;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 740;
+  cursor: pointer;
+}
+
+.ot-live-leave-btn.is-end {
+  background: #e11d48;
+  border-color: #e11d48;
+}
+
+/* Status Banner */
+.ot-live-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #191d28;
+  border: 1px solid #30374a;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ot-live-status-banner.is-error,
+.ot-live-status-banner.is-ended {
+  background: #2b121a;
+  border-color: #7f1d32;
+}
+
+.ot-live-status-action {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0e1016;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Pinned Topic, Q&A Spotlight & Live Poll Strip */
+.ot-live-spotlights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.ot-live-pinned-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: #151822;
+  border: 1px solid #282e3e;
+  font-size: 12.5px;
+  color: #eef0f6;
+}
+
+.ot-live-pinned-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.ot-live-pinned-clear {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: #252a38;
+  color: #cfd5e3;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.ot-live-qa-spotlight {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #171a26;
+  border: 1px solid #ff6a2b;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ot-live-qa-spotlight-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ff8c58;
+}
+
+.ot-live-qa-spotlight-head span {
+  flex: 1 1 auto;
+}
+
+.ot-live-qa-spotlight-text {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #ffffff;
+  line-height: 1.35;
+}
+
+.ot-live-poll-card {
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: #141720;
+  border: 1px solid #2a2f40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ot-live-poll-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #aeb5c6;
+}
+
+.ot-live-poll-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 750;
+  color: #ff8a54;
+}
+
+.ot-live-poll-votes {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-live-poll-question {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 720;
+  color: #ffffff;
+}
+
+.ot-live-poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ot-live-poll-opt {
+  position: relative;
+  overflow: hidden;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid #2c3142;
+  background: #1b1f2c;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ot-live-poll-opt.is-selected {
+  border-color: #ff6a2b;
+}
+
+.ot-live-poll-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 106, 43, 0.28);
+  transform-origin: left center;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.ot-live-poll-opt-text,
+.ot-live-poll-opt-pct {
+  position: relative;
+  z-index: 1;
+}
+
+.ot-live-poll-opt-pct {
+  font-variant-numeric: tabular-nums;
+  color: #d6dce8;
+}
+
+/* --------------------------------------------------------------------------
+   5. AUDIO SPACE STAGE (X SPACES ELEVATED)
+   -------------------------------------------------------------------------- */
+.ot-live-space-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.ot-live-space-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ot-live-section-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #a6aec0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-live-stage-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 0;
+  background: #ff6a2b;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.ot-live-text-link {
+  border: 0;
+  background: transparent;
+  color: #ff8c58;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-live-speakers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ot-live-speaker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 10px 14px;
+  border-radius: 22px;
+  background: #141721;
+  border: 1px solid #252a38;
+  transition: border-color 180ms ease;
+}
+
+.ot-live-speaker-card.is-speaking {
+  border-color: #22c55e;
+}
+
+.ot-live-speaker-avatar-box {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+}
+
+.ot-live-voice-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2.5px solid #22c55e;
+  pointer-events: none;
+  transition: transform 90ms ease-out, opacity 140ms ease;
+}
+
+.ot-live-voice-ring.is-outer {
+  inset: -9px;
+  border-width: 1.5px;
+  border-color: #ff6a2b;
+}
+
+.ot-live-speaker-avatar,
+.ot-live-speaker-video-circle {
+  position: relative;
+  z-index: 2;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #2e3445;
+  padding: 0;
+  overflow: hidden;
+  background: #0d0f15;
+}
+
+.ot-live-speaker-video-circle {
+  cursor: pointer;
+  border-color: #ff6a2b;
+}
+
+.ot-live-speaker-mute-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1a1d27;
+  border: 2px solid #0b0c10;
+  color: #f43f5e;
+  display: grid;
+  place-items: center;
+}
+
+.ot-live-speaker-name-row {
+  max-width: 100%;
+}
+
+.ot-live-speaker-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 720;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-live-speaker-role-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: #a6aec0;
+}
+
+.ot-live-speaker-host-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ot-live-micro-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #2f3548;
+  background: #1c202d;
+  color: #e4e8f2;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+/* Equalizer Bars */
+.ot-live-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.ot-live-eq.is-compact {
+  height: 11px;
+}
+
+.ot-live-eq-bar {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: #22c55e;
+  transform-origin: bottom;
+  transition: transform 95ms ease-out;
+}
+
+/* Audience Strip */
+.ot-live-audience-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ot-live-listener-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.ot-live-listener-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-live-listener-chip {
+  flex: 0 0 auto;
+  width: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #c8cedc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.ot-live-listener-av-wrap {
+  position: relative;
+  width: 42px;
+  height: 42px;
+}
+
+.ot-live-listener-av-wrap img {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #2b3040;
+}
+
+.ot-live-hand-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ff6a2b;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  border: 2px solid #0b0c10;
+}
+
+.ot-live-listener-name {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   6. VIDEO MODE RIGHT ERGONOMIC RAIL (TikTok / Instagram Live)
+   -------------------------------------------------------------------------- */
+.ot-live-video-spacer {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.ot-live-video-rail {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+
+.ot-live-rail-btn {
+  position: relative;
+  width: 48px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 1px solid #2d3242;
+  background: #14161e;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.ot-live-rail-btn:active {
+  transform: scale(0.92);
+}
+
+.ot-live-rail-btn.is-active {
+  background: #ff6a2b;
+  border-color: #ff6a2b;
+}
+
+.ot-live-rail-count {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ff6a2b;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.ot-live-inline-filters {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 0;
+}
+
+.ot-live-inline-filters::-webkit-scrollbar {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   7. LIVE CHAT STREAM & BOTTOM DOCK
+   -------------------------------------------------------------------------- */
+.ot-live-chat-stream {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  max-height: 178px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 6px 4px 4px;
+  box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+.ot-live-chat-stream::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-live-chat-stream.is-video {
+  max-width: calc(100% - 48px);
+  max-height: 186px;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 100%);
+}
+
+.ot-live-chat-stream.is-space {
+  width: 100%;
+  max-width: 100%;
+  max-height: 148px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: #12151e;
+  border: 1px solid #222634;
+  box-sizing: border-box;
+}
+
+.ot-live-chat-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: #adb5c7;
+}
+
+.ot-live-chat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ot-live-chat-av {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.ot-live-chat-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ot-live-chat-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 740;
+  color: #d6dce8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.ot-live-role-tag {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #272c3c;
+  color: #ffffff;
+}
+
+.ot-live-role-tag.is-host {
+  background: #ff6a2b;
+}
+
+.ot-live-chat-text {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #ffffff;
+  word-break: break-word;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+}
+
+.ot-live-reaction-tray {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: #151822;
+  border: 1px solid #2b3142;
+}
+
+.ot-live-reaction-btn {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 21px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), background-color 130ms ease;
+}
+
+.ot-live-reaction-btn:active {
+  transform: scale(1.25);
+  background: #242938;
+}
+
+.ot-live-dock {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+}
+
+.ot-live-chat-form {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #2b3040;
+  background: #141720;
+  box-sizing: border-box;
+}
+
+.ot-live-chat-input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.ot-live-chat-input::placeholder {
+  color: #8c93a5;
+}
+
+.ot-live-chat-send {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: #ff6a2b;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.ot-live-dock-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.ot-live-ctrl-btn {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1px solid #2d3242;
+  background: #151822;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease, border-color 140ms ease;
+}
+
+@media (max-width: 440px) {
+  .ot-live-hud {
+    padding: max(12px, env(safe-area-inset-top, 12px)) 12px max(12px, env(safe-area-inset-bottom, 12px));
+  }
+  .ot-live-topbar {
+    gap: 6px;
+  }
+  .ot-live-host-cluster {
+    gap: 7px;
+  }
+  .ot-live-host-avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .ot-live-room-title {
+    font-size: 13.5px;
+  }
+  .ot-live-host-handle {
+    max-width: 78px;
+  }
+  .ot-live-topbar-actions {
+    gap: 5px;
+  }
+  .ot-live-viewer-btn {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .ot-live-top-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .ot-live-leave-btn {
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .ot-live-dock {
+    gap: 5px;
+  }
+  .ot-live-chat-form {
+    padding: 3px 5px 3px 10px;
+  }
+  .ot-live-chat-input {
+    height: 34px;
+    font-size: 12.5px;
+  }
+  .ot-live-chat-send {
+    width: 28px;
+    height: 28px;
+  }
+  .ot-live-dock-controls {
+    gap: 5px;
+  }
+  .ot-live-ctrl-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .ot-live-ctrl-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.ot-live-ctrl-btn:active {
+  transform: scale(0.92);
+}
+
+.ot-live-ctrl-btn.is-live-on {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0e1016;
+}
+
+.ot-live-ctrl-btn.is-muted {
+  background: #2b141b;
+  border-color: #f43f5e;
+  color: #fda4af;
+}
+
+.ot-live-ctrl-btn.is-cam-on {
+  background: #ff6a2b;
+  border-color: #ff6a2b;
+  color: #ffffff;
+}
+
+.ot-live-ctrl-btn.is-raised,
+.ot-live-ctrl-btn.is-selected {
+  background: #ff6a2b;
+  border-color: #ff6a2b;
+  color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   8. SLIDE-UP DRAWERS & END CONFIRMATION
+   -------------------------------------------------------------------------- */
+.ot-live-drawer-backdrop,
+.ot-live-confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 6, 9, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.ot-live-confirm-backdrop {
+  align-items: center;
+  padding: 20px;
+}
+
+.ot-live-drawer {
+  width: 100%;
+  max-width: 520px;
+  max-height: 76dvh;
+  background: #12141c;
+  border-top: 1px solid #282d3c;
+  border-radius: 24px 24px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+}
+
+.ot-live-drawer-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: #34394b;
+  margin: 10px auto 4px;
+}
+
+.ot-live-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid #202431;
+}
+
+.ot-live-drawer-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 740;
+  color: #ffffff;
+}
+
+.ot-live-drawer-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: #1d212e;
+  color: #d6dce8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-live-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ot-live-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-live-drawer-sub {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 720;
+  color: #9ba3b5;
+}
+
+.ot-live-drawer-empty {
+  margin: 0;
+  font-size: 13px;
+  color: #949caf;
+  line-height: 1.45;
+}
+
+.ot-live-person-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #181b25;
+  border: 1px solid #242836;
+}
+
+.ot-live-person-row img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+
+.ot-live-person-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ot-live-person-meta strong {
+  font-size: 13.5px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-live-person-meta span {
+  font-size: 11.5px;
+  color: #98a0b2;
+}
+
+.ot-live-person-actions,
+.ot-live-studio-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ot-live-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #303648;
+  background: #202433;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ot-live-pill-btn.is-primary {
+  background: #ff6a2b;
+  border-color: #ff6a2b;
+  color: #ffffff;
+}
+
+.ot-live-pill-btn.is-danger {
+  background: #2b141b;
+  border-color: #7f1d32;
+  color: #fda4af;
+}
+
+.ot-live-pill-btn.is-end-solid {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.ot-live-drawer-form {
+  display: flex;
+  gap: 8px;
+}
+
+.ot-live-drawer-form input,
+.ot-live-poll-builder input {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid #2d3345;
+  background: #0d0f15;
+  color: #ffffff;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.ot-live-drawer-form input:focus,
+.ot-live-poll-builder input:focus {
+  border-color: #ff6a2b;
+}
+
+.ot-live-poll-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ot-live-poll-builder-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ot-live-qa-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-live-qa-item {
+  padding: 12px;
+  border-radius: 14px;
+  background: #181b25;
+  border: 1px solid #262b3a;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ot-live-qa-item.is-spotlight {
+  border-color: #ff6a2b;
+}
+
+.ot-live-qa-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.ot-live-qa-item-head strong { color: #ffffff; }
+.ot-live-qa-item-head span { color: #969eb0; }
+
+.ot-live-qa-item p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #edf0f7;
+  line-height: 1.4;
+}
+
+.ot-live-confirm-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #141720;
+  border: 1px solid #2b3040;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-live-confirm-card h4 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 760;
+  color: #ffffff;
+}
+
+.ot-live-confirm-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #aeb5c5;
+}
+
+.ot-live-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* --------------------------------------------------------------------------
+   9. MINIMIZED FLOATING MINI-PLAYER (Docked cleanly above bottom nav)
+   -------------------------------------------------------------------------- */
+.ot-live-mini-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 1660;
+  width: min(410px, calc(100vw - 24px));
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: #141721;
+  border: 1px solid #2e3446;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #ffffff;
+}
+
+.ot-live-mini-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ot-live-mini-avatar-wrap {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+}
+
+.ot-live-mini-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ff6a2b;
+}
+
+.ot-live-mini-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f43f5e;
+  border: 2px solid #141721;
+}
+
+.ot-live-mini-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ot-live-mini-title {
+  font-size: 13px;
+  font-weight: 740;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ot-live-mini-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #a8b0c2;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-live-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.ot-live-mini-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #2f3548;
+  background: #1f2433;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ot-live-mini-btn.is-muted {
+  color: #fda4af;
+  border-color: #f43f5e;
+}
+
+.ot-live-mini-btn.is-danger {
+  background: #2b141b;
+  border-color: #7f1d32;
+  color: #fda4af;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-live-hub-dot,
+  .ot-live-station-wave i {
+    animation: none !important;
+  }
+  .ot-live-voice-ring,
+  .ot-live-eq-bar,
+  .ot-live-poll-fill {
+    transition: none !important;
+  }
+}

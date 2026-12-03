@@ -12,7 +12,7 @@ import { selectFeedVideoCandidate } from "./feed-video-focus.js";
 import { installAvatarFallbacks } from "./avatar-fallback.js";
 import { feedFollowButton } from "./feed-follow.js";
 import { tipIllustration } from "./tip-illustrations.js";
-import { buildHomeStoryGroups, renderHomeStoryCarousel, renderHomeStoryRail } from "./home-stories-rail.js";
+import { buildHomeStoryGroups } from "./home-stories-rail.js";
 import "./home-stories-rail.css";
 import { renderStoriesLibrary } from "./stories-library-view.js";
 import "./stories-library-view.css";
@@ -34,8 +34,7 @@ import {
   renderUserAvatarCircleHtml,
   avatarToPngFile,
 } from "./avatar-studio.js";
-import "./pace-studio.css";
-import { openOldTimePace } from "./pace-studio.js";
+const openOldTimePace = (opts) => import("./pace-studio.js").then((m) => m.openOldTimePace(opts));
 import { mountNewHeightsSocial } from "./pace-social.js";
 import { encodeRunChatCard } from "./pace-store.js";
 import { PACE_ICON_SVG } from "./pace-icon.js";
@@ -67,7 +66,16 @@ import { installVideoMediaSession } from "./media-session.js";
 import { installLiveAvatarPresence } from "./live-avatar-presence.js";
 import "./live-avatar-presence.css";
 import { mountStoryInteractions } from "./story-interactions.js";
-import { syncLiveRadioMount, openLiveRadioComposer, unmountLiveRadio } from "../src/radio/mountRadio.tsx";
+import { syncLiveRadioMount, openLiveRadioComposer, unmountLiveRadio } from "../src/radio/lazyRadio.ts";
+import { openLiveSportsFeed, mountInlineLiveSportsFeed, unmountInlineLiveSportsFeed } from "../src/sports/lazySports.ts";
+import {
+  getProfileListedGroups,
+  getJoinRequestMap,
+  requestJoinProfileGroup,
+  cancelJoinRequest,
+  categoryLabelFor,
+} from "./rednote-groups.js";
+import { mountCommunityHub, unmountCommunityHub } from "../src/community/lazyCommunity.ts";
 import "./story-interactions.css";
 import "./story-visual-refinement.css";
 import "./ecosystem-consistency.css";
@@ -91,6 +99,7 @@ import { LEGAL_DOCUMENTS, legalDocumentMarkup, legalNavigation } from "./legal-d
 import "./legal.css";
 import { openEmojiPicker, closeEmojiPicker, rememberRecentEmoji } from "./emoji.js";
 import {
+  getPostFacepops,
   renderFacepopStrip,
   openFacepopCapture,
   openFacepopViewer,
@@ -140,9 +149,11 @@ import { renderGuideLibrary, bindGuideLibrary } from "./guide-library.js";
 import { openPostEngagement } from "./post-engagement-sheet.js";
 import "./post-engagement-sheet.css";
 import { getRepostView } from "./repost-state.js";
-import { compactRepostSummary } from "./community-repost-attribution.js";
-import { renderRepostAffordance, mountRepostAffordances } from "./repost-affordance.js";
-import "./repost-affordance.css";
+import {
+  compactRepostSummary,
+  renderTwitterRepostAttribution,
+  renderTwitterFromAttribution,
+} from "./community-repost-attribution.js";
 import { renderPlacesBrowse, renderPlaceDetail, renderDiscoveryPlaces, placeFeedCard, CURATED_SNAP_HOTSPOTS, curatedPlaceReviewsFor } from "./places-view.js";
 import { mappedPlaceSuggestions, mergePlaceResults } from "./place-suggestions.js";
 import "./status-capture.css";
@@ -199,7 +210,19 @@ import {
 import "./home-video-rail.css";
 import "./ui-details-enhancements.css";
 import { openCollaboratorsSheet, renderCollaboratorsByline } from "./collaborators-sheet.js";
-import { openFindFriendsScreen } from "./find-friends-screen.js";
+const openFindFriendsScreen = (opts) => import("./find-friends-screen.js").then((m) => m.openFindFriendsScreen(opts));
+const openUnifiedQrStage = (opts) => {
+  let closed = false;
+  let closeFn = null;
+  void import("./find-friends-screen.js").then((m) => {
+    if (closed) return;
+    closeFn = m.openUnifiedQrStage(opts);
+  });
+  return () => {
+    closed = true;
+    closeFn?.();
+  };
+};
 import { unreadNotificationCount, notificationBadgeMarkup } from "./notification-badge.js";
 import "./places-snap-redesign.css";
 import "./profile-editorial-redesign.css";
@@ -225,7 +248,19 @@ import {
   saveStoryPlaceLocation,
 } from "./story-map-overlay.js";
 import { bindStashedNotesInteractions } from "./stories-notes.js";
+import { renderStoryHubPage } from "./story-hub-page.js";
+import "./story-hub-page.css";
+import {
+  renderAvatarNoteBubble,
+  openAvatarNoteComposer,
+  openAvatarNoteViewer,
+  getActiveAvatarNote,
+  hasActiveAvatarNote,
+} from "./avatar-notes.js";
+import "./avatar-notes.css";
+import "./media-feed-immersive.css";
 import "./focus-policy.css";
+import "./mobile-polish.css";
 const dismissedSuggestedAccounts = new Set();
 const PROFILE_VIEW_HISTORY_KEY = "oldtime_view_history_v1";
 let profileRecommendedDismissed = false;
@@ -566,6 +601,7 @@ const homeStoryRecentViews = new Map();
 let storiesSearchOpen = false;
 let storiesSearchQuery = "";
 let storiesLibrarySection = "stories";
+let storyHubCloseFriendsOnly = false;
 let storiesPreviewObserver = null;
 let homeCloseFriendsOwnerId = "";
 let homeCloseFriendsIds = [];
@@ -1074,6 +1110,15 @@ function postOptionsPreviewMarkup(post, authorId = "") {
   return "";
 }
 
+function renderRailCreatorAvatar({ authorId, authorName, avatarMarkup, canFollow = false, liveAvatarId = "", esc }) {
+  const safeId = esc(authorId);
+  const safeName = esc(authorName || "Oldtime member");
+  return `<div class="ot-rail-avatar-wrap">
+    <button type="button" class="ot-rail-avatar-btn" data-profile="${safeId}" data-live-avatar-user-id="${esc(liveAvatarId || authorId)}" aria-label="Open ${safeName}'s profile">${avatarMarkup}</button>
+    ${canFollow ? `<button type="button" class="ot-rail-follow-plus" data-follow="${safeId}" aria-label="Follow ${safeName}" title="Follow ${safeName}">+</button>` : ""}
+  </div>`;
+}
+
 function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
   const authorSource = post.author && typeof post.author === "object" ? post.author : {};
   const authorId = String(authorSource.id || post.authorId || post.authorLocalId ||
@@ -1112,6 +1157,11 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
     new Set(Array.isArray(post.saves) ? post.saves : []).size,
   );
   const saved = Boolean(post.savedByMe || post.saves?.includes(me.id) || me.savedPostIds?.includes(String(post.id)));
+  const repostCount = Math.max(
+    Number.isSafeInteger(Number(post.repostCount)) && Number(post.repostCount) >= 0 ? Number(post.repostCount) : 0,
+    Array.isArray(post.reposts) ? post.reposts.length : 0,
+  );
+  const reposted = Boolean(post.repostedByMe) || (Array.isArray(post.reposts) && post.reposts.includes(me.id));
   const avatar = author.avatar || author.avatarReference || post.authorAvatar || "";
   const authorName = author.name || author.displayName || author.username || "Oldtime member";
   const authorHandle = author.username || "member";
@@ -1120,14 +1170,8 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
   const homeReferenceCommentIcon = OFFICIAL_VIDEO_ICONS.comment;
   const homeReferenceBookmarkIcon = OFFICIAL_VIDEO_ICONS.bookmark;
   const homeReferenceShareIcon = OFFICIAL_VIDEO_ICONS.share;
-  const homeReferenceCameraIcon = OFFICIAL_VIDEO_ICONS.camera;
-  const followMarkup = feedFollowButton({
-    author,
-    me,
-    requests: Array.isArray(api.db().requests) ? api.db().requests : [],
-    className: "home-reference-follow",
-    esc,
-  });
+  const isOwner = authorId === String(me.id || "");
+  const isFollowingAuthor = Boolean(isOwner || (Array.isArray(me.following) && me.following.includes(authorId)));
   const placeLabel = typeof post.place === "string"
     ? post.place
     : String(post.place?.label || post.place?.name || "");
@@ -1136,12 +1180,11 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
     .filter(Boolean)
     .map(tag => tag.replace(/^#/, ""));
   const captionTerms = caption.replace(/#/g, "").split(/\s+/).filter(Boolean).slice(0, 4).join(" ");
-  const searchTerms = [placeLabel, ...postTags].filter(Boolean).join(" ").slice(0, 42) || captionTerms;
+  const searchTerms = [placeLabel, ...postTags].filter(Boolean).join(" ").slice(0, 42) || captionTerms || authorName;
   const searchLabel = searchTerms ? `Search · ${searchTerms}` : "Search";
   const avatarMarkup = avatar
     ? `<img ${profileMediaSource(avatar)} alt="" loading="lazy" decoding="async" />`
     : `<span aria-hidden="true">${esc(String(authorName).trim().slice(0, 1).toUpperCase() || "O")}</span>`;
-  const isOwner = authorId === String(me.id || "");
   const canDownloadVideo = (post.kind === "video" || postHasVideo(post)) && post.allowDownloads !== false;
   const optionsSubtitle = isOwner
     ? "Your post"
@@ -1202,7 +1245,12 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
     ? `<button type="button" class="home-reference-media profile-post-media"${carouselStageAttrs}
         data-home-feed-open="${esc(postId)}" aria-label="Open ${esc(caption || `${authorName}'s post`)}">${visual}</button>`
     : `<div class="home-reference-media profile-post-media"${carouselStageAttrs} role="group" aria-label="Post media">${visual}</div>`;
-  const homeCarouselDots = "";
+  const homeCarouselCount = isMultiPhotoCarousel
+    ? `<span class="ot-immersive-carousel-count" aria-hidden="true">${activeSlideIndex + 1}/${postMedia.length}</span>`
+    : "";
+  const homeCarouselDots = isMultiPhotoCarousel
+    ? `<div class="ot-immersive-carousel-dots">${postMedia.map((_, idx) => `<button type="button" data-dot="${esc(postId)}:${idx}" class="${idx === activeSlideIndex ? "on" : ""}" aria-label="Photo ${idx + 1} of ${postMedia.length}" aria-pressed="${idx === activeSlideIndex}"></button>`).join("")}</div>`
+    : "";
   const homeCollaboratorByline = renderCollaboratorsByline({
     post,
     author,
@@ -1215,15 +1263,14 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
   const captionMarkup = caption.trim()
     ? `<span class="home-reference-caption-wrap"><span class="home-reference-caption ${captionExpanded ? "is-expanded" : "is-collapsed"}" data-caption-content>${renderMentionText(caption)}</span><button type="button" class="home-reference-caption-toggle" data-caption-toggle="${esc(postId)}" aria-expanded="${captionExpanded}"${captionExpanded ? "" : " hidden"}>${captionExpanded ? "See less" : "See more"}</button></span>`
     : "";
-  const identity = `<span class="home-reference-avatar" data-live-avatar-user-id="${esc(author.cloudAccountId || authorId)}">${avatarMarkup}</span>`;
   const soundSource = audioSource(post);
   const soundOwner = soundSource ? (api.user(soundSource.author) || soundSource.authorProfile || author) : author;
   const soundOwnerAvatar = soundOwner?.avatar || soundOwner?.avatarReference || avatar;
   const soundOwnerName = soundOwner?.name || soundOwner?.displayName || soundOwner?.username || authorName;
   const soundOwnerHandle = soundOwner?.username || authorHandle;
-  const rawSoundLabel = audioTitle(post) || `Original Sound - ${soundOwnerHandle}`;
+  const rawSoundLabel = audioTitle(post) || `original sound - ${soundOwnerHandle}`;
   const soundLabel = /^original audio(?:\s*[·-]\s*)?@?/i.test(rawSoundLabel)
-    ? rawSoundLabel.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "Original Sound - ")
+    ? rawSoundLabel.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "original sound - ")
     : rawSoundLabel;
   const soundArtMarkup = soundOwnerAvatar
     ? `<img ${profileMediaSource(soundOwnerAvatar)} alt="" loading="lazy" decoding="async" />`
@@ -1254,43 +1301,66 @@ function homeTimelinePostCard(post, { openPostOnTap = false } = {}) {
         label: "Translate post",
       })
     : "";
+  const railAvatar = renderRailCreatorAvatar({
+    authorId,
+    authorName,
+    avatarMarkup,
+    canFollow: Boolean(authorId && !isOwner && !isFollowingAuthor),
+    liveAvatarId: author.cloudAccountId || authorId,
+    esc,
+  });
+  const homeRepostAttrib = renderTwitterRepostAttribution(post, {
+    esc,
+    account: api,
+    repostIcon: ic.repost,
+    surface: "overlay",
+  });
+  const homeFromAttrib = renderTwitterFromAttribution({
+    sourceOwner: soundSource ? soundOwner : null,
+    authorId,
+    esc,
+    surface: "overlay",
+  });
   return `<article class="clip profile-post-card home-feed-post-card home-reference-post" data-id="${esc(postId)}">
+    ${mediaAction}
+    ${homeCarouselCount}
+    <div class="home-reference-shade" aria-hidden="true"></div>
     <header class="home-reference-post-header">
       <div class="home-reference-header-content">
         ${homePlacePill}
-        <div class="home-reference-identity-row">
-          ${homeCollaboratorByline || `<button type="button" class="home-reference-header-identity" data-profile="${esc(authorId)}" aria-label="Open ${esc(authorName)}'s profile" data-testid="button-home-author-${esc(postId)}">
-            ${identity}<span class="home-reference-header-copy"><span class="home-reference-header-copy-top"><b>${esc(authorName)}</b></span><small>@${esc(authorHandle)}</small></span>
-          </button>`}
-          ${followMarkup}
+        ${homeRepostAttrib}
+        ${homeFromAttrib}
+        ${homeRepostAttrib ? "" : `<button type="button" class="ot-repost-pill${reposted ? " is-active" : ""}" data-repost="${esc(postId)}" aria-pressed="${reposted}" aria-label="${reposted ? "Remove repost" : "Repost to followers"}">${ic.repost}<span>${reposted ? "Reposted" : "Repost to followers"}</span></button>`}
+        <div class="home-reference-identity-row ot-immersive-author-row">
+          <button type="button" class="home-reference-header-identity ot-immersive-author-btn" data-profile="${esc(authorId)}" aria-label="Open ${esc(authorName)}'s profile" data-testid="button-home-author-${esc(postId)}">
+            <span class="ot-immersive-author-name">${esc(authorName)}</span>${blueBadgeMarkup(author.cloudAccountId || authorId, esc)}
+          </button>
+          ${homeCollaboratorByline}
         </div>
         ${captionMarkup}
         ${homeTranslateMarkup}
+        <button type="button" class="ot-immersive-sound-line" data-audio-open="${esc(postId)}" aria-label="Sound and remix options: ${esc(soundLabel)}">
+          <span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLabel)}</span>
+        </button>
       </div>
     </header>
-    ${mediaAction}
-    ${homeCarouselDots}
-    <div class="home-reference-shade" aria-hidden="true"></div>
     <aside class="home-reference-rail ot-video-official-rail" aria-label="Post actions">
       ${homeFacepops}
+      ${railAvatar}
       <button type="button" class="home-reference-action ot-rail-btn${liked ? " on" : ""}" data-like="${esc(postId)}" aria-label="${liked ? "Unlike post" : "Like post"}, ${fmt(likeCount)}" aria-pressed="${liked}" data-testid="button-home-like-${esc(postId)}">${homeReferenceHeartIcon}<span class="act-count" data-like-count="${esc(postId)}">${fmt(likeCount)}</span></button>
       <button type="button" class="home-reference-action ot-rail-btn" data-comment="${esc(postId)}" aria-label="Comments, ${fmt(commentCount)}" data-testid="button-home-comments-${esc(postId)}">${homeReferenceCommentIcon}<span class="act-count">${fmt(commentCount)}</span></button>
       ${saveButton}
-      <button type="button" class="home-reference-action ot-rail-btn home-reference-share" data-share="${esc(postId)}" aria-label="Share post" data-testid="button-home-share-${esc(postId)}">${homeReferenceShareIcon}</button>
-      <button type="button" class="home-reference-action ot-rail-btn home-reference-camera" data-home-camera-post="${esc(postId)}" aria-label="Shoot with camera or sound">${homeReferenceCameraIcon}</button>
+      <button type="button" class="home-reference-action ot-rail-btn home-reference-share" data-share="${esc(postId)}" aria-label="Share post" data-testid="button-home-share-${esc(postId)}">${homeReferenceShareIcon}${repostCount > 0 ? `<span class="act-count">${fmt(repostCount)}</span>` : ""}</button>
+      ${homeSoundTile}
     </aside>
-    <div class="ot-bottom-dock ot-home-bottom-dock">
-      <div class="ot-dock-row ot-dock-row-search">
-        <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(searchLabel)}">
-          ${ic.search}<span>${esc(searchLabel)}</span>${ic.chevronRight}
-        </button>
-        <div class="ot-dock-right-slot">${optionsMenu}</div>
-      </div>
-      <div class="ot-dock-row ot-dock-row-sound">
-        <button type="button" class="home-reference-sound-line" data-audio-open="${esc(postId)}" aria-label="Sound and remix options: ${esc(soundLabel)}">
-          <span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLabel)}</span>
-        </button>
-        <div class="ot-dock-right-slot">${homeSoundTile}</div>
+    ${homeCarouselDots}
+    <div class="ot-bottom-dock ot-home-bottom-dock ot-immersive-search-dock">
+      <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(searchLabel)}">
+        ${ic.search}<span>${esc(searchLabel)}</span>
+      </button>
+      <div class="ot-immersive-search-dock-right">
+        ${optionsMenu}
+        <span class="ot-immersive-search-dock-chevron" aria-hidden="true">${ic.chevronRight}</span>
       </div>
     </div>
   </article>`;
@@ -1658,12 +1728,31 @@ function loadPlaceFeed({ append = false } = {}) {
   });
 }
 function openPlacesLanding(query = "") {
-  openUnifiedPlacesFor(null, String(query || "").trim().slice(0, 120));
+  const trimmed = String(query || "").trim().slice(0, 120);
+  navigationStack.push(captureNavigationState());
+  tab = "updates";
+  settingsView = "home";
+  homeView = "nearby";
+  profileId = null;
+  chatId = null;
+  viewer = null;
+  selectedPlace = null;
+  placeReturnTo = "places";
+  placesMapVisible = true;
+  if (trimmed) {
+    placesFeedQuery = trimmed;
+    placesSearch = { ...placesSearch, query: trimmed };
+  }
+  placeFeedRequestId++;
+  render();
+  if (placesBrowse.status === "idle") loadPlacesDiscovery();
+  loadPlaceFeed();
 }
 function openSearchPlaces(query = "") {
   openPlacesLanding(query);
 }
 function openUnifiedPlacesFor(initialPlace = null, initialQuery = "") {
+  if (tab !== "stories" && tab !== "story-page") return;
   const me = api.me();
   const followingIds = new Set(Array.isArray(me?.following) ? me.following.map(String) : []);
   const allPosts = [
@@ -1707,6 +1796,8 @@ function openUnifiedPlacesFor(initialPlace = null, initialQuery = "") {
             render();
           } else if (userId) navigateToProfile(userId);
         },
+        onScanProfile: username => openProfileUsername(username),
+        shareExternally,
         toast,
         onClose: () => render(),
       });
@@ -1759,7 +1850,21 @@ function selectPlace(place) {
     ...(place.address ? { address: String(place.address) } : {}),
     ...(safePlaceCoordinates(place) || {}),
   };
-  openUnifiedPlacesFor(normalized);
+  if (!isPlacesScreen()) navigationStack.push(captureNavigationState());
+  placeReturnTo = isPlacesScreen() ? "places" : "home";
+  tab = "updates";
+  settingsView = "home";
+  homeView = "nearby";
+  profileId = null;
+  chatId = null;
+  viewer = null;
+  selectedPlace = normalized;
+  placeProfileTab = "top";
+  placesMapVisible = true;
+  placeFeedRequestId++;
+  render();
+  loadPlaceFeed();
+  void loadPlaceProfile();
 }
 async function loadPlaceProfile({ more = "" } = {}) {
   if (!selectedPlace) return;
@@ -2466,8 +2571,8 @@ function shell(inner, mode, { hideNav = false } = {}) {
     (!homeScreen && inner.includes('<div class="feed">'));
   const light = mode === "light" || (homeScreen && (!mediaFeedScreen || homeReferenceFeed));
   const blastWorkspace = inner.includes('class="blast-x-workspace"');
-  const darkSurface = mediaFeedScreen || homeReferenceFeed || inner.includes("post-viewer-media") || inner.includes("post-viewer-place");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", darkSurface ? "#090a0c" : "#ffffff");
+  const darkSurface = mediaFeedScreen || homeReferenceFeed || (profileScreen && mode !== "light") || inner.includes("sh-screen") || inner.includes("post-viewer-media") || inner.includes("post-viewer-place");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", darkSurface ? "#0e0f12" : "#ffffff");
   const stableContext = tab === "chat" ? `chat:${api.cloudAccountId()}:${chatId || "inbox"}`
     : tab === "updates" && !profileId && !viewer ? `home:${api.cloudAccountId()}:${homeView}` : "";
   if (stableContext && reconcileActiveScreen(app.querySelector(".screen.on"), inner, stableContext)) {
@@ -2479,6 +2584,8 @@ function shell(inner, mode, { hideNav = false } = {}) {
     if (homeSearchShortcut) homeSearchShortcut.onclick = () => navigateMainSection("search");
     const homeProfileShortcut = app.querySelector(".home-profile-shortcut");
     if (homeProfileShortcut) homeProfileShortcut.onclick = () => navigateMainSection("profile");
+    const homeCreateButton = app.querySelector("#create-open");
+    if (homeCreateButton) homeCreateButton.onclick = () => openCameraLanding();
     // A refresh can move Home between empty/loading and real media without
     // replacing its screen. Keep the surrounding navigation theme in sync.
     app.querySelector(".phone")?.classList.toggle("light", light);
@@ -2531,7 +2638,6 @@ function shell(inner, mode, { hideNav = false } = {}) {
     storyUi?.dispose();
     storyUi = null;
   }
-  mountRepostAffordances(null);
   closeEmojiPicker();
   const conversation = $("#msgs")?.dataset.convo;
   closeVoiceNote(!conversation || !inner.includes(`data-convo="${conversation}"`));
@@ -2546,16 +2652,16 @@ function shell(inner, mode, { hideNav = false } = {}) {
     <nav class="nav ${light ? "lightnav" : ""} ${profileScreen ? "profile-nav" : ""} ${communitiesScreen ? "community-nav" : ""} ${storiesLibraryScreen ? "stories-nav" : ""} ${hideNav ? "nav-hidden" : ""}" aria-label="Primary navigation">
       <button type="button" data-tab="updates" class="${tab === "updates" && !profileId ? "on" : ""}" aria-label="Home">${ic.navHome}</button>
       <button type="button" data-tab="communities" class="${tab === "communities" ? "on" : ""}" aria-label="Community" data-testid="button-nav-community">${ic.navCommunity}</button>
-      <button type="button" class="nav-create-button" id="create-open" aria-label="Create" data-testid="button-nav-create"><span class="nav-create-icon">${ic.navCamera}</span></button>
       <button type="button" data-tab="chat" class="${tab === "chat" ? "on" : ""}" aria-label="Messages"><span class="nav-message-frame">${ic.navMessages}<span class="nav-unread" ${inboxUnreadCount(me) ? "" : "hidden"} aria-label="${inboxUnreadCount(me)} unread messages">${inboxUnreadCount(me) > 99 ? "99+" : inboxUnreadCount(me)}</span></span></button>
-      <button type="button" data-tab="stories" class="${tab === "stories" ? "on" : ""}" aria-label="Stories" data-testid="button-nav-stories">${ic.navStories}</button>
+      <button type="button" data-tab="story-page" class="${tab === "story-page" ? "on" : ""}" aria-label="Story" title="Story" data-testid="button-nav-story-page">${ic.navStoryPage}</button>
+      <button type="button" data-tab="profile" class="${profileScreen && (!profileId || profileId === me.id) ? "on" : ""}" aria-label="Profile" title="Profile" data-testid="button-nav-profile">${ic.user}</button>
     </nav>
     <div class="app-drawer" id="app-drawer" hidden aria-hidden="true">
       <button class="drawer-scrim" id="drawer-scrim" type="button" aria-label="Close menu"></button>
       <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Oldtime navigation">
         <header class="drawer-header">
           <button type="button" class="drawer-account" data-drawer-route="profile" data-testid="button-drawer-profile">
-            <img ${profileMediaSource(me.avatar || "")} alt="" />
+            <img ${avatarMediaSource(me.avatar)} alt="" />
             <span><b>${esc(me.name || me.username)}</b><small>@${esc(me.username)}</small></span>
             <span class="drawer-chevron" aria-hidden="true">${ic.chevronRight}</span>
           </button>
@@ -2563,6 +2669,7 @@ function shell(inner, mode, { hideNav = false } = {}) {
         </header>
         <div class="drawer-links">
           <p class="drawer-label">Oldtime</p>
+          <button type="button" class="drawer-link" data-drawer-route="live-sports" data-testid="button-drawer-live-sports">${ic.trophy}<span>Live Sports</span></button>
           <button type="button" class="drawer-link" data-drawer-route="places" data-testid="button-drawer-places">${ic.location}<span>Places</span></button>
           <button type="button" class="drawer-link" data-drawer-route="notes" data-testid="button-drawer-notifications">${ic.bell}<span>Notifications</span></button>
           <button type="button" class="drawer-link" data-drawer-route="settings" data-testid="button-drawer-settings">${ic.gear}<span>Settings</span></button>
@@ -2767,6 +2874,17 @@ function closeAppDrawer() {
 }
 async function navigateFromDrawer(route) {
   closeAppDrawer();
+  if (route === "live-sports") {
+    const me = api.me();
+    openLiveSportsFeed({
+      currentUser: me ? { id: me.id, username: me.username, name: me.name, avatar: me.avatar } : null,
+      onOpenProfile: () => {
+        const myId = api.me()?.id;
+        if (myId) navigateToProfile(myId);
+      },
+    });
+    return;
+  }
   if (route === "places") { openPlacesLanding(); return; }
   if (route === "blast") route = "communities";
   if (route === "sports" && !SPORTS_MODE_ENABLED) route = "updates";
@@ -2892,7 +3010,7 @@ function restoreNavigationState(state) {
   viewerSource ||= "";
   if (viewerSource === "home-clubs") viewerSource = "home-foryou";
   viewerSearchQuery = viewerSource === "search" && typeof state.viewerSearchQuery === "string" ? state.viewerSearchQuery : "";
-  communityView = state.communityView === "following" ? "following" : "for-you";
+  communityView = state.communityView === "following" ? "following" : state.communityView === "sports" ? "sports" : "for-you";
   communityTopic = typeof state.communityTopic === "string" ? state.communityTopic : "";
   pendingNavigationScrollRestore = state.scrollContext
     ? { context: state.scrollContext, scroll: state.scroll || [] }
@@ -2937,12 +3055,7 @@ function homeStoryInteractionAt(authorId) {
   return latest;
 }
 
-function openPersonAvatar(id, { source = "direct" } = {}) {
-  const story = api.stories()
-    .filter(item => String(item.author?.id || item.author) === String(id) &&
-      isStoryActive(item) && api.canSeeStory(item))
-    .sort((a, b) => (Number(b.createdAt || b.created) || 0) - (Number(a.createdAt || a.created) || 0))[0];
-  if (story) return openStory(id, story.id, { source });
+function openPersonAvatar(id) {
   return navigateToProfile(id);
 }
 function openPostViewer(id, commentId = "", {
@@ -3786,9 +3899,11 @@ function navigateMainSection(section) {
   placesViewerReturnState = null;
   placesViewerReturnStackDepth = null;
   if (section === "blast") section = "communities";
-  if (!["updates", "communities", "search", "chat", "notes", "stories", "profile"].includes(section)) section = "updates";
+  if (!["updates", "communities", "search", "chat", "notes", "stories", "story-page", "profile"].includes(section)) section = "updates";
   const nextTab = section === "profile" ? "updates" : section;
-  if (tab !== nextTab || profileId || chatId || viewer) navigationStack.push(captureNavigationState());
+  if (tab !== nextTab || profileId || chatId || viewer) {
+    navigationStack.push(captureNavigationState());
+  }
   if (section === "updates" && homeView === "nearby") {
     selectedPlace = null;
     homeView = "following";
@@ -3814,13 +3929,13 @@ function navigateMainSection(section) {
 
 bindSectionSwipes({
   root: app,
-  current: () => tab === "updates" ? homeView : app.querySelector(".nav:not(.nav-hidden) [data-tab].on")?.dataset.tab,
-  sections: () => tab === "updates" ? ["explore", "following", "nearby"] : ["updates", "communities", "chat", "stories"],
+  current: () => tab === "updates" && !profileId ? homeView : app.querySelector(".nav:not(.nav-hidden) [data-tab].on")?.dataset.tab,
+  sections: () => tab === "updates" && !profileId ? ["explore", "following", "nearby"] : ["updates", "communities", "chat", "story-page", "profile"],
   enabled: () => !!api.me() && !chatId && !viewer &&
     !!app.querySelector(".nav:not(.nav-hidden) [data-tab].on") &&
     !document.querySelector("#sheet.on,#storyview.on,.creative-editor,.app-drawer.on,.emoji-overlay,.gob,.ch-back,.pp-back,details[open]") &&
     !document.activeElement?.matches("input,textarea,select,[contenteditable=true]"),
-  navigate: section => { if (tab === "updates") { homeView = section; render(); } else navigateMainSection(section); },
+  navigate: section => { if (tab === "updates" && !profileId) { homeView = section; render(); } else navigateMainSection(section); },
 });
 
 // Strict startup gate: prevent login screen, empty states, or wrong tabs from
@@ -3836,6 +3951,7 @@ function render() {
   profileMoreObserver = null;
   feedPredictivePreloadCleanup?.();
   feedPredictivePreloadCleanup = null;
+  if (tab !== "communities") unmountCommunityHub();
   try {
     return renderScreen();
   } catch (error) {
@@ -3921,7 +4037,7 @@ function renderScreen() {
   chatRenderGeneration++;
   deferredEmojiRender = false;
   if (tab === "profile") tab = "updates";
-  if (!["updates", "communities", "search", "chat", "stories", "notes", "settings", "profile-edit", ...ACCOUNT_TOOL_ROUTES, ...CREATOR_TOOL_ROUTES].includes(tab)) {
+  if (!["updates", "communities", "search", "chat", "stories", "story-page", "notes", "settings", "profile-edit", ...ACCOUNT_TOOL_ROUTES, ...CREATOR_TOOL_ROUTES].includes(tab)) {
     tab = "updates";
     profileId = null;
     chatId = null;
@@ -4015,6 +4131,7 @@ function renderScreen() {
   if (tab === "chat") return chatId ? thread(chatId) : chats();
   if (tab === "search") return search();
   if (tab === "stories") return storiesLibrary();
+  if (tab === "story-page") return storyHubPage();
   if (tab === "communities") return communities();
   if (tab === "profile-edit") return editProfilePage();
   updates();
@@ -4037,6 +4154,272 @@ function storiesLibrarySearchResults(groups, query = "") {
       <span class="stories-search-person-copy"><b>${esc(group.name)}</b><small>${username ? `@${esc(username)} · ` : ""}${group.items.length} active ${group.items.length === 1 ? "Story" : "Stories"}</small></span>
     </button>`;
   }).join("");
+}
+function storyHubPage() {
+  refreshCloudStoriesWhenNeeded();
+  const me = api.me();
+  const closeFriendsOwnerId = api.cloudAccountId();
+  if (api.authMode() === "cloud" && closeFriendsOwnerId &&
+      closeFriendsOwnerId !== homeCloseFriendsOwnerId &&
+      homeCloseFriendsRequestOwnerId !== closeFriendsOwnerId) {
+    homeCloseFriendsRequestOwnerId = closeFriendsOwnerId;
+    homeCloseFriendsRequest = api.refreshCloudCloseFriends().then(ids => {
+      if (api.cloudAccountId() !== closeFriendsOwnerId) return;
+      homeCloseFriendsOwnerId = closeFriendsOwnerId;
+      homeCloseFriendsIds = [...ids];
+      if (tab === "story-page") render();
+    }).catch(() => {}).finally(() => {
+      if (homeCloseFriendsRequestOwnerId === closeFriendsOwnerId) {
+        homeCloseFriendsRequestOwnerId = "";
+        homeCloseFriendsRequest = null;
+      }
+    });
+  }
+
+  const storyItems = api.stories();
+  const storyById = new Map(storyItems.map(story => [String(story.id), story]));
+  const groups = buildHomeStoryGroups({
+    stories: storyItems,
+    me,
+    user: id => api.user(id),
+    isStoryActive,
+    canSeeStory: story => api.canSeeStory(story),
+    blocked: (a, b) => api.blocked(a, b),
+    interactionAt: homeStoryInteractionAt,
+  }).map(group => ({
+    ...group,
+    items: group.items.map(item => {
+      const story = storyById.get(String(item.id));
+      const media = story && !story.cloud && story.kind !== "video"
+        ? resolveStoryMedia(story, id => api.post(id))
+        : "";
+      return { ...item, previewUrl: media };
+    }),
+  }));
+
+  const closeFriendIds = new Set(api.authMode() === "cloud"
+    ? api.cloudCloseFriends()
+    : (me?.closeFriends || []));
+
+  const closeFriendGroups = groups.map(group => ({
+    ...group,
+    items: group.items.filter(item => {
+      const story = storyById.get(String(item.id));
+      if (group.isMine) {
+        const audience = String(story?.visibility || story?.audience || "").toLowerCase().replace(/_/g, "-");
+        return audience === "close-friends";
+      }
+      return closeFriendIds.has(group.authorId);
+    }),
+  })).filter(group => group.items.length > 0);
+
+  const discoverItems = (api.db().posts || [])
+    .filter(post => {
+      if (!post?.id || !post?.author) return false;
+      if (post.hidden || post.archived) return false;
+      if (isCommunitySurfacePost(post)) return false;
+      if (api.blocked(me?.id, post.author) || api.blocked(post.author, me?.id)) return false;
+      if (!api.canSee(post.author)) return false;
+      const preview = post.poster || post.image || (Array.isArray(post.media) && post.media[0]?.url) || "";
+      return Boolean(preview);
+    })
+    .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
+    .slice(0, 12)
+    .map(post => {
+      const author = api.user(post.author);
+      const rawPreview = post.poster || post.image || (Array.isArray(post.media) && post.media[0]?.url) || "";
+      const previewUrl = renderMediaUrl(rawPreview) || rawPreview;
+      return {
+        id: String(post.id),
+        authorId: String(post.author),
+        author,
+        authorName: author?.name || author?.username || "Member",
+        caption: String(post.caption || post.title || post.text || "").trim(),
+        previewUrl,
+      };
+    })
+    .filter(item => Boolean(item.previewUrl));
+
+  const noteFriends = (api.db().users || []).filter(person => {
+    const id = String(person?.id || "");
+    if (!id || id === String(me?.id || "")) return false;
+    if (!hasActiveAvatarNote(person)) return false;
+    if (api.blocked(me?.id, id) || api.blocked(id, me?.id) || !api.canSee(id)) return false;
+    if (storyHubCloseFriendsOnly && !closeFriendIds.has(id)) return false;
+    return true;
+  });
+
+  shell(renderStoryHubPage({
+    me,
+    groups,
+    closeFriendGroups,
+    noteFriends,
+    discoverItems,
+    closeFriendsOnly: storyHubCloseFriendsOnly,
+    mediaSource: profileMediaSource,
+    esc,
+  }), "");
+  syncLiveRadioMount(app.querySelector("#oldtime-radio-bar-mount"), liveRadioCallbacks(), liveRadioScreenKey());
+
+  const openCreateStory = () => {
+    import("./status-capture.js")
+      .then(({ openStatusCapture }) => openStatusCapture({
+        source: "camera",
+        toast,
+        onPosted: () => render(),
+      }))
+      .catch(error => {
+        console.warn("Story camera could not open", error);
+        toast("We couldn’t open the Story camera. Please try again.");
+      });
+  };
+
+  app.querySelectorAll("[data-sh-open-profile]").forEach(btn => {
+    btn.onclick = () => {
+      const myId = api.me()?.id;
+      if (myId) navigateToProfile(myId);
+    };
+  });
+  app.querySelectorAll("[data-sh-open-places]").forEach(btn => {
+    btn.onclick = () => openUnifiedPlacesFor(null);
+  });
+  app.querySelectorAll("[data-sh-open-live-sports]").forEach(btn => {
+    btn.onclick = () => {
+      const me = api.me();
+      openLiveSportsFeed({
+        currentUser: me ? { id: me.id, username: me.username, name: me.name, avatar: me.avatar } : null,
+        onOpenProfile: () => {
+          const myId = api.me()?.id;
+          if (myId) navigateToProfile(myId);
+        },
+      });
+    };
+  });
+  app.querySelectorAll("[data-sh-go-live], [data-go-on-air]").forEach(btn => {
+    btn.onclick = () => openLiveRadioComposer();
+  });
+  app.querySelectorAll("[data-avatar-note-edit]").forEach(btn => {
+    btn.onclick = event => {
+      event.stopPropagation();
+      editProfileNote();
+    };
+  });
+  app.querySelectorAll("[data-avatar-note-view]").forEach(btn => {
+    btn.onclick = event => {
+      event.stopPropagation();
+      const targetPerson = api.user(btn.dataset.avatarNoteView);
+      if (!targetPerson) return;
+      openAvatarNoteViewer({
+        person: targetPerson,
+        app,
+        esc,
+        mediaSource: avatarMediaSource,
+        onOpenProfile: uid => navigateToProfile(uid),
+        toast,
+        onReply: async (target, replyText, noteText) => {
+          const chatMod = loadedChatModule || (await loadChatModule());
+          chatMod.sendDirectRunCard?.(target.id, `Replying to note “${noteText}”: ${replyText}`);
+        },
+      });
+    };
+  });
+  app.querySelectorAll("[data-sh-create-story]").forEach(btn => {
+    btn.onclick = openCreateStory;
+  });
+  app.querySelectorAll("[data-sh-toggle-close-friends]").forEach(btn => {
+    btn.onclick = () => {
+      storyHubCloseFriendsOnly = !storyHubCloseFriendsOnly;
+      render();
+    };
+  });
+  app.querySelectorAll("[data-sh-manage-close-friends]").forEach(btn => {
+    btn.onclick = () => {
+      navigationStack.push(captureNavigationState());
+      settingsViewStack.length = 0;
+      tab = "settings";
+      settingsView = "close-friends";
+      profileId = null;
+      chatId = null;
+      viewer = null;
+      render();
+    };
+  });
+  app.querySelectorAll("[data-sh-find-friends]").forEach(btn => {
+    btn.onclick = () => {
+      openFindFriendsScreen({
+        api,
+        me: api.me(),
+        esc,
+        mediaSource: profileMediaSource,
+        dismissedSet: dismissedSuggestedAccounts,
+        onFollow: id => follow(id, { rerender: false }),
+        onProfile: id => navigateToProfile(id),
+        onOpenPost: (postId, userId) => {
+          const post = api.post(postId);
+          if (post) {
+            viewer = { id: postId, from: "story-page", userId };
+            render();
+          } else if (userId) {
+            navigateToProfile(userId);
+          }
+        },
+        onScanProfile: username => openProfileUsername(username),
+        shareExternally,
+        toast,
+        onClose: () => render(),
+      });
+    };
+  });
+  app.querySelectorAll("[data-sh-open-story]").forEach(btn => {
+    btn.onclick = () => {
+      openStory(btn.dataset.shOpenStory, null, { source: "home" });
+    };
+  });
+  app.querySelectorAll("[data-sh-open-post]").forEach(btn => {
+    btn.onclick = () => {
+      const postId = btn.dataset.shOpenPost || "";
+      const authorId = btn.dataset.shPostAuthor || "";
+      const post = api.post(postId);
+      if (post) {
+        viewer = { id: postId, from: "story-page", userId: authorId || post.author };
+        render();
+      } else if (authorId) {
+        navigateToProfile(authorId);
+      }
+    };
+  });
+
+  const loadHubPreview = async card => {
+    if (!card.isConnected || card.dataset.previewRequested) return;
+    const story = storyById.get(String(card.dataset.shStoryCard || ""));
+    if (!story?.cloud || !story.hasMedia || story.kind === "video") return;
+    card.dataset.previewRequested = "true";
+    try {
+      const preview = await api.loadCloudStoryPreview(story.id);
+      const url = preview?.thumbnailUrl || preview?.url || "";
+      if (!card.isConnected || !url) return;
+      const placeholder = card.querySelector(".sh-card-media--fallback");
+      if (!placeholder) return;
+      const image = document.createElement("img");
+      image.className = "sh-card-media";
+      image.alt = "";
+      image.loading = "lazy";
+      image.src = url;
+      placeholder.replaceWith(image);
+    } catch {}
+  };
+  const hubCards = [...app.querySelectorAll("[data-sh-story-card]")];
+  if (typeof IntersectionObserver === "function" && hubCards.length) {
+    storiesPreviewObserver = new IntersectionObserver(entries => {
+      entries.filter(entry => entry.isIntersecting).forEach(entry => {
+        storiesPreviewObserver?.unobserve(entry.target);
+        loadHubPreview(entry.target);
+      });
+    }, { root: app.querySelector(".sh-scroll"), rootMargin: "160px 0px" });
+    hubCards.forEach(card => storiesPreviewObserver.observe(card));
+  } else {
+    hubCards.forEach(loadHubPreview);
+  }
 }
 function storiesLibrary() {
   refreshCloudStoriesWhenNeeded();
@@ -4178,6 +4561,8 @@ function storiesLibrary() {
           navigateToProfile(userId);
         }
       },
+      onScanProfile: username => openProfileUsername(username),
+      shareExternally,
       toast,
       onClose: () => render(),
     });
@@ -4227,8 +4612,25 @@ function storiesLibrary() {
       },
       openPlacePicker,
       onSyncProfileNote: async text => {
-        if (typeof api.setProfileNote === "function") await api.setProfileNote(text);
-        else if (typeof api.updateProfile === "function") await api.updateProfile({ note: text });
+        const clean = String(text || "").trim().slice(0, 60);
+        if (api.authMode() === "cloud") {
+          const current = await api.loadCloudAccountState();
+          const account = api.me();
+          const displayName = account?.displayName || account?.name;
+          if (current?.profile && account?.username && displayName && account?.email) {
+            await api.updateCloudAccountProfile({
+              username: account.username,
+              displayName,
+              email: account.email,
+              profile: { ...current.profile, profileNote: clean },
+            });
+          }
+        } else {
+          mutate(db => {
+            const meUser = (db.users || []).find(u => u.id === api.me()?.id);
+            if (meUser) meUser.profileNote = clean;
+          });
+        }
       },
       onSendNoteReply: (targetNote, message) => {
         const myId = api.me()?.id;
@@ -4366,22 +4768,6 @@ function auth() {
     }
   };
   $("#signup").onclick = signup;
-  const previewBtn = $("#preview-enter");
-  if (previewBtn) {
-    previewBtn.onclick = async () => {
-      previewBtn.disabled = true;
-      const error = $("#err");
-      if (error) error.textContent = "";
-      try {
-        await api.startPreviewSession();
-        render();
-      } catch (e) {
-        if (error) error.textContent = e.message || "Couldn't sign in right now. Please try again.";
-      } finally {
-        if (previewBtn.isConnected) previewBtn.disabled = false;
-      }
-    };
-  }
 }
 function passwordRecoveryRequest() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ffffff");
@@ -4613,42 +4999,7 @@ function updates() {
   if (openedPost && openedPostIsRelated && isFeedHomePost(openedPost) && !posts.some(post => post.id === openedPost.id)) {
     posts.unshift(openedPost);
   }
-  const homeStoryGroups = homeView === "nearby" ? [] : buildHomeStoryGroups({
-    stories: api.stories(),
-    me,
-    user: id => api.user(id),
-    isStoryActive,
-    canSeeStory: story => api.canSeeStory(story),
-    blocked: (a, b) => api.blocked(a, b),
-    interactionAt: homeStoryInteractionAt,
-  });
-  const homeStoriesMarkup = renderHomeStoryRail(homeStoryGroups, {
-    esc,
-    avatarMarkup: person => profileNavigationAvatarMarkup(person),
-  });
-  const rectangularHomeFeed = homeView === "following" || homeView === "explore";
-  const presenceVisible = api.db().settings?.lastSeen !== "nobody";
-  const activeWindowMs = 4 * 60 * 60 * 1000;
-  const recentChatAuthors = new Set(
-    (api.db().convos || []).flatMap(convo =>
-      (convo.messages || [])
-        .filter(msg => msg?.author && Number(msg.at || msg.created || 0) > Date.now() - activeWindowMs)
-        .map(msg => String(msg.author))
-    )
-  );
-  const homeStoryCarouselMarkup = rectangularHomeFeed
-    ? renderHomeStoryCarousel(homeStoryGroups, {
-        me,
-        esc,
-        avatarMarkup: person => profileNavigationAvatarMarkup(person),
-        isOnline: group => {
-          if (!presenceVisible || !group || group.isMine) return false;
-          if (group.person?.online === true || group.person?.isOnline === true) return true;
-          if (recentChatAuthors.has(String(group.authorId))) return true;
-          return Number(group.latest || 0) > Date.now() - activeWindowMs;
-        },
-      })
-    : "";
+  const rectangularHomeFeed = homeView === "following" || homeView === "explore" || homeView === "close-friends";
   const areas = nearbyAreas();
   const allAreaCount = areas.reduce((sum, area) => sum + area.count, 0);
   const cloudStatus = api.cloudFeedStatus();
@@ -4662,11 +5013,7 @@ function updates() {
   const visibleCloudPosts = api.cloudPosts();
   const cloudEmpty = api.authMode() === "cloud" && !visibleCloudPosts.length
     ? (cloudStatus.loading || (!cloudStatus.loaded && !cloudStatus.error))
-      ? `<div class="feed-loading-skeletons" role="status" aria-label="Loading posts">${Array.from({ length: 2 }, () => `
-          <div class="feed-loading-skeleton-post" aria-hidden="true">
-            <div class="feed-loading-skeleton-author"><i></i><span></span></div>
-            <div class="feed-loading-skeleton-media"></div>
-          </div>`).join("")}</div>`
+      ? `<div class="feed-loading-skeletons" role="status" aria-label="Loading posts"><div class="ot-duo-loader is-page"><span class="ot-duo-loader-stage" aria-hidden="true"><i class="ot-duo-dot is-a"></i><i class="ot-duo-dot is-b"></i></span></div></div>`
       : cloudStatus.error
         ? `<div class="empty" role="status"><p>Couldn’t load online posts.</p><button type="button" id="cloud-feed-retry">Try again</button></div>`
         : null
@@ -4733,50 +5080,21 @@ function updates() {
       ? posts.map(post => homeTimelinePostCard(post)).join("") || cloudEmpty || homeEmpty
       : posts.map((post, index) => postCard(post, "main") + (index === 2 && posts.length >= 4 ? `<div class="ev-feed-slot" id="ev-feed-slot" data-ev-slot data-managed-slot></div>` : "")).join("") || cloudEmpty || homeEmpty;
       shell(`<section class="screen on home-screen" data-places-view="${homeView === "nearby"}" data-rectangle-feed="${rectangularHomeFeed}" data-home-reference-feed="${rectangularHomeFeed}" data-scroll-context="home:${homeView}:${homeTopic}">
-        <div class="feed" id="feed" data-scroll-preserve="home-feed">${rectangularHomeFeed ? `<div class="home-story-audio-header">${homeStoryCarouselMarkup}</div>` : ""}${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
+        <div class="feed" id="feed" data-scroll-preserve="home-feed">${feedContent}${homeView === "nearby" ? "" : cloudFeedPager}</div>
     ${homeView === "nearby" ? "" : `<header class="home-discovery-header">
       <div class="home-primary-row">
-        ${rectangularHomeFeed ? "" : homeStoriesMarkup}
         <nav class="home-view-tabs" role="tablist" aria-label="Home feed views">
            ${HOME_VIEWS.map(view => `<button type="button" role="tab" class="home-view-tab ${homeView === view.id ? "on" : ""}" data-home-view="${view.id}" aria-selected="${homeView === view.id}" title="${view.label}">${view.label}</button>`).join("")}
          </nav>
         <span class="home-header-actions">
+          <button class="icon home-camera-button" id="create-open" type="button" aria-label="Create" title="Create" data-testid="button-nav-create">${ic.navCamera}</button>
           <button class="icon home-notifications-button" id="notifications-open" aria-label="Notifications" title="Notifications">${ic.bell}${notificationBadgeMarkup(unreadNotificationCount(accountNotifications(), api.db().requests, api.db().friendRequests, me.id))}</button>
-          <button class="icon home-profile-shortcut" type="button" data-tab="profile" aria-label="Your profile" title="Your profile" data-testid="button-home-profile">${ic.friends}</button>
         </span>
       </div>
     </header>`}
   </section>`);
   syncLiveRadioMount(null, liveRadioCallbacks(), liveRadioScreenKey());
   const feedScroller = $("#feed");
-  const bindHomeStoryRail = () => {
-    app.querySelectorAll("[data-home-story-group]").forEach(button => {
-      button.onclick = event => {
-        event.stopPropagation();
-        openPersonAvatar(button.dataset.homeStoryGroup || "", { source: "home" });
-      };
-    });
-    app.querySelectorAll("[data-home-story-create]").forEach(button => {
-      button.onclick = event => {
-        event.stopPropagation();
-        openUniversalCreation({ destination: "story", startCamera: true });
-      };
-    });
-    app.querySelectorAll("[data-home-story-carousel-open]").forEach(button => {
-      button.onclick = event => {
-        event.stopPropagation();
-        const authorId = button.dataset.homeStoryCarouselOpen || "";
-        if (authorId) openStory(authorId, null, { source: "home" });
-      };
-    });
-    app.querySelectorAll("[data-stories-map]").forEach(button => {
-      button.onclick = event => {
-        event.stopPropagation();
-        openUnifiedPlacesFor(null);
-      };
-    });
-  };
-  bindHomeStoryRail();
   if (rectangularHomeFeed) {
     app.querySelectorAll("[data-home-feed-search]").forEach(button => {
       button.onclick = () => navigateMainSection("search");
@@ -4848,10 +5166,6 @@ function updates() {
   });
   app.querySelectorAll("[data-home-view]").forEach(button => button.onclick = () => {
     const nextView = button.dataset.homeView;
-    if (nextView === "nearby") {
-      openUnifiedPlacesFor(null);
-      return;
-    }
     homeView = nextView;
     selectedPlace = null;
     placesMapVisible = true;
@@ -4867,7 +5181,6 @@ function updates() {
   bindPosts();
   bindPlacesActions();
   if (homeView !== "nearby") {
-    preloadStoryRailMedia(homeStoryGroups, { count: 4 });
     if (feedScroller && posts.length) {
       feedPredictivePreloadCleanup = observeFeedPredictivePreload(feedScroller, posts, { ahead: 4 });
     }
@@ -5102,18 +5415,33 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
   const likeCount = Number.isFinite(p.likeCount) ? p.likeCount : p.likes.length;
   const saved = p.saves.includes(me.id);
   const saveCount = Number.isFinite(p.saveCount) ? p.saveCount : p.saves.length;
-  const repostFaces = p.cloud
-    ? renderRepostAffordance(p, { esc, confirming: isRepostConfirmationActive(p.id) })
-    : "";
   const following = me.following.includes(u.id) || u.id === me.id;
   const caption = String(p.caption || "");
   const longCaption = caption.length > 120;
   const captionOpen = !!expandedCaptions[p.id];
   const postMedia = profilePostMedia(p);
   const renderKind = postMedia.length ? p.kind : "text";
+  const viewerSourcePost = audioSource(p);
+  const viewerSourceOwner = viewerSourcePost
+    ? (api.user(viewerSourcePost.author) || viewerSourcePost.authorProfile || null)
+    : null;
+  const repostFaces = [
+    renderTwitterRepostAttribution(p, {
+      esc,
+      account: api,
+      repostIcon: ic.repost,
+      surface: renderKind === "text" ? "light" : "overlay",
+    }),
+    renderTwitterFromAttribution({
+      sourceOwner: viewerSourceOwner,
+      authorId: u.id,
+      esc,
+      surface: renderKind === "text" ? "light" : "overlay",
+    }),
+  ].filter(Boolean).join("");
   const moreButton = longCaption ? `<button type="button" class="caption-more" data-caption-toggle="${esc(p.id)}" aria-expanded="${captionOpen}">${captionOpen ? "See less" : "See more"}</button>` : "";
   const threadAffordance = p.cloud && p.threadId && ["main", "detail"].includes(surface) && !mediaViewer
-    ? `<button type="button" class="post-thread-affordance" data-thread-open="${esc(p.id)}" aria-label="View thread, post ${Number(p.threadPosition || 0) + 1}">${ic.messageCircle || ic.comment}<span>View thread · Part ${Number(p.threadPosition || 0) + 1}</span></button>`
+    ? `<button type="button" class="post-thread-affordance" data-thread-open="${esc(p.id)}" aria-label="View full post, part ${Number(p.threadPosition || 0) + 1}">${ic.messageCircle || ic.comment}<span>View post · Part ${Number(p.threadPosition || 0) + 1}</span></button>`
     : "";
   const captionMarkup = renderKind !== "text" && caption
     ? `<div class="cap ${longCaption && !captionOpen ? "is-collapsed" : longCaption ? "is-expanded" : ""}" data-caption-content="${esc(p.id)}">${renderMentionText(caption)}</div>${moreButton}`
@@ -5232,8 +5560,8 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
       : ["home-foryou", "explore"].includes(viewerSource)
         ? "Inspired by your recent activity"
         : `Post by @${viewerAuthorHandle}`;
-    const useOfficialVideoRail = !communityPostContext && renderKind !== "text" && (mediaViewer || surface === "main" || (placesViewer && viewerMediaIsVideo));
-    const mediaOptionsMenu = !communityPostContext && renderKind !== "text" && surface === "detail"
+    const useOfficialVideoRail = renderKind !== "text";
+    const mediaOptionsMenu = renderKind !== "text" && surface === "detail"
       ? renderPostActionsMenu({
           postId: p.id,
           archived: p.archivedAt != null,
@@ -5275,8 +5603,29 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
        .filter(Boolean)
        .map(tag => tag.replace(/^#/, ""));
      const viewerCaptionTerms = String(p.caption || "").replace(/#/g, "").split(/\s+/).filter(Boolean).slice(0, 4).join(" ");
-     const viewerSearchTerms = [viewerPlaceLabel, ...viewerPostTags].filter(Boolean).join(" ").slice(0, 42) || viewerCaptionTerms;
+     const viewerSearchTerms = [viewerPlaceLabel, ...viewerPostTags].filter(Boolean).join(" ").slice(0, 42) || viewerCaptionTerms || u.name || u.username || "";
      const viewerSearchLabel = viewerSearchTerms ? `Search · ${viewerSearchTerms}` : "Search";
+     const viewerAuthorAvatarMarkup = u.avatar
+       ? `<img ${profileMediaSource(u.avatar)} alt="" loading="lazy" decoding="async" />`
+       : `<span aria-hidden="true">${esc(String(u.name || u.username || "O").trim().slice(0, 1).toUpperCase() || "O")}</span>`;
+     const viewerRailAvatar = renderRailCreatorAvatar({
+       authorId: u.id,
+       authorName: u.name || u.username,
+       avatarMarkup: viewerAuthorAvatarMarkup,
+       canFollow: Boolean(u.id && !following),
+       liveAvatarId: u.cloudAccountId || u.id,
+       esc,
+     });
+     const soundTitle = audioTitle(p);
+     const soundLine = /^original audio(?:\s*[·-]\s*)?@?/i.test(soundTitle)
+       ? soundTitle.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "original sound - ")
+       : soundTitle;
+     const viewerSoundTile = renderSoundTile({
+       postId: p.id,
+       avatarHtml: viewerSoundArt,
+       label: `Sound & Remix options: ${soundLine}`,
+       esc,
+     });
      const viewerOfficialRail = useOfficialVideoRail
        ? `<aside class="ot-video-official-rail ot-viewer-rail" aria-label="Post actions">
            ${renderFacepopsStack({
@@ -5285,25 +5634,16 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
              avatars: viewerFacepopAvatars,
              esc,
            })}
+           ${viewerRailAvatar}
            <button type="button" class="act ot-rail-btn${liked ? " on" : ""}" data-like="${esc(p.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${OFFICIAL_VIDEO_ICONS.heart}${viewerCanSeeLikeCount ? `<span class="act-count" data-like-count="${esc(p.id)}">${fmt(likeCount)}</span>` : ""}</button>
            <button type="button" class="act ot-rail-btn" data-comment="${esc(p.id)}" aria-label="Comments">${OFFICIAL_VIDEO_ICONS.comment}<span class="act-count">${fmt(viewerCommentCount)}</span></button>
            <button type="button" class="act ot-rail-btn${saved ? " on" : ""}" data-save="${esc(p.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${OFFICIAL_VIDEO_ICONS.bookmark}<span class="act-count">${fmt(saveCount)}</span></button>
-           <button type="button" class="act ot-rail-btn" data-share="${esc(p.id)}" aria-label="Share post">${OFFICIAL_VIDEO_ICONS.share}</button>
-           <button type="button" class="act ot-rail-btn" data-home-camera-post="${esc(p.id)}" aria-label="Shoot with camera or sound">${OFFICIAL_VIDEO_ICONS.camera}</button>
+           <button type="button" class="act ot-rail-btn" data-share="${esc(p.id)}" aria-label="Share post">${OFFICIAL_VIDEO_ICONS.share}${communityRepostCount > 0 ? `<span class="act-count">${fmt(communityRepostCount)}</span>` : ""}</button>
+           ${viewerSoundTile}
          </aside>`
        : "";
      const mediaViewerControls = useOfficialVideoRail
        ? viewerOfficialRail
-       : unifiedMediaActions && (mediaViewer || surface === "main")
-       ? `<div class="post-viewer-media-controls">
-           <button type="button" class="post-viewer-media-prompt" data-post-viewer-comment-prompt="${esc(p.id)}" aria-label="Say something">
-             <span class="post-viewer-composer-pencil" aria-hidden="true">${ic.compose}</span><span>Say something</span>
-           </button>
-           <div class="media-action-row">
-            ${!homeMediaViewer && viewerMediaIsVideo ? `<button type="button" class="soundbar-toggle media-action-sound-toggle" data-feed-sound-toggle="${esc(p.id)}" aria-label="${muted ? "Turn sound on" : "Mute sound"}" aria-pressed="${!muted}">${feedSoundGlyph(muted)}</button>` : ""}
-             ${actions}
-           </div>
-         </div>`
        : `<div class="rail">
            ${(rawCarousel ? selectedIsVideo : p.kind === "video") ? `<button type="button" class="soundbar-toggle rail-sound-toggle" data-feed-sound-toggle="${esc(p.id)}" aria-label="${muted ? "Turn sound on" : "Mute sound"}" aria-pressed="${!muted}">${feedSoundGlyph(muted)}</button>` : ""}
            ${actions}
@@ -5319,90 +5659,39 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
           return `<button type="button" class="post-photo-tag-bubble" data-profile="${esc(taggedProfileId)}" style="left:${Number(tag.x) * 100}%;top:${Number(tag.y) * 100}%" aria-label="Open @${esc(person.username || "member")}'s profile">@${esc(person.username || "member")}</button>`;
         }).join("")}</div>`
       : "";
-    const acceptedCollaborators = (p.collaborators || []).filter(item => item.status === "accepted" && item.user?.username);
-    const firstCollaborator = acceptedCollaborators[0];
-    const collaboratorByline = acceptedCollaborators.length
-      ? `<div class="post-collaborator-byline is-interactive" role="button" tabindex="0" data-open-collaborators="${esc(p.id)}" aria-label="@${esc(u.username || u.name)} and ${acceptedCollaborators.length} ${acceptedCollaborators.length === 1 ? "other" : "others"}">
-          <span class="post-collaborator-avatars">
-            <button type="button" data-open-collaborators="${esc(p.id)}" aria-label="View collaborators for @${esc(u.username || "member")}'s post"><img ${profileMediaSource(u.avatar || "")} alt="" /></button>
-            <img ${profileMediaSource(api.user(firstCollaborator.user.id)?.avatar || firstCollaborator.user.avatar || "")} alt="" />
-          </span>
-          <span class="post-collaborator-copy"><button type="button" data-open-collaborators="${esc(p.id)}">@${esc(u.username || u.name)}</button><span>and ${acceptedCollaborators.length} ${acceptedCollaborators.length === 1 ? "other" : "others"}</span></span>
-        </div>`
-      : "";
-    const soundTitle = audioTitle(p);
-    const soundLine = /^original audio(?:\s*[·-]\s*)?@?/i.test(soundTitle)
-      ? soundTitle.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "Original Sound - ")
-      : soundTitle;
+    const viewerCollabPill = renderCollaboratorsByline({
+      post: p,
+      author: u,
+      api,
+      esc,
+      mediaSource: profileMediaSource,
+    });
     const viewerBottomDock = useOfficialVideoRail
-      ? `<div class="ot-bottom-dock ${mediaViewer ? "ot-viewer-bottom-dock" : "ot-home-bottom-dock"}">
-          <div class="ot-dock-row ot-dock-row-search">
-            <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(viewerSearchLabel)}">
-              ${ic.search}<span>${esc(viewerSearchLabel)}</span>${ic.chevronRight}
-            </button>
-            <div class="ot-dock-right-slot">${mediaOptionsMenu}</div>
-          </div>
-          <div class="ot-dock-row ot-dock-row-sound">
-            <button type="button" class="home-reference-sound-line" data-audio-open="${esc(p.id)}" aria-label="Sound and remix options: ${esc(soundLine)}">
-              <span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLine)}</span>
-            </button>
-            <div class="ot-dock-right-slot">${renderSoundTile({
-              postId: p.id,
-              avatarHtml: viewerSoundArt,
-              label: `Sound & Remix options: ${soundLine}`,
-              esc,
-            })}</div>
+      ? `<div class="ot-bottom-dock ${mediaViewer ? "ot-viewer-bottom-dock" : "ot-home-bottom-dock"} ot-immersive-search-dock">
+          <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(viewerSearchLabel)}">
+            ${ic.search}<span>${esc(viewerSearchLabel)}</span>
+          </button>
+          <div class="ot-immersive-search-dock-right">
+            ${mediaOptionsMenu}
+            <span class="ot-immersive-search-dock-chevron" aria-hidden="true">${ic.chevronRight}</span>
           </div>
         </div>`
       : "";
-    const homeViewerCreatorMarkup = homeMediaViewer
-      ? (collaboratorByline
-          ? `<div class="home-viewer-creator-row">${collaboratorByline}</div>`
-          : `<div class="home-viewer-creator-row">
-              <button type="button" class="home-viewer-creator-avatar" data-avatar-profile="${esc(u.id)}" aria-label="Open @${esc(u.username || "member")}'s profile"><img ${profileMediaSource(u.avatar || "")} alt="" /></button>
-              <div class="home-viewer-creator-copy">
-                <div class="home-viewer-creator-name"><button type="button" class="feed-author-name" data-profile="${esc(u.id)}">${esc(u.name)}</button>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)}</div>
-                ${u.username ? `<span class="home-viewer-creator-handle">@${esc(u.username)}</span>` : ""}
-              </div>
-            </div>`)
-      : "";
-    const rawSoundCreatedAt = homeViewerAudioSource?.createdAt ?? p.createdAt;
-    let sourceCreatedAt = Number(rawSoundCreatedAt) || Date.parse(rawSoundCreatedAt || "");
-    if (Number.isFinite(sourceCreatedAt) && sourceCreatedAt > 0 && sourceCreatedAt < 1_000_000_000_000) {
-      sourceCreatedAt *= 1000;
-    }
-    const soundIsNew = homeMediaViewer && Number.isFinite(sourceCreatedAt) &&
-      Date.now() >= sourceCreatedAt && Date.now() - sourceCreatedAt <= 7 * 24 * 60 * 60 * 1000;
     const viewerSoundbar = useOfficialVideoRail
       ? ""
-      : homeMediaViewer && viewerMediaIsVideo
-        ? `<div class="soundbar home-viewer-soundbar">
-            <div class="home-viewer-sound-chips">
-              ${soundIsNew ? `<span class="home-viewer-new-chip">New</span>` : ""}
-              <button type="button" class="home-viewer-audio-chip" data-audio-open="${esc(p.id)}" aria-label="Open sound details: ${esc(soundLine)}">
-                <span class="home-viewer-audio-chip-icon" aria-hidden="true">${ic.play}</span>
-                <span class="soundbar-copy">${esc(soundLine)}</span>
-              </button>
-            </div>
-          </div>`
-        : `<div class="soundbar">
-            <button type="button" class="soundbar-main" data-audio-open="${esc(p.id)}" aria-label="Open sound details: ${esc(soundLine)}">
-              <span class="soundbar-note" aria-hidden="true">♫</span>
-              <span class="soundbar-copy">${esc(soundLine)}</span>
-            </button>
-          </div>`;
-    const homeViewerSoundControls = !useOfficialVideoRail && homeMediaViewer && viewerMediaIsVideo
-      ? `<div class="home-viewer-sound-actions">
-          <button type="button" class="home-viewer-use-sound" data-audio-action="use" data-audio-post="${esc(p.id)}" aria-label="${homeViewerCanReuseAudio ? "Use this sound" : "This sound is unavailable for reuse"}"${homeViewerCanReuseAudio ? "" : " disabled"}>
-            ${ic.camera}<span>Use this sound</span>
+      : `<div class="soundbar">
+          <button type="button" class="soundbar-main" data-audio-open="${esc(p.id)}" aria-label="Open sound details: ${esc(soundLine)}">
+            <span class="soundbar-note" aria-hidden="true">♫</span>
+            <span class="soundbar-copy">${esc(soundLine)}</span>
           </button>
-          <button type="button" class="home-viewer-sound-creator" data-audio-open="${esc(p.id)}" aria-label="Open sound details for ${esc(homeViewerAudioOwner.name || homeViewerAudioOwner.username || "creator")}">
-            ${homeViewerAudioOwner.avatar ? `<img ${profileMediaSource(homeViewerAudioOwner.avatar)} alt="" />` : `<span aria-hidden="true">${esc((homeViewerAudioOwner.name || homeViewerAudioOwner.username || "O").trim().charAt(0).toUpperCase())}</span>`}
-          </button>
-        </div>`
+        </div>`;
+    const viewerRepostChip = useOfficialVideoRail
+      ? `<button type="button" class="ot-repost-pill${communityReposted ? " is-active" : ""}" data-repost="${esc(p.id)}" aria-pressed="${communityReposted}" aria-label="${communityReposted ? "Remove repost" : "Repost to followers"}">${ic.repost}<span>${communityReposted ? "Reposted" : "Repost to followers"}</span></button>`
       : "";
-    const immersiveFeed = surface === "main" || mediaViewer;
-    return `<article class="clip ${communityPostContext ? "community-media-exempt " : ""}${viewer && !p.creativeProject ? "post-detail" : ""}" data-id="${p.id}">${media}<div class="shade"></div>${photoTagLayer}
+    const viewerSoundInline = useOfficialVideoRail
+      ? `<button type="button" class="ot-immersive-sound-line" data-audio-open="${esc(p.id)}" aria-label="Sound and remix options: ${esc(soundLine)}"><span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLine)}</span></button>`
+      : "";
+    return `<article class="clip ${renderKind === "text" ? "is-text-post " : ""}${viewer && !p.creativeProject ? "post-detail" : ""}" data-id="${p.id}">${media}<div class="shade"></div>${photoTagLayer}
       ${renderKind === "video" ? `<button type="button" class="clip-float-control" data-video-float="${esc(p.id)}" aria-label="Continue video in a floating player" title="Continue video in a floating player">${videoFloatIcon}</button>` : ""}
     ${mediaViewerControls}
     ${useOfficialVideoRail ? "" : mediaOptionsMenu}
@@ -5410,25 +5699,30 @@ function postCard(p, surface = "main", { mediaViewer = false } = {}) {
     <div class="meta" tabindex="0" aria-label="Post details">
         ${placesViewer
           ? `${repostFaces}
-             ${collaboratorByline || `<div class="handle"><button type="button" class="feed-author-name post-viewer-place-creator" id="post-viewer-profile" aria-label="Open ${esc(u.name)}'s profile">${esc(u.name)}</button></div>`}
+             ${viewerRepostChip}
+             <div class="ot-immersive-author-row">
+               <button type="button" class="ot-immersive-author-btn feed-author-name post-viewer-place-creator" id="post-viewer-profile" data-profile="${esc(u.id)}" aria-label="Open ${esc(u.name)}'s profile"><span class="ot-immersive-author-name">${esc(u.name)}</span>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)}</button>
+               ${viewerCollabPill}
+             </div>
              ${captionMarkup}
              ${placeViewerChip}
              ${placeViewerRating}
-             ${searchInsight}`
+             ${searchInsight}
+             ${viewerSoundInline}`
            : `${repostFaces}
               ${postPlaceCard(p, { videoOverlay: renderKind !== "text" })}
               ${searchInsight}
-                 ${immersiveFeed
-                   ? homeViewerCreatorMarkup || collaboratorByline || `<div class="handle feed-author-handle-main"><button type="button" class="feed-author-name" data-profile="${esc(u.id)}">${esc(u.name)}</button></div>`
-                  : collaboratorByline
-                    ? `${collaboratorByline} ${feedFollowButton({author:u,me:api.me(),following,requests:api.db().requests,className:"followpill",esc})}`
-                    : `<div class="handle"><button type="button" class="feed-author-avatar" data-avatar-profile="${esc(u.id)}" aria-label="Open @${esc(u.username)}'s story or profile"><img src="${esc(u.avatar || "")}" alt="" class="avatar" /></button><button type="button" class="feed-author-name" data-profile="${esc(u.id)}">${esc(u.name)}</button>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)} ${feedFollowButton({author:u,me:api.me(),following,requests:api.db().requests,className:"followpill",esc})}</div>`}
-             ${captionMarkup}
-             ${!communityPostContext && String(p.caption || p.text || "").trim() ? renderInlineTranslateControl({ id: `viewer-${p.id}`, text: String(p.caption || p.text || "").trim(), surface: "overlay", label: "Translate post" }) : ""}
-             ${p.creativeProject ? creativeAttribution(p, esc) : ""}`}
+              ${viewerRepostChip}
+              <div class="ot-immersive-author-row">
+                <button type="button" class="ot-immersive-author-btn feed-author-name" data-profile="${esc(u.id)}" aria-label="Open ${esc(u.name)}'s profile"><span class="ot-immersive-author-name">${esc(u.name)}</span>${blueBadgeMarkup(u.cloudAccountId || u.id, esc)}</button>
+                ${viewerCollabPill}
+              </div>
+              ${captionMarkup}
+              ${String(p.caption || p.text || "").trim() ? renderInlineTranslateControl({ id: `viewer-${p.id}`, text: String(p.caption || p.text || "").trim(), surface: "overlay", label: "Translate post" }) : ""}
+              ${p.creativeProject ? creativeAttribution(p, esc) : ""}
+              ${viewerSoundInline}`}
     </div>
      ${viewerSoundbar}
-     ${homeViewerSoundControls}
      ${viewerBottomDock}
   </article>`;
 }
@@ -5488,7 +5782,7 @@ function rail(p, liked, saved) {
     <button class="act ${liked ? "on" : ""}" data-like="${p.id}" aria-label="Like post" aria-pressed="${liked}">${liked ? ic.mediaHeartOn : ic.mediaHeart}${fmt(p.likes.length)}</button>
     <button class="act" data-comment="${p.id}" aria-label="Comments">${ic.mediaComment}${fmt(p.comments.length)}</button>
     <button class="act ${saved ? "on" : ""}" data-save="${p.id}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${saved ? ic.mediaBookmarkOn : ic.mediaBookmark}<span class="act-count">${fmt(p.saves.length)}</span></button>
-    <button type="button" class="rail-avatar" data-avatar-profile="${esc(p.author)}" aria-label="Open author's story or profile"><img class="avatar" ${profileMediaSource(api.user(p.author)?.avatar || "")} alt="" /></button>
+    <button type="button" class="rail-avatar" data-avatar-profile="${esc(p.author)}" aria-label="Open author's story or profile"><img class="avatar" ${avatarMediaSource(api.user(p.author)?.avatar)} alt="" /></button>
   </div>`;
 }
 function bindPostDeleteActions(root = app, { onDeleted } = {}) {
@@ -5941,7 +6235,6 @@ window.addEventListener("resize", measureHomeCaptions, { passive: true });
 function bindPosts({ observe = true } = {}) {
   bindCommunityTextPostOpen();
   bindInlineTranslations(app, { esc, toast });
-  mountRepostAffordances(app);
   bindVideoSearchInsights();
   app.querySelectorAll("article.clip").forEach(element=>{
     if(element.querySelector("video"))return;
@@ -6726,10 +7019,6 @@ function clearRepostConfirmation(id) {
 function finishRepostConfirmation(id, confirmation) {
   if (pendingRepostConfirmations.get(id) !== confirmation) return;
   pendingRepostConfirmations.delete(id);
-  document.querySelectorAll(".rp-aff").forEach(affordance => {
-    if (affordance.dataset.rpPost !== id) return;
-    affordance.querySelector('.rp-confirmation[role="status"]')?.remove();
-  });
 }
 function showRepostConfirmation(id, ownerId) {
   clearRepostConfirmation(id);
@@ -6791,6 +7080,32 @@ function comments(id, focusedCommentId = "") {
   let actionLayer = null;
   let mentionCleanup = () => {};
   const expandedReplies = new Set();
+  const openFeedbackCommentIds = new Set();
+  const COMMENT_FEEDBACK_STORAGE_KEY = "oldtime_comment_feedback_v1";
+  const COMMENT_FEEDBACK_REASONS = [
+    "Disagree with the opinion",
+    "Unwanted",
+    "Repeated spam",
+    "Suspected marketing",
+    "Clickbait",
+    "Inappropriate content",
+  ];
+  const COMMENT_DISLIKE_IDLE_SVG = `<svg class="ot-dislike-face-svg is-idle" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M7.6 10.1c.6.85 1.85.85 2.45 0M13.95 10.1c.6.85 1.85.85 2.45 0M9.3 15.1h5.4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const COMMENT_DISLIKE_ACTIVE_SVG = `<svg class="ot-dislike-face-svg is-active" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#f5823d"/><path d="M7.5 10.1c.65.95 2.05.95 2.7 0M13.8 10.1c.65.95 2.05.95 2.7 0" fill="none" stroke="#5a2608" stroke-width="2" stroke-linecap="round"/><path d="M8.8 15.8c1.9-1.55 4.5-1.55 6.4 0" fill="none" stroke="#5a2608" stroke-width="2.05" stroke-linecap="round"/></svg>`;
+  const COMMENT_SPINNER_HTML = `<div class="comment-loading-spinner" role="status" aria-label="Loading comments"><span class="comment-spinner-wheel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>`;
+  const readCommentFeedbackMap = () => {
+    try {
+      const raw = localStorage.getItem(COMMENT_FEEDBACK_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  };
+  const writeCommentFeedbackMap = map => {
+    try { localStorage.setItem(COMMENT_FEEDBACK_STORAGE_KEY, JSON.stringify(map)); } catch {}
+  };
+  const commentFeedbackKey = commentId => `${id}:${commentId}`;
+  const commentFeedbackMap = readCommentFeedbackMap();
+  let facepopsCollapsed = false;
   const totalCount = comments => comments.reduce((total, comment) => total + 1 + totalCount(comment.replies || []), 0);
   const commentTimeLabel = value => {
     if (value == null || value === "") return "";
@@ -6799,6 +7114,28 @@ function comments(id, focusedCommentId = "") {
     if (!Number.isFinite(timestamp)) return "";
     const label = ago(timestamp);
     return label === "now" ? label : `${label} ago`;
+  };
+  const renderPostPreviewStage = post => {
+    if (!post) return "";
+    const postAuthor = api.user(post.author) || { username: "member", name: "Member", avatar: "" };
+    const postMedia = profilePostMedia(post);
+    const rawPoster = post.mediaPosters?.[0];
+    const safePoster = post.kind === "video" && rawPoster && !isDefaultAvatarMediaReference(rawPoster) ? rawPoster : "";
+    const mediaRef = post.profileCoverUri || safePoster || postMedia[0] || "";
+    const isVideoNoPoster = post.kind === "video" && !safePoster && !post.profileCoverUri && Boolean(postMedia[0]);
+    const captionText = String(post.caption || post.text || "").trim();
+    const thumbMarkup = mediaRef
+      ? isVideoNoPoster
+        ? `<video ${profileMediaSource(mediaRef)} muted playsinline preload="metadata"></video>`
+        : `<img ${profileMediaSource(mediaRef)} alt="" loading="lazy" decoding="async" />`
+      : `<img ${avatarMediaSource(postAuthor.avatar)} alt="" loading="lazy" decoding="async" />`;
+    return `<div class="comment-post-stage">
+      <div class="comment-post-thumb ${post.kind === "video" ? "is-video" : ""}">${thumbMarkup}${post.kind === "video" ? `<span class="comment-post-thumb-play" aria-hidden="true">${ic.play}</span>` : ""}</div>
+      <div class="comment-post-meta">
+        <div class="comment-post-author-row"><b>${esc(postAuthor.name || postAuthor.username)}</b><span>@${esc(postAuthor.username || "member")}</span></div>
+        ${captionText ? `<p class="comment-post-caption">${esc(captionText)}</p>` : `<p class="comment-post-caption is-muted">Tap a FacePop or join the conversation below</p>`}
+      </div>
+    </div>`;
   };
   let pendingPhoto = null;
   const clearPendingPhoto = () => {
@@ -6954,8 +7291,16 @@ function comments(id, focusedCommentId = "") {
     const commentsEnabled = post.commentsEnabled !== false;
     const list = $("#clist", sheet);
     const facepopSlot = $("#facepop-strip-slot", sheet);
+    const facepopCount = getPostFacepops(id).length;
+    const facepopToggleBtn = $("[data-facepop-toggle]", sheet);
+    if (facepopToggleBtn) {
+      facepopToggleBtn.classList.toggle("is-collapsed", facepopsCollapsed);
+      facepopToggleBtn.setAttribute("aria-expanded", String(!facepopsCollapsed));
+      facepopToggleBtn.innerHTML = `<span class="comment-fp-toggle-dot" aria-hidden="true"></span><span>FacePops${facepopCount ? ` · ${facepopCount}` : ""}</span>`;
+    }
     if (facepopSlot) {
-      facepopSlot.innerHTML = renderFacepopStrip({ postId: id, esc, canAdd: commentsEnabled });
+      facepopSlot.hidden = facepopsCollapsed;
+      facepopSlot.innerHTML = facepopsCollapsed ? "" : renderFacepopStrip({ postId: id, esc, canAdd: commentsEnabled });
       facepopSlot.querySelector("[data-facepop-add]")?.addEventListener("click", () => launchFacepopCapture("😂"));
       facepopSlot.querySelectorAll("[data-facepop-open]").forEach(btn => {
         btn.onclick = () => {
@@ -6976,7 +7321,10 @@ function comments(id, focusedCommentId = "") {
     const visibleComments = [...(post.comments || [])]
       .sort((a, b) => (b.created || 0) - (a.created || 0));
     const count = Math.max(totalCount(post.comments || []), Number(post.commentCount) || 0);
-    $("#comment-count", sheet).textContent = `${count} ${count === 1 ? "comment" : "comments"}`;
+    const headerCountEl = $("#comment-count", sheet);
+    if (headerCountEl) headerCountEl.textContent = `${fmt(count)} comment(s)`;
+    const sectionCountEl = $("#comment-section-count", sheet);
+    if (sectionCountEl) sectionCountEl.textContent = fmt(count);
     app.querySelectorAll("[data-comment]").forEach(button => {
       if (button.dataset.comment !== id) return;
       const label = button.querySelector("span");
@@ -6989,7 +7337,9 @@ function comments(id, focusedCommentId = "") {
       const replyCount = totalCount(replies);
       const expanded = expandedReplies.has(comment.id);
       const liked = (comment.likes || []).includes(api.me().id);
-      const disliked = (comment.dislikes || []).includes(api.me().id);
+      const savedFeedbackReason = commentFeedbackMap[commentFeedbackKey(comment.id)] || "";
+      const disliked = (comment.dislikes || []).includes(api.me().id) || openFeedbackCommentIds.has(comment.id) || Boolean(savedFeedbackReason);
+      const showFeedbackGrid = openFeedbackCommentIds.has(comment.id);
       const parsedComment = extractCommentAttachment(comment.body);
       const displayCommentBody = parsedComment.body;
       const commentPhoto = comment.attachment || parsedComment.attachment;
@@ -7000,7 +7350,7 @@ function comments(id, focusedCommentId = "") {
         const displayReplyBody = parsedReply.body;
         const replyPhoto = reply.attachment || parsedReply.attachment;
         return `<div class="comment-reply ${reply.id === enteringCommentId ? "comment-item-entering" : ""}" id="reply-${esc(reply.id)}">
-          <img ${profileMediaSource(replyAuthor.avatar)} alt="" class="comment-reply-avatar" />
+          <img ${avatarMediaSource(replyAuthor.avatar)} alt="" class="comment-reply-avatar" />
           <div class="comment-reply-content">
             <div class="comment-reply-meta"><b>@${esc(replyAuthor.username)}</b><time class="comment-date">${esc(commentTimeLabel(reply.created))}</time></div>
             ${displayReplyBody ? `<span>${renderRichTextWithStickers(displayReplyBody, chunk => renderMentionText(chunk), { singleSize: "comment" })}</span>` : ""}
@@ -7011,8 +7361,21 @@ function comments(id, focusedCommentId = "") {
         </div>`;
       };
       const replyMarkup = replies.map(renderReply).join("");
+      const feedbackPanelMarkup = showFeedbackGrid
+        ? `<div class="comment-feedback-grid" role="group" aria-label="Tell us why you disliked this comment">
+            ${COMMENT_FEEDBACK_REASONS.map(reason => `<button type="button" class="comment-feedback-option ${savedFeedbackReason === reason ? "is-selected" : ""}" data-cfeedback-reason="${esc(comment.id)}" data-reason="${esc(reason)}">${esc(reason)}</button>`).join("")}
+          </div>`
+        : savedFeedbackReason
+          ? `<div class="comment-feedback-noted" role="status">
+              <span>Feedback noted · <b>${esc(savedFeedbackReason)}</b></span>
+              <span class="comment-feedback-noted-actions">
+                <button type="button" data-cfeedback-change="${esc(comment.id)}">Change</button>
+                <button type="button" data-cfeedback-undo="${esc(comment.id)}">Undo</button>
+              </span>
+            </div>`
+          : "";
       return `<article class="comment-item official-comment-item ${replyCount ? "has-replies" : ""} ${comment.id === enteringCommentId ? "comment-item-entering" : ""}" id="comment-${esc(comment.id)}">
-        <img class="comment-avatar" ${profileMediaSource(author.avatar)} alt="" loading="lazy" />
+        <img class="comment-avatar" ${avatarMediaSource(author.avatar)} alt="" loading="lazy" />
         <div class="comment-content">
           <div class="comment-meta">
             <div class="comment-author-line"><b>${esc(author.name || author.username)}${blueBadgeMarkup(author.cloudAccountId || author.id, esc)}</b><time class="comment-date">${esc(commentTimeLabel(comment.created))}</time></div>
@@ -7025,14 +7388,15 @@ function comments(id, focusedCommentId = "") {
             <button type="button" class="comment-more" data-cmore="${esc(comment.id)}" aria-label="Comment actions">${ic.more}</button>
             <span class="comment-votes">
                <button type="button" class="comment-vote ${liked ? "on" : ""}" data-clike="${esc(comment.id)}" aria-label="${liked ? "Unlike" : "Like"} comment" aria-pressed="${liked}">${liked ? ic.heartOn : ic.heart}<small>${(comment.likes || []).length || ""}</small></button>
-               <button type="button" class="comment-vote ${disliked ? "on" : ""}" data-cdislike="${esc(comment.id)}" aria-label="${disliked ? "Remove dislike" : "Dislike"} comment" aria-pressed="${disliked}">${ic.thumbDown}</button>
+               <button type="button" class="comment-vote comment-vote-dislike ${disliked ? "on" : ""}" data-cdislike="${esc(comment.id)}" aria-label="${disliked ? "Remove dislike" : "Dislike comment and give feedback"}" aria-pressed="${disliked}">${disliked ? COMMENT_DISLIKE_ACTIVE_SVG : COMMENT_DISLIKE_IDLE_SVG}</button>
             </span>
           </div>
+          ${feedbackPanelMarkup}
           ${replyCount ? `<button type="button" class="comment-view-replies" data-toggle-replies="${esc(comment.id)}" aria-label="${expanded ? "Hide" : "View"} ${replyCount} ${replyCount === 1 ? "reply" : "replies"}" aria-expanded="${expanded}"><span>${expanded ? "Hide replies" : `View ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}</span>${expanded ? ic.up : ic.down}</button>` : ""}
           ${expanded ? `<div class="comment-replies">${replyMarkup}</div>` : ""}
         </div>
       </article>`;
-    }).join("") || `<div class="comment-empty">${loadingComments ? "Loading comments…" : commentLoadFailed ? 'Comments could not be loaded. <button type="button" data-comments-retry>Try again</button>' : "No comments yet. Start the conversation."}</div>`;
+    }).join("") || `<div class="comment-empty">${loadingComments ? COMMENT_SPINNER_HTML : commentLoadFailed ? 'Comments could not be loaded. <button type="button" data-comments-retry>Try again</button>' : "No comments yet. Start the conversation."}</div>`;
     list.querySelector("[data-comments-retry]")?.addEventListener("click", () => void loadComments());
     list.querySelectorAll("[data-reply]").forEach(button => button.onclick = () => {
       const comment = findSharedComment(api.post(id), button.dataset.reply);
@@ -7061,16 +7425,70 @@ function comments(id, focusedCommentId = "") {
       finally { button.disabled = false; }
     });
     list.querySelectorAll("[data-cdislike]").forEach(button => button.onclick = async () => {
-      button.disabled = true;
-      try { await api.setCloudPostCommentReaction(id, button.dataset.cdislike, "dislike"); drawList(); }
-      catch (error) { toast(error.message || "Couldn’t update the comment reaction online."); }
-      finally { button.disabled = false; }
+      const commentId = button.dataset.cdislike;
+      if (!commentId) return;
+      const currentPost = api.post(id);
+      const targetComment = findSharedComment(currentPost, commentId);
+      const fbKey = commentFeedbackKey(commentId);
+      const wasServerDisliked = Boolean((targetComment?.dislikes || []).includes(api.me().id));
+      const wasActive = wasServerDisliked || openFeedbackCommentIds.has(commentId) || Boolean(commentFeedbackMap[fbKey]);
+      if (wasActive) {
+        openFeedbackCommentIds.delete(commentId);
+        if (commentFeedbackMap[fbKey]) {
+          delete commentFeedbackMap[fbKey];
+          writeCommentFeedbackMap(commentFeedbackMap);
+        }
+        drawList();
+        if (wasServerDisliked) {
+          try { await api.setCloudPostCommentReaction(id, commentId, "dislike"); drawList(); }
+          catch {}
+        }
+        return;
+      }
+      openFeedbackCommentIds.add(commentId);
+      drawList();
+      if (!wasServerDisliked) {
+        try { await api.setCloudPostCommentReaction(id, commentId, "dislike"); drawList(); }
+        catch {}
+      }
+    });
+    list.querySelectorAll("[data-cfeedback-reason]").forEach(button => button.onclick = () => {
+      const commentId = button.dataset.cfeedbackReason;
+      const reason = button.dataset.reason || "";
+      if (!commentId || !reason) return;
+      commentFeedbackMap[commentFeedbackKey(commentId)] = reason;
+      writeCommentFeedbackMap(commentFeedbackMap);
+      openFeedbackCommentIds.delete(commentId);
+      drawList();
+      toast(`Feedback noted: ${reason}`);
+    });
+    list.querySelectorAll("[data-cfeedback-change]").forEach(button => button.onclick = () => {
+      const commentId = button.dataset.cfeedbackChange;
+      if (!commentId) return;
+      openFeedbackCommentIds.add(commentId);
+      drawList();
+    });
+    list.querySelectorAll("[data-cfeedback-undo]").forEach(button => button.onclick = async () => {
+      const commentId = button.dataset.cfeedbackUndo;
+      if (!commentId) return;
+      const currentPost = api.post(id);
+      const targetComment = findSharedComment(currentPost, commentId);
+      const wasServerDisliked = Boolean((targetComment?.dislikes || []).includes(api.me().id));
+      openFeedbackCommentIds.delete(commentId);
+      delete commentFeedbackMap[commentFeedbackKey(commentId)];
+      writeCommentFeedbackMap(commentFeedbackMap);
+      drawList();
+      if (wasServerDisliked) {
+        try { await api.setCloudPostCommentReaction(id, commentId, "dislike"); drawList(); }
+        catch {}
+      }
     });
     list.querySelectorAll("[data-cdel]").forEach(button => button.onclick = async () => {
       button.disabled = true;
       try { await api.deleteCloudPostComment(id, button.dataset.cdel); }
       catch (error) { toast(error.message || "Couldn’t delete the comment online."); return; }
       expandedReplies.delete(button.dataset.cdel);
+      openFeedbackCommentIds.delete(button.dataset.cdel);
       drawList();
     });
     list.querySelectorAll("[data-rdel]").forEach(button => button.onclick = async () => {
@@ -7108,16 +7526,22 @@ function comments(id, focusedCommentId = "") {
     const previousReply = $("#cbody", sheet)?.dataset.reply || "";
     sheet.innerHTML = `<section class="panel comment-panel official-comment-panel" role="dialog" aria-modal="true" aria-label="Comments">
       <div class="grab" aria-hidden="true"></div>
-      <div class="comment-header">
-        <span class="comment-header-spacer" aria-hidden="true"></span>
-        <div class="comment-header-title-wrap">
-          <h2>Comments</h2>
-          <span class="comment-count" id="comment-count"></span>
+      <div class="comment-header comment-header-clean">
+        <h2 class="comment-sheet-count" id="comment-count">0 comment(s)</h2>
+        <div class="comment-header-actions">
+          <button type="button" class="comment-fp-toggle" data-facepop-toggle aria-expanded="${!facepopsCollapsed}" title="Show or hide FacePops"></button>
+          <button type="button" class="comment-close" id="comment-close" aria-label="Close comments">${ic.close}</button>
         </div>
-        <button type="button" class="comment-close" id="comment-close" aria-label="Close comments">${ic.close}</button>
       </div>
-      <div class="facepop-strip-slot" id="facepop-strip-slot"></div>
-      <div class="comment-list" id="clist" aria-label="Comments"></div>
+      <div class="comment-scroll-body" id="comment-scroll-body">
+        ${renderPostPreviewStage(p)}
+        <div class="facepop-strip-slot" id="facepop-strip-slot"></div>
+        <div class="comment-section-head">
+          <h3>Comments</h3>
+          <span class="comment-section-count" id="comment-section-count">0</span>
+        </div>
+        <div class="comment-list" id="clist" aria-label="Comments"></div>
+      </div>
       ${commentsEnabled ? `<div class="comment-quick-reactions" role="group" aria-label="Quick reactions">
         ${[["❤️", "Add heart"], ["🙌", "Add raised hands"], ["🔥", "Add fire"], ["👏", "Add applause"], ["😢", "Add crying face"], ["😍", "Add heart eyes"], ["😮", "Add surprised face"], ["😂", "Add laughing face"]]
           .map(([emoji, label]) => `<button type="button" data-comment-quick="${emoji}" aria-label="${label}">${renderModernEmojiHtml(emoji)}</button>`).join("")}
@@ -7128,7 +7552,7 @@ function comments(id, focusedCommentId = "") {
           <button type="button" id="comment-photo-remove" aria-label="Remove photo">${ic.close}</button>
         </div>
         <input type="file" id="comment-photo-input" accept="image/*" hidden />
-        <img class="comment-composer-avatar" ${profileMediaSource(api.me().avatar)} alt="" />
+        <img class="comment-composer-avatar" ${avatarMediaSource(api.me().avatar)} alt="" />
         <div class="comment-composer-pill">
           <input class="comment-input" id="cbody" value="${esc(previousBody)}" data-reply="${esc(previousReply)}" placeholder="${previousReply ? "Reply to…" : "Add a comment..."}" autocomplete="off" aria-label="${previousReply ? "Write a reply" : "Add a comment"}" />
           <button type="button" class="comment-tool comment-photo-action" id="comment-photo-btn" title="Add a photo" aria-label="Add a photo">${ic.image}</button>
@@ -7140,6 +7564,10 @@ function comments(id, focusedCommentId = "") {
     </section>`;
     panel = sheet.querySelector(".comment-panel");
     $("#comment-close", sheet)?.addEventListener("click", close);
+    $("[data-facepop-toggle]", sheet)?.addEventListener("click", () => {
+      facepopsCollapsed = !facepopsCollapsed;
+      drawList();
+    });
     mentionCleanup();
     mentionCleanup = () => {};
     if (commentsEnabled) {
@@ -7918,7 +8346,7 @@ function openHomeCreate(initialChoice = null) {
             nextFeed.scrollTop = previousScrollTop;
           }
         }
-        toast("Thread published.");
+        toast("Posts published.");
       }
       $("#create-open")?.focus({ preventScroll: true });
     },
@@ -7929,10 +8357,10 @@ function openHomeCreate(initialChoice = null) {
     }),
     onMedia: (files, { kind, startShare }) => openSelectedPostMedia(files, { kind, startShare }),
     onThread: async (parts, { markPartLocked = () => {}, markPartPublished = () => {} } = {}) => {
-      if (!ownerId) throw new Error("Sign in to publish a thread.");
+      if (!ownerId) throw new Error("Sign in to publish posts.");
       if (api.cloudAccountId() !== ownerId) throw new Error("Your account changed. Reopen Create to continue.");
       if (parts.length < 2 || parts.some(part => !String(part || "").trim())) {
-        throw new Error("Add text to at least two posts before publishing the thread.");
+        throw new Error("Add text to at least two parts before publishing.");
       }
       for (const [index, text] of parts.entries()) {
         if (publishedIds[index]) {
@@ -7942,7 +8370,7 @@ function openHomeCreate(initialChoice = null) {
         partKeys[index] ||= crypto.randomUUID();
         markPartLocked(index);
         const published = await api.createCloudPost(text, { destination }, { idempotencyKey: partKeys[index] });
-        if (!published?.id) throw new Error("A post could not be confirmed. Retry Post All to finish the thread.");
+        if (!published?.id) throw new Error("A part could not be confirmed. Retry Post All to finish.");
         publishedIds[index] = published.id;
         markPartPublished(index);
         if (api.cloudAccountId() !== ownerId) throw new Error("Your account changed. Reopen Create to continue.");
@@ -8423,11 +8851,18 @@ function profilePostMedia(post) {
   return projectMedia.slice(0, 1);
 }
 
+const DEFAULT_PROFILE_AVATAR = new URL("./avatar.svg", import.meta.url).href;
+
 function profileMediaSource(value) {
   const media = String(value || "");
   return /^oldtime-media:[\w-]+$/i.test(media)
     ? `data-local-media="${esc(media)}"`
     : `src="${esc(media)}"`;
+}
+
+function avatarMediaSource(value) {
+  const media = String(value || "").trim();
+  return profileMediaSource(media || DEFAULT_PROFILE_AVATAR);
 }
 
 function profileNavigationAvatarMarkup(user) {
@@ -8595,6 +9030,31 @@ function openProfilePostCoverEditor(user, post) {
   };
 }
 
+let profileRefreshTimer = null;
+function scheduleProfileRefresh(expectedUserId, expectedMode = null) {
+  if (profileRefreshTimer) clearTimeout(profileRefreshTimer);
+  profileRefreshTimer = setTimeout(() => {
+    profileRefreshTimer = null;
+    if (profileId !== expectedUserId) return;
+    if (expectedMode && !expectedMode.includes(profileMode)) return;
+    // Never wipe/rebuild Profile while the user is interacting with a sheet, menu, or text field
+    if (document.querySelector(".sheet.on, .profile-action-dropdown.on, .profile-notification-sheet.on, .ot-history-overlay")) {
+      return;
+    }
+    const active = document.activeElement;
+    if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+    const scroller = document.querySelector(".profile-page, .profile-screen .scroll");
+    const savedScroll = scroller ? scroller.scrollTop : 0;
+    render();
+    if (savedScroll > 0) {
+      requestAnimationFrame(() => {
+        const nextScroller = document.querySelector(".profile-page, .profile-screen .scroll");
+        if (nextScroller) nextScroller.scrollTop = savedScroll;
+      });
+    }
+  }, 240);
+}
+
 function profile(id) {
   const u = api.user(id);
   const me = api.me();
@@ -8609,20 +9069,15 @@ function profile(id) {
     Number.isSafeInteger(u.stats?.[key]) && u.stats[key] >= 0
   ) && (Number.isSafeInteger(u.profilePostCount) && u.profilePostCount >= 0 ||
     Number.isSafeInteger(u.stats?.postCount) && u.stats.postCount >= 0);
-  const hasCloudSession = Boolean(api.cloudAccountId());
-  const profileStatsAuthMissing = u.statsErrorCode === "auth-required";
-  const profileStatsMissing = api.authMode() === "cloud" && !profileStatsComplete &&
-    (!u.statsError || profileStatsAuthMissing && hasCloudSession);
-  const profileStatsUnavailable = api.authMode() === "cloud" && !profileStatsComplete &&
-    Boolean(u.statsError) && !(profileStatsAuthMissing && hasCloudSession);
-  const profileStatsLoading = api.authMode() === "cloud" && !profileStatsComplete && !profileStatsUnavailable;
-  if (api.authMode() === "cloud" && u.username && !api.isCloudProfileStatsRequestActive(u.id) &&
-      (profileStatsMissing || Date.now() - (u.statsFetchedAt || 0) >= 15_000)) {
+  const profileStatsMissing = api.authMode() === "cloud" && !profileStatsComplete && !u.statsError;
+  if (api.authMode() === "cloud" && u.username && !u.statsLoading &&
+      (profileStatsMissing || Date.now() - (u.statsFetchedAt || 0) >= 30_000)) {
     const owner = api.cloudAccountId();
     void api.refreshCloudProfileStats(u.id, u.username).then(stats => {
-      if (owner === api.cloudAccountId() && profileId === u.id) render();
-    }).catch(error => {
-      if (owner === api.cloudAccountId() && profileId === u.id) { toast(error.message); render(); }
+      if (stats && owner === api.cloudAccountId() && profileId === u.id) scheduleProfileRefresh(u.id);
+    }).catch(() => {
+      u.statsFetchedAt = Date.now();
+      u.statsError = true;
     });
   }
   // Owner card previews reuse the viewer's own readable relationship list (GET /api/relationships, cached).
@@ -8630,15 +9085,15 @@ function profile(id) {
   if (u.id === me?.id && api.authMode() === "cloud" && profileRelationsRequestedFor !== api.cloudAccountId()) {
     const owner = profileRelationsRequestedFor = api.cloudAccountId();
     void api.refreshCloudRelationships({ force: false, importLegacy: false }).then(() => {
-      if (owner === api.cloudAccountId() && profileId === u.id) render();
+      if (owner === api.cloudAccountId() && profileId === u.id) scheduleProfileRefresh(u.id);
     }).catch(() => {});
   }
   const cloudBlocksReady = api.authMode() !== "cloud" || api.cloudBlocksLoaded();
   if (!cloudBlocksReady) {
     const owner = api.cloudAccountId();
     void api.refreshCloudBlocks().then(() => {
-      if (api.cloudAccountId() === owner && profileId === u.id) render();
-    }).catch(error => toast(error.message || "Block settings could not be loaded."));
+      if (api.cloudAccountId() === owner && profileId === u.id) scheduleProfileRefresh(u.id);
+    }).catch(() => {});
   }
   const locked = !api.canSee(u.id);
   const mine = u.id === me.id;
@@ -8649,9 +9104,13 @@ function profile(id) {
     const load = api.refreshCloudProfileReposts(u.id, u.username);
     profileRepostStatus = api.cloudProfileRepostsStatus(u.id);
     void load.then(() => {
-      if (api.cloudAccountId() === owner && profileId === u.id && ["posts","reposts"].includes(profileMode)) render();
+      if (api.cloudAccountId() === owner && profileId === u.id && ["posts","reposts"].includes(profileMode)) {
+        scheduleProfileRefresh(u.id, ["posts", "reposts"]);
+      }
     }).catch(() => {
-      if (api.cloudAccountId() === owner && profileId === u.id && ["posts","reposts"].includes(profileMode)) render();
+      if (api.cloudAccountId() === owner && profileId === u.id && ["posts","reposts"].includes(profileMode)) {
+        scheduleProfileRefresh(u.id, ["posts", "reposts"]);
+      }
     });
   }
   let archiveStatus = mine && api.authMode() === "cloud" ? api.cloudArchivedPostsStatus() : null;
@@ -8661,9 +9120,13 @@ function profile(id) {
     const load = api.refreshCloudArchivedPosts();
     archiveStatus = api.cloudArchivedPostsStatus();
     void load.then(() => {
-      if (api.cloudAccountId() === owner && profileId === u.id && profileMode === "archived") render();
+      if (api.cloudAccountId() === owner && profileId === u.id && profileMode === "archived") {
+        scheduleProfileRefresh(u.id, ["archived"]);
+      }
     }).catch(() => {
-      if (api.cloudAccountId() === owner && profileId === u.id && profileMode === "archived") render();
+      if (api.cloudAccountId() === owner && profileId === u.id && profileMode === "archived") {
+        scheduleProfileRefresh(u.id, ["archived"]);
+      }
     });
   }
   const profilePostStatus = api.authMode() === "cloud" ? api.cloudProfilePostsStatus(u.id) : null;
@@ -8676,6 +9139,7 @@ function profile(id) {
     : [];
   const coverImage = u.cover || "";
   const videos = posts.filter(p => p.kind === "video" && profilePostMedia(p).length);
+  const photos = posts.filter(p => p.kind !== "video" && (profilePostMedia(p).length || p.profileCoverUri || p.creativeProject));
     const saved = listSavedPosts().filter(isProfileSurfacePost);
    const reposts = api.authMode() === "cloud"
      ? api.cloudProfileReposts(u.id)
@@ -8685,13 +9149,23 @@ function profile(id) {
    const mainPostGrid = [...new Map([...posts, ...visibleReposts]
      .map(p => [p.id, p])).values()].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.created || b.time || b.createdAt || 0) - (a.created || a.time || a.createdAt || 0));
    const grid = locked ? [] : archiveMode ? archivedPosts : profileMode === "videos" ? videos
+     : profileMode === "photos" ? photos
      : profileMode === "reposts" ? visibleReposts
       : profileMode === "saved" && mine ? saved : mainPostGrid;
    const profileModes = mine
-     ? (archiveMode ? ["posts", "reposts", "community", "videos", "saved", "archived"] : ["posts", "reposts", "community", "videos", "saved"])
-     : ["posts", "reposts", "community", "videos"];
-   const profileModeLabels = { posts: "Posts", videos: "Videos", reposts: "Reposts", saved: "Saves", archived: "Archived", community: "Community" };
-   const gridTitle = archiveMode ? "Archived posts" : profileMode === "saved" ? "Saved posts" : profileMode === "reposts" ? "Reposts" : profileMode === "videos" ? "Videos" : "Posts";
+     ? (archiveMode ? ["posts", "videos", "photos", "saved", "community", "archived"] : ["posts", "videos", "photos", "saved", "community"])
+     : ["posts", "videos", "photos", "reposts", "community"];
+   const profileModeLabels = { posts: "Posts", videos: "Videos", photos: "Photos", reposts: "Reposts", saved: "Likes & Saves", archived: "Archived", community: "Community" };
+   const profileModeIcons = {
+     posts: ic.profileTabGrid,
+     videos: ic.profileTabVideo,
+     photos: ic.profileTabPhotos,
+     reposts: ic.profileTabHeart,
+     saved: ic.profileTabHeart,
+     community: ic.profileTabCommunity,
+     archived: ic.archive,
+   };
+   const gridTitle = archiveMode ? "Archived posts" : profileMode === "saved" ? "Saved posts" : profileMode === "reposts" ? "Reposts" : profileMode === "videos" ? "Videos" : profileMode === "photos" ? "Photos" : "Posts";
    const renderEditorialPostCard = (p, fallbackUser = u) => {
      const savedCover = fallbackUser?.profilePostCovers?.[p.id] || {};
      const coverUri = p.profileCoverUri || savedCover.uri || "";
@@ -8760,8 +9234,11 @@ function profile(id) {
          : profileRepostStatus?.error ? "Reposts could not be loaded. Try again."
            : mine ? "Posts you repost will appear here." : "No reposts to show yet."
        : profileMode === "saved" ? "Posts you save stay private and appear here."
+         : profileMode === "photos" ? (mine ? "Share your first photo moment." : "No photos to show yet.")
          : profileMode === "videos" ? mine ? "Share your first video moment." : "No videos to show yet."
            : mine ? "Share your first moment on Oldtime." : "No posts to show yet.";
+   const profileStatsLoading = api.authMode() === "cloud" && !profileStatsComplete && !u.statsError;
+   const profileStatsUnavailable = api.authMode() === "cloud" && !profileStatsComplete && Boolean(u.statsError);
    const profileCountCard = (kind, label, count) => {
      const listHidden = !mine && !canSeeProfileList(kind, { visibility: listVisibilityOf(u) });
      const stateClass = profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : "";
@@ -8785,17 +9262,28 @@ function profile(id) {
        + (Number.isSafeInteger(post.likeCount) && post.likeCount >= 0 ? post.likeCount : Array.isArray(post.likes) ? post.likes.length : 0)
        + (Number.isSafeInteger(post.saveCount) && post.saveCount >= 0 ? post.saveCount : Array.isArray(post.saves) ? post.saves.length : 0), 0);
    const engagementCount = profileEngagementTotal == null ? loadingCount : fmt(profileEngagementTotal);
-   const profileEngagementMarkup = `<div class="profile-count-card profile-likes-count${profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : ""}" data-testid="profile-like-count" aria-label="${profileStatsLoading ? "Loading Likes and Saves count" : profileStatsUnavailable ? "Likes and Saves count unavailable" : `${engagementCount} Likes and Saves`}"><span class="profile-count-text"><b>${engagementCount}</b><small>Likes &amp; Saves</small></span></div>`;
-   const profileStatsMarkup = followingCountMarkup + followerCountMarkup + profileEngagementMarkup;
-    const profileStatsRetryMarkup = profileStatsUnavailable && hasCloudSession
-      ? `<button type="button" class="ot-ep-stats-retry" id="profile-stats-retry">Refresh totals</button>` : "";
+   const profileEngagementMarkup = `<div class="profile-count-card profile-likes-count${profileStatsLoading ? " is-count-loading" : profileStatsUnavailable ? " is-count-unavailable" : ""}" data-testid="profile-like-count" aria-label="${profileStatsLoading ? "Loading Likes and Saves count" : profileStatsUnavailable ? "Likes and Saves count unavailable" : `${engagementCount} Likes and Saves`}"><span class="profile-count-text"><b>${engagementCount}</b><small>Likes</small></span></div>`;
+   const profileThemeKey = "oldtime_profile_theme_v3";
+   let profileTheme = "dark";
+   try {
+     const storedTheme = localStorage.getItem(profileThemeKey);
+     if (storedTheme === "light" || storedTheme === "dark") profileTheme = storedTheme;
+   } catch {}
+   const totalPostsCount = api.authMode() === "cloud"
+     ? (Number.isSafeInteger(u.profilePostCount) ? fmt(u.profilePostCount)
+         : Number.isSafeInteger(u.stats?.postCount) ? fmt(u.stats.postCount)
+         : fmt(posts.length))
+     : fmt(posts.length);
+   const postsCountMarkup = `<button type="button" class="profile-count-card profile-posts-count" data-profile-jump="posts" data-testid="profile-count-posts" aria-label="${totalPostsCount} Posts"><span class="profile-count-text"><b>${totalPostsCount}</b><small>Posts</small></span></button>`;
+   const profileStatsMarkup = postsCountMarkup + followerCountMarkup + followingCountMarkup;
    const requested = api.db().requests.some(r => r.from === me.id && r.to === u.id);
    const activeProfileStories = api.stories().filter(story =>
      story.author === u.id && isStoryActive(story) && api.canSeeStory(story)
    );
    const hasProfileStory = activeProfileStories.length > 0;
    const hasCloseFriendsStory = activeProfileStories.some(story => story.audience === "close-friends" || story.closeFriendsOnly);
-   const visibleNote = !locked && Boolean(u.profileNote?.trim());
+   const profileActiveNote = !locked ? getActiveAvatarNote(u) : null;
+   const visibleNote = Boolean(profileActiveNote);
    const profileTargetAccountId = api.user(u.id)?.cloudAccountId || u.cloudAccountId || u.id;
    const profileIsFollowing = me.following.includes(u.id);
    const profileNotificationSince = Number(me.followNotificationProfiles?.[profileTargetAccountId]) || 0;
@@ -8805,6 +9293,77 @@ function profile(id) {
      ? api.cloudBlocks()
      : api.db().blocks.filter(block => block.by === me.id).map(block => block.who)).includes(u.id);
    const visibleCity = !locked && (mine || u.profileVisibility?.city !== false);
+   const showcaseStorageKey = `oldtime_profile_showcase_v1:${u.cloudAccountId || u.id || "me"}`;
+   let savedShowcase = { left: "", right: "" };
+   try {
+     const rawSc = JSON.parse(localStorage.getItem(showcaseStorageKey) || "{}");
+     if (rawSc && typeof rawSc === "object") {
+       savedShowcase = {
+         left: typeof rawSc.left === "string" ? rawSc.left : "",
+         right: typeof rawSc.right === "string" ? rawSc.right : "",
+       };
+     }
+   } catch {}
+   const autoSidePool = [];
+   const seenAutoSrc = new Set([savedShowcase.left, savedShowcase.right].filter(Boolean));
+   if (!locked) {
+     for (const p of posts) {
+       if (autoSidePool.length >= 2) break;
+       const savedC = u?.profilePostCovers?.[p.id] || {};
+       const cUri = p.profileCoverUri || savedC.uri || "";
+       const pMedia = profilePostMedia(p);
+       const rawP = p.mediaPosters?.[0];
+       const poster = p.kind === "video" && rawP && !isDefaultAvatarMediaReference(rawP) ? rawP : "";
+       const pick = cUri || (p.kind === "video" ? poster : pMedia[0]);
+       if (pick && !seenAutoSrc.has(pick)) {
+         seenAutoSrc.add(pick);
+         autoSidePool.push({ src: pick, postId: p.id, isMedia: true });
+       }
+     }
+   }
+   const pickSideCard = customSrc => {
+     if (customSrc && !customSrc.startsWith("/community-media/")) {
+       return { src: customSrc, postId: "", isMedia: true };
+     }
+     if (autoSidePool.length) return autoSidePool.shift();
+     return { src: "", postId: "", isMedia: false };
+   };
+   const fanSideCards = [
+     pickSideCard(savedShowcase.left),
+     pickSideCard(savedShowcase.right),
+   ];
+   const hasRealAvatar = Boolean(u.avatar && !isDefaultAvatarMediaReference(u.avatar));
+   const backdropSrc = (hasRealAvatar ? u.avatar : "") || fanSideCards[0].src || fanSideCards[1].src || "";
+   const backdropIsAvatar = Boolean(hasRealAvatar && backdropSrc === u.avatar);
+   const formatEditorialTag = raw => {
+     const cleaned = String(raw || "")
+       .replace(/^#+/, "")
+       .replace(/[^a-zA-Z0-9\s_-]/g, "")
+       .trim();
+     if (!cleaned) return "";
+     const pascal = cleaned
+       .split(/[\s_-]+/)
+       .filter(Boolean)
+       .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+       .join("");
+     return pascal ? `#${pascal.slice(0, 18)}` : "";
+   };
+   const bioHashMatches = String(u.bio || "").match(/#[a-zA-Z0-9_]+/g) || [];
+   const visibleInterests = !locked && (mine || u.profileVisibility?.interests !== false);
+   const rawTagCandidates = [
+     ...bioHashMatches,
+     ...(visibleInterests && Array.isArray(u.interests)
+       ? u.interests.map(item => (typeof item === "string" ? item : item?.label || item?.name || item?.id || ""))
+       : []),
+   ];
+   if (!rawTagCandidates.length && u.city && visibleCity) rawTagCandidates.push(u.city);
+   const editorialTags = [...new Set(rawTagCandidates.map(formatEditorialTag).filter(Boolean))].slice(0, 3);
+   const cleanBioText = String(u.bio || "")
+     .replace(/(^|\s)#[a-zA-Z0-9_]+/g, " ")
+     .replace(/\s{2,}/g, " ")
+     .trim();
+   const epSunIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/></svg>`;
+   const epMoonIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>`;
    const suggestedProfiles = mine && !profileRecommendedDismissed
      ? (api.db().users || [])
          .filter(candidate =>
@@ -8822,7 +9381,7 @@ function profile(id) {
    const epClockIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>`;
    const epCopyIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
    const epSearchIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
-   const epEmptyFramesIcon = `<svg viewBox="0 0 48 48" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="26" height="22" rx="4"/><path d="M6 26l7-6 6 5 5-4 8 6"/><circle cx="15" cy="17" r="2.2"/><path d="M16 32v4a4 4 0 0 0 4 4h18a4 4 0 0 0 4-4V18a4 4 0 0 0-4-4h-6"/></svg>`;
+   const epEmptyFramesIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="13.5" height="13.5" rx="1.4"/><path d="M3.5 17.8 7.5 14 10.1 16.5 13.4 12.2 17 16.3"/><path d="M6.6 7 7.1 4.1a1.1 1.1 0 0 1 1.25-.9l11.1 1.85a1.1 1.1 0 0 1 .9 1.25l-1.9 11.4a1.1 1.1 0 0 1-1.25.9l-.2-.04"/></svg>`;
    const recommendedStripMarkup = suggestedProfiles.length
      ? `<div class="ot-ep-rec-box" id="profile-rec-box">
          <div class="ot-ep-rec-head">
@@ -8835,7 +9394,7 @@ function profile(id) {
              const pFollowing = me.following.includes(person.id);
              return `<div class="ot-ep-rec-item">
                <button type="button" class="ot-ep-rec-profile" data-rec-profile="${esc(person.id)}">
-                 <img class="ot-ep-rec-avatar" ${profileMediaSource(person.avatar)} alt="" loading="lazy" decoding="async" />
+                 <img class="ot-ep-rec-avatar" ${avatarMediaSource(person.avatar)} alt="" loading="lazy" decoding="async" />
                  <span class="ot-ep-rec-name">${esc(person.name || person.username)}</span>
                  <span class="ot-ep-rec-meta">Followers ${fmt(pFollowers)}</span>
                </button>
@@ -8845,34 +9404,62 @@ function profile(id) {
          </div>
        </div>`
      : "";
-   shell(`<section class="screen on profile-screen ot-editorial-profile"><div class="scroll profile-page">
+   const epPlusIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+   const renderFanSide = (card, sideClass) => {
+     if (!card.src) {
+       if (!mine) return "";
+       return `<button type="button" class="ot-fan-card ${sideClass} is-empty" data-edit-fan-photos="1" aria-label="Add profile picture"><span class="ot-fan-empty-plus">${epPlusIcon}</span></button>`;
+     }
+     const imgAttr = card.isMedia ? profileMediaSource(card.src) : `src="${esc(card.src)}"`;
+     if (mine && !card.postId) {
+       return `<button type="button" class="ot-fan-card ${sideClass}" data-edit-fan-photos="1" aria-label="Change profile pictures"><img ${imgAttr} alt="" loading="lazy" decoding="async" /></button>`;
+     }
+     const tag = card.postId ? "button" : "div";
+     const openAttr = card.postId ? `type="button" data-open="${esc(card.postId)}" aria-label="Open featured post"` : `aria-hidden="true"`;
+     return `<${tag} class="ot-fan-card ${sideClass}" ${openAttr}><img ${imgAttr} alt="" loading="lazy" decoding="async" /></${tag}>`;
+   };
+   shell(`<section class="screen on profile-screen ot-editorial-profile ot-clean-profile ot-gallery-profile" data-profile-theme="${profileTheme}"><div class="scroll profile-page">
       <div class="ot-ep-hero${coverImage ? "" : " is-no-cover"}">
-        ${coverImage ? `<div class="ot-ep-hero-bg"><img ${profileMediaSource(coverImage)} alt="" aria-hidden="true" /></div>` : ""}
-        <div class="ot-ep-hero-scrim" aria-hidden="true"></div>
-        <div class="ot-ep-hero-inner">
-          <div class="ot-ep-topbar">
+        ${backdropSrc ? `<div class="ot-fan-backdrop" aria-hidden="true">
+          <img ${backdropIsAvatar ? avatarMediaSource(backdropSrc) : profileMediaSource(backdropSrc)} alt="" />
+        </div>` : ""}
+        <div class="ot-ep-topbar ot-fan-topbar">
+          ${mine
+            ? `<button type="button" class="ot-ep-icon-btn ot-theme-switch-btn" id="profile-theme-toggle" aria-label="${profileTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}" title="${profileTheme === "dark" ? "Light mode" : "Dark mode"}">${profileTheme === "dark" ? epSunIcon : epMoonIcon}</button>`
+            : `<button type="button" class="ot-ep-icon-btn" id="back" aria-label="Back">${epBackIcon}</button>`}
+          <div class="ot-ep-topbar-right">
             ${mine
-              ? `<button type="button" class="ot-ep-icon-btn" id="profile-drawer-open" aria-label="Open menu" aria-controls="app-drawer" title="Menu">${epMenuIcon}</button>`
-              : `<button type="button" class="ot-ep-icon-btn" id="back" aria-label="Back">${epBackIcon}</button>`}
-            <div class="ot-ep-topbar-right">
-              ${mine
-                ? `<button type="button" class="ot-ep-edit-pill" id="edit" data-testid="button-edit-profile">${epPencilIcon}<span>Edit Profile</span></button>
-                   <button type="button" class="ot-ep-icon-btn ot-ep-pace-btn" id="profile-pace-open" aria-label="Open New Heights" title="New Heights · 3D Route Studio">${PACE_ICON_SVG}</button>
-                   <button type="button" class="ot-ep-icon-btn" id="profile-find-friends" aria-label="Find friends" title="Find friends">${FIND_FRIENDS_PERSON_ICON}</button>
-                   <button type="button" class="ot-ep-icon-btn" id="sharep" aria-label="Share profile" title="Share profile">${ic.share}</button>`
-                : `<button type="button" class="ot-ep-icon-btn${profileNotificationsEnabled ? " is-enabled" : ""}" id="profile-notifications-open"
-                     aria-label="${profileIsFollowing ? `${profileNotificationsEnabled ? "Turn off" : "Turn on"} notifications for @${esc(u.username)}` : `Follow @${esc(u.username)} to set up notifications`}"
-                     title="${profileNotificationsEnabled ? "Turn off notifications" : "Notifications"}" aria-pressed="${profileNotificationsEnabled}" ${api.blocked(me.id, u.id) ? "disabled" : ""}>${ic.bell}</button>
-                   <button type="button" class="ot-ep-icon-btn" id="profile-actions-open" aria-label="Open profile actions" title="More options" aria-expanded="false">${ic.moreHorizontal}</button>`}
-            </div>
+              ? `<button type="button" class="ot-ep-icon-btn ot-ep-pace-btn" id="profile-pace-open" aria-label="Open New Heights" title="New Heights · 3D Route Studio">${PACE_ICON_SVG}</button>
+                 <button type="button" class="ot-ep-icon-btn is-group-icon" id="profile-find-friends" aria-label="Find friends" title="Find friends">${ic.officialFriendsGroup}</button>
+                 <button type="button" class="ot-ep-icon-btn" id="sharep" aria-label="Share profile" title="Share profile">${ic.share}</button>`
+              : `<button type="button" class="ot-ep-icon-btn ot-theme-switch-btn" id="profile-theme-toggle" aria-label="${profileTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}" title="${profileTheme === "dark" ? "Light mode" : "Dark mode"}">${profileTheme === "dark" ? epSunIcon : epMoonIcon}</button>
+                 <button type="button" class="ot-ep-icon-btn" id="sharep" aria-label="Share @${esc(u.username)}" title="Share profile">${ic.share}</button>
+                 <button type="button" class="ot-ep-icon-btn${profileNotificationsEnabled ? " is-enabled" : ""}" id="profile-notifications-open"
+                   aria-label="${profileIsFollowing ? `${profileNotificationsEnabled ? "Turn off" : "Turn on"} notifications for @${esc(u.username)}` : `Follow @${esc(u.username)} to set up notifications`}"
+                   title="${profileNotificationsEnabled ? "Turn off notifications" : "Notifications"}" aria-pressed="${profileNotificationsEnabled}" ${api.blocked(me.id, u.id) ? "disabled" : ""}>${ic.bell}</button>
+                 <button type="button" class="ot-ep-icon-btn" id="profile-actions-open" aria-label="Open profile actions" title="More options" aria-expanded="false">${ic.moreHorizontal}</button>`}
           </div>
+        </div>
 
+        <div class="ot-ep-hero-inner">
           <div class="ot-ep-identity">
-            <div class="ot-ep-avatar-wrap">
-              ${hasProfileStory
-                ? `<button type="button" class="ot-ep-avatar-ring${hasCloseFriendsStory ? " is-close-friends" : ""}" data-profile-story aria-label="View ${esc(u.username)}'s story"><img class="ot-ep-avatar" ${profileMediaSource(u.avatar)} alt="" /></button>`
-                : `<img class="ot-ep-avatar" ${profileMediaSource(u.avatar)} alt="" />`}
+            <div class="ot-fan-stage${mine || visibleNote ? " has-avnote" : ""}">
+              ${renderFanSide(fanSideCards[0], "is-left")}
+              ${renderFanSide(fanSideCards[1], "is-right")}
+              <div class="ot-fan-card is-center ot-ep-avatar-wrap${hasProfileStory ? ` is-story-active${hasCloseFriendsStory ? " is-close-friends" : ""}` : ""}${mine || visibleNote ? " has-avnote" : ""}">
+                ${mine || visibleNote
+                  ? renderAvatarNoteBubble({
+                      note: profileActiveNote,
+                      isMine: mine,
+                      userId: u.id,
+                      theme: profileTheme,
+                      esc,
+                    })
+                  : ""}
+                <img class="ot-ep-avatar" ${avatarMediaSource(u.avatar)} alt="" />
+              </div>
             </div>
+
             <div class="ot-ep-identity-copy">
               <div class="ot-ep-name-row">
                 <h1 class="ot-ep-name" title="${esc(u.name)}">${esc(u.name)}</h1>
@@ -8880,29 +9467,46 @@ function profile(id) {
               </div>
               <div class="ot-ep-handle-row">
                 <button type="button" class="ot-ep-copy-handle" id="profile-copy-handle" title="Copy username">
-                  <span>@${esc(u.username)}</span>
-                  ${epCopyIcon}
+                  <span>${esc(u.username)}</span>
                 </button>
+                ${u.city && visibleCity ? `<span class="ot-ep-meta-sep" aria-hidden="true">·</span><span class="ot-ep-meta-city">${esc(u.city)}${mine && u.profileVisibility?.city === false ? ` <small>Only you</small>` : ""}</span>` : ""}
               </div>
-              ${u.city && visibleCity ? `<p class="ot-ep-meta-line"><span>${esc(u.city)}</span>${mine && u.profileVisibility?.city === false ? `<small>Only you</small>` : ""}</p>` : ""}
+            </div>
+
+            ${editorialTags.length
+              ? `<div class="ot-fan-tags" aria-label="Profile tags">
+                  ${editorialTags.map(tag => `<span class="ot-fan-tag">${esc(tag)}</span>`).join("")}
+                </div>`
+              : mine
+                ? `<div class="ot-fan-tags"><button type="button" class="ot-fan-tag is-add" id="profile-tags-add">#AddTags</button></div>`
+                : ""}
+
+            <div class="ot-ep-bio-wrap">
+              ${cleanBioText
+                ? `<p class="ot-ep-bio">${esc(cleanBioText)}</p>`
+                : u.bio?.trim()
+                  ? ""
+                  : mine ? `<button type="button" class="ot-ep-bio-add" id="profile-bio-add">Add a short bio</button>` : ""}
             </div>
           </div>
 
-          <div class="ot-ep-bio-wrap">
-            ${u.bio?.trim()
-              ? `<p class="ot-ep-bio">${esc(u.bio)}</p>`
-              : mine ? `<button type="button" class="ot-ep-bio-add" id="profile-bio-add">Tap here to add your bio</button>` : ""}
-            ${visibleNote ? `<p class="ot-ep-note">${renderRichTextWithStickers(u.profileNote.trim(), esc, { singleSize: "sm", inlineSize: "inline", blockClass: "ot-note-sticker-block" })}</p>` : ""}
-          </div>
-
           <div class="profile-stats ot-ep-stats" aria-live="polite">${profileStatsMarkup}</div>
-          ${profileStatsRetryMarkup}
+
+          ${mine
+            ? `<div class="ot-ep-owner-pills">
+                 <button type="button" class="ot-ep-pill-primary" id="profile-edit-open">Edit profile</button>
+                 <button type="button" class="ot-ep-pill-outline" id="profile-share-pill">Share profile</button>
+               </div>`
+            : `<div class="ot-ep-visitor-actions">
+                 <button type="button" class="profile-follow-button${profileIsFollowing ? " is-following" : ""}" id="pfollow" aria-pressed="${profileIsFollowing}" ${api.blocked(me.id, u.id) ? "disabled" : ""}><span>${profileIsFollowing ? "Following" : requested ? "Requested" : "Follow"}</span></button>
+                 <button type="button" id="pmsg" aria-label="Message @${esc(u.username)}" title="Message" ${api.blocked(me.id, u.id) ? "disabled" : ""}><span>Message</span></button>
+               </div>`}
 
           ${mine
             ? `<div class="ot-ep-quick-cards has-avatar-card">
                  <button type="button" class="ot-ep-quick-card" id="profile-avatar-studio-open">
                    <span class="ot-ep-quick-head"><svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/><path d="M18.5 4.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>Avatar</span></span>
-                   <span class="ot-ep-quick-sub">${hasCreatedUserAvatar() ? "Studio & stickers" : "Create yours"}</span>
+                   <span class="ot-ep-quick-sub">${hasCreatedUserAvatar() ? "Stickers & outfits" : "Create yours"}</span>
                  </button>
                  <button type="button" class="ot-ep-quick-card" id="profile-history-open">
                    <span class="ot-ep-quick-head">${epClockIcon}<span>History</span></span>
@@ -8912,21 +9516,61 @@ function profile(id) {
                    <span class="ot-ep-quick-head">${ic.gear}<span>Settings</span></span>
                    <span class="ot-ep-quick-sub">Account &amp; privacy</span>
                  </button>
-               </div>
+                </div>
                ${recommendedStripMarkup}`
-            : `<div class="ot-ep-visitor-actions">
-                 <button type="button" class="profile-follow-button${profileIsFollowing ? " is-following" : ""}" id="pfollow" aria-pressed="${profileIsFollowing}" ${api.blocked(me.id, u.id) ? "disabled" : ""}><span>${profileIsFollowing ? "Following" : requested ? "Requested" : "Follow"}</span></button>
-                 <button type="button" id="pmsg" aria-label="Message @${esc(u.username)}" title="Message" ${api.blocked(me.id, u.id) ? "disabled" : ""}><span>Message</span></button>
-                 <button type="button" id="sharep" aria-label="Share @${esc(u.username)}" title="Share profile">${ic.share}</button>
-               </div>`}
+            : ""}
+
+          ${(() => {
+            const listedProfileGroups = getProfileListedGroups(u.id, u.username);
+            if (!listedProfileGroups.length && !mine) return "";
+            const joinReqMap = getJoinRequestMap();
+            const myConvos = (api.db().convos || []).filter(c => Array.isArray(c.members) && c.members.includes(me.id));
+            return `<section class="ot-ep-groups-section" aria-label="Profile group chats">
+              <div class="ot-ep-groups-head">
+                <div class="ot-ep-groups-title-wrap">
+                  <span class="ot-ep-groups-title">Group Chats</span>
+                  ${listedProfileGroups.length ? `<span class="ot-ep-groups-count">${listedProfileGroups.length}</span>` : ""}
+                </div>
+                ${mine ? `<button type="button" class="ot-ep-groups-new" id="profile-create-group">+ New group</button>` : ""}
+              </div>
+              ${listedProfileGroups.length
+                ? `<div class="ot-ep-groups-list">
+                    ${listedProfileGroups.map(g => {
+                      const existingConvo = myConvos.find(c => c.id === g.convoId || c.group?.plazaId === g.id);
+                      const reqEntry = joinReqMap[g.id];
+                      const isPending = reqEntry && reqEntry.status === "pending";
+                      const isOwner = mine || g.ownerId === me.id;
+                      const pendingCount = Array.isArray(g.pendingRequests) ? g.pendingRequests.length : 0;
+                      const badge = g.joinMode === "approval" ? "Approval required" : "Instant join";
+                      const btnLabel = existingConvo || isOwner ? "Open" : isPending ? "Requested" : g.joinMode === "approval" ? "Request" : "Join";
+                      const btnClass = existingConvo || isOwner ? "is-open" : isPending ? "is-pending" : "is-primary";
+                      return `<div class="ot-ep-group-card">
+                        <div class="ot-ep-group-av" style="background:${esc(g.accent || "#ff2442")}">${esc((g.name || "G").slice(0, 1).toUpperCase())}</div>
+                        <div class="ot-ep-group-copy">
+                          <div class="ot-ep-group-name-row">
+                            <b class="ot-ep-group-name">${esc(g.name)}</b>
+                            <span class="ot-ep-group-policy">${esc(badge)}</span>
+                          </div>
+                          <span class="ot-ep-group-meta">${esc(categoryLabelFor(g.category))} · ${g.memberCount || 1} ${(g.memberCount || 1) === 1 ? "member" : "members"}${isOwner && pendingCount > 0 ? ` · ${pendingCount} pending` : ""}</span>
+                          ${g.notice ? `<span class="ot-ep-group-notice">${esc(g.notice)}</span>` : ""}
+                        </div>
+                        <button type="button" class="ot-ep-group-btn ${btnClass}" data-profile-group-action="${esc(g.id)}">${esc(btnLabel)}</button>
+                      </div>`;
+                    }).join("")}
+                  </div>`
+                : `<div class="ot-ep-groups-empty">
+                    <span>List a group chat on your profile so people can join instantly or request approval.</span>
+                  </div>`}
+            </section>`;
+          })()}
         </div>
       </div>
 
       <div class="ot-ep-sheet">
         <div class="ot-ep-tabs-bar">
           <div class="ot-ep-tabs-inner">
-            <div class="profile-section-tabs ot-ep-tabs" role="tablist" aria-label="Profile sections">
-              ${profileModes.map(mode => `<button type="button" role="tab" id="profile-tab-${mode}" data-m="${mode}" class="profile-section-tab ${profileMode === mode ? "on" : ""}" aria-label="${profileModeLabels[mode]}" title="${profileModeLabels[mode]}" aria-selected="${profileMode === mode}" aria-controls="profile-content-grid" tabindex="${profileMode === mode ? "0" : "-1"}">${mode === "saved" ? ic.lock || "" : ""}<span class="profile-section-label">${profileModeLabels[mode]}</span></button>`).join("")}
+            <div class="profile-section-tabs ot-ep-tabs ot-ep-icon-tabs" role="tablist" aria-label="Profile sections">
+              ${profileModes.map(mode => `<button type="button" role="tab" id="profile-tab-${mode}" data-m="${mode}" class="profile-section-tab ${profileMode === mode ? "on" : ""}" aria-label="${profileModeLabels[mode]}" title="${profileModeLabels[mode]}" aria-selected="${profileMode === mode}" aria-controls="profile-content-grid" tabindex="${profileMode === mode ? "0" : "-1"}"><span class="ot-ep-tab-icon" aria-hidden="true">${profileModeIcons[mode] || ic.profileTabGrid}</span><span class="profile-section-label">${profileModeLabels[mode]}</span></button>`).join("")}
             </div>
           </div>
         </div>
@@ -8936,7 +9580,7 @@ function profile(id) {
           if (pc.status === "idle") queueMicrotask(() => loadProfileCommunity(u.id));
           const cards = pc.posts.map(post => communityPostCard(post)).filter(Boolean).join("");
           return `<div id="profile-content-grid" class="profile-community-timeline" role="tabpanel" aria-labelledby="profile-tab-community">
-            ${(pc.status === "loading" || pc.status === "idle") && !pc.posts.length ? `<div class="profile-community-skeleton" role="status" aria-label="Loading Community posts"><span></span><span></span><span></span></div>` : ""}
+            ${(pc.status === "loading" || pc.status === "idle") && !pc.posts.length ? `<div class="ot-duo-loader" role="status" aria-label="Loading Community posts"><span class="ot-duo-loader-stage" aria-hidden="true"><i class="ot-duo-dot is-a"></i><i class="ot-duo-dot is-b"></i></span></div>` : ""}
             ${pc.status === "error" ? `<div class="profile-community-state" role="alert">${esc(pc.error)} <button type="button" id="profile-community-retry">Try again</button></div>` : ""}
             ${pc.status === "success" && !pc.posts.length ? `<div class="ot-ep-empty"><span class="ot-ep-empty-icon">${epEmptyFramesIcon}</span><p>${mine ? "Your Community posts will appear here." : "No Community posts to show yet."}</p></div>` : ""}
             ${cards}
@@ -8947,15 +9591,15 @@ function profile(id) {
             ? `<div class="profile-post-grid ot-ep-grid">${profileGridMarkup}</div>`
             : `<div class="ot-ep-empty">
                  <span class="ot-ep-empty-icon">${epEmptyFramesIcon}</span>
-                 <p>${["posts","videos"].includes(profileMode) && profilePostStatus?.loading ? "Loading posts…" : ["posts","videos"].includes(profileMode) && profilePostStatus?.error ? "Profile posts could not be loaded. Try again." : profileGridEmptyMessage}</p>
-                 ${mine && ["posts", "videos"].includes(profileMode) && !profilePostStatus?.loading && !profilePostStatus?.error
+                 <p>${["posts","videos","photos"].includes(profileMode) && profilePostStatus?.loading ? "Loading posts…" : ["posts","videos","photos"].includes(profileMode) && profilePostStatus?.error ? "Profile posts could not be loaded. Try again." : profileGridEmptyMessage}</p>
+                 ${mine && ["posts", "videos", "photos"].includes(profileMode) && !profilePostStatus?.loading && !profilePostStatus?.error
                    ? `<button type="button" class="ot-ep-empty-cta" id="profile-empty-create">Create a post</button>` : ""}
                </div>`}
-          ${["posts","videos"].includes(profileMode) && profilePostStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-posts-retry">Try again</button>` : ""}
+          ${["posts","videos","photos"].includes(profileMode) && profilePostStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-posts-retry">Try again</button>` : ""}
           ${profileMode === "reposts" && profileRepostStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-reposts-retry">Try again</button>` : ""}
           ${archiveMode && archiveStatus?.error ? `<button type="button" class="profile-grid-more" id="profile-archive-retry">Try again</button>` : ""}
           ${profileInfiniteControl("grid", grid.length > profileMoreCount, { label: `See more ${gridTitle.toLowerCase()}`, fallbackId: "more" })}
-          ${profileInfiniteControl("posts", ["posts","videos"].includes(profileMode) && profilePostStatus?.hasMore, { loading: profilePostStatus?.loading, error: profilePostStatus?.error, label: "Load more posts", fallbackId: "profile-posts-more" })}
+          ${profileInfiniteControl("posts", ["posts","videos","photos"].includes(profileMode) && profilePostStatus?.hasMore, { loading: profilePostStatus?.loading, error: profilePostStatus?.error, label: "Load more posts", fallbackId: "profile-posts-more" })}
           ${profileInfiniteControl("reposts", ["posts","reposts"].includes(profileMode) && profileRepostStatus?.hasMore, { loading: profileRepostStatus?.loading, error: profileRepostStatus?.error, label: "Load more reposts", fallbackId: "profile-reposts-more" })}
           ${profileInfiniteControl("archived", archiveMode && archiveStatus?.hasMore, { loading: archiveStatus?.loading, error: archiveStatus?.error, label: "Load more archived posts", fallbackId: "profile-archive-more" })}
         </div>`}
@@ -8980,13 +9624,24 @@ function profile(id) {
      <div class="profile-notification-sheet" id="profile-notifications-sheet" aria-hidden="true">
       <section class="profile-notification-panel" role="dialog" aria-modal="true" aria-labelledby="profile-notification-title" tabindex="-1">
         <div class="profile-notification-heading"><b id="profile-notification-title">${esc(u.username)}</b><button type="button" id="profile-notification-close" aria-label="Close">${ic.close}</button></div>
-        <img class="profile-notification-avatar" ${profileMediaSource(u.avatar)} alt="" />
+        <img class="profile-notification-avatar" ${avatarMediaSource(u.avatar)} alt="" />
          <p>${requested ? "Your follow request is pending. You can turn on notifications after it is approved." : `Follow ${esc(u.username)} to set up notifications`}</p>
         <button type="button" class="profile-notification-follow" id="profile-notification-follow" ${requested ? "disabled" : ""}>${requested ? "Requested" : "Follow"}</button>
       </section>
      </div>`}
-     </section>`, "dark");
+     </section>`, profileTheme);
    bindPostEditActions(app);
+   const profileThemeBtn = $("#profile-theme-toggle");
+   if (profileThemeBtn) profileThemeBtn.onclick = () => {
+     const nextTheme = profileTheme === "dark" ? "light" : "dark";
+     try { localStorage.setItem(profileThemeKey, nextTheme); } catch {}
+     render();
+   };
+   const profileTagsAddBtn = $("#profile-tags-add");
+   if (profileTagsAddBtn) profileTagsAddBtn.onclick = openEditProfile;
+   app.querySelectorAll("[data-edit-fan-photos]").forEach(btn => {
+     btn.onclick = openEditProfile;
+   });
    const profileBackBtn = $("#back");
    if (profileBackBtn) profileBackBtn.onclick = () => {
      if (backFromNotificationDetail()) return;
@@ -9013,6 +9668,19 @@ function profile(id) {
    };
    const bioAddBtn = $("#profile-bio-add");
    if (bioAddBtn) bioAddBtn.onclick = openEditProfile;
+   const profileEditOpenBtn = $("#profile-edit-open");
+   if (profileEditOpenBtn) profileEditOpenBtn.onclick = openEditProfile;
+   const profileSharePillBtn = $("#profile-share-pill");
+   if (profileSharePillBtn) profileSharePillBtn.onclick = () => $("#sharep")?.click();
+   app.querySelectorAll("[data-profile-jump]").forEach(btn => {
+     btn.onclick = () => {
+       const targetMode = btn.dataset.profileJump;
+       if (targetMode && profileMode !== targetMode) {
+         profileMode = targetMode;
+         render();
+       }
+     };
+   });
    const emptyCreateBtn = $("#profile-empty-create");
    if (emptyCreateBtn) emptyCreateBtn.onclick = () => openUniversalCreation({ destination: "post" });
    const recDismissBtn = $("#profile-rec-dismiss");
@@ -9040,6 +9708,58 @@ function profile(id) {
    });
    const profilePaceBtn = $("#profile-pace-open");
    if (profilePaceBtn) profilePaceBtn.onclick = () => launchOldTimePace();
+   app.querySelectorAll("[data-avatar-note-edit]").forEach(btn => {
+     btn.onclick = event => {
+       event.stopPropagation();
+       editProfileNote();
+     };
+   });
+   app.querySelectorAll("[data-avatar-note-view]").forEach(btn => {
+     btn.onclick = event => {
+       event.stopPropagation();
+       const targetPerson = api.user(btn.dataset.avatarNoteView);
+       if (!targetPerson) return;
+       openAvatarNoteViewer({
+         person: targetPerson,
+         app,
+         esc,
+         mediaSource: avatarMediaSource,
+         toast,
+         onReply: async (target, replyText, noteText) => {
+           const chatMod = loadedChatModule || (await loadChatModule());
+           chatMod.sendDirectRunCard?.(target.id, `Replying to note “${noteText}”: ${replyText}`);
+         },
+       });
+     };
+   });
+   const applyProfileAvatarImage = async (pngFile, fallbackDataUrl, successMsg = "Profile photo updated") => {
+     try {
+       const uploaded = pngFile ? await putLocalMedia(pngFile) : fallbackDataUrl;
+       if (api.cloudAccountId()) {
+         await api.updateCloudAccountProfile({
+           username: me.username,
+           displayName: me.name,
+           email: me.email,
+           profile: {
+             bio: me.bio || "",
+             city: me.city || "",
+             birthday: me.birthday || "",
+             interests: Array.isArray(me.interests) ? me.interests : [],
+             avatar: uploaded,
+             cover: me.cover || null,
+             profileVisibility: {
+               city: me.profileVisibility?.city !== false,
+               interests: me.profileVisibility?.interests !== false,
+             },
+           },
+         });
+       }
+       render();
+       toast(successMsg);
+     } catch (err) {
+       toast(err?.message || "Saved");
+     }
+   };
    const avatarStudioBtn = $("#profile-avatar-studio-open");
    if (avatarStudioBtn) avatarStudioBtn.onclick = () => {
      openAvatarStudio({
@@ -9048,36 +9768,111 @@ function profile(id) {
          toast("Avatar saved");
        },
        onApplyProfilePhoto: async (cfg, dataUrl) => {
-         try {
-           const pngFile = await avatarToPngFile(cfg, 512);
-           const uploaded = pngFile ? await putLocalMedia(pngFile) : dataUrl;
-           if (api.cloudAccountId()) {
-             await api.updateCloudAccountProfile({
-               username: me.username,
-               displayName: me.name,
-               email: me.email,
-               profile: {
-                 bio: me.bio || "",
-                 city: me.city || "",
-                 birthday: me.birthday || "",
-                 interests: Array.isArray(me.interests) ? me.interests : [],
-                 avatar: uploaded,
-                 cover: me.cover || null,
-                 profileVisibility: {
-                   city: me.profileVisibility?.city !== false,
-                   interests: me.profileVisibility?.interests !== false,
-                 },
-               },
-             });
-           }
-           render();
-           toast("Avatar set as your profile photo");
-         } catch (err) {
-           toast(err?.message || "Avatar saved");
-         }
+         const pngFile = await avatarToPngFile(cfg, 512);
+         await applyProfileAvatarImage(pngFile, dataUrl, "Avatar set as your profile photo");
        },
      });
    };
+   const profileCreateGroupBtn = $("#profile-create-group");
+   if (profileCreateGroupBtn) profileCreateGroupBtn.onclick = async () => {
+     try {
+       const chatMod = loadedChatModule || (await loadChatModule());
+       if (chatMod?.openGroupCreator) {
+         chatMod.openGroupCreator({
+           shell, toast, esc, ago, app, $: (q) => $(q), render,
+           setChat: (nextId) => { profileId = null; tab = "chat"; chatId = nextId; render(); },
+           openProfile: uid => navigateToProfile(uid, { fromChat: true }),
+           openSharedPost: openPostViewer,
+           openPace: launchOldTimePace,
+         });
+       } else {
+         profileId = null;
+         tab = "chat";
+         chatId = null;
+         render();
+       }
+     } catch {
+       profileId = null;
+       tab = "chat";
+       chatId = null;
+       render();
+     }
+   };
+   app.querySelectorAll("[data-profile-group-action]").forEach(btn => {
+     btn.onclick = () => {
+       const gid = btn.dataset.profileGroupAction;
+       if (!gid) return;
+       const listed = getProfileListedGroups(u.id, u.username);
+       const item = listed.find(g => g.id === gid);
+       if (!item) return;
+       const myConvos = (api.db().convos || []).filter(c => Array.isArray(c.members) && c.members.includes(me.id));
+       const existing = myConvos.find(c => c.id === item.convoId || c.group?.plazaId === item.id);
+       if (existing) {
+         profileId = null;
+         tab = "chat";
+         chatId = existing.id;
+         render();
+         return;
+       }
+       const reqMap = getJoinRequestMap();
+       if (reqMap[item.id]?.status === "pending") {
+         cancelJoinRequest(item.id, me.id);
+         toast(`Withdrew request for ${item.name}`);
+         render();
+         return;
+       }
+       if (item.joinMode === "approval" && !mine && item.ownerId !== me.id) {
+         requestJoinProfileGroup(item.id, me);
+         toast(`Join request sent to ${item.hostName || u.name}`);
+         render();
+         return;
+       }
+       const convoId = item.convoId || ("cv" + crypto.randomUUID());
+       mutate(db => {
+         let convo = db.convos.find(c => c.id === convoId || c.group?.plazaId === item.id);
+         if (!convo) {
+           const members = [...new Set([me.id, u.id].filter(Boolean))];
+           convo = {
+             id: convoId,
+             members,
+             title: item.name,
+             messages: [{
+               id: "m" + crypto.randomUUID(),
+               sender: u.id,
+               text: item.notice || `Welcome to ${item.name}!`,
+               created: Date.now(),
+             }],
+             draft: "",
+             pinnedIds: [],
+             disappear: "off",
+             mutedUntil: 0,
+             wallpaper: "",
+             locked: false,
+             group: {
+               name: item.name,
+               avatar: "",
+               description: item.notice || "",
+               notice: item.notice || "",
+               category: item.category || "campus",
+               joinMode: item.joinMode || "open",
+               listOnProfile: true,
+               plazaId: item.id,
+               admins: [u.id],
+               allowMemberInvite: item.joinMode !== "approval",
+             },
+           };
+           db.convos.unshift(convo);
+         } else if (!convo.members.includes(me.id)) {
+           convo.members.push(me.id);
+         }
+       });
+       toast(`Joined ${item.name}`);
+       profileId = null;
+       tab = "chat";
+       chatId = convoId;
+       render();
+     };
+   });
    const historyOpenBtn = $("#profile-history-open");
    if (historyOpenBtn) historyOpenBtn.onclick = () => {
      document.querySelector(".ot-history-overlay")?.remove();
@@ -9237,6 +10032,8 @@ function profile(id) {
           navigateToProfile(userId);
         }
       },
+      onScanProfile: username => openProfileUsername(username),
+      shareExternally,
       toast,
       onClose: () => render(),
     });
@@ -9337,7 +10134,7 @@ function profile(id) {
     sourceProfileId: u.id,
     sourceProfileMode: profileMode,
   }), muted: true });
-  app.querySelector("[data-profile-story]")?.addEventListener("click", () => openStory(u.id));
+  app.querySelector("[data-profile-story]")?.addEventListener("click", () => navigateToProfile(u.id));
   $("#playall") && ($("#playall").onclick = () => {
     closeProfileActionSheet();
     if (locked) return toast("This account is private");
@@ -9359,13 +10156,6 @@ function profile(id) {
     const load = api.refreshCloudProfileStats(u.id, u.username, { force: true });
     render();
     try { await load; } catch { /* Preserve confirmed content and show the retry state. */ }
-    if (api.cloudAccountId() === owner && profileId === u.id) render();
-  });
-  $("#profile-stats-retry")?.addEventListener("click", async () => {
-    const owner = api.cloudAccountId();
-    const load = api.refreshCloudProfileStats(u.id, u.username, { force: true });
-    render();
-    try { await load; } catch { /* Keep the unavailable state and allow another retry. */ }
     if (api.cloudAccountId() === owner && profileId === u.id) render();
   });
   $("#profile-reposts-retry")?.addEventListener("click", async () => {
@@ -9527,10 +10317,6 @@ function profile(id) {
 }
 async function shareProfile(user) {
   const owner = api.cloudAccountId();
-  const [{ openProfileShare }] = await Promise.all([
-    import("./profile-share.js"),
-    import("./profile-share.css"),
-  ]);
   const me = api.me();
   const avatarReference = user?.avatar || user?.avatarReference || (user?.id ? api.user(user.id)?.avatar : "")
     || (user?.id === me?.id ? me?.avatar : "");
@@ -9542,8 +10328,11 @@ async function shareProfile(user) {
   const link = new URL("/", "https://www.heyoldtime.com");
   link.searchParams.set("user", user.username);
   closeProfileShare?.();
-  closeProfileShare = openProfileShare({
-    user: { ...user, avatar }, url: link.href, shareExternally, toast,
+  closeProfileShare = openUnifiedQrStage({
+    user: { ...user, avatar },
+    url: link.href,
+    shareExternally,
+    toast,
     onScanProfile: username => openProfileUsername(username, owner),
   });
 }
@@ -9573,14 +10362,21 @@ function openEditProfile() {
 
 function editProfilePage() {
   const me = api.me();
-  const defaultCover = automaticProfileCover(me);
   const selectedInterests = new Set((Array.isArray(me.interests) ? me.interests : []).filter(id => typeof id === "string"));
-  let resetCover = false;
-  let coverObjectUrl = "";
-  let avatarObjectUrl = "", pickedAvatar = null, pickedAvatarPreset = null;
-  let pickedAvatarFile = null, pickedCoverFile = null;
-  const initialAvCfg = getUserAvatarConfig();
-  let avatarModeSelected = Boolean(initialAvCfg.created && initialAvCfg.useAsProfilePhoto);
+  const showcaseStorageKey = `oldtime_profile_showcase_v1:${me.cloudAccountId || me.id || "me"}`;
+  let initialShowcase = { left: "", right: "" };
+  try {
+    const rawSc = JSON.parse(localStorage.getItem(showcaseStorageKey) || "{}");
+    if (rawSc && typeof rawSc === "object") {
+      initialShowcase = {
+        left: typeof rawSc.left === "string" ? rawSc.left : "",
+        right: typeof rawSc.right === "string" ? rawSc.right : "",
+      };
+    }
+  } catch {}
+  let avatarObjectUrl = "", leftObjectUrl = "", rightObjectUrl = "";
+  let pickedAvatarFile = null, pickedLeftFile = null, pickedRightFile = null;
+  let clearedLeft = false, clearedRight = false;
   shell(`<section class="screen on edit-profile-screen ep-redesign">
     <header class="profile-editor-header ep-header">
       <button type="button" id="profile-editor-back" class="profile-editor-back ep-back" data-testid="button-profile-editor-back" aria-label="Back">${ic.back}</button>
@@ -9588,36 +10384,40 @@ function editProfilePage() {
       <button type="button" id="profile-editor-preview" class="ep-preview-btn" aria-label="Preview profile">Preview</button>
     </header>
     <div class="edit-profile-scroll ep-scroll">
-      <section class="profile-editor-avatar-section ep-avatar-hero">
-        <div class="ep-dual-avatar-wrap">
-          <div class="ep-dual-avatar-row">
-            <div class="ep-dual-circle-item${!avatarModeSelected ? " is-active" : ""}" id="ep-dual-photo-item">
-              <label class="ep-dual-circle-btn${!avatarModeSelected ? " is-active" : ""}" id="ep-dual-photo-btn" data-testid="button-profile-photo-upload" for="avatar-file" aria-label="Change profile photo">
-                <span class="ep-dual-circle-inner">
-                  <img id="profile-avatar-preview" class="profile-editor-avatar ep-avatar-img" ${profileMediaSource(me.avatar || "")} alt="Profile photo" />
-                </span>
-                <span class="ep-dual-badge" aria-hidden="true">${ic.camera}</span>
-              </label>
-              <span class="ep-dual-label">Photo</span>
-            </div>
-
-            <div class="ep-dual-circle-item${avatarModeSelected ? " is-active" : ""}" id="ep-dual-avatar-item">
-              <button type="button" class="ep-dual-circle-btn${avatarModeSelected ? " is-active" : ""}" id="ep-dual-avatar-btn" aria-label="${initialAvCfg.created ? "Use or edit Oldtime Avatar" : "Create Oldtime Avatar"}">
-                <span class="ep-dual-circle-inner" id="ep-dual-avatar-render">
-                  ${renderUserAvatarCircleHtml(initialAvCfg, { withBackdrop: true })}
-                </span>
-                <span class="ep-dual-badge is-accent" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
-              </button>
-              <span class="ep-dual-label">Avatar</span>
-            </div>
+      <section class="profile-editor-avatar-section ep-avatar-hero ep-three-hero" aria-label="Profile pictures">
+        <div class="ep-three-photos">
+          <div class="ep-three-slot is-side is-left">
+            <label class="ep-three-card" for="fan-left-file" aria-label="Choose left profile picture">
+              <img id="profile-fan-left-preview" class="ep-three-img" ${initialShowcase.left ? profileMediaSource(initialShowcase.left) : "hidden"} alt="Left profile picture" />
+              <span class="ep-three-placeholder" id="profile-fan-left-empty" ${initialShowcase.left ? "hidden" : ""}>${ic.camera}</span>
+              <span class="ep-three-badge" aria-hidden="true">${ic.camera}</span>
+            </label>
+            <button type="button" class="ep-three-clear" id="fan-left-clear" aria-label="Remove left picture" ${initialShowcase.left ? "" : "hidden"}>×</button>
+            <span class="ep-three-label">Left</span>
           </div>
-          <div class="ep-dual-actions">
-            <label class="ep-dual-action-link" for="avatar-file">Change photo</label>
-            <button type="button" class="ep-dual-action-link is-primary" id="ep-open-avatar-studio">${initialAvCfg.created ? "Edit avatar" : "Create avatar"}</button>
+
+          <div class="ep-three-slot is-main">
+            <label class="ep-three-card" id="ep-dual-photo-btn" data-testid="button-profile-photo-upload" for="avatar-file" aria-label="Change main profile picture">
+              <img id="profile-avatar-preview" class="profile-editor-avatar ep-three-img" ${avatarMediaSource(me.avatar)} alt="Main profile picture" />
+              <span class="ep-three-badge is-accent" aria-hidden="true">${ic.camera}</span>
+            </label>
+            <span class="ep-three-label is-main">Main</span>
+          </div>
+
+          <div class="ep-three-slot is-side is-right">
+            <label class="ep-three-card" for="fan-right-file" aria-label="Choose right profile picture">
+              <img id="profile-fan-right-preview" class="ep-three-img" ${initialShowcase.right ? profileMediaSource(initialShowcase.right) : "hidden"} alt="Right profile picture" />
+              <span class="ep-three-placeholder" id="profile-fan-right-empty" ${initialShowcase.right ? "hidden" : ""}>${ic.camera}</span>
+              <span class="ep-three-badge" aria-hidden="true">${ic.camera}</span>
+            </label>
+            <button type="button" class="ep-three-clear" id="fan-right-clear" aria-label="Remove right picture" ${initialShowcase.right ? "" : "hidden"}>×</button>
+            <span class="ep-three-label">Right</span>
           </div>
         </div>
-        <input id="avatar-file" type="file" accept="image/*" data-testid="input-profile-photo" aria-label="Choose a profile photo" />
-        <input id="cover-file" type="file" accept="image/*" data-testid="input-profile-cover" aria-label="Choose a cover photo" />
+        <p class="ep-three-hint">3 profile pictures</p>
+        <input id="avatar-file" type="file" accept="image/*" data-testid="input-profile-photo" aria-label="Choose main profile picture" />
+        <input id="fan-left-file" type="file" accept="image/*" aria-label="Choose left profile picture" />
+        <input id="fan-right-file" type="file" accept="image/*" aria-label="Choose right profile picture" />
       </section>
 
       <div class="profile-editor-fields ep-card-stack">
@@ -9630,15 +10430,6 @@ function editProfilePage() {
           <label class="profile-editor-field ep-row">
             <span class="ep-label">Username</span>
             <input id="un" class="ep-input" data-testid="input-profile-username" value="${esc(me.username)}" placeholder="username" autocomplete="username" autocapitalize="none" />
-            <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
-          </label>
-          <label class="profile-editor-field ep-row ep-row-bg" data-testid="button-profile-cover-upload" for="cover-file">
-            <span class="ep-label">Background</span>
-            <span class="ep-bg-thumb-wrap">
-              <span class="ep-bg-swatch" aria-hidden="true">
-                <img id="cover-preview" class="profile-editor-cover-preview ep-bg-img" ${me.cover ? profileMediaSource(me.cover) : "hidden"} alt="Your cover photo" />
-              </span>
-            </span>
             <span class="ep-chevron" aria-hidden="true">${ic.chevronRight}</span>
           </label>
         </section>
@@ -9721,119 +10512,126 @@ function editProfilePage() {
       },
     });
   };
-  const coverInput = $("#cover-file");
-  const coverPreview = $("#cover-preview");
   const avatarInput = $("#avatar-file");
-  const releaseAvatarPreview = () => {
-    if(avatarObjectUrl)URL.revokeObjectURL(avatarObjectUrl);
-    avatarObjectUrl="";
-  };
-  const markAvatarChoice = choice => {
-    document.querySelectorAll("[data-profile-avatar]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.profileAvatar===choice)));
-  };
-  document.querySelectorAll("[data-profile-avatar]").forEach(button=>button.onclick=()=>{
-    const choice=button.dataset.profileAvatar;
-    pickedAvatar=choice==="automatic"?automaticAvatar(me.cloudAccountId||me.id):avatarImage(choice);
-    pickedAvatarPreset=choice;
-    pickedAvatarFile=null;
-    avatarInput.value="";
-    releaseAvatarPreview();
-    $("#profile-avatar-preview").src=pickedAvatar;
-    markAvatarChoice(choice);
-    $("#profile-avatar-choices").open=false;
-  });
-  const syncDualAvatarCircles = () => {
-    const photoItem = $("#ep-dual-photo-item");
-    const photoBtn = $("#ep-dual-photo-btn");
-    const avItem = $("#ep-dual-avatar-item");
-    const avBtn = $("#ep-dual-avatar-btn");
-    const avRender = $("#ep-dual-avatar-render");
-    const studioBtn = $("#ep-open-avatar-studio");
-    const cfg = getUserAvatarConfig();
-    if (photoItem) photoItem.classList.toggle("is-active", !avatarModeSelected);
-    if (photoBtn) photoBtn.classList.toggle("is-active", !avatarModeSelected);
-    if (avItem) avItem.classList.toggle("is-active", avatarModeSelected);
-    if (avBtn) avBtn.classList.toggle("is-active", avatarModeSelected);
-    if (avRender) avRender.innerHTML = renderUserAvatarCircleHtml(cfg, { withBackdrop: true });
-    if (studioBtn) studioBtn.textContent = cfg.created ? "Edit avatar" : "Create avatar";
+  const fanLeftInput = $("#fan-left-file");
+  const fanRightInput = $("#fan-right-file");
+  const releasePreviews = () => {
+    if (avatarObjectUrl) URL.revokeObjectURL(avatarObjectUrl);
+    if (leftObjectUrl) URL.revokeObjectURL(leftObjectUrl);
+    if (rightObjectUrl) URL.revokeObjectURL(rightObjectUrl);
+    avatarObjectUrl = "";
+    leftObjectUrl = "";
+    rightObjectUrl = "";
   };
 
-  const selectAvatarAsProfilePic = async cfg => {
-    avatarModeSelected = true;
-    pickedAvatarPreset = null;
-    const pngFile = await avatarToPngFile(cfg, 512);
-    if (pngFile) {
-      pickedAvatarFile = pngFile;
-      pickedAvatar = null;
-      releaseAvatarPreview();
-      avatarObjectUrl = URL.createObjectURL(pngFile);
-    } else {
-      pickedAvatarFile = null;
-      pickedAvatar = getUserAvatarDataUrl(cfg);
-    }
-    syncDualAvatarCircles();
-  };
-
-  const launchEditProfileAvatarStudio = () => {
-    openAvatarStudio({
-      onSave: async cfg => {
-        if (avatarModeSelected) {
-          await selectAvatarAsProfilePic(cfg);
-        } else {
-          syncDualAvatarCircles();
-        }
-        toast("Avatar updated");
-      },
-      onApplyProfilePhoto: async cfg => {
-        await selectAvatarAsProfilePic(cfg);
-        toast("Avatar selected — tap Save changes to apply");
-      },
-    });
-  };
-
-  $("#ep-open-avatar-studio")?.addEventListener("click", launchEditProfileAvatarStudio);
-  $("#ep-dual-avatar-btn")?.addEventListener("click", async () => {
-    const cfg = getUserAvatarConfig();
-    if (!cfg.created) {
-      launchEditProfileAvatarStudio();
-      return;
-    }
-    if (avatarModeSelected) {
-      launchEditProfileAvatarStudio();
-    } else {
-      await selectAvatarAsProfilePic(cfg);
-      toast("Avatar selected — tap Save changes to apply");
-    }
-  });
-
-  avatarInput.onchange=async()=>{
-    const file=avatarInput.files?.[0];
-    if(!file)return;
+  avatarInput.onchange = async () => {
+    const file = avatarInput.files?.[0];
+    if (!file) return;
     try {
-      const croppedFile=await openProfileImageCropper(file,"avatar");
-      if(!croppedFile)return;
-      avatarModeSelected = false;
-      pickedAvatarFile=croppedFile;
-      pickedAvatar=null;pickedAvatarPreset=null;
-      releaseAvatarPreview();
-      avatarObjectUrl=URL.createObjectURL(croppedFile);
-      $("#profile-avatar-preview").removeAttribute("data-local-media");
-      $("#profile-avatar-preview").src=avatarObjectUrl;
-      markAvatarChoice(null);
-      syncDualAvatarCircles();
-    } catch(error) {
+      const croppedFile = await openProfileImageCropper(file, "avatar");
+      if (!croppedFile) return;
+      pickedAvatarFile = croppedFile;
+      if (avatarObjectUrl) URL.revokeObjectURL(avatarObjectUrl);
+      avatarObjectUrl = URL.createObjectURL(croppedFile);
+      const preview = $("#profile-avatar-preview");
+      if (preview) {
+        preview.removeAttribute("data-local-media");
+        preview.src = avatarObjectUrl;
+      }
+    } catch (error) {
       toast(error.message);
     } finally {
-      avatarInput.value="";
+      avatarInput.value = "";
     }
   };
-  const releaseCoverPreview = () => {
-    if (coverObjectUrl) URL.revokeObjectURL(coverObjectUrl);
-    coverObjectUrl = "";
+
+  const bindSidePhotoSlot = ({ input, previewId, emptyId, clearId, onPick, onClear }) => {
+    if (input) {
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const croppedFile = await openProfileImageCropper(file, "avatar");
+          if (!croppedFile) return;
+          const url = onPick(croppedFile);
+          const img = $(previewId);
+          const empty = $(emptyId);
+          const clearBtn = $(clearId);
+          if (img) {
+            img.removeAttribute("data-local-media");
+            img.src = url;
+            img.hidden = false;
+          }
+          if (empty) empty.hidden = true;
+          if (clearBtn) clearBtn.hidden = false;
+        } catch (error) {
+          toast(error.message);
+        } finally {
+          input.value = "";
+        }
+      };
+    }
+    const clearBtn = $(clearId);
+    if (clearBtn) {
+      clearBtn.onclick = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClear();
+        const img = $(previewId);
+        const empty = $(emptyId);
+        if (img) {
+          img.removeAttribute("data-local-media");
+          img.removeAttribute("src");
+          img.hidden = true;
+        }
+        if (empty) empty.hidden = false;
+        clearBtn.hidden = true;
+      };
+    }
   };
+
+  bindSidePhotoSlot({
+    input: fanLeftInput,
+    previewId: "#profile-fan-left-preview",
+    emptyId: "#profile-fan-left-empty",
+    clearId: "#fan-left-clear",
+    onPick: file => {
+      pickedLeftFile = file;
+      clearedLeft = false;
+      if (leftObjectUrl) URL.revokeObjectURL(leftObjectUrl);
+      leftObjectUrl = URL.createObjectURL(file);
+      return leftObjectUrl;
+    },
+    onClear: () => {
+      pickedLeftFile = null;
+      clearedLeft = true;
+      if (leftObjectUrl) URL.revokeObjectURL(leftObjectUrl);
+      leftObjectUrl = "";
+    },
+  });
+
+  bindSidePhotoSlot({
+    input: fanRightInput,
+    previewId: "#profile-fan-right-preview",
+    emptyId: "#profile-fan-right-empty",
+    clearId: "#fan-right-clear",
+    onPick: file => {
+      pickedRightFile = file;
+      clearedRight = false;
+      if (rightObjectUrl) URL.revokeObjectURL(rightObjectUrl);
+      rightObjectUrl = URL.createObjectURL(file);
+      return rightObjectUrl;
+    },
+    onClear: () => {
+      pickedRightFile = null;
+      clearedRight = true;
+      if (rightObjectUrl) URL.revokeObjectURL(rightObjectUrl);
+      rightObjectUrl = "";
+    },
+  });
+
   const leaveEditor = () => {
-    releaseCoverPreview();
-    releaseAvatarPreview();
+    releasePreviews();
     if (!navigateBack()) {
       tab = "updates";
       profileId = me.id;
@@ -9843,30 +10641,10 @@ function editProfilePage() {
   $("#profile-editor-back").onclick = leaveEditor;
   const previewBtn = $("#profile-editor-preview");
   if (previewBtn) previewBtn.onclick = () => {
-    releaseCoverPreview();
-    releaseAvatarPreview();
+    releasePreviews();
     tab = "updates";
     profileId = me.id;
     render();
-  };
-  coverInput.onchange = async () => {
-    const coverFile = coverInput.files?.[0];
-    if (!coverFile) return;
-    try {
-      const croppedFile=await openProfileImageCropper(coverFile,"cover");
-      if(!croppedFile)return;
-      pickedCoverFile=croppedFile;
-      resetCover = false;
-      releaseCoverPreview();
-      coverObjectUrl = URL.createObjectURL(croppedFile);
-      coverPreview.removeAttribute("data-local-media");
-      coverPreview.src = coverObjectUrl;
-      coverPreview.hidden = false;
-    } catch(error) {
-      toast(error.message);
-    } finally {
-      coverInput.value = "";
-    }
   };
   const profileSaveButtons = [$("#savep")];
   const profileSaveLabels = profileSaveButtons.map(button => button.textContent);
@@ -9880,7 +10658,6 @@ function editProfilePage() {
     const emailError = profileEmailValidationMessage(email, me.email, value => api.emailInUse(value, me.id));
     if (emailError) return toast(emailError);
     const file = pickedAvatarFile;
-    const coverFile = pickedCoverFile;
     const changes = { name: $("#nm").value.trim() || username, username, email, bio: $("#bio").value.trim(), city: $("#city").value.trim(), birthday: $("#birthday").value, interests: [...selectedInterests] };
     let emailChangeNeedsVerification = false;
     let profileWasSaved = false;
@@ -9891,33 +10668,54 @@ function editProfilePage() {
         button.textContent = "Saving…";
       });
       if (file && !file.type.startsWith("image/")) return toast("Choose an image");
-      if (coverFile && !coverFile.type.startsWith("image/")) return toast("Choose an image");
-      if (!api.cloudAccountId()) throw new Error("Sign in to your online account before saving your profile.");
-      const avatar = file ? await putLocalMedia(file) : pickedAvatar || api.me()?.avatar || me.avatar;
-      const cover = coverFile ? await putLocalMedia(coverFile) : resetCover ? null : me.cover || null;
-      const profile = {
-        bio: changes.bio,
-        city: changes.city,
-        birthday: changes.birthday,
-        interests: changes.interests,
-        avatar,
-        cover,
-        profileVisibility: {
-          city: me.profileVisibility?.city !== false,
-          interests: me.profileVisibility?.interests !== false,
-        },
-        ...(file ? { avatarPreset: null } : pickedAvatarPreset ? { avatarPreset: pickedAvatarPreset } : {}),
-      };
-      const savedProfile = await api.updateCloudAccountProfile({
-        username: changes.username,
-        displayName: changes.name,
-        email: changes.email,
-        profile,
-      });
-      profileWasSaved = true;
-      emailChangeNeedsVerification = savedProfile.emailChangeNeedsVerification === true;
-      if (emailChangeNeedsVerification) {
-        await api.requestCloudEmailChange(changes.email);
+      if (pickedLeftFile && !pickedLeftFile.type.startsWith("image/")) return toast("Choose an image");
+      if (pickedRightFile && !pickedRightFile.type.startsWith("image/")) return toast("Choose an image");
+      const nextLeft = pickedLeftFile ? await putLocalMedia(pickedLeftFile) : clearedLeft ? "" : initialShowcase.left;
+      const nextRight = pickedRightFile ? await putLocalMedia(pickedRightFile) : clearedRight ? "" : initialShowcase.right;
+      try {
+        localStorage.setItem(showcaseStorageKey, JSON.stringify({ left: nextLeft || "", right: nextRight || "" }));
+      } catch {}
+      const avatar = file ? await putLocalMedia(file) : api.me()?.avatar || me.avatar;
+      if (api.cloudAccountId()) {
+        const profile = {
+          bio: changes.bio,
+          city: changes.city,
+          birthday: changes.birthday,
+          interests: changes.interests,
+          avatar,
+          cover: null,
+          profileVisibility: {
+            city: me.profileVisibility?.city !== false,
+            interests: me.profileVisibility?.interests !== false,
+          },
+          ...(file ? { avatarPreset: null } : {}),
+        };
+        const savedProfile = await api.updateCloudAccountProfile({
+          username: changes.username,
+          displayName: changes.name,
+          email: changes.email,
+          profile,
+        });
+        profileWasSaved = true;
+        emailChangeNeedsVerification = savedProfile.emailChangeNeedsVerification === true;
+        if (emailChangeNeedsVerification) {
+          await api.requestCloudEmailChange(changes.email);
+        }
+      } else {
+        mutate(db => {
+          const target = db.users.find(u => u.id === me.id);
+          if (!target) return;
+          target.name = changes.name;
+          target.username = changes.username;
+          target.email = changes.email;
+          target.bio = changes.bio;
+          target.city = changes.city;
+          target.birthday = changes.birthday;
+          target.interests = changes.interests;
+          target.avatar = avatar;
+          target.cover = "";
+        });
+        profileWasSaved = true;
       }
     } catch (e) {
       toast(profileWasSaved
@@ -9932,8 +10730,7 @@ function editProfilePage() {
         button.textContent = profileSaveLabels[index];
       });
     }
-    releaseCoverPreview();
-    releaseAvatarPreview();
+    releasePreviews();
     if (!navigateBack()) {
       tab = "updates";
       profileId = me.id;
@@ -9947,46 +10744,33 @@ function editProfilePage() {
 }
 
 function editProfileNote() {
-  const me = api.me();
-  const sheet = $("#sheet");
-  sheet.classList.add("on");
-  sheet.innerHTML = `<div class="panel profile-note-panel"><div class="grab"></div><b>Your note</b>
-    <p class="sub">This note appears beside your profile photo.</p>
-    <textarea class="field" id="note-text" maxlength="80" placeholder="Write a short note…">${esc(me.profileNote || "")}</textarea>
-    <div class="note-form-row"><span class="sub" id="note-count"></span>${me.profileNote?.trim() ? `<button type="button" class="sub" id="remove-note">Remove note</button>` : ""}</div>
-    <button type="button" class="btn" id="save-note">Save note</button></div>`;
-  const input = $("#note-text");
-  const updateCount = () => { $("#note-count").textContent = `${input.value.length}/80`; };
-  updateCount();
-  input.oninput = updateCount;
-  let savingNote=false;
-  const persistNote=async profileNote=>{
-    if(savingNote)return;
-    savingNote=true;
-    const controls=[$("#save-note"),$("#remove-note")].filter(Boolean);
-    controls.forEach(button=>button.disabled=true);
-    try{
-      if(api.authMode()!=="cloud")throw new Error("Reconnect to save your note online.");
-      const current=await api.loadCloudAccountState();
-      if(api.me()?.id!==me.id||!input.isConnected)throw new Error("This note editing session has ended.");
-      if(!current.profile||typeof current.profile!=="object")throw new Error("Your online profile couldn't load. Try again.");
-      const account=api.me();
-      const displayName=account?.displayName||account?.name;
-      if(!account?.username||!displayName||!account?.email)throw new Error("Your account details couldn't load. Try again.");
-      await api.updateCloudAccountProfile({
-        username:account.username,
-        displayName,
-        email:account.email,
-        profile:{...current.profile,profileNote},
-      });
-      if(api.me()?.id!==me.id||api.me()?.profileNote!==profileNote)throw new Error("Your note couldn't be confirmed online. Try again.");
-      if(input.isConnected){sheet.classList.remove("on");render();toast(profileNote?"Note saved online":"Note removed");}
-    }catch(error){if(input.isConnected)toast(error.message||"Couldn't save your note. Please try again.");}
-    finally{savingNote=false;controls.forEach(button=>{if(button.isConnected)button.disabled=false;});}
+  const syncCloudProfileNote = async profileNote => {
+    if (api.authMode() !== "cloud") return;
+    const current = await api.loadCloudAccountState();
+    const account = api.me();
+    const displayName = account?.displayName || account?.name;
+    if (!current?.profile || !account?.username || !displayName || !account?.email) return;
+    await api.updateCloudAccountProfile({
+      username: account.username,
+      displayName,
+      email: account.email,
+      profile:{...current.profile,profileNote},
+    });
+    if (api.me()?.profileNote!==profileNote) {
+      throw new Error("The server did not confirm your note update.");
+    }
   };
-  $("#save-note").onclick=()=>void persistNote(input.value.trim());
-  $("#remove-note")?.addEventListener("click",()=>void persistNote(""));
-  sheet.onclick = (e) => { if (!savingNote && e.target === sheet) sheet.classList.remove("on"); };
+  openAvatarNoteComposer({
+    api,
+    mutate,
+    app,
+    esc,
+    mediaSource: avatarMediaSource,
+    openPlacePicker,
+    onSyncCloudNote: syncCloudProfileNote,
+    toast,
+    onSaved: () => render(),
+  });
 }
 // Full-screen media browsing uses the browser's vertical scroll and snap behavior.
 function bindExploreViewerSwipe(id, source = "explore") {
@@ -10530,7 +11314,7 @@ function postViewer(id) {
         ? ""
          : fromPlaces
            ? `<span class="post-viewer-place-title">Post</span>`
-           : `<button type="button" class="post-viewer-avatar" id="post-viewer-avatar" aria-label="Open @${esc(author.username)}'s Story or profile"><img ${profileMediaSource(author.avatar || "")} alt="" /></button>
+           : `<button type="button" class="post-viewer-avatar" id="post-viewer-avatar" aria-label="Open @${esc(author.username)}'s Story or profile"><img ${avatarMediaSource(author.avatar)} alt="" /></button>
            <button type="button" class="post-viewer-identity" id="post-viewer-profile"><b>${esc(author.name || author.username)}</b><small>@${esc(author.username)}</small></button>
             ${author.id !== me?.id && !following ? `<button type="button" class="post-viewer-follow" id="post-viewer-follow" aria-pressed="false">${requested ? "Requested" : "Follow"}</button>` : ""}`}
     </header>
@@ -10933,6 +11717,25 @@ async function loadCommunityDiscovery(ownerId, { force = false } = {}) {
 }
 
 function communities() {
+  const currentMember = api.me() || {};
+  shell(`<section class="screen on community-screen" aria-label="Community">
+    <div id="community-hub-root" style="min-height:100%;width:100%;"></div>
+  </section>`, "light");
+  const hubRoot = $("#community-hub-root");
+  mountCommunityHub(hubRoot, {
+    currentUser: {
+      id: currentMember.cloudAccountId || currentMember.id || "me",
+      username: currentMember.username || "member",
+      displayName: currentMember.displayName || currentMember.name || currentMember.username || "Member",
+      avatar: currentMember.avatar || "",
+    },
+    initialView: communityView === "sports" ? "sports" : "timeline",
+    onOpenProfile: id => {
+      if (id) navigateToProfile(id);
+    },
+    onToast: message => toast(message),
+  });
+  return;
   const communityAccount = api.cloudAccountId() || "";
   if (api.authMode() === "cloud") {
     if (!communityFeedsModule) {
@@ -11076,7 +11879,7 @@ function communities() {
       <button type="button" class="sa-card-profile" data-vibe-profile="${esc(person.id)}" data-testid="button-view-match-${esc(person.id)}">
         <span class="sa-card-avatar">
           <span class="sa-card-initial" aria-hidden="true">${esc(String(handleLabel).trim().slice(0, 1).toUpperCase() || "O")}</span>
-          <img ${profileMediaSource(person.avatar)} alt="" loading="lazy" decoding="async" />
+          <img ${avatarMediaSource(person.avatar)} alt="" loading="lazy" decoding="async" />
         </span>
         <b class="sa-card-name">${esc(handleLabel)}</b>
         <small class="sa-card-followers">${esc(followerText)}</small>
@@ -11220,12 +12023,13 @@ function communities() {
         <nav class="cf-feed-tabs" aria-label="Pinned Community feeds">
           <button type="button" data-community-view="following" aria-current="${communityView === "following" ? "page" : "false"}">Following</button>
           <button type="button" data-community-view="for-you" aria-current="${communityView === "for-you" ? "page" : "false"}">Discover</button>
+          <button type="button" data-community-view="sports" aria-current="${communityView === "sports" ? "page" : "false"}">Live Sports</button>
           ${[["popular", "Popular"], ["friends", "Mutuals / Friends"]].map(([id, name]) =>
             `<button type="button" class="community-fallback-unavailable" data-community-unavailable-feed="${id}" aria-current="false">${name}</button>`).join("")}
         </nav>
         <button type="button" class="cf-controls" data-community-fallback-controls aria-expanded="false" aria-controls="community-fallback-panel" aria-label="Community feed controls">${icon("feedPreferences")}</button>
       </div>
-      <div class="cf-description"><p>${communityView === "following" ? "Posts from people you follow, newest first." : "Public posts from across Oldtime, with people you follow mixed in."}</p><button type="button" data-community-fallback-reload aria-label="Refresh Community feed">${icon("refresh")}</button></div>
+      <div class="cf-description"><p>${communityView === "sports" ? "Live global scoreboards, Key Moments, and real-time match discussions." : communityView === "following" ? "Posts from people you follow, newest first." : "Public posts from across Oldtime, with people you follow mixed in."}</p><button type="button" data-community-fallback-reload aria-label="Refresh Community feed">${icon("refresh")}</button></div>
       <div class="community-fallback-panel" id="community-fallback-panel" role="region" aria-label="Community feed controls" hidden>
       </div>`;
   shell(`<section class="screen on community-screen" aria-label="Community" data-scroll-context="community:${communityView}">
@@ -11239,16 +12043,28 @@ function communities() {
       ${legacyFeedFallback ? communityFallbackTabs : `<nav class="community-feed-tabs" role="tablist" aria-label="Community posts">
         <button type="button" role="tab" data-community-view="following" aria-selected="${communityView === "following"}" class="${communityView === "following" ? "on" : ""}">Following</button>
         <button type="button" role="tab" data-community-view="for-you" aria-selected="${communityView === "for-you"}" class="${communityView === "for-you" ? "on" : ""}">For You</button>
+        <button type="button" role="tab" data-community-view="sports" aria-selected="${communityView === "sports"}" class="${communityView === "sports" ? "on" : ""}">Live Sports</button>
       </nav>`}
-      <section class="stories-section community-feed-section">
+      ${communityView === "sports"
+        ? `<div id="community-live-sports-slot" style="padding:10px 12px 24px;"></div>`
+        : `<section class="stories-section community-feed-section">
         ${cloudStatus.error ? `<div class="community-feed-status" role="status">Online posts couldn’t load. <button type="button" id="community-feed-retry">Try again</button></div>` : cloudStatus.loading || startingCloudLoad ? `<p class="community-feed-loading" role="status">Loading posts…</p>` : ""}
         <div class="community-content-grid" aria-label="${communityView === "following" ? "Posts from people you follow" : "Posts from friends and people you follow, with separate personalized recommendations"}">
           ${communityFeedMarkup}
         </div>
         ${cloudStatus.hasMore ? `<button type="button" class="community-feed-more" id="community-feed-more" ${cloudStatus.loading ? "disabled" : ""}>${cloudStatus.loading ? "Loading…" : "Load more"}</button>` : ""}
-      </section>
+      </section>`}
     </div>
   </section>`, "light");
+  if (communityView === "sports") {
+    const sportsSlot = $("#community-live-sports-slot");
+    mountInlineLiveSportsFeed(sportsSlot, {
+      currentUser: { id: me.id, username: me.username || "sportsfan", name: me.name || me.displayName || "", avatar: me.avatar || "" },
+      onOpenProfile: () => navigateToProfile(me.id),
+    });
+  } else {
+    unmountInlineLiveSportsFeed();
+  }
   app.querySelectorAll("[data-community-unavailable-feed]").forEach(button => button.addEventListener("click", () => {
     toast(`${button.textContent.trim()} isn’t supported by this server yet. Following and Discover are available.`);
   }));
@@ -11327,13 +12143,14 @@ function communities() {
     if (tab === "communities") render();
   });
   app.querySelectorAll("[data-community-view]").forEach(button => button.onclick = () => {
-    communityView = button.dataset.communityView === "following" ? "following" : "for-you";
+    const nextView = button.dataset.communityView;
+    communityView = nextView === "following" ? "following" : nextView === "sports" ? "sports" : "for-you";
     communityTopic = "";
     render();
   });
   app.querySelectorAll("[data-story]").forEach(button => button.onclick = event => {
     if (button.classList.contains("own-story") && event.target.closest(".friend-note")) return editProfileNote();
-    openStory(button.dataset.story);
+    navigateToProfile(button.dataset.story);
   });
   app.querySelectorAll("[data-profile-note]").forEach(button => button.onclick = () => {
     navigateToProfile(button.dataset.profileNote);
@@ -11369,6 +12186,8 @@ function communities() {
           navigateToProfile(userId);
         }
       },
+      onScanProfile: username => openProfileUsername(username),
+      shareExternally,
       toast,
       onClose: () => render(),
     });
@@ -11431,7 +12250,7 @@ function openCommunityNoteComposer() {
     </header>
     <div class="cnp-body">
       <div class="cnp-compose-row">
-        <img class="cnp-avatar" src="${esc(api.me()?.avatar || automaticAvatar(api.me()))}" alt="" width="40" height="40">
+        <img class="cnp-avatar" src="${esc(api.me()?.avatar || DEFAULT_PROFILE_AVATAR)}" alt="" width="40" height="40">
         <div class="cnp-compose-col">
           <textarea id="community-note-input" maxlength="${MAX_CHARS}" placeholder="What's up?" aria-label="Write a Community post" data-testid="input-community-note"></textarea>
           <ol id="community-note-attachments" class="community-note-attachments" aria-label="Attached photos and videos" data-testid="list-community-attachments" hidden></ol>
@@ -11545,7 +12364,7 @@ function openCommunityNoteComposer() {
     const index = threadParts.length + 1;
     const wrap = document.createElement("section");
     wrap.className = "community-thread-part";
-    wrap.innerHTML = `<header><span>Post ${index + 1} of 10</span><button type="button" data-thread-remove>Remove</button></header><textarea maxlength="1000" placeholder="Continue your thread…" aria-label="Thread post ${index + 1}"></textarea><small>0 / 1,000</small>`;
+    wrap.innerHTML = `<header><span>Post ${index + 1} of 10</span><button type="button" data-thread-remove>Remove</button></header><textarea maxlength="1000" placeholder="Continue your post…" aria-label="Post part ${index + 1}"></textarea><small>0 / 1,000</small>`;
     const field = wrap.querySelector("textarea");
     threadParts.push(field); partKeys.push(null); threadList.appendChild(wrap);
     threadMentionCleanups.push(bindMentionAutocomplete(field, { api }));
@@ -11852,9 +12671,14 @@ function communityPostCard(post) {
   const friendReposts = Array.isArray(post.repostedByFriends) ? post.repostedByFriends : [];
   const friendRepostCount = Number.isSafeInteger(post.friendRepostCount) ? post.friendRepostCount : friendReposts.length;
   const repostSummary = compactRepostSummary(friendReposts, friendRepostCount);
-  const repostAttribution = repostSummary
+  const repostAttribution = renderTwitterRepostAttribution(post, {
+    esc,
+    account: api,
+    repostIcon: ic.repost,
+    surface: "light",
+  }) || (repostSummary
     ? `<div class="community-repost-attribution" aria-label="${esc(repostSummary.label)}"><span aria-hidden="true">${ic.repost}</span><span>Reposted by <b>${esc(repostSummary.firstName)}${repostSummary.extraLabel ? ` ${esc(repostSummary.extraLabel)}` : ""}</b></span></div>`
-    : "";
+    : "");
   const items = communityMediaItems(post, media);
   const layout = communityMediaLayout(items);
   const posterAttr = posterReference => isLocalMedia(posterReference)
@@ -11918,24 +12742,115 @@ function communityPostCard(post) {
       })
     : "";
   const textOnlyPost = Boolean(text && !items.length && !post.creativeProject);
-  if (layout === "video-card") {
-    const item = items[0];
-    return `<article class="community-post-card community-video-card" data-testid="card-community-post-${esc(post.id)}" data-post-id="${esc(post.id)}" data-community-media="true">
-      ${repostAttribution}
-      ${headerBar}
-      ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
-      ${text ? `<p class="community-post-copy">${renderMentionText(text, { tag: "span" })}</p>` : ""}
-      ${communityTranslateMarkup}
-      <div class="cvc-stage">
-        <button type="button" class="cvc-media" data-stories-post="${esc(post.id)}" data-media-index="0" aria-label="Open video by @${esc(author.username)}">
-          <video ${profileMediaSource(item.source)} ${posterAttr(item.poster)} muted loop playsinline preload="metadata" data-community-autoplay aria-hidden="true"></video>
-        </button>
-        <button type="button" class="cvc-sound" data-community-sound aria-pressed="false" aria-label="Turn sound on">${feedSoundGlyph(true)}</button>
-        <button type="button" class="clip-float-control cvc-float" data-video-float="${esc(post.id)}" aria-label="Continue video in a floating player">${videoFloatIcon}</button>
+  if (!textOnlyPost && (items.length > 0 || post.creativeProject)) {
+    const activeSlide = items.length > 1
+      ? Math.max(0, Math.min(items.length - 1, Number(carouselIndex[post.id]) || 0))
+      : 0;
+    const activeItem = items[activeSlide] || items[0];
+    const isVideoItem = Boolean(activeItem?.video) || layout === "video-card";
+    const isFollowingAuthor = Boolean(isOwner || (Array.isArray(currentUser?.following) && currentUser.following.includes(author.id)));
+    const soundSource = audioSource(post);
+    const soundOwner = soundSource ? (api.user(soundSource.author) || soundSource.authorProfile || author) : author;
+    const soundOwnerAvatar = soundOwner?.avatar || soundOwner?.avatarReference || author.avatar;
+    const soundOwnerHandle = soundOwner?.username || author.username || "member";
+    const rawSoundLabel = audioTitle(post) || `original sound - ${soundOwnerHandle}`;
+    const soundLabel = /^original audio(?:\s*[·-]\s*)?@?/i.test(rawSoundLabel)
+      ? rawSoundLabel.replace(/^original audio(?:\s*[·-]\s*)?@?/i, "original sound - ")
+      : rawSoundLabel;
+    const soundArtMarkup = soundOwnerAvatar
+      ? `<img ${profileMediaSource(soundOwnerAvatar)} alt="" loading="lazy" decoding="async" />`
+      : `<span aria-hidden="true">${esc(String(author.name).trim().slice(0, 1).toUpperCase() || "O")}</span>`;
+    const commSoundTile = renderSoundTile({
+      postId: post.id,
+      avatarHtml: soundArtMarkup,
+      label: `Sound & Remix options: ${soundLabel}`,
+      esc,
+    });
+    const commFacepopAvatars = [
+      ...(Array.isArray(post.likedBy) ? post.likedBy.map(person => person?.avatarUrl || person?.avatar || "") : []),
+      author.avatar,
+      currentUser?.avatar || "",
+    ].filter(url => url && !isLocalMedia(url));
+    const commFacepops = renderFacepopsStack({
+      postId: post.id,
+      baseCount: Math.max(2, Math.min(99, (likeCount > 0 ? 1 : 0) + (commentCount > 0 ? 1 : 0) + 2)),
+      avatars: commFacepopAvatars,
+      esc,
+    });
+    const commRailAvatar = renderRailCreatorAvatar({
+      authorId: author.id,
+      authorName: author.name || author.username,
+      avatarMarkup,
+      canFollow: Boolean(author.id && !isOwner && !isFollowingAuthor),
+      liveAvatarId: author.cloudAccountId || author.id,
+      esc,
+    });
+    const commCollabPill = renderCollaboratorsByline({
+      post,
+      author,
+      api,
+      esc,
+      mediaSource: profileMediaSource,
+    });
+    const placeStr = String(postPlaceValue(post) || "");
+    const searchTerms = (placeStr || text.replace(/#/g, "").split(/\s+/).filter(Boolean).slice(0, 4).join(" ") || author.name).slice(0, 42);
+    const searchLabel = searchTerms ? `Search · ${searchTerms}` : "Search";
+    const stageMedia = post.creativeProject
+      ? creativeMediaMarkup(post, esc, false, true)
+      : isVideoItem && activeItem
+        ? `<button type="button" class="ot-immersive-media-btn cvc-media" data-stories-post="${esc(post.id)}" data-media-index="${activeSlide}" aria-label="Open video by @${esc(author.username)}">
+             <video ${profileMediaSource(activeItem.source)} ${posterAttr(activeItem.poster)} muted loop playsinline preload="metadata" data-community-autoplay aria-hidden="true"></video>
+           </button>`
+        : activeItem
+          ? `<button type="button" class="ot-immersive-media-btn" data-stories-post="${esc(post.id)}" data-media-index="${activeSlide}" aria-label="Open photo by @${esc(author.username)}">
+               <img ${profileMediaSource(activeItem.source)} alt="${esc(text || `Photo by ${author.name}`)}" loading="lazy" decoding="async" />
+             </button>`
+          : "";
+    const carouselAttrs = items.length > 1 ? ` data-post-carousel="${esc(post.id)}" data-carousel-count="${items.length}"` : "";
+    return `<article class="clip community-post-card ot-immersive-media-card${isVideoItem ? " community-video-card" : ""}" data-testid="card-community-post-${esc(post.id)}" data-post-id="${esc(post.id)}" data-id="${esc(post.id)}" data-community-media="true">
+      <div class="ot-immersive-stage"${carouselAttrs}>${stageMedia}</div>
+      ${items.length > 1 ? `<span class="ot-immersive-carousel-count" aria-hidden="true">${activeSlide + 1}/${items.length}</span>` : ""}
+      ${isVideoItem ? `<button type="button" class="cvc-sound" data-community-sound aria-pressed="false" aria-label="Turn sound on">${feedSoundGlyph(true)}</button><button type="button" class="clip-float-control cvc-float" data-video-float="${esc(post.id)}" aria-label="Continue video in a floating player">${videoFloatIcon}</button>` : ""}
+      <div class="ot-immersive-shade" aria-hidden="true"></div>
+      <div class="ot-immersive-meta">
+        <div class="ot-immersive-meta-stack">
+          ${renderTwitterRepostAttribution(post, { esc, account: api, repostIcon: ic.repost, surface: "overlay" })}
+          ${renderTwitterFromAttribution({ sourceOwner: soundSource ? soundOwner : null, authorId: author.id, esc, surface: "overlay" })}
+          ${postPlaceCard(post, { videoOverlay: true })}
+          <button type="button" class="ot-repost-pill${reposted ? " is-active" : ""}" data-repost="${esc(post.id)}" aria-pressed="${reposted}" aria-label="${reposted ? "Remove repost" : "Repost to followers"}">${ic.repost}<span>${reposted ? "Reposted" : "Repost to followers"}</span></button>
+          <div class="ot-immersive-author-row">
+            <button type="button" class="ot-immersive-author-btn" data-profile="${esc(author.id)}" aria-label="Open @${esc(author.username)}'s profile">
+              <span class="ot-immersive-author-name">${esc(author.name || author.username)}</span>${blueBadgeMarkup(author.cloudAccountId || author.id, esc)}
+            </button>
+            ${commCollabPill}
+          </div>
+          ${post.threadId ? `<button type="button" class="community-thread-affordance" data-thread-open="${esc(post.id)}">${ic.comment}<span>View thread · Part ${Number(post.threadPosition)+1}</span></button>` : ""}
+          ${text ? `<p class="ot-immersive-caption">${renderMentionText(text, { tag: "span" })}</p>` : ""}
+          ${text ? renderInlineTranslateControl({ id: `comm-${post.id}`, text, surface: "overlay", label: "Translate post" }) : ""}
+          <button type="button" class="ot-immersive-sound-line" data-audio-open="${esc(post.id)}" aria-label="Sound and remix options: ${esc(soundLabel)}">
+            <span class="ot-sound-note" aria-hidden="true">♫</span><span class="ot-sound-copy">${esc(soundLabel)}</span>
+          </button>
+        </div>
       </div>
-      ${postPlaceCard(post) ? `<div class="community-post-place">${postPlaceCard(post)}</div>` : ""}
-      ${metaLine}
-      ${actionsBar}
+      <aside class="ot-video-official-rail" aria-label="Post actions">
+        ${commFacepops}
+        ${commRailAvatar}
+        <button type="button" class="ot-rail-btn${liked ? " on" : ""}" data-like="${esc(post.id)}" aria-label="${liked ? "Unlike post" : "Like post"}" aria-pressed="${liked}">${OFFICIAL_VIDEO_ICONS.heart}<span class="act-count" data-like-count="${esc(post.id)}">${fmt(likeCount)}</span></button>
+        <button type="button" class="ot-rail-btn" data-community-reply="${esc(post.id)}" aria-label="Reply to post">${OFFICIAL_VIDEO_ICONS.comment}<span class="act-count">${fmt(commentCount)}</span></button>
+        <button type="button" class="ot-rail-btn${saved ? " on" : ""}" data-save="${esc(post.id)}" aria-label="${saved ? "Remove saved post" : "Save post"}" aria-pressed="${saved}">${OFFICIAL_VIDEO_ICONS.bookmark}<span class="act-count">${fmt(saveCount)}</span></button>
+        <button type="button" class="ot-rail-btn" data-share="${esc(post.id)}" aria-label="Share post">${OFFICIAL_VIDEO_ICONS.share}${repostCount > 0 ? `<span class="act-count">${fmt(repostCount)}</span>` : ""}</button>
+        ${commSoundTile}
+      </aside>
+      ${items.length > 1 ? `<div class="ot-immersive-carousel-dots">${items.map((_, idx) => `<button type="button" data-dot="${esc(post.id)}:${idx}" class="${idx === activeSlide ? "on" : ""}" aria-label="Photo ${idx + 1} of ${items.length}" aria-pressed="${idx === activeSlide}"></button>`).join("")}</div>` : ""}
+      <div class="ot-bottom-dock ot-immersive-search-dock">
+        <button type="button" class="home-reference-search-chip" data-home-feed-search aria-label="${esc(searchLabel)}">
+          ${ic.search}<span>${esc(searchLabel)}</span>
+        </button>
+        <div class="ot-immersive-search-dock-right">
+          ${postActionsMenu}
+          <span class="ot-immersive-search-dock-chevron" aria-hidden="true">${ic.chevronRight}</span>
+        </div>
+      </div>
     </article>`;
   }
   const grid = layout === "grid" ? communityGridMarkup(post.id, items, {
@@ -12864,7 +13779,7 @@ function search() {
       ? api.cloudDiscoveryFeedStatus()
       : { loaded: true, loading: false, error: "", hasMore: false };
     input = `<label class="discovery-search-wrap explore-feed-search">${ic.search}<input class="search discovery-search" id="q" type="search" placeholder="Search videos" value="${esc(discoveryFeedQuery)}" aria-label="Search videos" /></label>`;
-    body = `${status.loading && !posts.length ? `<div class="explore-feed-skeleton" role="status" aria-label="Loading Explore posts">${Array.from({ length: 9 }, () => `<span></span>`).join("")}</div>` : ""}
+    body = `${status.loading && !posts.length ? `<div class="ot-duo-loader is-page" role="status" aria-label="Loading Explore posts"><span class="ot-duo-loader-stage" aria-hidden="true"><i class="ot-duo-dot is-a"></i><i class="ot-duo-dot is-b"></i></span></div>` : ""}
       ${status.error && !posts.length ? `<div class="discovery-state" role="status">Explore posts couldn’t be loaded. <button type="button" class="discovery-retry" data-discovery-feed-retry>Try again</button></div>` : ""}
       ${!status.loading && !status.error && !visiblePosts.length ? `<div class="discovery-empty explore-feed-empty"><b>${posts.some(isDiscoveryVideoPost) ? "No matching videos" : "No videos to explore yet"}</b><p>${posts.some(isDiscoveryVideoPost) ? "Try another word or interest." : "Public videos will appear here."}</p></div>` : ""}
       ${visiblePosts.length ? `<div class="discovery-section-heading explore-discover-heading"><h2>Videos for you</h2><span>Public videos</span></div>` : ""}
@@ -13669,7 +14584,7 @@ function settings() {
     const owner=api.cloudAccountId(),key=`${owner}:review-queue`;
     if(libraryPage?.key===key&&libraryPage.host.isConnected)return;
     libraryPage?.close();
-    shell('<section class="screen on light"><div id="moderation-queue-host"><p role="status">Loading…</p></div></section>');
+    shell('<section class="screen on light"><div id="moderation-queue-host"><div class="ot-duo-loader is-page" role="status" aria-label="Loading moderation queue"><span class="ot-duo-loader-stage" aria-hidden="true"><i class="ot-duo-dot is-a"></i><i class="ot-duo-dot is-b"></i></span></div></div></section>');
     const host=$("#moderation-queue-host");let live=true,dispose=null;
     libraryPage={key,host,close(){live=false;dispose?.();}};
     import("./moderation-queue.js").then(({mountModerationQueue})=>{
@@ -13700,7 +14615,7 @@ function settings() {
     const key = `${api.cloudAccountId()}:${settingsView}`;
     if (libraryPage?.key === key && libraryPage.host.isConnected) return;
     libraryPage?.close();
-    shell(`<section class="screen on light"><div class="acl" id="account-library" role="region" aria-label="${settingsView==="saved"?"Saved":"Archive"}"><p role="status">Loading…</p></div></section>`);
+    shell(`<section class="screen on light"><div class="acl" id="account-library" role="region" aria-label="${settingsView==="saved"?"Saved":"Archive"}"><div class="ot-duo-loader is-page" role="status" aria-label="Loading"><span class="ot-duo-loader-stage" aria-hidden="true"><i class="ot-duo-dot is-a"></i><i class="ot-duo-dot is-b"></i></span></div></div></section>`);
     const host=$("#account-library"),owner=api.cloudAccountId(),mode=settingsView;
     let live=true,controller=null;
     libraryPage={key,host,close(){live=false;if(controller?.destroy)controller.destroy();else controller?.cleanup?.();}};
@@ -13829,7 +14744,7 @@ function settings() {
     const accountTypeLabel = getAccountTools().accountType.replace(/^./, value => value.toUpperCase());
     content = `<div class="settings-home" id="settings-home">
       <button type="button" class="settings-profile-card" id="settings-profile-summary" aria-label="Edit your profile">
-        <span class="settings-profile-avatar">${me.avatar ? `<img ${profileMediaSource(me.avatar)} alt="" />` : `<span>${esc((me.name || me.username || "O").charAt(0).toUpperCase())}</span>`}</span>
+        <span class="settings-profile-avatar"><img ${avatarMediaSource(me.avatar)} alt="" /></span>
         <span class="settings-profile-copy">
           <b>${esc(me.name || me.username)}</b>
           <small>@${esc(me.username)} · ${esc(accountTypeLabel)}</small>
@@ -14514,13 +15429,6 @@ void (async () => {
   try {
     result = await completeCognitoSignIn();
     if (!result) await api.restoreCloudAccount();
-    if (import.meta.env.DEV && !result && (!api.me() || !api.cloudAccountId())) {
-      let loggedOutForPreview = false;
-      try { loggedOutForPreview = sessionStorage.getItem("oldtime-preview-logged-out") === "1"; } catch { /* ignore */ }
-      if (!loggedOutForPreview) {
-        await api.startPreviewSession();
-      }
-    }
     // Pre-warm initial Home feed, stories, and relationships while the startup
     // splash covers the viewport (bounded to 1400ms) so the first painted frame
     // shows settled tabs and populated posts instead of flashing empty/wrong views.
